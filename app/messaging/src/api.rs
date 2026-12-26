@@ -150,6 +150,7 @@ pub use crate::rules::{
     SPANISH_OPT_OUT_WORDS, classify, classify_detected, decide, detect_opt_out, may_send_to,
     plan_release, retry,
 };
+pub use crate::safety_timing::{SAFETY_LATE_ALERT, SAFETY_WITHIN, sent_in_time};
 pub use crate::scorecard_inputs::{
     DEFERRAL_ALERT, DEFERRAL_CHECK_KIND, DEFERRAL_LIMIT_PERCENT, EmailDay, WINDOW_DAYS,
     check_deferrals, email_days, register_deferral_check, schedule_deferral_check,

@@ -16,7 +16,7 @@ Each line is covered by automated tests on a real PostgreSQL database. The four 
 - **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
 - **When things break †.** A text that keeps failing goes by email instead, a Stripe outage never charges a business twice, and safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
-- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert to call the person instead.
+- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert, and the person gets the message by email when one is on file; otherwise they go on the owner's call list. A 911 text sent more than 5 minutes late also alerts the owner.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
@@ -68,7 +68,6 @@ Nothing in the running product calls these. The last column is the queued build 
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Emailing the 911 message while texting is paused (the owner gets an alert to call instead), and an alert when a 911 text goes out late | `SafetySender::new` in `app/messaging/src/mode_state.rs`, `sent_in_time` in `app/intake/src/safety_text.rs` | none yet |
 | Keeping job numbers unique after a restore | `raise_number_floor` in `app/jobs/src/service.rs` | none yet |
 | Two owner tools: marking a push item done (a help request clears when it is closed), and refusing a town outside Arizona (no page edits the towns) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
 
@@ -92,7 +91,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 - **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
-- **"Ask about a charge."** The business terms and eight refund texts point to it on the billing page. That page has no such form. The "Get help" form on every business page does work.
 - **Accessibility statement.** It says pages working with screen readers is checked automatically. No test uses a screen reader.
 
 ## Known bugs
@@ -107,7 +105,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - The job card a homeowner approves, and the one emailed to businesses, leaves out the answers to the trade questions. A business sees them once it opens the job or quote page.
 - A homeowner who describes the same problem in new words more than two hours later can end up with two open jobs for it. One written rule asks for the second job (INT-010) and another allows one job per trade (INT-009).
 - Septic pumping, alarm systems and home inspection show as open, and businesses can sign up for them. No such license can be checked yet, so no business gets those jobs and the homeowner is told the trade isn't covered.
-- The billing page always says "You haven't set a monthly limit", even when one is set. The limit itself is enforced.
+- The answer to a question about a charge does not repeat that charge's job number, amount and "Why was I charged?" link, as BIZ-032 asks. It points to the receipt email, which has the link.
 - The quote form asks how many minutes the quote took, then throws the answer away.
 - After a restore, new jobs can get numbers that were already texted for jobs lost with the old database.
 - After a restore, a waiting text that fits more than one text already sent is listed for the owner but not held, so the homeowner can get it twice (T949).
@@ -120,7 +118,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Tested only with fakes.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage have never been called for real. The fakes in `stand_ins/` were written by the same AI that wrote the product.
 - **Vendors may say no.** Twilio has not approved the texting campaign, and Stripe has not confirmed the fee model.
 - **Rare payment cases.** Queued and not fixed: a refund retried after Stripe has forgotten it (T380), a card inquiry counted as a chargeback (T381), a late payment on a refunded pick (T795), a partial refund made in Stripe's own dashboard (T796), a card dispute that arrives with no reply-by date and so does not block a refund (T785), and an unpaid payment left open at Stripe after its pick ended (T953).
-- **Missed emergencies.** After a homeowner is asked for a name and address, a reply such as "Joe 400 smoke everywhere" can be read as a street address, so no 911 text goes out. It looks the same as a real address on Smoke Tree.
+- **Missed emergencies.** A smoke word written like a street, with a house number before it and a word such as "dr" after it ("400 smoke kitchen dr"), is read as an address, so no 911 text goes out.
 - **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
 - **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.

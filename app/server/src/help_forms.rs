@@ -12,7 +12,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{Extension, FromRef, Request, State};
+use axum::extract::{Extension, FromRef, Query, Request, State};
 use axum::http::header::{CACHE_CONTROL, LOCATION};
 use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
@@ -193,15 +193,33 @@ async fn signed_in(state: &Forms, jar: &CookieJar) -> Result<BusinessPrincipal, 
     }
 }
 
-/// `GET /b/help` (BIZ-047, SEC-004): the empty Get help form for a signed-in business person.
-async fn ask(State(state): State<Forms>, jar: CookieJar) -> Response {
+/// What a link from another page may fill in on the Get help form; any other field is a 400
+/// (SEC-010).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AskQuery {
+    #[serde(default)]
+    topic: String,
+    #[serde(default)]
+    job: String,
+}
+
+/// `GET /b/help` (BIZ-047, SEC-004): the Get help form for a signed-in business person, with the
+/// topic and job number the link named, such as the billing page's "Ask about a charge" (BIZ-032).
+async fn ask(
+    State(state): State<Forms>,
+    jar: CookieJar,
+    Query(query): Query<AskQuery>,
+) -> Response {
     if let Err(answer) = signed_in(&state, &jar).await {
         return *answer;
     }
     let Some(csrf) = csrf_token(&jar) else {
         return failed("csrf token");
     };
-    shown(get_help_page(&csrf, GetHelpScreen::Ask), StatusCode::OK)
+    let asked = GetHelpInput::asked(&query.topic, &query.job);
+    let screen = GetHelpScreen::AskAbout(&asked);
+    shown(get_help_page(&csrf, screen), StatusCode::OK)
 }
 
 /// A Get help post's fields as typed (BIZ-047); missing fields read as empty.

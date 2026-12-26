@@ -1,0 +1,8 @@
+# Real street names in our markets that hold a smoke or flame word, one a line, in lower case.
+# Read by app/intake/src/street_words.rs. While a homeowner is asked for a name and address,
+# "210 smoke tree" is a street and "400 smoke everywhere" is a fire: only a name listed here skips
+# the 911 check when no word such as "ave" marks it as a street. A missing name costs a needless
+# 911 text; a wrong one can cost a needed one. Add a name when a market opens.
+# market: lake-havasu-city
+smoketree
+smoke tree

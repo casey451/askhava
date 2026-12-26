@@ -29,8 +29,8 @@ SITE = ROOT / "app" / "site" / "templates"
 PORTAL_PAGES = {
     "homeowner": ("checkin", "feedback", "homeowner_home", "photo_upload", "pick_code", "pick_review",
                   "quote_page"),
-    "business": ("business_actions", "confirm_pay", "job_release", "not_a_fit", "notice_log",
-                 "why_charged"),
+    "business": ("business_actions", "business_billing", "confirm_pay", "job_release", "not_a_fit",
+                 "notice_log", "why_charged"),
 }
 
 WORDS = {

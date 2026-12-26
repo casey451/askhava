@@ -464,6 +464,20 @@ pub async fn set_fee_limit(
     Ok(())
 }
 
+/// The business's monthly fee limit in cents, `None` when it set none (FEE-041), for its billing page.
+///
+/// # Errors
+/// [`ChargeError::Database`]; [`ChargeError::BadField`] for a stored limit no page could have set.
+pub async fn fee_limit(
+    conn: &mut PgConnection,
+    business: BusinessId,
+) -> Result<Option<u32>, ChargeError> {
+    let limit = limit_of(conn, business, false).await?;
+    limit
+        .map(|cents| u32::try_from(cents).map_err(|_| ChargeError::BadField))
+        .transpose()
+}
+
 /// The business's monthly fee limit, if it set one; `locked` takes the row's lock for the rest
 /// of the caller's transaction (FEE-041). No row, no limit and nothing to lock.
 async fn limit_of(

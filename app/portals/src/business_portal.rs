@@ -4,8 +4,8 @@
 //! another crate's `api`, and written the same way.
 //! Never break: a sensitive change checks the role, then [`require_step_up`], before anything is
 //! stored; and no page here shows a homeowner's contact details.
-//! Requirements: BIZ-015, BIZ-025, BIZ-029, BIZ-046, BIZ-052, CARD-022, SEC-027, SEC-038, SEC-048,
-//! CALL-017, OPS-026.
+//! Requirements: BIZ-015, BIZ-025, BIZ-029, BIZ-032, BIZ-046, BIZ-052, CARD-022, FEE-041, SEC-027,
+//! SEC-038, SEC-048, CALL-017, OPS-026.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -557,7 +557,7 @@ fn entry_label(kind: EntryKind, cents: i64) -> Option<(&'static str, i64)> {
 struct Row {
     date: String,
     what: &'static str,
-    job: String,
+    job: Option<Uuid>,
     cents: i64,
 }
 
@@ -578,7 +578,7 @@ fn statement_rows(statement: &Statement) -> Vec<Row> {
             Some(Row {
                 date: date(l.recorded_at),
                 what,
-                job: l.job.map(|j| j.to_string()).unwrap_or_default(),
+                job: l.job,
                 cents: sign * (l.amount_cents - fee),
             })
         })
@@ -601,7 +601,8 @@ pub fn statement_csv(statement: &Statement) -> String {
         let abs = r.cents.unsigned_abs();
         let sign = if r.cents < 0 { "-" } else { "" };
         let amount = format!("{sign}{}.{:02}", abs / 100, abs % 100);
-        csv.push_str(&format!("{},{},{},{amount}\n", r.date, r.what, r.job));
+        let job = r.job.map(|j| j.to_string()).unwrap_or_default();
+        csv.push_str(&format!("{},{},{job},{amount}\n", r.date, r.what));
     }
     csv
 }
@@ -611,13 +612,47 @@ pub fn statement_csv(statement: &Statement) -> String {
 struct BillingView<'a> {
     statement_route: &'static str,
     totals: [(&'static str, String); 4],
-    rows: Vec<(String, &'static str, String)>,
+    rows: Vec<BillingRow>,
+    ask_route: String,
     methods: Vec<(String, &'a str)>,
     limit: Option<String>,
 }
 
-/// BIZ-015: the billing page from `statement` (the ledger), the saved `methods` and the
-/// monthly fee `limit` in cents; the statement link is CSV only.
+/// Job numbers by job ID, for the billing page's "Ask about" links.
+pub type JobNumbers = std::collections::HashMap<Uuid, i64>;
+
+/// The "Ask about a charge" link: the Get help form with the topic, and `job`'s number if any,
+/// filled in (BIZ-032, BIZ-047).
+fn ask_about_charge(job: Option<i64>) -> String {
+    crate::help::get_help_about(crate::help::Topic::Charge, job)
+}
+
+/// One row of the billing page's table.
+struct BillingRow {
+    date: String,
+    what: &'static str,
+    amount: String,
+    /// For a row that charged the business: the job number and the "Ask about" link.
+    ask: Option<(i64, String)>,
+}
+
+impl BillingRow {
+    fn new(row: Row, numbers: &JobNumbers) -> Self {
+        let charged = row.job.filter(|_| row.cents > 0);
+        let number = charged.and_then(|job| numbers.get(&job)).copied();
+        Self {
+            date: row.date,
+            what: row.what,
+            amount: signed_money(row.cents),
+            ask: number.map(|n| (n, ask_about_charge(Some(n)))),
+        }
+    }
+}
+
+/// The billing page from `statement` (the ledger), the saved `methods`, the monthly fee `limit` in
+/// cents and the statement's job `numbers`; the statement link is CSV only. "Ask about a charge"
+/// opens the Get help form with the topic, and on a charge's row the job number, filled in
+/// (BIZ-015, BIZ-032, FEE-041).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -625,6 +660,7 @@ pub fn billing_page(
     statement: &Statement,
     methods: &[PaymentMethod],
     limit: Option<u32>,
+    numbers: &JobNumbers,
 ) -> Result<String, askama::Error> {
     let free = (statement.lines.iter())
         .filter(|l| l.kind == EntryKind::FreeFirstWin)
@@ -639,8 +675,9 @@ pub fn billing_page(
             ("Credits to you", signed_money(t.credits)),
         ],
         rows: (statement_rows(statement).into_iter())
-            .map(|r| (r.date, r.what, signed_money(r.cents)))
+            .map(|r| BillingRow::new(r, numbers))
             .collect(),
+        ask_route: ask_about_charge(None),
         methods: (methods.iter())
             .map(|m| (kind_words(&m.brand), m.last4.as_str()))
             .collect(),
@@ -972,7 +1009,8 @@ mod tests {
             brand: "visa".to_owned(),
             last4: "4242".to_owned(),
         };
-        let page = billing_page(&statement, &[visa], Some(50_000)).expect("page");
+        let page =
+            billing_page(&statement, &[visa], Some(50_000), &JobNumbers::new()).expect("page");
         for want in [
             "<dd>$274.00</dd>",
             "<dd>1</dd>",
@@ -1026,7 +1064,7 @@ mod tests {
             lines: Vec::new(),
             totals: MoneyView::default(),
         };
-        let none = billing_page(&empty, &[], None).expect("page");
+        let none = billing_page(&empty, &[], None, &JobNumbers::new()).expect("page");
         assert!(none.contains("No card saved.") && none.contains("haven't set a monthly limit"));
         assert_eq!(statement_csv(&empty), "date,entry,job,amount\n");
         assert_eq!(signed_money(-150), "-$1.50");

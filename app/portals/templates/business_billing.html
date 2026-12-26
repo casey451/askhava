@@ -2,7 +2,8 @@
 {#- The business billing page (BIZ-015, SEC-038). Every amount comes from the ledger
     through payments::api::Statement; the statement downloads as CSV only, no PDF in V1. Cards show
     brand and last four only (FEE-014). No homeowner detail. Refunds, credits and disputes
-    show negative in the rows. -#}
+    show negative in the rows. "Ask about a charge", which the terms and the refund texts name,
+    opens the Get help form with the topic and the job filled in (BIZ-032). -#}
 {% block title %}Billing{% endblock %}
 {% block main %}
 <h1>Billing</h1>
@@ -15,12 +16,13 @@
 {% if rows.is_empty() %}<p>Nothing on this statement yet.</p>
 {% else %}<div role="region" tabindex="0" aria-label="Charges, refunds and credits"><table>
 <caption>Oldest first. Dates are Arizona time. A minus sign means money back to you.</caption>
-<thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col">Amount</th></tr></thead>
+<thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col">Amount</th><th scope="col">Questions</th></tr></thead>
 <tbody>
-{% for (date, what, amount) in rows %}<tr><td>{{ date }}</td><td>{{ what }}</td><td>{{ amount }}</td></tr>
+{% for r in rows %}<tr><td>{{ r.date }}</td><td>{{ r.what }}</td><td>{{ r.amount }}</td><td>{% if let Some((number, link)) = r.ask %}<a href="{{ link }}">Ask about job {{ number }}</a>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table></div>
-{% endif %}<h2>Payment methods</h2>
+{% endif %}<p><a href="{{ ask_route }}">Ask about a charge</a></p>
+<h2>Payment methods</h2>
 {% if methods.is_empty() %}<p>No card saved.</p>
 {% else %}<ul>{% for m in methods %}<li>{{ m.0 }} card ending in {{ m.1 }}</li>{% endfor %}</ul>
 {% endif %}<h2>Monthly limit on introduction fees</h2>

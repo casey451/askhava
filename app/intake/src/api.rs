@@ -145,8 +145,7 @@ pub use crate::routing_confidence::{
 };
 pub use crate::safe_again::{SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE};
 pub use crate::safety_text::{
-    SAFETY_WITHIN, open_request_language, safety_outgoing, safety_template_of, safety_text,
-    sent_in_time,
+    open_request_language, safety_outgoing, safety_template_of, safety_text,
 };
 pub use crate::scorecard_inputs::{
     CardApprovals, IntakeCompletion, SourceCount, StopCount, cards_approved, intake_completion,
