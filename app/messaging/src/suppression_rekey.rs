@@ -30,18 +30,18 @@ pub const INDEX_VERSION_RETIRED_ACTION: &str = "messaging.index_version_retired"
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum RekeyError {
     /// The version asked to retire is the active one.
-    #[error("VAULT_INDEX_KEY version {0} is the active one and is never retired (D-4748)")]
+    #[error("VAULT_INDEX_KEY version {0} is the active one and is never retired")]
     Active(u16),
     /// The version asked to retire is not an older one that is configured or still held.
     #[error(
         "version {0} is not an older version on VAULT_INDEX_KEY, so nothing was retired; \
-         check the number (D-7664)"
+         check the number"
     )]
     Unknown(u16),
     /// `count` numbers listed under `version` lack their listing under the `active` version.
     #[error(
         "{count} opt-outs held under VAULT_INDEX_KEY version {version} are not yet listed under \
-         active version {active}; run the re-keying batch to 0 first (D-4748)"
+         active version {active}; run the re-keying batch to 0 first"
     )]
     Unlisted {
         /// The version asked to retire.
@@ -52,10 +52,10 @@ pub enum RekeyError {
         count: u64,
     },
     /// A listing's kept phone could not be read from the vault.
-    #[error("a listed number's vault phone could not be read (D-4748)")]
+    #[error("a listed number's vault phone could not be read")]
     Vault,
     /// The suppression list could not be read or written.
-    #[error("the suppression list could not be re-keyed (D-4748)")]
+    #[error("the suppression list could not be re-keyed")]
     Database,
 }
 

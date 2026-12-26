@@ -431,7 +431,7 @@ impl TollFree {
     /// [`ModeError::Suspended`].
     pub fn configure(
         refusal: Option<&Refusal>,
-        casey_go: bool,
+        owner_go: bool,
         homeowner: NumberState,
     ) -> Result<Self, ModeError> {
         if !refusal.is_some_and(|r| !r.reference.trim().is_empty()) {
@@ -440,7 +440,7 @@ impl TollFree {
         if refusal.is_some_and(|r| r.reference.trim() == LEAD_GEN_REFUSAL) {
             return Err(ModeError::LeadGenRefusal);
         }
-        if !casey_go {
+        if !owner_go {
             return Err(ModeError::NoGo);
         }
         if homeowner.paused() {

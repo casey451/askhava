@@ -122,7 +122,7 @@ pub struct Town<'a> {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TownRefused {
     /// The town is outside Arizona.
-    #[error("{name}, {state} needs a new legal review (D-382)")]
+    #[error("{name}, {state} needs a new legal review")]
     NotArizona {
         /// The town's name.
         name: String,

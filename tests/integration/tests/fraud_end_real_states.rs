@@ -2,7 +2,7 @@
 //! warning before release ends the pick as fraud-refunded and returns the job to Quotes ready
 //! from the states that really occur: a pick still waiting (`awaiting_confirm`) whose job is in
 //! Payment pending after its charge succeeded, and a `paid` pick whose job the settle made
-//! Connected with no release. A released pick is only listed for Casey, a repeated warning ends
+//! Connected with no release. A released pick is only listed for the owner, a repeated warning ends
 //! nothing twice, and a refunded success holds the Payment pending wait without asking for a
 //! release. PostgreSQL and a scripted fake Stripe; every ID, name and number is fake.
 
@@ -196,7 +196,7 @@ async fn a_paid_pick_on_a_connected_job_ends_fraud_refunded_once(pool: PgPool) {
     assert_eq!(count(&pool, ended, case.pick).await, 1);
 }
 
-/// FEE-052: a released pick is listed for Casey (the fraud alert) and changes nothing.
+/// FEE-052: a released pick is listed for the owner (the fraud alert) and changes nothing.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_released_pick_is_listed_and_changes_nothing(pool: PgPool) {
     let case = seeded(&pool, (JobStatus::Connected, "paid"), "pi_FakeT867c").await;

@@ -161,7 +161,7 @@ pub enum IndexVersionsError {
     /// new version, rotate until 0, then drop the old).
     #[error(
         "{count} contacts hold no homeowner-phone digest under a configured VAULT_INDEX_KEY version \
-         (configured: {configured:?}); configure the dropped version again and rotate until 0 (D-4473)"
+         (configured: {configured:?}); configure the dropped version again and rotate until 0"
     )]
     Unindexed {
         /// The configured index key versions, ascending.

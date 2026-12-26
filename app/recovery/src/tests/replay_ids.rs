@@ -263,7 +263,7 @@ async fn td_ops_04_a_text_sent_before_the_restore_is_found_and_not_resent(pool: 
     assert_eq!(log.len(), 1, "nothing was sent twice");
 }
 
-/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for Casey
+/// TD-OPS-04 (OPS-017, D-2764): one listed text that fits two outbox rows is listed for the owner
 /// for both and resends neither.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: PgPool) {
@@ -288,7 +288,7 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
 }
 
 /// TD-OPS-04 (OPS-017, L-2251): the whole account's sent log is asked for, so a text that went out
-/// from a number no longer set is listed for Casey, not left to be sent again; with no number set
+/// from a number no longer set is listed for the owner, not left to be sent again; with no number set
 /// every row is listed for him and Twilio is not asked.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_a_changed_or_unset_number_never_calls_a_text_unsent(pool: PgPool) {

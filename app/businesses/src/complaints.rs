@@ -389,7 +389,7 @@ pub async fn reply(
 
 /// BIZ-012, BIZ-029, OPS-005: a complaint as the owner reads it, with the business's reply.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CaseyView {
+pub struct OwnerView {
     /// The business complained about.
     pub business: Uuid,
     /// The job it is about.
@@ -411,10 +411,10 @@ pub struct CaseyView {
 ///
 /// # Errors
 /// [`ComplaintError::Unknown`] when any of them is no complaint, or `Database`.
-pub async fn casey_views(
+pub async fn owner_views(
     conn: &mut PgConnection,
     ids: &[Uuid],
-) -> Result<HashMap<Uuid, CaseyView>, ComplaintError> {
+) -> Result<HashMap<Uuid, OwnerView>, ComplaintError> {
     let rows = db(sqlx::query!(
         "SELECT id, business_id, job_id, kind, safety, received_at, reply, listed_at \
          FROM businesses.complaint WHERE id = ANY($1)",
@@ -423,7 +423,7 @@ pub async fn casey_views(
     .fetch_all(conn)
     .await)?;
     let views = rows.into_iter().map(|r| {
-        let view = CaseyView {
+        let view = OwnerView {
             business: r.business_id,
             job: r.job_id,
             kind: r.kind,
@@ -434,7 +434,7 @@ pub async fn casey_views(
         };
         (r.id, view)
     });
-    let found: HashMap<Uuid, CaseyView> = views.collect();
+    let found: HashMap<Uuid, OwnerView> = views.collect();
     if ids.iter().all(|id| found.contains_key(id)) {
         Ok(found)
     } else {

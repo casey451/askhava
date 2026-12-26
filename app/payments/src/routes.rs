@@ -679,7 +679,7 @@ async fn dispute_won(conn: &mut PgConnection, dispute: &str) -> Result<(), OpsOr
 /// FEE-027: a handled event the route cannot read is logged and raises one High
 /// [`UNREADABLE_EVENT_ALERT`] (once per event ID, by the event row in the same transaction).
 async fn unreadable(conn: &mut PgConnection, kind: &str) -> Result<Found, OpsOrDb> {
-    tracing::warn!(event_type = %kind, "stripe event lacks a field its handler needs; Casey alerted");
+    tracing::warn!(event_type = %kind, "stripe event lacks a field its handler needs; the owner is alerted");
     let alert = NewAlert {
         kind: UNREADABLE_EVENT_ALERT,
         severity: Severity::High,
@@ -728,7 +728,7 @@ async fn unmatched_warning(conn: &mut PgConnection, intent: &str) -> Result<Foun
     if let Some(pick) = pick {
         return Ok(Found::NoEvidence(pick));
     }
-    tracing::warn!("early fraud warning on a charge no pick made; Casey alerted");
+    tracing::warn!("early fraud warning on a charge no pick made; the owner is alerted");
     let alert = NewAlert {
         kind: FRAUD_WARNING_ALERT,
         severity: Severity::High,

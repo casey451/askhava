@@ -48,7 +48,7 @@ impl fmt::Display for BatchStop {
         match self {
             Self::Capped => f.write_str(
                 "the batch still moved rows after its pass cap; nothing is lost, \
-                 find why it never reaches 0 before running it again (D-753)",
+                 find why it never reaches 0 before running it again",
             ),
             Self::Failed(error) => write!(f, "the batch stopped: {error}; run it again to resume"),
         }

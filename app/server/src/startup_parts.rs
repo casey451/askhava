@@ -208,11 +208,11 @@ pub async fn check_index_keys(pool: &PgPool, vault: Option<&Vault>) -> io::Resul
         return Ok(());
     };
     let refuse = |error: String| {
-        tracing::error!(%error, "start refused: index key versions (D-4418)");
+        tracing::error!(%error, "start refused: index key versions");
         io::Error::other(error)
     };
     // The driver's own words can hold the connection's details, so they are dropped.
-    let unreachable = |_| refuse("the database could not be reached (D-4418)".to_owned());
+    let unreachable = |_| refuse("the database could not be reached".to_owned());
     let mut conn = pool.acquire().await.map_err(unreachable)?;
     laftly_privacy::api::settle_index_versions(&mut conn, vault)
         .await
