@@ -1168,21 +1168,18 @@ impl<C: ChatKeys> Chat<C> {
             .keys
             .as_ref()
             .filter(|k| self.page_dispatch || k.has_codes());
-        let read = match keys {
+        let ChatRead { words, go_on } = match keys {
             Some(keys) => keys.read(db, &key, &raw).await?,
             None => ChatRead {
                 words: (self.scrub)(raw.expose_secret()),
                 go_on: true,
             },
         };
-        let words = read.words;
         if words.trim().is_empty() {
             return Ok((Ask::Message, Some(EMPTY)));
         }
         if self.page_dispatch {
-            return self
-                .page_message(db, turn, (id, &words, now), read.go_on)
-                .await;
+            return self.page_message(db, turn, (id, &words, now), go_on).await;
         }
         start_chat(
             db,
@@ -1196,7 +1193,7 @@ impl<C: ChatKeys> Chat<C> {
             words: &words,
             received_at: now,
         };
-        let Some(answer) = self.said(db, &key, (&msg, &raw), read.go_on).await? else {
+        let Some(answer) = self.said(db, &key, (&msg, &raw), go_on).await? else {
             step_failed("message", &ChatError::Vault);
             return Ok((Ask::Message, Some(FAILED)));
         };

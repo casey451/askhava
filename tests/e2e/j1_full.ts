@@ -1,7 +1,8 @@
 /// <reference types="node" />
 // T222 J1, TD-BIZ-22/25, TD-PRIV-02; D-5836, D-5979, D-6158, D-6165. Fake data only.
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { expect, type Page, type Locator } from "@playwright/test";
 import type { Control, SentEmail } from "./fixtures";
 import { settleQuoteUpdate } from "./quote_update";
@@ -680,6 +681,42 @@ async function dueDone(control: Control, where: string): Promise<void> {
   const open = `SELECT count(*) FROM core.task WHERE (${where}) AND done_at IS NULL AND dead_at IS NULL AND run_at <= `;
   await expect.poll(async () => psql(`${open}'${await control.now()}'`), { timeout: 60_000 }).toBe("0");
 }
+/**
+ * D-6968 (9) and the J1 sentinel's exact closing inventory both require DONE/LISTO
+ * to expire a queued check-in. The other J1 variants keep their normal sender.
+ * Hold the sender's next task in this test's database. The worker claims with SKIP LOCKED,
+ * so check-in, final status and email still run. The app alone writes the outbox and
+ * expires the check-in. Ending psql's input rolls back the lock even if a check fails.
+ */
+export async function dayThreeQueued(j: Journey, locale: Locale = ENGLISH): Promise<void> {
+  // The preceding call notice must reach the fake carrier before the sender is held.
+  const call = await notice(j, "whos_calling");
+  await daytime(j.control);
+  await j.control.advanceClock(61);
+  await expect.poll(() => psql(`SELECT status FROM messaging.outbox WHERE id='${call.id}'`),
+    { timeout: 60_000, message: "the call notice was sent before the check-in" }).toBe("sent");
+  const sender = spawn("psql", [process.env.DATABASE_URL ?? "", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]);
+  const closed = new Promise<number | null>((resolve, reject) => {
+    sender.once("close", resolve);
+    sender.once("error", reject);
+  });
+  const lines = createInterface({ input: sender.stdout });
+  try {
+    sender.stdin.write(`BEGIN;
+      SELECT count(*) FROM (SELECT id FROM core.task WHERE kind='messaging.send_due'
+        AND done_at IS NULL AND dead_at IS NULL AND lease_owner IS NULL FOR UPDATE) held;
+`);
+    const held = await lines[Symbol.asyncIterator]().next();
+    expect(Number(held.value), "the next sender is held until DONE or LISTO").toBeGreaterThan(0);
+    await dayThree(j, MOUSE, locale);
+    await expect.poll(() => psql(`SELECT status FROM messaging.outbox
+      WHERE recipient_id='${j.contact}' AND template_id='check_in_day3'`)).toBe("expired");
+  } finally {
+    sender.stdin.end();
+    lines.close();
+    expect(await closed, "the sender lock was released").toBe(0);
+  }
+}
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
@@ -988,7 +1025,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await step6Pick(j);
     await pay(j);
     await maskedCall(j);
-    await dayThree(j);
+    await dayThreeQueued(j);
     await closingChecks(j);
     sentinelClosing(j, inventory);
     // D-7125: the ROC run's license-change emails name no job; let that due work finish first.
