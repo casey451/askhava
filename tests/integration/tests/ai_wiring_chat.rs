@@ -471,7 +471,7 @@ impl Kit {
 /// The page's lines that are ours, without the brand prefix and unescaped.
 fn ours(page: &str) -> Vec<String> {
     let brand = format!("{}: ", laftly_core::api::brand().display_name());
-    page.split("<li class=\"said-ours\">")
+    page.split(" class=\"said-ours\">")
         .skip(1)
         .filter_map(|li| li.split("</li>").next())
         .map(|li| {

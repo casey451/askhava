@@ -58,7 +58,7 @@ const ANSWER: &str = "Maria Sample, 42 Sample St";
 const ID_SECRET: &str = "test-only-id-secret-not-a-real-key-0649";
 
 /// The page's line for a reply shown in the chat (D-5848: the page, never a text).
-const OURS: &str = "<li class=\"said-ours\">";
+const OURS: &str = " class=\"said-ours\">";
 /// The step answer web dispatch stores for a "sink leaks" turn (D-6689: as by text).
 const LEAK_STEP: &str = "job_type.plumbing_repair=leak_repair";
 /// The marker web dispatch keeps when a reply closes step 11a with nothing set (D-5997).
