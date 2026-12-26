@@ -234,6 +234,30 @@ async fn consents(pool: &PgPool, language: &str) -> i64 {
     .expect("outbox")
 }
 
+/// A11Y-030, L-0604: check the date input itself, regardless of attribute order or retained value.
+fn assert_missing_review_date(page: &str) {
+    let date = page
+        .split('<')
+        .filter_map(|part| part.split_once('>').map(|(tag, _)| tag))
+        .find(|tag| tag.starts_with("input ") && tag.contains(r#" id="spanish-reviewed-on""#))
+        .expect("review date input");
+    for attribute in [
+        r#" name="reviewed_on""#,
+        r#" aria-invalid="true""#,
+        r#" aria-describedby="spanish-reviewed-on-error spanish-missing""#,
+    ] {
+        assert!(date.contains(attribute), "review date needs {attribute}");
+    }
+    assert!(
+        page.contains("id=\"spanish-reviewed-on-error\""),
+        "error target resolves"
+    );
+    assert!(
+        page.contains("id=\"spanish-missing\""),
+        "missing-list target resolves"
+    );
+}
+
 /// TD-TXT-26, TD-TXT-28 (TXT-039, TXT-043, D-427): each missing record refuses the turn-on,
 /// names what is missing and stores nothing; the switch stays off.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -330,29 +354,16 @@ async fn td_txt_28_the_served_switch_needs_a_fresh_factor_and_every_record(pool:
     ] {
         assert!(page.contains(named), "names {named}");
     }
-    // A11Y-030, L-0604: the refused date is marked invalid, and both description targets resolve.
-    assert!(
-        page.contains(
-            "id=\"spanish-reviewed-on\" name=\"reviewed_on\" aria-invalid=\"true\" \
-             aria-describedby=\"spanish-reviewed-on-error spanish-missing\""
-        ),
-        "the refused date is marked invalid and described"
-    );
-    assert!(
-        page.contains("id=\"spanish-reviewed-on-error\""),
-        "error target resolves"
-    );
-    assert!(
-        page.contains("id=\"spanish-missing\""),
-        "missing-list target resolves"
-    );
+    assert_missing_review_date(&page);
     assert_eq!(stored(&pool).await, (0, 0, 0), "nothing stored");
     let (status, page) = send(&app, ("POST", path), &fresh, &on_form(&records())).await;
     assert_eq!(status, 200, "{page}");
     assert!(page.contains("Saved. Spanish conversations are on."));
     assert!(
-        !page.contains("spanish-reviewed-on\" name=\"reviewed_on\" aria-invalid"),
-        "a valid submission leaves no invalid marking on the date field"
+        !page.contains(r#"id="spanish-reviewed-on""#)
+            && !page.contains(r#"id="spanish-reviewed-on-error""#)
+            && !page.contains(r#"id="spanish-missing""#),
+        "a valid submission replaces the review form and clears its errors"
     );
     let mut db = pool.acquire().await.expect("db");
     assert!(spanish_switch(&mut db).await.expect("read").is_on());
