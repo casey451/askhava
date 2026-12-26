@@ -38,10 +38,7 @@ fn td_int_19_the_towns_list_holds_arizona_towns_only() {
     assert_eq!(check_towns(&good), Ok(()));
     for (name, state) in [("Needles", "CA"), ("Laughlin", "NV")] {
         let err = check_towns(&[Town { name, state }]).expect_err("refused");
-        assert!(
-            err.to_string()
-                .ends_with("needs a new legal review")
-        );
+        assert!(err.to_string().ends_with("needs a new legal review"));
         assert!(matches!(err, TownRefused::NotArizona { .. }));
     }
 }

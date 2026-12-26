@@ -229,74 +229,76 @@ fn no_production_code_calls_the_test_only_send() {
     assert_eq!(findings(check_sender, SENDER_IN), Vec::<String>::new());
 }
 
+/// A file, its source, and how many uses of `messaging`'s plain `send` the scan must find in it.
+const SEND_CASES: [(&str, &str, usize); 13] = [
+    (
+        "app/picks/src/a.rs",
+        "async fn f() { laftly_messaging::api::send(d, k, i, t).await; }",
+        1,
+    ),
+    (
+        "app/picks/src/a.rs",
+        "use laftly_messaging::api::{\n decide, send, window,\n};",
+        1,
+    ),
+    (
+        "app/picks/src/a.rs",
+        "fn g() {}\nuse laftly_messaging::api::send;",
+        1,
+    ),
+    (
+        "app/messaging/src/retry.rs",
+        "async fn f() { crate::service::send(d, k, i, t).await; }",
+        1,
+    ),
+    (
+        "app/messaging/src/retry.rs",
+        "use crate::service::{enqueue, send};",
+        1,
+    ),
+    (SENDER_IN, "async fn again() { send(d, k, i, t).await; }", 1),
+    (
+        SENDER_EXPORT,
+        "use crate::service::{enqueue, send};\nfn f() { service::send(); }",
+        2,
+    ),
+    (
+        SENDER_IN,
+        "pub async fn send(\n d: u8) { http.send(d); send_at(d); }",
+        0,
+    ),
+    (
+        SENDER_EXPORT,
+        "pub use crate::service::{\n may_text, send, sender_add,\n};",
+        0,
+    ),
+    (
+        "app/picks/src/a.rs",
+        "use laftly_messaging::api::{send_window};\nfn f() { tx.send(1); }",
+        0,
+    ),
+    (
+        "app/ai/src/a.rs",
+        "use crate::service;\nfn f() { service::send(t); }",
+        0,
+    ),
+    (
+        "app/picks/src/a.rs",
+        "/// `laftly_messaging::api::send`\nfn f() {}",
+        0,
+    ),
+    (
+        "app/picks/src/a.rs",
+        "#[cfg(test)]\nmod t { use laftly_messaging::api::send; }",
+        0,
+    ),
+];
+
 /// The scan for `send`: its path, its import and a call in its own file are flagged; its
 /// definition, its re-export, other functions called `send` and test items are not.
 #[test]
 fn the_scan_tells_this_send_from_the_others() {
-    let cases: [(&str, &str, usize); 13] = [
-        (
-            "app/picks/src/a.rs",
-            "async fn f() { laftly_messaging::api::send(d, k, i, t).await; }",
-            1,
-        ),
-        (
-            "app/picks/src/a.rs",
-            "use laftly_messaging::api::{\n decide, send, window,\n};",
-            1,
-        ),
-        (
-            "app/picks/src/a.rs",
-            "fn g() {}\nuse laftly_messaging::api::send;",
-            1,
-        ),
-        (
-            "app/messaging/src/retry.rs",
-            "async fn f() { crate::service::send(d, k, i, t).await; }",
-            1,
-        ),
-        (
-            "app/messaging/src/retry.rs",
-            "use crate::service::{enqueue, send};",
-            1,
-        ),
-        (SENDER_IN, "async fn again() { send(d, k, i, t).await; }", 1),
-        (
-            SENDER_EXPORT,
-            "use crate::service::{enqueue, send};\nfn f() { service::send(); }",
-            2,
-        ),
-        (
-            SENDER_IN,
-            "pub async fn send(\n d: u8) { http.send(d); send_at(d); }",
-            0,
-        ),
-        (
-            SENDER_EXPORT,
-            "pub use crate::service::{\n may_text, send, sender_add,\n};",
-            0,
-        ),
-        (
-            "app/picks/src/a.rs",
-            "use laftly_messaging::api::{send_window};\nfn f() { tx.send(1); }",
-            0,
-        ),
-        (
-            "app/ai/src/a.rs",
-            "use crate::service;\nfn f() { service::send(t); }",
-            0,
-        ),
-        (
-            "app/picks/src/a.rs",
-            "/// `laftly_messaging::api::send`\nfn f() {}",
-            0,
-        ),
-        (
-            "app/picks/src/a.rs",
-            "#[cfg(test)]\nmod t { use laftly_messaging::api::send; }",
-            0,
-        ),
-    ];
-    for (rel, src, expected) in cases {
+    for (rel, src, expected) in SEND_CASES {
         assert_eq!(check_sender(rel, src).len(), expected, "{rel}: {src}");
     }
 }
