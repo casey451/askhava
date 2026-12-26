@@ -276,7 +276,7 @@ paper copy is the only recovery copy of `VAULT_KEY`.
 - The export key: the host holds only the public recipient
   (`LAFTLY_EXPORT_RECIPIENT`); the private half never sits on the host.
 - `ID_SECRET` has no change-over steps: the app reads one version only.
-  A new one in a database already in use has never been tried. Private
+  There is no safe way to replace it on a populated database yet. Private
   links already sent may stop working. Ask the developer first.
 - Vendor keys: Twilio, Stripe, the email provider, the storage write key
   (no setting takes it yet, T134).
@@ -332,7 +332,7 @@ one that needs care in a database already in use (above).
 a rotation.
 
 The server and the worker run `check_index_keys` at start
-(`app/server/src/main.rs:117`, `app/server/src/bin/worker.rs:48`,
+(`app/server/src/main.rs:142`, `app/server/src/bin/worker.rs:48`,
 `app/server/src/startup_parts.rs:206`) and refuse to start when contacts
 hold phone digests only under a version no longer configured
 (`app/privacy/src/vault/index.rs:167`) or opt-outs are held under an

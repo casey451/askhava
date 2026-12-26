@@ -157,7 +157,11 @@ def test_d_5412_1_key_format() -> None:
 
 def test_d_5412_2_start_check_refusals() -> None:
     body = section("Key format")
-    assert not has_all(body, ["`check_index_keys`", "app/server/src/main.rs:117",
+    source = (ROOT / "app/server/src/main.rs").read_text(encoding="utf-8")
+    calls = [n for n, line in enumerate(source.splitlines(), 1)
+             if line.strip().startswith("laftly_server::check_index_keys(")]
+    assert len(calls) == 1
+    assert not has_all(body, ["`check_index_keys`", f"app/server/src/main.rs:{calls[0]}",
                               "app/server/src/bin/worker.rs:48", "app/privacy/src/vault/index.rs:167",
                               "app/messaging/src/suppression_versions.rs:39"])
 
