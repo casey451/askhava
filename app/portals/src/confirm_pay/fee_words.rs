@@ -10,7 +10,7 @@ use laftly_messaging::api::Language;
 use laftly_payments::api::{Fee, Tier};
 use laftly_picks::api::{ChosenTier, FeeSetBy, FeeShown, fee_line};
 
-use super::{money, tier_name};
+use super::page_view::{money, tier_name};
 use crate::receipts_page::{Basis, basis_line};
 
 /// The page's package line and the sentence after the fee, each shown only when it is `Some`.

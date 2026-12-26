@@ -16,7 +16,22 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/code_challenge.rs`: Ties each texted code to what it is for, so a sign-in code can't delete data.
 - `src/confirm_moves.rs`: The Confirm press's second license check and its move to Payment pending.
 - `src/confirm_pay.rs`: The business's Confirm page: it shows the introduction fee, takes the card and the press.
+- `src/confirm_pay/access.rs`: Who may open or press the Confirm page, and when a one-time code is owed.
+- `src/confirm_pay/charge.rs`: Charges the stored fee once and turns Stripe's answer into the reply.
+- `src/confirm_pay/codes.rs`: One-time codes for a press and for the Confirm link in an email.
+- `src/confirm_pay/fee_inputs.rs`: The stored pick in the shapes that the $0 decision, the charge and the page read.
 - `src/confirm_pay/fee_words.rs`: What the Confirm page says about the fee besides its amount.
+- `src/confirm_pay/job_answers.rs`: The homeowner's answers about the job, shown so the business knows what it is confirming.
+- `src/confirm_pay/page_view.rs`: What the Confirm page says, and how it is turned into HTML.
+- `src/confirm_pay/pick_state.rs`: Where the pick and its last payment attempt stand right now.
+- `src/confirm_pay/press.rs`: The press of the Confirm button, from the posted form to the $0 release or the charge.
+- `src/confirm_pay/press_code.rs`: The one-time code on the Confirm page: "Text me a code", and the check at a press.
+- `src/confirm_pay/press_reply.rs`: What a press of the Confirm button answers, as the JSON the page's script shows.
+- `src/confirm_pay/routes.rs`: The Confirm page's addresses and the routes the server mounts.
+- `src/confirm_pay/save_card.rs`: Saves the card when the business ticked "Save this card for next time".
+- `src/confirm_pay/show_page.rs`: Answers a request to see the Confirm page, gathering what the page needs.
+- `src/confirm_pay/stripe_calls.rs`: What the Confirm page needs from Stripe beyond the shared payments interface.
+- `src/confirm_pay/wording.rs`: The sentences the Confirm page and a press can answer.
 - `src/confirm_waiver.rs`: Decides whether a Confirm is free, and releases a free one.
 - `src/contact_records.rs`: What `portals` still holds for a homeowner's contact, asked before that contact is deleted.
 - `src/data_download.rs`: A homeowner's own data: the download, and the delete or copy request behind a code.

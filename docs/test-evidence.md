@@ -45,7 +45,7 @@ These files matter for money or privacy and are low. Raising them is not done ye
 | `app/adapters/src/signatures.rs` | Checks that a webhook is genuine | 57.1% |
 | `app/portals/src/job_release.rs` | Gives the business the homeowner's name and address | 58.8% |
 | `app/server/src/business_contacts.rs` | Business contact details | 70.0% |
-| `app/portals/src/confirm_pay.rs` | The page where a business pays | 76.3% |
+| `app/portals/src/confirm_pay/` | The page where a business pays, measured when it was one file | 76.3% |
 
 ## Do the tests notice a broken rule?
 
