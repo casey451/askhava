@@ -281,35 +281,47 @@ pub fn scrub_breadcrumb(mut crumb: Breadcrumb) -> Breadcrumb {
 /// digits of any script, white space and number separators (a phone number)
 /// with [`REDACTED`] (PRIV-017, L-2638). It over-redacts long numbers such as dates on purpose; names
 /// and streets cannot be told apart from text, which is why they travel as
-/// [`Redacted`]. URL escapes are read too, so `jane%40example.com` and `%2B1%20555%20123%204567`
-/// in a logged request URL are masked; only a message that held contact data comes back decoded,
-/// any other text comes back as it was (L-2636).
+/// [`Redacted`]. URL escapes are decoded only to recognize contact details. Never write the
+/// decoded text back to a log: even an unrelated escape could turn into a line break.
 #[must_use]
 pub fn scrub_text(text: &str) -> String {
-    let decoded = percent_decoded(text);
-    let masked_decoded = masked(&decoded, in_number);
-    if masked_decoded == decoded {
-        masked(text, in_number)
+    if !text.contains('%') {
+        return masked(text, in_number);
+    }
+
+    // A URL can contain several fields. Keep the original spelling of other words.
+    let mut safe = String::with_capacity(text.len());
+    for word in text.split_inclusive(char::is_whitespace) {
+        if word.contains('@') || (word.contains('%') && has_encoded_contact(word)) {
+            safe.push_str(&redact_word(word));
+        } else {
+            safe.push_str(word);
+        }
+    }
+    // A number can span multiple words separated by both encoded and ordinary spaces.
+    // When its original boundaries are ambiguous, withhold the whole entry.
+    if safe.contains('%') && has_encoded_contact(&safe) {
+        REDACTED.to_owned()
     } else {
-        masked_decoded
+        masked(&safe, in_number)
     }
 }
 
-/// How many times [`percent_decoded`] decodes, so a URL nested in a query (`%2540`) reads `@`.
-const DECODE_PASSES: usize = 3;
-
-/// `text` with its `%XX` escapes decoded until nothing changes or [`DECODE_PASSES`] runs
-/// (L-2636); a byte sequence that is not UTF-8 reads as U+FFFD.
-fn percent_decoded(text: &str) -> String {
+/// Check each layer, including a URL nested inside another URL. Bound the work on long input.
+fn has_encoded_contact(text: &str) -> bool {
     let mut current = text.to_owned();
-    for _ in 0..DECODE_PASSES {
+    for _ in 0..3 {
         let next = decode_once(&current);
         if next == current {
-            break;
+            return false;
+        }
+        if masked(&next, in_number) != next {
+            return true;
         }
         current = next;
     }
-    current
+    // Further nested escapes are ambiguous. Keep them out of the log.
+    decode_once(&current) != current
 }
 
 /// One pass of `%XX` decoding; a `%` not followed by two hex digits stays as it is.
