@@ -2,7 +2,7 @@
 
 December 26, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
-**In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (see "Try it" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
+**In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (`make demo` shows it with fake people in it; see "See it running" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
 ## What works, with fake vendors
 

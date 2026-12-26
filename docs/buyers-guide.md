@@ -13,7 +13,7 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | What works, what is missing, what could go wrong? | [status.md](status.md) |
 | How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) and [every database table](architecture/03-tables.md) |
 | What must it do? | [The requirements](spec/index.md), one numbered line each |
-| Can I run it? | [README](../README.md), "See it running" |
+| Can I run it? | Yes, on your own computer. `make demo` fills it with fake businesses, quotes and jobs and prints links to the pages: [README](../README.md), "See it running" |
 | How is personal data protected? | [Security overview](security-overview.md): one page on what is protected, by what, and what hasn't been done. Behind it are [the contact vault](architecture/08-contact-vault.md) and [the threat model](threat-model.md) |
 | Has an outsider tested its security? | Not done yet |
 | How does someone report a security problem? | [SECURITY.md](../SECURITY.md). A private channel on GitHub is not done yet |

@@ -31,7 +31,7 @@ import sys
 import tempfile
 import time
 from base64 import b64encode
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -45,6 +45,8 @@ DB_PORTS = {RUN_DATABASE: 55432, TEST_DATABASE: 55433}
 STAND_IN_PORT = 4010
 START_SECONDS = 60
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# What `serve` calls once the app answers, with the app's settings and the owner's login.
+OnceUp = Callable[[dict[str, str], str], None]
 
 
 def web_port() -> int:
@@ -68,19 +70,20 @@ def answers(port: int) -> bool:
 def database_url(name: str, admin_url: str) -> str:
     """The URL of database `name` on the admin URL's server; refuses a server that is not on this computer."""
     parts = urlsplit(admin_url)
-    if parts.hostname not in LOCAL_HOSTS:
+    if parts.hostname not in LOCAL_HOSTS or "host" in parts.query:
         sys.exit("LAFTLY_DEV_ADMIN_URL must point at this computer (localhost).")
     return urlunsplit(parts._replace(path=f"/{name}"))
 
 
-def psql(name: str, url: str, *args: str, feed: str | None = None) -> None:
-    """Runs psql on `url`: inside the container `name` when we started it, else the local psql."""
+def psql(name: str, url: str, *args: str, feed: str | None = None) -> str:
+    """Runs psql on `url` and returns what it printed: inside the container `name` when we started it, else the local psql."""
     if os.environ.get("LAFTLY_DEV_ADMIN_URL"):
         command = ["psql", url]
     else:
         command = ["docker", "exec", "-i", name, "psql", "-U", "postgres", "-d", urlsplit(url).path[1:]]
-    subprocess.run([*command, "-qtA", "-v", "ON_ERROR_STOP=1", *args], input=feed, text=True, check=True,
-                   stdout=subprocess.DEVNULL)
+    done = subprocess.run([*command, "-qtA", "-v", "ON_ERROR_STOP=1", *args], input=feed, text=True, check=True,
+                          stdout=subprocess.PIPE)
+    return done.stdout.strip()
 
 
 def start_container(name: str) -> None:
@@ -201,8 +204,15 @@ def make_owner(env: dict[str, str]) -> str:
     return f"Password: {password}\n{made.stdout.splitlines()[0]}"
 
 
-def serve(env: dict[str, str]) -> None:
-    """Runs the stand-ins, worker and web app until Ctrl+C or until one of them stops."""
+def show_address(_env: dict[str, str], owner: str) -> None:
+    """Prints where to open the running app and the owner's login."""
+    site = f"http://localhost:{web_port()}"
+    print(f"\nLaftly is running: {site}\n\nOwner's pages, for this run only: {site}/owner/sign-in\n{owner}\n"
+          "\nPress Ctrl+C to stop.\n", flush=True)
+
+
+def serve(env: dict[str, str], once_up: OnceUp = show_address) -> None:
+    """Runs the stand-ins, worker and web app, and `once_up` when they answer, until Ctrl+C or until one stops."""
     server, worker = TARGET / "debug" / "server", TARGET / "debug" / "worker"
     subprocess.run([server, "migrate"], cwd=ROOT, env=env, check=True)
     load_license_lists(env["LAFTLY_DATABASE_URL"])
@@ -217,9 +227,7 @@ def serve(env: dict[str, str]) -> None:
         for name, command in commands.items():
             children[name] = subprocess.Popen(command, cwd=ROOT, env=env)
         wait_until_up(children)
-        site = f"http://localhost:{web_port()}"
-        print(f"\nLaftly is running: {site}\n\nOwner's pages, for this run only: {site}/owner/sign-in\n{owner}\n"
-              "\nPress Ctrl+C to stop.\n", flush=True)
+        once_up(env, owner)
         while all(child.poll() is None for child in children.values()):
             time.sleep(0.5)
         stopped = next(name for name, child in children.items() if child.poll() is not None)
@@ -250,15 +258,18 @@ def throwaway_database(name: str) -> Iterator[str]:
         subprocess.run(["docker", "stop", name], check=False, stdout=subprocess.DEVNULL)
 
 
-def run_app() -> None:
-    """Builds and serves the whole product."""
+def run_app(prepare: Callable[[dict[str, str], Path], None] | None = None, once_up: OnceUp = show_address) -> None:
+    """Builds and serves the whole product; `prepare` may change its settings before it starts."""
     need("npm", "build the browser scripts (Node 26)")
     for port in (web_port(), STAND_IN_PORT):
         if answers(port):
             sys.exit(f"Port {port} is already in use. Stop what uses it, or set PORT for the web app.")
     build(os.environ | {"SQLX_OFFLINE": "true"})
     with throwaway_database(RUN_DATABASE) as database, tempfile.TemporaryDirectory(prefix="laftly-dev-") as scratch:
-        serve(app_environment(database, Path(scratch)))
+        env = app_environment(database, Path(scratch))
+        if prepare is not None:
+            prepare(env, Path(scratch))
+        serve(env, once_up)
 
 
 def test_module(module: str) -> None:
@@ -271,24 +282,26 @@ def test_module(module: str) -> None:
         subprocess.run(["cargo", "test", "--package", f"laftly-{module}", "--lib"], cwd=ROOT, env=env, check=True)
 
 
+def finish(command: Callable[[], None]) -> None:
+    """Runs `command` and turns a failure or Ctrl+C into a plain message."""
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    need("cargo", "build the app (https://rustup.rs)")
+    try:
+        command()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(f"This step failed (exit code {error.returncode}): {Path(str(error.cmd[0])).name}; its message is above.")
+
+
 def main() -> None:
-    """Reads the command, runs it and turns a failure into a plain message."""
+    """Reads the command and runs it."""
     parser = argparse.ArgumentParser(description="Run Laftly, or test one module, with a throwaway database.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("run", help="run the whole product with fake vendors")
     commands.add_parser("test", help="run one module's own tests").add_argument("module")
     args = parser.parse_args()
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    need("cargo", "build the app (https://rustup.rs)")
-    try:
-        if args.command == "run":
-            run_app()
-        else:
-            test_module(args.module)
-    except KeyboardInterrupt:
-        print("\nStopped.")
-    except subprocess.CalledProcessError as error:
-        sys.exit(f"This step failed (exit code {error.returncode}): {Path(str(error.cmd[0])).name}; its message is above.")
+    finish(run_app if args.command == "run" else lambda: test_module(args.module))
 
 
 if __name__ == "__main__":
