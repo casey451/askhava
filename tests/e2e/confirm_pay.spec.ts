@@ -8,7 +8,7 @@
 // terms fields, the error list and the pause notice, and the copy has none of them. So these cases prove
 // what the script does with an answer (a decline, a retry, a bank check, a double press, no Stripe.js),
 // and would stay green if the served page broke. The served page is tested in confirm_served.spec.ts, its
-// words in `app/portals/src/confirm_pay.rs`. Moving these cases to it is not done yet
+// words in `app/portals/src/confirm_pay/`. Moving these cases to it is not done yet
 // (docs/test-evidence.md). Playwright gives the copy, a fake Stripe that records each call (no network, no
 // Stripe account) and, for each press, a made-up reply in the server's form. The one case on the served
 // app is TD-SEC-04: a real homeowner quote page, seeded through psql on DATABASE_URL as pick_flow.spec.ts
