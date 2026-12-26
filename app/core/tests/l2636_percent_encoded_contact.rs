@@ -1,6 +1,6 @@
 //! Percent-encoded emails and phone numbers in logged URLs are masked before Sentry.
 //!
-//! Requirements: PRIV-017. Decisions: L-2636.
+//! Requirements: PRIV-017.
 
 use laftly_core::api::scrub_text;
 
