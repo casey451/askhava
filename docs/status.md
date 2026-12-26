@@ -94,7 +94,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 - Many functions report a database failure without logging the cause.
 - About 50 product source files are over the project's own limit of 800 lines. `scripts/check_file_size.py` lists them and stops them growing.
-- Section 3 of [architecture.md](architecture.md) names some tables wrongly and leaves others out. The files in `migrations/` are right.
 - Code comments carry build task and decision numbers that mean nothing to a newcomer.
 - Test fakes and helpers are copied between files, and a few browser tests sometimes fail by chance.
 - Build history sits beside the product. The [README](../README.md) says which folders to ignore.
