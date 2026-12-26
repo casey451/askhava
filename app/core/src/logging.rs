@@ -281,10 +281,64 @@ pub fn scrub_breadcrumb(mut crumb: Breadcrumb) -> Breadcrumb {
 /// digits of any script, white space and number separators (a phone number)
 /// with [`REDACTED`] (PRIV-017, L-2638). It over-redacts long numbers such as dates on purpose; names
 /// and streets cannot be told apart from text, which is why they travel as
-/// [`Redacted`].
+/// [`Redacted`]. URL escapes are read too, so `jane%40example.com` and `%2B1%20555%20123%204567`
+/// in a logged request URL are masked; only a message that held contact data comes back decoded,
+/// any other text comes back as it was (L-2636).
 #[must_use]
 pub fn scrub_text(text: &str) -> String {
-    masked(text, in_number)
+    let decoded = percent_decoded(text);
+    let masked_decoded = masked(&decoded, in_number);
+    if masked_decoded == decoded {
+        masked(text, in_number)
+    } else {
+        masked_decoded
+    }
+}
+
+/// How many times [`percent_decoded`] decodes, so a URL nested in a query (`%2540`) reads `@`.
+const DECODE_PASSES: usize = 3;
+
+/// `text` with its `%XX` escapes decoded until nothing changes or [`DECODE_PASSES`] runs
+/// (L-2636); a byte sequence that is not UTF-8 reads as U+FFFD.
+fn percent_decoded(text: &str) -> String {
+    let mut current = text.to_owned();
+    for _ in 0..DECODE_PASSES {
+        let next = decode_once(&current);
+        if next == current {
+            break;
+        }
+        current = next;
+    }
+    current
+}
+
+/// One pass of `%XX` decoding; a `%` not followed by two hex digits stays as it is.
+fn decode_once(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let escape = bytes.get(i + 1..i + 3).and_then(hex_byte);
+        match (b, escape) {
+            (b'%', Some(decoded)) => {
+                out.push(decoded);
+                i += 3;
+            }
+            _ => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The byte two ASCII hex digits spell, or `None` (a sign such as `+1` is not hex).
+fn hex_byte(pair: &[u8]) -> Option<u8> {
+    if !pair.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()
 }
 
 /// [`scrub_text`] for a person's own copy of her words: a phone number is only digits, spaces and
