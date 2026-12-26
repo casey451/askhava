@@ -179,6 +179,9 @@ fn td_biz_22_no_business_call_path_setting_or_control_exists() {
         .collect();
     for page in [
         "confirm_pay.rs",
+        "confirm_pay/page_view.rs",
+        "confirm_pay/wording.rs",
+        "confirm_pay/codes.rs",
         "confirm_pay.html",
         "confirm_pay.ts",
         "business_home.html",

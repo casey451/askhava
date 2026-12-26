@@ -26,7 +26,7 @@ import type { Page } from "@playwright/test";
 
 /** The seeded homeowner's first name (keyed.ts `HOMEOWNER`), shown once released (PICK-024). */
 const HER_FIRST_NAME = "Robin";
-/** The press's answer on a $0 Confirm (app/portals/src/confirm_pay.rs `CONFIRMED_LINE`, then its portal link). */
+/** The press's answer on a $0 Confirm (app/portals/src/confirm_pay/wording.rs `CONFIRMED_LINE`, then its portal link). */
 const CONFIRMED = /^Confirmed\. No fee is due\. The homeowner's details are in your portal\. Go to your portal$/;
 /** FEE-012: the fee a free first win waives on a $75 job. */
 const MEDIUM_CENTS = 7500;
