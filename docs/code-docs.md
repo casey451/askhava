@@ -25,7 +25,7 @@ Except for the trim above, condensing or restructuring either file (joining entr
 
 ## 3. Every Rust file opens with a module comment
 
-The first lines of every `.rs` file under `app/` and `tests/` are `//!` comments; `scripts/check_code_docs.py` fails a file without one. Sections 3 and 4 hold for new files and every comment a change touches. Many older comments don't meet them yet; bring those up to standard when you change the code under them. No script checks the style yet.
+The first lines of every `.rs` file under `app/` and `tests/` are `//!` comments; `scripts/check_code_docs.py` fails a file without one. Sections 3 and 4 hold for new files and every comment a change touches. The script also fails on a build code, the owner's first name or the name of an AI tool or model in a comment or a page template (the list below, D-7695). It can't judge the rest: some older item comments still open with a row of IDs, so bring those up to standard when you change the code under them.
 
 **The header is at most 12 lines.** Line 1 is one plain sentence of at most 100 characters, with no IDs, saying what the file does. Then comes why it exists and the one thing not to break. The last line is `Requirements:` with the IDs, and nothing else.
 

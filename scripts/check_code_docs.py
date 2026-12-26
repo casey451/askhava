@@ -6,6 +6,9 @@ Checks, for the code that exists so far (nothing fails before the workspace exis
   docs/architecture.md; its NOTES.md, where there is one, holds one entry per line
   (`- [REQ-IDS] (section) text`, at most 600 characters), D-3474;
 - every .rs file under app/ and tests/ starts with a //! module comment;
+- no comment in the product's code, and no page template, holds a build code (`D-`, `L-` or `T` and a
+  number), the owner's first name or the name of an AI tool, model or review robot; test files are left
+  out, and the AI provider's name may stand only where the product uses or names that service;
 - every SQL file in migrations/ starts with a -- comment;
 - every requirement ID named in app/ code or a crate CLAUDE.md or NOTES.md exists in docs/spec/;
 - once every file a build task owns exists, each of the task's requirements is
@@ -39,6 +42,30 @@ NOTE_ENTRY = re.compile(r"^- \[(?:-|[A-Z][A-Z0-9]{1,5}-\d{3}(?: [A-Z][A-Z0-9]{1,
 REQ_DEF = re.compile(r"^- \*\*([A-Z0-9]+-\d{3})\*\*", re.MULTILINE)
 REQ_REF = re.compile(r"\b(?!TD-)(?!D-)([A-Z][A-Z0-9]{1,5}-\d{3})\b")
 SKIP_DIRS = {"target", "node_modules", ".git"}
+
+# What no comment may hold (docs/code-docs.md section 3): a reader has nowhere to look these up.
+BANNED = (
+    ("a build code", re.compile(r"(?<![\w-])(?:[DL]-\d{3,4}|T\d{3,4})(?!\w)"), "write the reason in words"),
+    ("the owner's name", re.compile(r"\bCasey\b"), "write `the owner`"),
+    (
+        "an AI tool or model name",
+        re.compile(
+            r"\b(?:Hermes|Fable|Opus|Sonnet|Haiku|ChatGPT|GPT-\d\w*|OpenAI|Codex|Copilot|Gemini|Claude Code)\b"
+        ),
+        "leave it out",
+    ),
+)
+PROVIDER = re.compile(r"\b(?:Claude|Anthropic)\b")  # the AI service the product itself calls
+# The code that calls the service, and the public pages that tell people about it.
+PROVIDER_PLACES = ("app/adapters/src/", "app/ai/src/", "app/server/src/ai_client.rs", "app/site/")
+# Comments and the literals that may hold a comment mark, so a `//` in a web address is no comment.
+CODE_TOKENS = re.compile(
+    r"(?P<note>//[^\n]*|/\*.*?\*/)"
+    r"|(?<!\w)(?:b|c)?r(?P<hashes>#*)\".*?\"(?P=hashes)"
+    r"|\"(?:\\.|[^\"\\])*\""
+    r"|'(?:\\u\{\w+\}|\\x\w\w|\\.|[^'\\\n])'",
+    re.DOTALL,
+)
 
 
 def spec_ids(root: Path) -> set[str]:
@@ -145,6 +172,42 @@ def check_headers(root: Path) -> list[str]:
     return problems
 
 
+def is_test_file(path: Path) -> bool:
+    return "tests" in path.parts or path.name == "tests.rs" or path.name.endswith("_tests.rs")
+
+
+def product_text(path: Path) -> list[tuple[int, str]]:
+    """(line, text) of each comment in a code file, or of every line of a page template."""
+    source = path.read_text(encoding="utf-8")
+    if path.suffix == ".html":
+        return list(enumerate(source.splitlines(), 1))
+    found: list[tuple[int, str]] = []
+    line, seen = 1, 0
+    for token in CODE_TOKENS.finditer(source):
+        if token["note"] is None:
+            continue
+        line += source.count("\n", seen, token.start())
+        seen = token.start()
+        found += [(line + i, text) for i, text in enumerate(token["note"].split("\n"))]
+    return found
+
+
+def check_comments(root: Path) -> list[str]:
+    """Comments and templates explain themselves: no build codes, no owner's name, no AI tool names."""
+    problems: list[str] = []
+    for path in [p for suffix in (".rs", ".ts", ".css", ".html") for p in files_under(root, "app", suffix)]:
+        rel = path.relative_to(root)
+        if is_test_file(rel):
+            continue
+        provider_ok = rel.as_posix().startswith(PROVIDER_PLACES)
+        for number, text in product_text(path):
+            for what, pattern, fix in BANNED:
+                problems += [f"{rel}:{number}: {what} ({word}); {fix}" for word in pattern.findall(text)]
+            if not provider_ok and (name := PROVIDER.search(text)):
+                problems.append(f"{rel}:{number}: the AI provider's name ({name[0]}) where the product does not use it")
+    return problems
+
+
 def check_references(root: Path, known: set[str]) -> list[str]:
     problems: list[str] = []
     sources = files_under(root, "app", ".rs") + files_under(root, "app", "CLAUDE.md") + files_under(root, "app", "NOTES.md")
@@ -191,6 +254,7 @@ def run(root: Path) -> list[str]:
         check_root_claude_md(root)
         + check_crates(root)
         + check_headers(root)
+        + check_comments(root)
         + check_references(root, spec_ids(root))
         + check_trace(root)
     )
