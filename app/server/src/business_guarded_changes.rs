@@ -1,5 +1,5 @@
-//! The served step-up-guarded business changes (SEC-038, SEC-004, SEC-019, SEC-042, SEC-048;
-//! T565, D-4045, D-3890).
+//! The served step-up-guarded business changes
+//! (SEC-038, SEC-004, SEC-019, SEC-042, SEC-048).
 //!
 //! [`routes`] serves `POST` [`TEAM_ROLE_ROUTE`] (a member's roles), `POST` [`TEAM_REMOVE_ROUTE`]
 //! (a member's removal) and `POST` [`FEE_LIMIT_ROUTE`] (the monthly limit) over `portals`'

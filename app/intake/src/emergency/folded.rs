@@ -1,7 +1,7 @@
 //! A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
 //! Requirements: INT-002, INT-037, CALL-022.
 //!
-//! Moved out of `emergency.rs` as it was (D-7632); the word lists stay there.
+//! Moved out of `emergency.rs` as it was; the word lists stay there.
 
 use super::{NOT_SMOKE, NOT_SMOKE_WORDS};
 
@@ -46,7 +46,7 @@ impl Folded {
     }
 
     /// A word beginning with a stem from `list`, not counting the smoke-stem words that name no
-    /// smoke ("smoker", D-982).
+    /// smoke ("smoker").
     pub(super) fn smoke_or(&self, list: &[&str]) -> bool {
         self.words()
             .filter(|w| !NOT_SMOKE_WORDS.contains(w))

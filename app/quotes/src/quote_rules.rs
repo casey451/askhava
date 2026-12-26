@@ -1,5 +1,5 @@
 //! The rules a quote is checked against, read from the stored job, catalog and card (PICK-053,
-//! LIC-019, LIC-025; D-3675).
+//! LIC-019, LIC-025).
 //!
 //! [`quote_rules`] builds the [`QuoteRules`] that `intake::parse_quote` takes, so the served quote
 //! form checks a quote against its job: the job type and category come from the job's latest
@@ -19,7 +19,7 @@ use crate::formats::format_for;
 use crate::intake::QuoteRules;
 use crate::models::QuotesError;
 
-/// PICK-053, LIC-019, LIC-025, D-3675: the rules `business`'s quote on `job` is checked against.
+/// PICK-053, LIC-019, LIC-025: the rules `business`'s quote on `job` is checked against.
 /// The job type is the first candidate of the job's latest facts row and the category that row's;
 /// `format` is `format_for` of the stored category and job type (PICK-053); `construction_type`
 /// and `license` are the category's; `handyman` is the business's card's flag (LIC-019); and

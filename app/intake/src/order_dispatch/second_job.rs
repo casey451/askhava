@@ -21,7 +21,7 @@ use super::sinks::{Seam, TextSink};
 use super::unsure::{clarification_picture, clarify, waits};
 use super::{CARD_EDIT, CARD_SHOWN, HEARD, Place, SPLIT_OFFER, kept_words, open_again, open_job};
 
-/// INT-032, D-1020, INT-027, D-4441: whether this reply's turn sent a SPLIT offer (its
+/// INT-032, INT-027: whether this reply's turn sent a SPLIT offer (its
 /// [`SPLIT_OFFER`] marker carries this reply's time). Step 11 then waits for her next reply, so
 /// a SPLIT or DIVIDIR answering the offer reaches [`second_job`], not the name-and-address answer.
 pub(super) async fn offered_now(
@@ -40,7 +40,7 @@ pub(super) async fn offered_now(
     .map_err(|_| IntakeError::Database)
 }
 
-/// T723: earlier job's address and card questions have priority over a second job's wait.
+/// Earlier job's address and card questions have priority over a second job's wait.
 pub(super) async fn secondary_answer<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -95,7 +95,7 @@ pub(super) async fn secondary_answer<S: Seam>(
         .map(Some)
 }
 
-/// INT-032, D-1020, D-4441: SPLIT or ALSO before the step's answer, as the module comment says;
+/// INT-032: SPLIT or ALSO before the step's answer, as the module comment says;
 /// `Some` with the texts queued when the reply was taken as one (the step then reads nothing of
 /// it), `None` otherwise. No words are kept.
 pub(super) async fn second_job(
@@ -167,7 +167,7 @@ async fn tell_opened_second<S: Seam>(
     tell(tx, sink, request, told, reached).await
 }
 
-/// INT-032, D-1020, D-4441: only the first reply on either channel can accept the offer.
+/// INT-032: only the first reply on either channel can accept the offer.
 /// A carrier reply has already written its own `heard` row. The page writes its marker
 /// after dispatch. Strictly later timestamps exclude the turn that produced the offer.
 async fn split_trade(

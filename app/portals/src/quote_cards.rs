@@ -1,5 +1,5 @@
-//! The quote cards on the served quote page (T393, IC-71; PICK-041, PICK-040, PICK-010, LIC-024,
-//! LIC-026, LIC-034, LIC-038, LIC-047, BIZ-052; D-2206, D-3080, D-3134, D-3642 to D-3645).
+//! The quote cards on the served quote page (IC-71; PICK-041, PICK-040, PICK-010, LIC-024,
+//! LIC-026, LIC-034, LIC-038, LIC-047, BIZ-052).
 //!
 //! [`quote_cards`] builds the card of each shown quote (not withdrawn, not unavailable): one read
 //! of the public names (`businesses::api::public_names`), the license facts of the job's category
@@ -7,12 +7,12 @@
 //! card's handyman tick and insurance answer read here from `businesses::api` (licensing never
 //! calls `businesses`), the quote's PICK-040 facts (`quotes::api::stored_facts_of`) and
 //! `quotes::api::shown_cards`, which adds the Google and Yelp links, the after-hours line and the
-//! "Updated <time>" line. A business `public_names` leaves out shows [`CARD_FALLBACK_NAME`] (D-3642),
+//! "Updated <time>" line. A business `public_names` leaves out shows [`CARD_FALLBACK_NAME`],
 //! never a name from anywhere else. Every read covers all the shown quotes at
-//! once, so their number adds no statement (L-0511, D-7660). A quote with no stored facts, or a job with no stored
-//! category, gets no card and keeps the page's number and Pick button (D-3134, D-3643). A pest
-//! card leads with the LIC-047 attested line (D-3644). A no-license card the latest city list
-//! does not match drops the city-license line (D-3646). No homeowner detail and no business phone
+//! once, so their number adds no statement. A quote with no stored facts, or a job with no stored
+//! category, gets no card and keeps the page's number and Pick button. A pest
+//! card leads with the LIC-047 attested line. A no-license card the latest city list
+//! does not match drops the city-license line. No homeowner detail and no business phone
 //! or address is read here (PICK-010).
 
 use std::collections::HashMap;
@@ -31,12 +31,12 @@ use sqlx::types::Uuid;
 
 use crate::quote_page::Numbered;
 
-/// PICK-041, D-3642: the name a card shows, English then Spanish, for a business with no usable
+/// PICK-041: the name a card shows, English then Spanish, for a business with no usable
 /// public name.
 pub const CARD_FALLBACK_NAME: [&str; 2] =
     ["No business name given", "Este negocio no dio su nombre"];
 
-/// LIC-047, D-3644: the Arizona Department of Agriculture's license search.
+/// LIC-047: the Arizona Department of Agriculture's license search.
 const PEST_SEARCH_LINK: &str = "https://searchagriculture.az.gov/mastercontent/licsearch.aspx";
 
 /// LIC-047's words, `{number}` and `{brand}` filled; English in both languages, as LIC-024's.
@@ -56,7 +56,7 @@ fn read<E>(_: E) -> CardsError {
     CardsError
 }
 
-/// PICK-041, PICK-040, BIZ-052, D-3134: the cards of `quotes` of `job` in `language`.
+/// PICK-041, PICK-040, BIZ-052: the cards of `quotes` of `job` in `language`.
 ///
 /// # Errors
 ///
@@ -153,7 +153,7 @@ async fn license_lines(
     Ok(lines)
 }
 
-/// LIC-024, LIC-038, D-3646: a no-license card's lines, without the city-license line for a
+/// LIC-024, LIC-038: a no-license card's lines, without the city-license line for a
 /// business the latest city list does not match.
 fn unlicensed_lines(
     facts: &NoLicenseFacts,
@@ -180,7 +180,7 @@ fn licensed(list: &[LicenseFacts], language: CardLanguage) -> Result<Vec<CardLin
     Ok(lines)
 }
 
-/// A11Y-004, D-3644, D-3646: whether `line` keeps its English words on a Spanish card (the
+/// A11Y-004: whether `line` keeps its English words on a Spanish card (the
 /// LIC-024 and LIC-047 lines), so the page marks it `lang="en"`.
 pub(crate) fn english_line(line: &CardLine) -> bool {
     line.text == HANDYMAN_CARD_LINE || line.link.as_deref() == Some(PEST_SEARCH_LINK)

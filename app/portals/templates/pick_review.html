@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{#- The pick review step and the pick result (T055; PICK-016, PICK-017, PICK-045, PICK-054,
-    A11Y-014, D-1248 to D-1251). The review says what happens next, shows "or reply <n> YES" and
+{#- The pick review step and the pick result (PICK-016, PICK-017, PICK-045, PICK-054,
+    A11Y-014). The review says what happens next, shows "or reply <n> YES" and
     "Go back", and puts only the Terms line directly after the final Pick button: body-size text,
-    the link underlined in the site's link colour (D-492). The review shows no Confirm end time, no
+    the link underlined in the site's link colour. The review shows no Confirm end time, no
     $100 cap and no key-terms summary (TD-PICK-28, TD-PICK-30); `not_open` adds "Nothing was
-    picked" until the code step exists (D-1251). The result's heading takes focus on load
+    picked" until the code step exists. The result's heading takes focus on load
     (A11Y-014); the acceptance end time when given (PICK-045), the contact card and the after-Done
     line follow (PICK-054). "Go back" carries an empty query ("?") because the review is the POST
-    answer at the quote page's own address, where a bare "#quote-<n>" only scrolls (D-1251). No
-    name, phone or address. T157 (PICK-047, D-400): before the final Pick, the backup choice:
-    "No backup" selected, the other available quotes in arrival order, none preselected. T214
-    (PICK-049, A11Y-011, A11Y-012, D-3032): the share box `#share` before the final Pick, never
+    answer at the quote page's own address, where a bare "#quote-<n>" only scrolls. No
+    name, phone or address. PICK-047: before the final Pick, the backup choice:
+    "No backup" selected, the other available quotes in arrival order, none preselected.
+    PICK-049, A11Y-011, A11Y-012: the share box `#share` before the final Pick, never
     rendered checked; a Pick with it unticked shows the review again with a focused error summary
     linking to it, the error `#share-error` above it and her backup kept. -#}
 {% block title %}{% if share_error %}Error: {% endif %}{% if done %}Done: your pick for request {{ request }}{% else %}Check your pick for request {{ request }}{% endif %}{% endblock %}

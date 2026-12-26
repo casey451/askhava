@@ -1,4 +1,4 @@
-//! OPS-039's go and stop lines and their pure color judge (T621, D-4280, D-4448).
+//! OPS-039's go and stop lines and their pure color judge.
 //!
 //! The pilot scorecard colors only the 17 measures of `docs/PREBUILD.md` section 7 (refunds and
 //! bank disputes are two measures there, each with its own pair) and shows D-458's 15, 50 and
@@ -7,9 +7,9 @@
 //! `Settings::scorecard_lines()` to [`ScorecardLines::from_pairs`]. Values are in the unit the
 //! key names: whole percent for shares, hours, dollars, minutes, counts, and complaints per 20
 //! jobs. A go line is met at or past it ("70% or more"); a stop line is crossed only beyond it
-//! ("under 50%"), as the pilot plan words them (D-4448). Three lines hold only from a pilot week
+//! ("under 50%"), as the pilot plan words them. Three lines hold only from a pilot week
 //! on ("after 4 weeks": week 5, "by week 8": week 8, "month 3": week 9); before that the
-//! measure is uncolored. Nothing here acts on a color: the page decides nothing (D-396, D-446).
+//! measure is uncolored. Nothing here acts on a color: the page decides nothing.
 //! No I/O, no database.
 
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ use thiserror::Error;
 const PREFIX: &str = "LAFTLY_SCORECARD_";
 const LADDER_KEYS: [&str; 3] = ["LADDER_PILOT", "LADDER_20K", "LADDER_50K"];
 
-/// An OPS-039 scorecard measure with a single value per trade or total (OPS-039, D-458).
+/// An OPS-039 scorecard measure with a single value per trade or total (OPS-039).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Measure {
     /// Requests with 1 or more quotes within 24 hours, percent.
@@ -54,7 +54,7 @@ pub enum Measure {
     BankDisputes,
     /// Businesses paying again within 60 days, percent.
     PayingAgainIn60Days,
-    /// Casey's minutes per paid introduction, recruiting counted separately.
+    /// The owner's minutes per paid introduction, recruiting counted separately.
     MinutesPerIntroduction,
     /// Homeowner complaints per 20 jobs.
     ComplaintsPer20Jobs,
@@ -74,7 +74,7 @@ pub enum Measure {
     PicksAmongTwoQuoteRequests,
     /// Active businesses per trade; no line.
     ActiveBusinesses,
-    /// Quotes per win per trade (D-468); no line.
+    /// Quotes per win per trade; no line.
     QuotesPerWin,
     /// Share of business sign-ups sent to a mailed letter or review; no line.
     SignupsToLetterOrReview,
@@ -128,7 +128,7 @@ const fn spec(measure: Measure, stem: &'static str, better: Better, from_week: u
     }
 }
 
-/// The measures with lines, in `docs/PREBUILD.md` section 7's order (D-4280, D-4448).
+/// The measures with lines, in `docs/PREBUILD.md` section 7's order.
 const LINES: [LineSpec; 18] = [
     spec(Measure::QuotedWithin24h, "QUOTED_24H", Better::More, 5),
     spec(
@@ -227,7 +227,7 @@ pub enum LinesError {
     Ladder(String),
 }
 
-/// Every go and stop line and ladder rung, filled from the settings (OPS-039, D-458, D-4448).
+/// Every go and stop line and ladder rung, filled from the settings (OPS-039).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScorecardLines {
     pairs: [(u32, u32); LINES.len()],
@@ -235,16 +235,16 @@ pub struct ScorecardLines {
 }
 
 impl ScorecardLines {
-    /// Reads every `LAFTLY_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039, D-4448).
+    /// Reads every `LAFTLY_SCORECARD_*` line from `Settings::scorecard_lines()` (OPS-039).
     ///
     /// # Errors
     ///
     /// [`LinesError::Missing`] when a line or rung key is absent, [`LinesError::Unknown`] for a
     /// key no line reads, so the two crates' key lists cannot drift apart unnoticed, and
     /// [`LinesError::Swapped`] naming the `_GO` key when a go value is worse than its stop value
-    /// for that line's direction (equal values pass; D-5081), so a swapped pair never turns an
+    /// for that line's direction (equal values pass), so a swapped pair never turns an
     /// amber or red figure green; [`LinesError::Ladder`] naming a rung lower than the one below it
-    /// (equal rungs pass), since [`ladder_rung`] reads them from the top (L-0538, D-7661).
+    /// (equal rungs pass), since [`ladder_rung`] reads them from the top.
     pub fn from_pairs<'a, I>(pairs: I) -> Result<Self, LinesError>
     where
         I: IntoIterator<Item = (&'a str, u32)>,
@@ -287,7 +287,7 @@ impl ScorecardLines {
     }
 }
 
-/// OPS-039, D-5081: whether a (go, stop) pair runs the line's way: go at or past stop.
+/// OPS-039: whether a (go, stop) pair runs the line's way: go at or past stop.
 fn in_order(better: Better, (go, stop): (u32, u32)) -> bool {
     match better {
         Better::More => go >= stop,
@@ -295,7 +295,7 @@ fn in_order(better: Better, (go, stop): (u32, u32)) -> bool {
     }
 }
 
-/// OPS-039, D-4280, D-4448: colors `value` (in the measure's unit) against its lines in pilot
+/// OPS-039: colors `value` (in the measure's unit) against its lines in pilot
 /// week `pilot_week` (1-based). Green at or past the go line, red beyond the stop line, amber
 /// between; a "less is better" measure is judged the other way. A measure with no line, a line
 /// whose week has not come, or a value that is not a finite number is uncolored.
@@ -323,7 +323,7 @@ pub fn color(measure: Measure, value: f64, pilot_week: u32, lines: &ScorecardLin
     }
 }
 
-/// OPS-039, D-458: the highest ladder rung this month's paid introductions have reached.
+/// OPS-039: the highest ladder rung this month's paid introductions have reached.
 #[must_use]
 pub fn ladder_rung(paid_this_month: u32, lines: &ScorecardLines) -> LadderRung {
     let [pilot, pace_20k, pace_50k] = lines.ladder;
@@ -498,7 +498,7 @@ mod tests {
         );
     }
 
-    /// D-5081: the pairs `settings` gives, with `key` set to `value`.
+    /// The pairs `settings` gives, with `key` set to `value`.
     fn with(key: &str, value: u32) -> Vec<(&'static str, u32)> {
         let settings = settings(&[]);
         let mut pairs: Vec<_> = settings.scorecard_lines().collect();
@@ -527,7 +527,7 @@ mod tests {
         }
     }
 
-    /// L-0538 (OPS-039, D-458): the ladder's rungs rise or stay level; a rung lower than the one
+    /// OPS-039: the ladder's rungs rise or stay level; a rung lower than the one
     /// below it is refused by its key, so no month is shown a rung it has not reached.
     #[test]
     fn a_ladder_rung_below_the_one_under_it_is_refused() {

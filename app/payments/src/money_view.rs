@@ -1,12 +1,12 @@
-//! FEE-046 (D-410, D-444, D-491; T210): the owner money view's lines outside the ledger.
+//! FEE-046: the owner money view's lines outside the ledger.
 //!
-//! [`owner_money_view`] puts T067's ledger-only [`MoneyView`] (from `money_view`, unchanged) for
+//! [`owner_money_view`] puts the ledger-only [`MoneyView`] (from `money_view`, unchanged) for
 //! one Arizona calendar [`Month`] beside four lines: **collected** (introduction fees charged less
 //! refunds, credits and disputed amounts, all from the ledger), **set aside** (the sales-tax
 //! set-aside: `Settings::sales_tax_set_aside_basis_points`, 860 = 8.6%, of collected, rounded up
 //! to the cent as OPS-039's net does; 0 when collected is not above 0; the setting goes to 0 once
-//! the ADOR ruling is filed), **expenses** (Casey's manual list, `payments.expense`) and **left**
-//! (collected less set aside less expenses), so the four always add up (D-4728). Stripe's dispute
+//! the ADOR ruling is filed), **expenses** (the owner's manual list, `payments.expense`) and
+//! **left** (collected less set aside less expenses), so the four always add up. Stripe's dispute
 //! and processing fee lines stay in the ledger view (FEE-050 to FEE-052). [`add_expense`] stores
 //! one expense and never writes a ledger row (FEE-028). [`money_view_csv`] is the monthly CSV.
 
@@ -103,7 +103,7 @@ impl fmt::Display for Month {
     }
 }
 
-/// FEE-046: one checked manual expense Casey enters (R1, R2); only [`NewExpense::new`] makes one.
+/// FEE-046: one checked manual expense the owner enters (R1, R2); only [`NewExpense::new`] makes one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewExpense {
     spent_on: Date,
@@ -162,9 +162,9 @@ pub struct Expense {
     pub vendor: String,
     /// Whole cents, above 0.
     pub amount_cents: i64,
-    /// Casey's category.
+    /// The owner's category.
     pub category: String,
-    /// Casey's note, possibly empty.
+    /// The owner's note, possibly empty.
     pub note: String,
 }
 
@@ -173,7 +173,7 @@ pub struct Expense {
 pub struct OwnerMoneyView {
     /// The month shown.
     pub month: Month,
-    /// T067's view, from the ledger only (FEE-030, FEE-051), unchanged.
+    /// The view, from the ledger only (FEE-030, FEE-051), unchanged.
     pub ledger: MoneyView,
     /// Fees collected: charges less refunds, credits and disputed amounts, in cents.
     pub collected: i64,
@@ -187,7 +187,7 @@ pub struct OwnerMoneyView {
     pub left: i64,
 }
 
-/// FEE-046, D-444: `basis_points` (at most 10,000) of `collected`, rounded up to the cent; 0 when
+/// FEE-046: `basis_points` (at most 10,000) of `collected`, rounded up to the cent; 0 when
 /// nothing above 0 was collected.
 pub(crate) fn set_aside_cents(collected: i64, basis_points: u16) -> i64 {
     if collected <= 0 {
@@ -281,7 +281,7 @@ async fn expenses_in(pool: &PgPool, month: Month) -> Result<Vec<Expense>, Expens
 }
 
 /// FEE-046, FEE-030, FEE-051: the owner money view of `month`, the set-aside at `basis_points`
-/// (the caller passes `Settings::sales_tax_set_aside_basis_points`, D-3844).
+/// (the caller passes `Settings::sales_tax_set_aside_basis_points`).
 ///
 /// # Errors
 /// [`ExpenseError::Month`] for no Arizona window, [`ExpenseError::Amount`] on overflow, or [`ExpenseError::Database`].

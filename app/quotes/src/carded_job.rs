@@ -1,5 +1,5 @@
-//! The business job page's lookups (CARD-023, CARD-019, PICK-051, SEC-019; T666, D-4349,
-//! D-5526).
+//! The business job page's lookups
+//! (CARD-023, CARD-019, PICK-051, SEC-019).
 //!
 //! [`carded_job`] turns the number in `/b/jobs/{j}` into the job only when its card went to the
 //! signed-in business: `jobs::api::job_by_number` first (`jobs` owns `jobs.job_number` and may not
@@ -21,13 +21,13 @@ pub enum QuoteStanding {
     NotSent,
     /// Confirmed and not withdrawn: it can be changed or withdrawn.
     Standing,
-    /// Withdrawn by the business, whether or not it was ever confirmed (D-5619).
+    /// Withdrawn by the business, whether or not it was ever confirmed.
     Withdrawn,
     /// The job has had a pick or left the statuses that take quote edits, so it can't change.
     Closed,
 }
 
-/// CARD-023, SEC-019, D-4349: the job numbered `number` when its card went to `business`, else
+/// CARD-023, SEC-019: the job numbered `number` when its card went to `business`, else
 /// `None` (an unknown number and another business's job alike, so nothing tells them apart).
 ///
 /// # Errors
@@ -44,7 +44,7 @@ pub async fn carded_job(
     carded_job_id(db, (job, business)).await
 }
 
-/// CARD-023, SEC-019, D-5526: `job` when its card went to `business`, else `None` (an unknown ID
+/// CARD-023, SEC-019: `job` when its card went to `business`, else `None` (an unknown ID
 /// too): the same card test as [`carded_job`], for a job named by its ID.
 ///
 /// # Errors
@@ -58,7 +58,7 @@ pub async fn carded_job_id(
     Ok(counts.holds_card.then_some(job))
 }
 
-/// PICK-051, D-2912, D-5619: where `business`'s own quote on `job` stands: closed once any quote
+/// PICK-051: where `business`'s own quote on `job` stands: closed once any quote
 /// on the job is unavailable (a pick) or the job has left the statuses that take quote edits, as
 /// `withdraw_quote` refuses; else withdrawn when the business withdrew it (checked before the
 /// confirm, so a withdrawn read-back still reads as withdrawn), standing when confirmed, and not

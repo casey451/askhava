@@ -1,5 +1,5 @@
 //! The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and
-//! their queries, all in the `messaging` schema (TXT-011, TXT-012, TXT-013, D-492, CON-014,
+//! their queries, all in the `messaging` schema (TXT-011, TXT-012, TXT-013, CON-014,
 //! CON-035). No query holds a phone number, only opaque IDs, keys, Twilio message SIDs and
 //! blind-index digests (PRIV-002). The outbox row is the message log entry (TXT-019) and the
 //! opt-out event keeps its inbound message (CON-036).
@@ -25,26 +25,26 @@ pub enum OutboxError {
     /// The phone is not a US number the blind index accepts.
     #[error("the phone number is not a valid US number")]
     BadPhone,
-    /// The phone is already linked to another business (D-492).
+    /// The phone is already linked to another business.
     #[error("the phone is linked to another business")]
     SenderTaken,
     /// The carrier refused the send outright; the row is `queued` again for a retry (TXT-014).
     #[error("the carrier did not confirm the send")]
     Carrier,
-    /// 429 or code 20429: hold the queued row without counting a failure (TXT-011, D-4052).
+    /// 429 or code 20429: hold the queued row without counting a failure (TXT-011).
     #[error("the carrier's rate limit refused the send")]
     RateLimited,
-    /// The carrier may have accepted. Settle as unknown without resending (TXT-011, D-558, D-2628).
+    /// The carrier may have accepted. Settle as unknown without resending (TXT-011).
     #[error("the carrier's answer to the send is unknown")]
     OutcomeUnknown,
     /// A receipt arrived after this attempt lost its claim. Reconcile without resending (TXT-011).
     #[error("the text receipt no longer matches its sending attempt")]
     ReceiptConflict,
-    /// The homeowner's number could not be read from the vault for the row's recipient (D-849).
+    /// The homeowner's number could not be read from the vault for the row's recipient.
     #[error("the recipient's number could not be read")]
     Recipient,
     /// The row was queued for the other kind of recipient (homeowner or business) than the send
-    /// names; the row is left as it was (D-849).
+    /// names; the row is left as it was.
     #[error("the text was queued for another kind of recipient")]
     RecipientKind,
     /// The outbox has no row with this ID.
@@ -78,7 +78,7 @@ pub enum InboxError {
 }
 
 /// Records `event_key` under `source` in `messaging.webhook_event`, received at `now` from the
-/// injected clock; true on its first delivery (SEC-017, TXT-012, D-863).
+/// injected clock; true on its first delivery (SEC-017, TXT-012).
 pub(crate) async fn first_event(
     db: &mut PgConnection,
     (source, event_key): (&str, &str),
@@ -97,8 +97,8 @@ pub(crate) async fn first_event(
     Ok(Dedupe::from_returning(row).is_first())
 }
 
-/// Inserts the inbox row of inbound text `sid`, received at `now`, and returns its ID (TXT-012,
-/// D-863).
+/// Inserts the inbox row of inbound text `sid`,
+/// received at `now`, and returns its ID (TXT-012).
 pub(crate) async fn insert_inbox(
     db: &mut PgConnection,
     sid: &str,
@@ -114,7 +114,7 @@ pub(crate) async fn insert_inbox(
     .map_err(|_| InboxError::Database)
 }
 
-/// Appends one delivery event for provider SID `sid`, received at `now` (TXT-013, D-863).
+/// Appends one delivery event for provider SID `sid`, received at `now` (TXT-013).
 pub(crate) async fn insert_delivery(
     db: &mut PgConnection,
     sid: &str,
@@ -175,7 +175,7 @@ pub(crate) struct Claim {
 }
 
 /// Insert under the shared contact lock even in autocommit (CON-022). Return the ID and
-/// creation flag. Store ID, language and QH-004 exemption (TXT-011, TXT-019, D-1851).
+/// creation flag. Store ID, language and QH-004 exemption (TXT-011, TXT-019).
 pub(crate) async fn insert_text(
     db: &mut PgConnection,
     (key, kind): (&str, &str),
@@ -222,7 +222,7 @@ pub(crate) async fn insert_text(
     Ok((id, false))
 }
 
-/// The QH-004 exemption a row is queued with (D-2628): none, at any hour, or until an instant.
+/// The QH-004 exemption a row is queued with: none, at any hour, or until an instant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum QuietExempt {
     /// Held by quiet hours like any text.
@@ -236,12 +236,12 @@ pub(crate) enum QuietExempt {
 /// Claims queued row `id` for one attempt unless it was queued for another recipient `kind`:
 /// moves it to `sending` with `sending_since` (`at`, else the database's now) and counts the
 /// attempt once. Returns the key IDs, body and QH-004 exemption. A row that is no longer
-/// queued yields `None` (TXT-011, CON-014, D-558, D-2628). A row whose
+/// queued yields `None` (TXT-011, CON-014). A row whose
 /// `not_before` is still ahead of the claim time (`at`, else the database's now) stays `queued`
 /// (`None`) on every path, so neither a quiet-hours hold nor a retry wait is ever skipped (QH-006,
-/// TXT-014, D-6192 TR-11, D-6240). A kind mismatch is [`OutboxError::RecipientKind`] and changes
-/// nothing (D-849).
-/// Consent first (CON-001, CON-005, D-6192 TR-06, TR-07): a homeowner row that is neither a
+/// TXT-014). A kind mismatch is [`OutboxError::RecipientKind`] and changes
+/// nothing.
+/// Consent first (CON-001, CON-005): a homeowner row that is neither a
 /// [`CONSENT_TEMPLATES`] text nor an `ANY_HOUR_TEMPLATES` one (the 911 text and the keyword
 /// replies) is not claimed while a consent text to the same homeowner, queued at or before it, is
 /// still `queued` or `sending`: it stays `queued` (`None`) and goes on a later run, once the
@@ -301,11 +301,11 @@ pub(crate) async fn claim(
 }
 
 /// The template IDs of `intake`'s consent texts (CON-031, CALL-022): the texts every other
-/// homeowner text waits behind (D-6192 TR-06, TR-07), queued right after the 911 text.
+/// homeowner text waits behind, queued right after the 911 text.
 pub const CONSENT_TEMPLATES: [&str; 2] = ["consent", "consent_safety_call"];
 
-/// Save the SID and clear the body only for the attempt that sent it (TXT-011, D-850).
-/// A late reply must not overwrite an unknown outcome or a newer attempt (L-2185).
+/// Save the SID and clear the body only for the attempt that sent it (TXT-011).
+/// A late reply must not overwrite an unknown outcome or a newer attempt.
 pub(crate) async fn mark_sent(
     db: &mut PgConnection,
     (id, attempt): crate::send_cleanup::Key,
@@ -325,7 +325,7 @@ pub(crate) async fn mark_sent(
     .ok_or(OutboxError::ReceiptConflict)
 }
 
-/// Release an unsent row for a safe retry after refusal or failed lookup (TXT-014, D-2628).
+/// Release an unsent row for a safe retry after refusal or failed lookup (TXT-014).
 pub(crate) async fn release(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
     sqlx::query!(
         "UPDATE messaging.outbox SET status = 'queued', sending_since = NULL \
@@ -339,7 +339,7 @@ pub(crate) async fn release(db: &mut PgConnection, id: Uuid) -> Result<(), Outbo
 }
 
 /// Move a sending row to unknown and return its cleared body and language, or none if
-/// no longer sending or newer than the cutoff (TXT-011, SEC-037, D-558, D-2628).
+/// no longer sending or newer than the cutoff (TXT-011, SEC-037).
 pub(crate) async fn mark_unknown(
     db: &mut PgConnection,
     id: Uuid,
@@ -389,7 +389,7 @@ pub(crate) async fn hold(
 
 /// One row the sender may try now: its ID, template, queue time and language, whether its
 /// QH-004 exemption still holds at the instant asked about, and whether it was queued for a
-/// business phone (its `recipient` is then the phone's line ID, D-2042).
+/// business phone (its `recipient` is then the phone's line ID).
 pub(crate) struct Due {
     pub(crate) id: Uuid,
     pub(crate) business: bool,
@@ -401,11 +401,11 @@ pub(crate) struct Due {
 }
 
 /// The queued rows whose `not_before` has passed at `now` (or is unset), at most `limit`, oldest
-/// first (QH-006, D-2628), rows queued at the same instant (one transaction) in a fixed order:
-/// the 911 text, then the consent text, then the rest by ID (CON-001, D-6192 TR-06, TR-08):
+/// first (QH-006), rows queued at the same instant (one transaction) in a fixed order:
+/// the 911 text, then the consent text, then the rest by ID (CON-001):
 /// homeowner rows, and with `business` (the business line is open, TXT-035) business rows too;
-/// while it is closed they wait untaken, so they never fill the batch ahead of a homeowner row
-/// (D-3149, D-4898).
+/// while it is closed they wait untaken, so they
+/// never fill the batch ahead of a homeowner row.
 pub(crate) async fn due(
     db: &mut PgConnection,
     now: Timestamp,
@@ -441,7 +441,7 @@ pub(crate) async fn due(
         .collect())
 }
 
-/// D-3149: defer a failed step only while still due. A concurrent claim
+/// Defer a failed step only while still due. A concurrent claim
 /// or a newer hold takes precedence, including on a repeated write.
 pub(crate) async fn hold_failed_if_due(
     db: &mut PgConnection,
@@ -462,7 +462,7 @@ pub(crate) async fn hold_failed_if_due(
     .map_err(|_| OutboxError::Database)
 }
 
-/// QH-004, QH-008, D-6192 TR-10: whether queued row `id`'s stored exemption still holds at
+/// QH-004, QH-008: whether queued row `id`'s stored exemption still holds at
 /// `now`, read again for each row at its own send instant, so an exemption that ran out after the
 /// batch was read never sends the row in quiet hours.
 pub(crate) async fn still_exempt(
@@ -482,7 +482,7 @@ pub(crate) async fn still_exempt(
     .map_err(|_| OutboxError::Database)
 }
 
-/// D-2628: at most `limit` stale claims due for settlement. An unstamped claim
+/// At most `limit` stale claims due for settlement. An unstamped claim
 /// comes first. A failed settlement moves behind claims already waiting, even
 /// if the next sweep runs after its hold expires. A send's own `not_before`
 /// has already passed when it is claimed, so it cannot delay the first sweep.
@@ -530,7 +530,7 @@ pub(crate) async fn defer_settlement(
     .map_err(|_| OutboxError::Database)
 }
 
-/// Marks queued row `id` `expired` and drops its body; true when it moved (D-2188, CON-030).
+/// Marks queued row `id` `expired` and drops its body; true when it moved (CON-030).
 pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<bool, OutboxError> {
     sqlx::query!(
         "UPDATE messaging.outbox SET status = 'expired', body = NULL \
@@ -562,7 +562,7 @@ pub(crate) async fn expire_answered_rows(
     .map_err(|_| OutboxError::Database)
 }
 
-/// D-4764, QH-007: marks `expired` (body dropped) every queued or held row about `job` created
+/// QH-007: marks `expired` (body dropped) every queued or held row about `job` created
 /// before `closed_at` whose template matches none of the `exempt` LIKE patterns; the IDs moved.
 pub(crate) async fn expire_job_rows(
     db: &mut PgConnection,
@@ -583,7 +583,7 @@ pub(crate) async fn expire_job_rows(
 }
 
 /// Whether the homeowner line was paused (switched off, suspended or restored but not yet on) at
-/// `at`, by its latest `messaging.mode_state` row then; none means on (TXT-021, D-2188).
+/// `at`, by its latest `messaging.mode_state` row then; none means on (TXT-021).
 pub(crate) async fn homeowner_paused_at(
     db: &mut PgConnection,
     at: Timestamp,
@@ -599,7 +599,7 @@ pub(crate) async fn homeowner_paused_at(
     Ok(open.flatten() == Some(false))
 }
 
-/// Replaces phone `phone_ref`'s digests with `digests`, linked to `business` (D-492). A digest
+/// Replaces phone `phone_ref`'s digests with `digests`, linked to `business`. A digest
 /// another phone holds is [`OutboxError::SenderTaken`].
 pub(crate) async fn put_sender(
     db: &mut PgConnection,
@@ -626,7 +626,7 @@ pub(crate) async fn put_sender(
     Ok(())
 }
 
-/// Deletes every digest of phone `phone_ref` (D-492).
+/// Deletes every digest of phone `phone_ref`.
 pub(crate) async fn delete_sender(
     db: &mut PgConnection,
     phone_ref: Uuid,
@@ -641,7 +641,7 @@ pub(crate) async fn delete_sender(
     .map_err(|_| OutboxError::Database)
 }
 
-/// The business holding any of `digests` (D-492).
+/// The business holding any of `digests`.
 pub(crate) async fn find_sender(
     db: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
@@ -660,7 +660,7 @@ pub(crate) async fn find_sender(
 }
 
 /// The business that sender-directory phone `line` is linked to; `None` for an unlinked phone or
-/// an ID that is no line, such as a business ID stored before D-2042 closed (D-492).
+/// an ID that is no line, such as a business ID stored before D-2042 closed.
 pub(crate) async fn line_business(
     db: &mut PgConnection,
     line: Uuid,
@@ -677,7 +677,7 @@ pub(crate) async fn line_business(
 /// One opt-out or START to log (CON-022, CON-035, CON-036): `action` is `opt_out` or `start`,
 /// `channel` the stored channel name, `detected` how it was detected, `digest` the number's active
 /// blind-index digest, `inbox` the inbound text that carried a texted opt-out (kept with the
-/// event after its body is cut, CON-036, D-1853) and `at` the instant suppression took effect.
+/// event after its body is cut, CON-036) and `at` the instant suppression took effect.
 pub(crate) struct OptOutEvent<'a> {
     pub(crate) action: &'static str,
     pub(crate) channel: &'static str,
@@ -740,7 +740,7 @@ pub(crate) async fn listing(
 /// Puts the number with `digests` on the suppression list since `at`, by opt-out event `event`
 /// (CON-035). A version already listed keeps its earlier row. Returns how many rows it added: a
 /// concurrent opt-out that listed the number first leaves this one adding none, as the insert
-/// waits for that transaction's rows (D-870).
+/// waits for that transaction's rows.
 pub(crate) async fn put_suppression(
     db: &mut PgConnection,
     digests: &[(u16, [u8; 32])],
@@ -841,12 +841,12 @@ pub enum EmailError {
     #[error("the email could not be rendered")]
     Template,
     /// No address is on file for the recipient (the vault read worked and found none, or the
-    /// contact does not exist): the drain drops the row (D-3889).
+    /// contact does not exist): the drain drops the row.
     #[error("no email address on file")]
     NoAddress,
     /// The vault read of the recipient's address failed (the database, the audit write, a key
     /// that does not open the value): nothing is known about the address, so the row is kept and
-    /// backed off, never dropped as having none (D-7412).
+    /// backed off, never dropped as having none.
     #[error("the email address could not be read")]
     AddressUnread,
     /// The row was queued for the other kind of recipient; it is left as it was.
@@ -855,8 +855,8 @@ pub enum EmailError {
     /// The provider refused the send or its outcome is unknown; a resend carries the same key.
     #[error("the email provider did not confirm the send")]
     Provider,
-    /// The provider refused this one email (a 400 or 422): the row is `dropped`, never sent again
-    /// (D-4327).
+    /// The provider refused this one email (a 400 or
+    /// 422): the row is `dropped`, never sent again.
     #[error("the email provider refused this email")]
     Refused,
     /// The email outbox has no row with this ID.
@@ -882,9 +882,9 @@ pub struct EmailLog {
     pub not_before: Timestamp,
     /// What it waited for last, if anything: `daily_limit` or `provider_limit`.
     pub waiting_for: Option<String>,
-    /// When the provider took it; a window counted from the send starts here (D-381).
+    /// When the provider took it; a window counted from the send starts here.
     pub sent_at: Option<Timestamp>,
-    /// Whether it was given up for good and is never sent (D-4327, L-2120).
+    /// Whether it was given up for good and is never sent.
     pub dropped: bool,
 }
 
@@ -899,7 +899,7 @@ pub(crate) struct ClaimedEmail {
 
 /// Inserts one email under `key` unless it is already queued; returns its ID and whether it is new.
 /// The stored row is read in a second statement: the insert's own cannot see a row that another
-/// transaction committed while it waited (L-2194).
+/// transaction committed while it waited.
 pub(crate) async fn insert_email(
     db: &mut PgConnection,
     (key, (template, to, subject), kind, bulk): (&str, (&str, Uuid, &[Uuid]), &str, bool),
@@ -992,7 +992,7 @@ pub(crate) async fn email_capacity(
 
 /// Claims unsent, due email `id` for one attempt if it was queued for `kind` and is not a bulk
 /// email held while `hold_bulk` (OPS-038). Preserve the drain's original lease
-/// start for crash recovery (D-4327). A direct send without a lease or retry
+/// start for crash recovery. A direct send without a lease or retry
 /// from a previous UTC day reserves a place in the current day.
 pub(crate) async fn claim_email(
     db: &mut PgConnection,
@@ -1074,7 +1074,7 @@ pub(crate) async fn mark_email_sent(
 }
 
 /// Puts unsent email `id` back in the queue until `until`, recording what it waits for, with no
-/// lease and its back-off count reset; a `dropped` row is never held (OPS-038, D-3750, D-4327).
+/// lease and its back-off count reset; a `dropped` row is never held (OPS-038).
 pub(crate) async fn hold_email(
     db: &mut PgConnection,
     id: Uuid,
@@ -1117,7 +1117,7 @@ pub(crate) async fn email_row(
     }))
 }
 
-/// One email the drain leased (D-3750): its IDs, its age and whether a body holds a mark.
+/// One email the drain leased: its IDs, its age and whether a body holds a mark.
 pub(crate) struct LeasedEmail {
     pub(crate) id: Uuid,
     pub(crate) template_id: String,
@@ -1131,8 +1131,8 @@ pub(crate) struct LeasedEmail {
 
 /// Leases up to `batch` due emails oldest first, skipping locked rows and templates in `never`.
 /// Templates in `own` must be held first. A stale send keeps its first uncertain time. A new
-/// lease stays queued until admission. Check each marker within each field independently
-/// (D-3750, D-4196, D-4327, L-2203).
+/// lease stays queued until admission. Check
+/// each marker within each field independently.
 pub(crate) async fn lease_emails(
     db: &mut PgConnection,
     (now, stale, batch): (Timestamp, Timestamp, i64),
@@ -1183,8 +1183,8 @@ pub(crate) async fn lease_emails(
 }
 
 /// Marks unsent email `id` `dropped`, never to be sent, its subject and bodies cleared in the same
-/// statement (D-3750, D-4327). `refused` records that the provider refused it, so its alert is due
-/// (`email::refusals`, L-2117). Whether this call dropped it.
+/// statement. `refused` records that the provider refused it, so its alert is due
+/// (`email::refusals`). Whether this call dropped it.
 pub(crate) async fn drop_email(
     db: &mut PgConnection,
     id: Uuid,
@@ -1205,7 +1205,7 @@ pub(crate) async fn drop_email(
 }
 
 /// Records that the provider call on leased email `id` had an unknown outcome: `first_unsure_at`
-/// is set once, to the start of the lease before admission, never cleared (D-4327).
+/// is set once, to the start of the lease before admission, never cleared.
 pub(crate) async fn mark_unsure(
     db: &mut PgConnection,
     id: Uuid,
@@ -1225,7 +1225,7 @@ pub(crate) async fn mark_unsure(
 }
 
 /// Puts leased email `id` back to `queued` with no lease, `not_before` 1 minute after `now`
-/// doubling with each back-off in a row, capped at 60 minutes (D-4327).
+/// doubling with each back-off in a row, capped at 60 minutes.
 /// Still sending includes an answer that failed to persist. Keep possible usage
 /// and the first lease time atomically with backoff. Pre-send and setup failures
 /// have returned to queued and add no uncertainty.
@@ -1253,7 +1253,7 @@ pub(crate) async fn back_off_email(
 }
 
 /// Gives back the leases a run took at `leased` and did not reach: `queued` again, unchanged
-/// otherwise (D-3750).
+/// otherwise.
 pub(crate) async fn release_emails(
     db: &mut PgConnection,
     ids: &[Uuid],
@@ -1316,7 +1316,7 @@ pub(crate) struct FailedText {
 }
 
 /// Counts outbox text `id`'s failed send at `now` unless its retries already ended; returns the
-/// failures and the first failure (TXT-014, D-7417). Only refusals count: the first is failure 1,
+/// failures and the first failure (TXT-014). Only refusals count: the first is failure 1,
 /// and each later one adds 1 only when the row was claimed again since the last counted one
 /// (`counted_attempt`), so a repeat call for the same claim counts nothing twice, and claims that
 /// ended in a rate limit or a held step count nothing.
@@ -1496,7 +1496,7 @@ impl QuietExempt {
     }
 }
 
-/// L-2200: the producer and drain take the same row lock before admission
+/// The producer and drain take the same row lock before admission
 /// or settlement. Compare lease starts in PostgreSQL at its stored precision.
 pub(crate) async fn locked_email(
     db: &mut sqlx::Transaction<'_, sqlx::Postgres>,

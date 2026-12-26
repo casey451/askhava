@@ -1,24 +1,24 @@
 //! The keyword second opinion, the numbered trade question and its word answers (AI-011, INT-012,
-//! INT-013, INT-015, CARD-001, INT-032; D-102 to D-105).
+//! INT-013, INT-015, CARD-001, INT-032).
 //!
 //! Each request is read twice by the AI; [`keyword_reading`] is the independent second opinion on
 //! trade and job type (AI-011). [`second_opinion`] settles the trade or builds a [`TradeQuestion`]
-//! offering every distinct trade of the two readings and the keywords, up to three (D-104). Its
+//! offering every distinct trade of the two readings and the keywords, up to three. Its
 //! answers match numbers and whole words only ("repair" never matches heating/AC, and generic
-//! label words such as "repair" name no option, D-103; `trade_reply` reads them); a second unusable answer applies the
+//! label words such as "repair" name no option; `trade_reply` reads them); a second unusable answer applies the
 //! fallback (INT-015). The longest phrase wins, so "water heater" is plumbing (R-37) and "spa
 //! heater" pool repair, never the furnace rule's "heater". After a trade is chosen, [`candidates`] keeps
-//! that trade's keyword job types (D-102) and every license-boundary keyword job type (D-105), so
+//! that trade's keyword job types and every license-boundary keyword job type, so
 //! CARD-001's license check sees the job in the homeowner's own words; a licensed trade-only
 //! phrase keeps the catalog's licensed-only job type it names ("water heater" is plumbing's "water
-//! heater replacement", T183). Candidates spanning trades fall under
+//! heater replacement"). Candidates spanning trades fall under
 //! different licenses, so "Which fits best?" is asked and [`Candidates::fit_step`] reads its reply
-//! (INT-014, D-1003). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
+//! (INT-014). [`two_trades`] and [`starts_second`] are INT-032's two-job detection and its
 //! ALSO / TAMBIÉN reply.
 //!
 //! The rules are this file's, then `trade_rules`' and `trade_rules_garage`'s. A near rule's word
 //! counts only where one of its near words stands within [`NEAR_WORDS`] words of it, and where it
-//! counts it is taken before a plain rule's same word (D-7597).
+//! counts it is taken before a plain rule's same word.
 
 use crate::reply_words;
 use crate::rules::fold;
@@ -309,9 +309,9 @@ pub(crate) fn first_rule_table() -> impl Iterator<Item = (&'static str, Option<&
 /// What the rules say about a stored (trade, job type) pair, with the pair as the rules spell it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairKind {
-    /// A licensed-only job type, kept whatever trade is read (D-1003).
+    /// A licensed-only job type, kept whatever trade is read.
     LicensedOnly((&'static str, &'static str)),
-    /// A job type behind a license, kept whatever trade is read (D-105).
+    /// A job type behind a license, kept whatever trade is read.
     Boundary((&'static str, &'static str)),
     /// A job type behind no license.
     Plain((&'static str, &'static str)),
@@ -320,7 +320,7 @@ pub enum PairKind {
 }
 
 /// The kind of a stored pair, from the rule table rather than from reading its label as text,
-/// which a shared label ("leak repair") would give to another trade (D-105, D-7597).
+/// which a shared label ("leak repair") would give to another trade.
 #[must_use]
 pub fn pair_kind(trade: &str, job: &str) -> PairKind {
     if let Some(&pair) = LICENSED_ONLY.iter().find(|p| p.0 == trade && p.1 == job) {
@@ -340,7 +340,7 @@ pub fn pair_kind(trade: &str, job: &str) -> PairKind {
 }
 
 /// Label words too generic to name one option ("just a small repair" must not pick appliance
-/// repair or roof repair, D-103).
+/// repair or roof repair).
 const GENERIC: &[&str] = &[
     "repair",
     "replacement",
@@ -355,7 +355,7 @@ const GENERIC: &[&str] = &[
 ];
 
 /// The trade as an option label reads (INT-013), whose words, less the [`GENERIC`] ones, also
-/// answer the question (D-103).
+/// answer the question.
 #[must_use]
 pub fn trade_label(trade: &str) -> String {
     match trade {
@@ -366,7 +366,7 @@ pub fn trade_label(trade: &str) -> String {
 }
 
 /// Whether the folded `word` is a non-generic word of the trade's option label, so it answers the
-/// trade question (INT-012, D-103; `trade_reply`).
+/// trade question (INT-012; `trade_reply`).
 pub(crate) fn names_trade(word: &str, trade: &str) -> bool {
     let label = fold(&trade_label(trade));
     !GENERIC.contains(&word) && label.split(' ').any(|l| l == word)
@@ -375,17 +375,17 @@ pub(crate) fn names_trade(word: &str, trade: &str) -> bool {
 /// The catalog's licensed-only job types (a category's `refused` list in
 /// `docs/catalog/categories.yaml`, covered only by the licenses `docs/catalog/license_map.yaml`
 /// names) that a trade-only license-boundary phrase of the trade names: "water heater" and "pool
-/// heater"/"spa heater" (D-105, D-1003). They are not in the category's `job_types`, so
+/// heater"/"spa heater". They are not in the category's `job_types`, so
 /// [`job_types_of`] never lists them.
 const LICENSED_ONLY: &[(&str, &str)] = &[
     (PLUMBING, "water heater replacement"),
     (POOL, "gas pool heater"),
 ];
 
-/// The job types "Which fits best?" lists for `trade` (D-102): those of the first rules; for a
+/// The job types "Which fits best?" lists for `trade`: those of the first rules; for a
 /// trade the first rules never name, those of `trade_rules` and `trade_rules_garage`. A trade the
 /// first rules name keeps the list it had, an empty one included: its card then goes with every
-/// catalog type (D-5876).
+/// catalog type.
 #[must_use]
 pub fn job_types_of(trade: &str) -> Vec<&'static str> {
     let first = RULES.iter().any(|r| r.trade == trade);
@@ -410,10 +410,10 @@ fn push_new<T: PartialEq>(list: &mut Vec<T>, item: T) {
     }
 }
 
-/// The labels a stored `job_type.<trade>` row may name, read back by folding each the same way
-/// (D-4618): [`job_types_of`] then the trade's licensed-only labels, so "water heater
+/// The labels a stored `job_type.<trade>` row may name, read back by folding each the same way:
+/// [`job_types_of`] then the trade's licensed-only labels, so "water heater
 /// replacement" and "gas pool heater" survive read-back and CARD-001's license check still sees
-/// them (D-105, D-1003). Any other label a rule names is a catalog job type, read from the catalog.
+/// them. Any other label a rule names is a catalog job type, read from the catalog.
 #[must_use]
 pub fn stored_job_types_of(trade: &str) -> Vec<&'static str> {
     let licensed = LICENSED_ONLY.iter().filter(|(t, _)| *t == trade);
@@ -438,11 +438,11 @@ pub struct KeywordReading {
     pub trades: Vec<&'static str>,
     /// The (trade, job type) pairs matched, first-named first.
     pub job_types: Vec<(&'static str, &'static str)>,
-    /// The job types among `job_types` that sit behind a license (D-105).
+    /// The job types among `job_types` that sit behind a license.
     pub boundary: Vec<(&'static str, &'static str)>,
     /// The licensed-only (trade, job type) pairs a trade-only licensed phrase names ("water
     /// heater" is plumbing's "water heater replacement"), kept as candidates whatever trade is
-    /// read or answered (D-105, D-1003).
+    /// read or answered.
     pub licensed_only: Vec<(&'static str, &'static str)>,
 }
 
@@ -462,7 +462,7 @@ fn first_at(padded: &str, words: &[&str]) -> Option<usize> {
 }
 
 /// Words right before "panel" that make it no electrical panel, so it names no licensed panel upgrade
-/// (CARD-001, D-105, L-1747, D-7632). "alarm panel" is an `alarm_systems` phrase already.
+/// (CARD-001). "alarm panel" is an `alarm_systems` phrase already.
 const OTHER_PANELS: &[&str] = &["fence", "door", "solar"];
 
 /// The folded words, space-padded, with each [`OTHER_PANELS`] "panel" blanked; one in the next
@@ -558,10 +558,10 @@ pub fn keyword_reading(words: &str) -> KeywordReading {
     out
 }
 
-/// The numbered trade question (INT-013, D-104) with its INT-015 fallback (D-103).
+/// The numbered trade question (INT-013) with its INT-015 fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TradeQuestion {
-    /// The trades offered, option 1 first; a re-ask offers exactly these again (D-103).
+    /// The trades offered, option 1 first; a re-ask offers exactly these again.
     pub options: Vec<String>,
     /// The trade a second unusable answer applies: the keyword trade if exactly one trade matched,
     /// otherwise the first reading (INT-015).
@@ -577,7 +577,7 @@ pub enum Opinion {
     Ask(TradeQuestion),
 }
 
-/// Compares the two readings with the keyword reading (AI-011, INT-013, D-104): the trade is in
+/// Compares the two readings with the keyword reading (AI-011, INT-013): the trade is in
 /// doubt when the readings differ or the keywords name trades but not the readings' one; the
 /// question then offers every distinct trade, readings first, up to three.
 #[must_use]
@@ -607,20 +607,20 @@ pub enum TradeAnswer {
 pub enum TradeStep {
     /// The homeowner chose this trade.
     Chosen(String),
-    /// Ask once more, with these numbered options: the same ones, in the same order (D-103).
+    /// Ask once more, with these numbered options: the same ones, in the same order.
     AskAgain(Vec<String>),
     /// Apply the fallback trade and move on.
     Fallback(String),
 }
 
 /// Whether a reply that names no option says "Not sure" (INT-015), by the not-sure phrases every
-/// answer reader shares (`reply_words::unsure`, D-7406).
+/// answer reader shares (`reply_words::unsure`).
 pub(crate) fn not_sure(folded: &str) -> bool {
     reply_words::unsure(&folded.split(' ').collect::<Vec<_>>())
 }
 
 impl TradeQuestion {
-    /// INT-013, INT-015, D-103, D-104: the question over the trades `read` (first reading first)
+    /// INT-013, INT-015: the question over the trades `read` (first reading first)
     /// and then the `keywords` trades, each once, up to three; its fallback is the keyword trade
     /// when exactly one was read, else the first reading.
     #[must_use]
@@ -642,7 +642,7 @@ impl TradeQuestion {
         }
     }
 
-    /// INT-013, INT-015, D-7614: the question when the AI is only fairly sure of `ai`: up to two
+    /// INT-013, INT-015: the question when the AI is only fairly sure of `ai`: up to two
     /// `keywords` trades first, then `ai`, each once; its fallback is the first keyword trade.
     #[must_use]
     pub fn offering_unsure<T: AsRef<str>>(ai: &str, keywords: &[T]) -> Self {
@@ -651,26 +651,26 @@ impl TradeQuestion {
         Self::offering::<&str>(&read, &[])
     }
 
-    /// Reads a reply (INT-012, D-103): a lone option number, the whole words of exactly one option
+    /// Reads a reply (INT-012): a lone option number, the whole words of exactly one option
     /// (its trade's keywords or its label's non-generic words), or, naming no option, "Not sure";
     /// anything else is unusable. An option she refuses ("not plumbing", "not 2") is not named, so
-    /// the other one is never guessed from it (D-7602).
+    /// the other one is never guessed from it.
     #[must_use]
     pub fn read(&self, words: &str) -> TradeAnswer {
         trade_reply::read(&self.options, words)
     }
 
-    /// INT-012, INT-015, D-7609: the options this reply only refuses ("not plumbing", "not 2"), in
+    /// INT-012, INT-015: the options this reply only refuses ("not plumbing", "not 2"), in
     /// offered order. One it also names plainly is not refused.
     #[must_use]
     pub fn refused(&self, words: &str) -> Vec<String> {
         trade_reply::refused(&self.options, words)
     }
 
-    /// INT-015, INT-012, D-7609: the trade the fallback step applies when she refused
+    /// INT-015, INT-012: the trade the fallback step applies when she refused
     /// `refused`: the fallback, else the first option she did not refuse; the fallback again when
     /// none is left. `never` is a trade only the AI read and was not sure of: she may choose it, but
-    /// it is never applied for her (D-7614).
+    /// it is never applied for her.
     #[must_use]
     pub fn fallback_without(&self, refused: &[String], never: Option<&str>) -> String {
         std::iter::once(&self.fallback)
@@ -680,7 +680,7 @@ impl TradeQuestion {
             .clone()
     }
 
-    /// The step after the `asked`-th asking (1 or 2) got `answer` (INT-015, D-103): "Not sure" or
+    /// The step after the `asked`-th asking (1 or 2) got `answer` (INT-015): "Not sure" or
     /// a second unusable reply applies the fallback, so the question is never asked a third time.
     #[must_use]
     pub fn step(&self, answer: TradeAnswer, asked: u8) -> TradeStep {
@@ -704,7 +704,7 @@ pub(crate) fn lone_number<'a, T>(folded: &str, options: &'a [T]) -> Option<&'a T
     }
 }
 
-/// The candidate job types after the trade is known (D-102, D-105, CARD-001).
+/// The candidate job types after the trade is known (CARD-001).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidates {
     /// (trade, job type) pairs; `<trade>_other` only when nothing names a job type of the trade.
@@ -712,14 +712,14 @@ pub struct Candidates {
     /// The job types "Which fits best?" lists, when it is asked (INT-014): the trade's job types
     /// and any other trade's candidates when none of the trade was named, or the candidates when
     /// they span more than one trade, since no license class covers two of the keyword trades
-    /// (`docs/catalog/license_map.yaml`, D-1003).
+    /// (`docs/catalog/license_map.yaml`).
     pub which_fits: Option<Vec<String>>,
 }
 
-/// The candidates for `trade` (D-102, D-105): the readings' and the keywords' job types of that
+/// The candidates for `trade`: the readings' and the keywords' job types of that
 /// trade, never replaced by `<trade>_other`, plus every license-boundary keyword job type and
 /// every licensed-only job type a trade-only phrase names, whatever other job type of its trade is
-/// named, so a card goes only to a license covering all of them (CARD-001, D-1003).
+/// named, so a card goes only to a license covering all of them (CARD-001).
 #[must_use]
 pub fn candidates(trade: &str, readings: [Reading<'_>; 2], kw: &KeywordReading) -> Candidates {
     let mut jobs: Vec<(String, String)> = Vec::new();
@@ -744,7 +744,7 @@ pub fn candidates(trade: &str, readings: [Reading<'_>; 2], kw: &KeywordReading) 
     }
 }
 
-/// The "Which fits best?" options (INT-014, D-102, D-1003): with no job type of `trade` named,
+/// The "Which fits best?" options (INT-014): with no job type of `trade` named,
 /// its job types (or `<trade>_other` when the rules know none) and then the other trades'
 /// candidates, asked only with two or more; with candidates across trades, all of them;
 /// otherwise no question.
@@ -767,12 +767,12 @@ fn which_fits(trade: &str, named: bool, jobs: &[(String, String)]) -> Option<Vec
     }
 }
 
-/// What intake does after a reply to "Which fits best?" (INT-014, INT-015, D-103, D-105).
+/// What intake does after a reply to "Which fits best?" (INT-014, INT-015).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FitStep {
     /// The homeowner chose this job type: the candidates are that job type alone, under its trade.
     Chosen(Candidates),
-    /// Ask once more, with the same numbered options in the same order (D-103).
+    /// Ask once more, with the same numbered options in the same order.
     AskAgain(Vec<String>),
     /// "Not sure", a second unusable reply or no question: every candidate stays, so only a
     /// license covering all of them gets the card (CARD-001).
@@ -782,7 +782,7 @@ pub enum FitStep {
 impl Candidates {
     /// Reads the `asked`-th (1 or 2) reply to "Which fits best?" (INT-012, INT-014, INT-015): a
     /// lone option number or the whole words of exactly one option chooses it; otherwise the
-    /// question is asked once more, then every candidate stays (D-103, D-105).
+    /// question is asked once more, then every candidate stays.
     #[must_use]
     pub fn fit_step(&self, words: &str, asked: u8) -> FitStep {
         let Some(options) = &self.which_fits else {
@@ -802,10 +802,10 @@ impl Candidates {
     }
 
     /// The candidates once the homeowner chose `job`: that job type alone, under the trade it
-    /// belongs to, so its licenses get the card (D-105, CARD-001). The trade is the one that offered
+    /// belongs to, so its licenses get the card (CARD-001). The trade is the one that offered
     /// the label, else the keyword rule's, else the `<trade>_other` prefix. `None` (every candidate
     /// stays) if none names it or two trades offered the same label ("leak repair" of a roof and of
-    /// a sink, D-7597), so a choice never carries an empty or a guessed trade.
+    /// a sink), so a choice never carries an empty or a guessed trade.
     fn chosen(&self, job: &str) -> Option<Candidates> {
         let trade = match self.offering(job).as_slice() {
             [one] => *one,
@@ -835,7 +835,7 @@ impl Candidates {
     }
 }
 
-/// The one option a folded reply names (INT-012, D-103): by a lone number, or by the whole words
+/// The one option a folded reply names (INT-012): by a lone number, or by the whole words
 /// of exactly one option; a number and words naming a different option make the reply unusable.
 fn fit_choice<'a>(options: &'a [String], folded: &str) -> Option<&'a String> {
     let by_words = options_named(options, folded);
@@ -882,7 +882,7 @@ pub fn two_trades(words: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
-/// Whether a reply is ALSO or TAMBIÉN alone, which starts the second job (INT-032, D-493).
+/// Whether a reply is ALSO or TAMBIÉN alone, which starts the second job (INT-032).
 #[must_use]
 pub fn starts_second(words: &str) -> bool {
     matches!(fold(words).as_str(), "also" | "tambien")

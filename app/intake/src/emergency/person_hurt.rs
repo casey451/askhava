@@ -1,5 +1,5 @@
 //! Tells whether a message says a person or a pet is hurt, or trapped and can't get out, now.
-//! Requirements: INT-002, INT-004. Decisions: D-7690.
+//! Requirements: INT-002, INT-004.
 //!
 //! The 911 list's last entry, for every trade. It reads who was harmed, not only that a harm word
 //! stands in the message, so "my dad is trapped under the deck" matches and "water is trapped under
@@ -36,7 +36,7 @@ use words::{
     UNHURT, WEATHER, WHOLE, WOUNDS,
 };
 
-/// INT-002, D-7690: whether the message says a person or a pet is hurt or trapped now.
+/// INT-002: whether the message says a person or a pet is hurt or trapped now.
 pub(super) fn person_hurt(text: &Folded) -> bool {
     let joined = [(" can not ", " cannot "), (" can t ", " cant ")]
         .iter()

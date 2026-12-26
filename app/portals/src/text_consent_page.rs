@@ -1,4 +1,4 @@
-//! The business text-consent page (CON-019, BIZ-036, TXT-035; T522, D-3879, D-3881).
+//! The business text-consent page (CON-019, BIZ-036, TXT-035).
 //!
 //! [`text_consent_page`] lists each phone the signed-in member linked (`businesses::api::
 //! member_text_lines`): its last 4 digits and either "Texts on" (the text box is ticked for its
@@ -6,7 +6,7 @@
 //! phone's current number version in a hidden field. While the business-texting switch is off
 //! (TXT-035) it says texts are off and shows no box. [`record_text_consent`] stores a ticked box
 //! through `record_consent_for` for one of the member's own lines only, refused for a box shown
-//! for an earlier number version (D-2707), and stores nothing while texting is off. The page
+//! for an earlier number version, and stores nothing while texting is off. The page
 //! extends `business_layout.html` (Get help link, BIZ-047). Only IDs and last 4 digits are shown.
 
 use askama::Template;
@@ -32,7 +32,7 @@ pub enum TextConsentNote {
     Saved(Option<String>),
     /// The box for this line was posted unticked; nothing stored.
     NotTicked(Uuid),
-    /// The phone's number changed after the box was shown; nothing stored (D-2707).
+    /// The phone's number changed after the box was shown; nothing stored.
     NumberChanged(Option<String>),
 }
 
@@ -179,7 +179,7 @@ async fn digits_now(
         .and_then(|l| l.number_end))
 }
 
-/// CON-019, BIZ-036, TXT-035, D-2707: stores the text box `ticked` by `who` for `phone` (its line
+/// CON-019, BIZ-036, TXT-035: stores the text box `ticked` by `who` for `phone` (its line
 /// ID and the number version the page showed) at `now`, only while `texting_on` and only for a
 /// phone `who` linked; another phone, no phone or an unticked box stores nothing, and a box
 /// shown for an earlier number version is refused with the new last 4 digits.

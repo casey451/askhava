@@ -1,19 +1,19 @@
 //! A payment that succeeds after its job moved on is refunded automatically, exactly once, and
-//! Casey is told (FEE-021, D-1547).
+//! the owner is told (FEE-021).
 //!
-//! `payments` never reads job or pick tables (D-491), so `picks`, which knows the pick moved on,
+//! `payments` never reads job or pick tables, so `picks`, which knows the pick moved on,
 //! passes that down as [`PickNow`] when Stripe's success reaches it; `payments` also counts its own
 //! record of the pick (`pick_intent.ended_at`, set when it ended the pick itself). In the caller's
 //! transaction, [`late_success`] queues one [`LATE_KIND`] task per pick, deduplicated by the pick,
-//! and raises the [`LATE_SUCCESS_ALERT`] only when that task is new, so Casey is told once however
-//! often the success is reported. The task's handler, [`run_late_refund`], calls Stripe outside any
-//! transaction (R11) through `request_refund`, which refunds a pick once (FEE-026).
+//! and raises the [`LATE_SUCCESS_ALERT`] only when that task is new, so the owner is told once
+//! however often the success is reported. The task's handler, [`run_late_refund`], calls Stripe
+//! outside any transaction (R11) through `request_refund`, which refunds a pick once (FEE-026).
 //!
-//! T332 (FEE-018, FEE-020, D-2290): the refund row's trigger is its own `late-success`
+//! FEE-018, FEE-020: the refund row's trigger is its own `late-success`
 //! ([`LATE_TRIGGER`]), and every success `payments` stores calls [`late_success`] in its own
 //! transaction, so a success on a pick `payments` ended (the 4-hour end or the card-fix window)
 //! is queued whether the webhook, the charge check, or both record it, and whether the end or the
-//! success commits first (D-2958).
+//! success commits first.
 
 use jiff::Timestamp;
 use laftly_core::api::{HandlerError, NewTask, enqueue};
@@ -32,8 +32,8 @@ use crate::refunds::request_refund;
 pub const LATE_KIND: &str = "payments.late_success_refund";
 /// The alert raised once per pick whose payment succeeded after it moved on (FEE-021).
 pub const LATE_SUCCESS_ALERT: &str = "payments.late_success";
-/// The trigger stored on a late success's refund row, its own code `late-success` (FEE-021,
-/// D-1547, D-2290; migration 0177).
+/// The trigger stored on a late success's refund row, its own code `late-success` (FEE-021;
+/// migration 0177).
 pub const LATE_TRIGGER: RefundTrigger = RefundTrigger::LateSuccess;
 const PICK_SUBJECT: &str = "payments.pick_intent";
 
@@ -42,7 +42,7 @@ const PICK_SUBJECT: &str = "payments.pick_intent";
 pub enum LateSuccess {
     /// The pick is still current: the payment is the normal Confirm-and-pay success.
     Current,
-    /// The pick moved on: its refund is queued and Casey alerted, both for the first time.
+    /// The pick moved on: its refund is queued and the owner alerted, both for the first time.
     Queued,
     /// The pick moved on and its refund was queued already, or the pick already has a refund or a
     /// bank dispute (`request_refund` or `record_dispute` alerted it): nothing more is written.
@@ -61,7 +61,7 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
 /// the transaction that stores any success (`handlers::record`, so `paid_release` and the
 /// `CHECK_KIND` round alike), and `handlers::end_pick` calls it when it ends a pick whose success
 /// is already stored, so a success on a pick `payments` ended is queued once whichever of the two
-/// commits last (D-2290, D-2958). The select takes the pick's `pick_intent` share lock, so it waits
+/// commits last. The select takes the pick's `pick_intent` share lock, so it waits
 /// for a concurrent end and reads the committed `ended_at`.
 ///
 /// # Errors
@@ -113,7 +113,7 @@ pub async fn late_success(
 /// The [`LATE_KIND`] handler (FEE-021, FEE-026, JOB-006): refunds the pick in full through
 /// `request_refund`, so running it twice refunds once; a failed try is retried hourly by
 /// `request_refund`'s own task. A pick with nothing charged has nothing to refund, so the task is
-/// done, not dead-lettered (JOB-006, D-1547); [`late_success`] queues it only after a success.
+/// done, not dead-lettered (JOB-006); [`late_success`] queues it only after a success.
 ///
 /// # Errors
 /// A fixed sentence when the payload is malformed or the refund could not be recorded.

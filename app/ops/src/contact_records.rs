@@ -1,5 +1,5 @@
 //! What `ops` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-034, OPS-036. Decisions: D-7676.
+//! Requirements: PRIV-032, CON-034, OPS-036.
 //!
 //! The audit log is not asked: every contact has its `contact_created` row there, and its rows hold
 //! IDs only and stay (PRIV-010, PRIV-028).

@@ -1,5 +1,5 @@
 //! Each business's service area: its base ZIP and how far it will travel for a job (BIZ-058,
-//! BIZ-049, INT-048; D-1515, D-1518, D-3116).
+//! BIZ-049, INT-048).
 //!
 //! [`ServiceArea::parse`] reads the two sign-up fields once at the edge: any well-formed 5-digit
 //! base ZIP and a whole number of miles from 1 to [`MAX_RADIUS_MILES`]. [`save_service_area`]
@@ -8,8 +8,8 @@
 //! reviewed table, or no location for a ZIP the table lacks (an out-of-state base): its radius is
 //! then unused and its towns served alone decide its cards (BIZ-058). Matching by radius and the
 //! portal edit are T249's. [`businesses_in_towns`] lists the businesses serving any of a job's
-//! towns, the card pool's first read (T251, CARD-001, BIZ-010). [`service_areas`] reads every
-//! stored area in one statement, the card pool's radius reach (T601, D-4196).
+//! towns, the card pool's first read (CARD-001, BIZ-010). [`service_areas`] reads every
+//! stored area in one statement, the card pool's radius reach.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -198,7 +198,7 @@ pub async fn service_area(
         .transpose()
 }
 
-/// CARD-024, BIZ-058, D-3360, D-4196 (T601): every stored service area, each with its base's
+/// CARD-024, BIZ-058: every stored service area, each with its base's
 /// centroid as [`service_area`] reads it, paired with its business's ID and sorted by it, whatever
 /// the business's status or towns, in one statement; the card pool's radius reach.
 ///
@@ -232,7 +232,7 @@ fn stored(base_zip: String, radius: i16) -> Result<StoredServiceArea, Businesses
 }
 
 /// CARD-001, BIZ-010: the businesses serving any of `towns` (town codes), each once, sorted by
-/// ID; whatever their status, which the card pool checks next (T251).
+/// ID; whatever their status, which the card pool checks next.
 ///
 /// # Errors
 /// `Database`.

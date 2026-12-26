@@ -7,9 +7,9 @@
 //! retry), and one with other bytes is refused with `ObjectExists`, so no
 //! write can change what was stored. The Phase 1 client
 //! is a local directory (`file://` base URL); the Backblaze B2 client with a
-//! write-only, prefix-scoped key is Phase 2's (D-492, D-726). Each write
+//! write-only, prefix-scoped key is Phase 2's. Each write
 //! attempt publishes its own fully written temporary file by a hard link, so
-//! a racing retry can never empty or change a published object (D-1841);
+//! a racing retry can never empty or change a published object;
 //! [`StorageDelete`] adds delete and list for the photo purge (PRIV-009).
 
 use std::fs::{File, OpenOptions};
@@ -37,7 +37,7 @@ pub trait StorageAdapter {
     -> impl Future<Output = Result<Vec<u8>, AdapterError>> + Send;
 }
 
-/// PRIV-009, D-1841: photo cleanup never touches PRIV-029 audit and export objects.
+/// PRIV-009: photo cleanup never touches PRIV-029 audit and export objects.
 pub trait StorageDelete: StorageAdapter {
     /// Delete once. An absent object is success (PRIV-009, SEC-018).
     fn delete_object(
@@ -63,7 +63,7 @@ pub trait StorageDelete: StorageAdapter {
     }
 }
 
-/// Naming what is stored, for the nightly audit chain check (PRIV-029, D-7404, D-7664); it carries no
+/// Naming what is stored, for the nightly audit chain check (PRIV-029); it carries no
 /// right to delete.
 pub trait StorageList {
     /// Every published name starting with `prefix`. A listing that could not be read to its end is an
@@ -139,8 +139,8 @@ pub(crate) enum Step {
 }
 
 /// Write-once publication of `bytes` at `path` in the store at `root`, then a [`sync_directory`]
-/// (`sync`) of the object's folder and each one above it up to `root` (SEC-018, D-728, D-1841,
-/// D-7650). Every `Ok` passes the sync: a new link, a same-bytes retry (the write before it may have
+/// (`sync`) of the object's folder and each one above it up to `root` (SEC-018).
+/// Every `Ok` passes the sync: a new link, a same-bytes retry (the write before it may have
 /// failed at its own sync) and a lost race alike, and it covers a folder any writer just made. The
 /// root's own entry is the operator's.
 pub(crate) fn write_once(
@@ -156,7 +156,7 @@ pub(crate) fn write_once(
         .try_for_each(sync)
 }
 
-/// PRIV-009, L-2548: removes the object at `path` and syncs its folder, so it cannot come back
+/// PRIV-009: removes the object at `path` and syncs its folder, so it cannot come back
 /// after a crash. An object already gone syncs too, since the delete before this retry may have
 /// failed at its own sync; a missing folder holds nothing.
 pub(crate) fn remove_once(
@@ -185,7 +185,7 @@ pub(crate) fn remove_once(
 /// [`AdapterError::ObjectExists`]. The attempt removes only its own temporary
 /// file; a failure after the link is `OutcomeUnknown`, since the object is
 /// published and a retry compares. The name survives a crash only once
-/// [`write_once`] has synced its folders (SEC-018, D-728, D-1841).
+/// [`write_once`] has synced its folders (SEC-018).
 pub(crate) fn write_once_observed(
     path: &Path,
     bytes: &[u8],
@@ -217,11 +217,11 @@ pub(crate) fn write_once_observed(
 
 /// The longest part of an object name, in bytes: the temporary file
 /// `.<part>.<32 hex>.part` adds 39 bytes and must still fit a 255-byte file
-/// name, so a longer part could never be written (D-2158).
+/// name, so a longer part could never be written.
 pub(crate) const MAX_PART: usize = 200;
 
 /// A part of an object name: a safe name (`base::is_safe_name`, SEC-032) no
-/// longer than [`MAX_PART`] bytes, so every accepted name is writable (D-2158).
+/// longer than [`MAX_PART`] bytes, so every accepted name is writable.
 fn is_storable_part(part: &str) -> bool {
     part.len() <= MAX_PART && is_safe_name(part)
 }
@@ -231,7 +231,7 @@ const TEMPORARY_TRIES: usize = 4;
 
 /// Creates this attempt's own temporary file beside `path` with `create_new`
 /// and a 128-bit random suffix from the OS source, so no other attempt can
-/// open, truncate or remove it (D-1841).
+/// open, truncate or remove it.
 fn create_temporary(path: &Path) -> Result<(PathBuf, File), AdapterError> {
     let name = path.file_name().ok_or(AdapterError::InvalidId)?;
     for _ in 0..TEMPORARY_TRIES {
@@ -263,7 +263,7 @@ fn fill(mut file: File, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
-/// Syncs `directory` so a new or removed name in it survives a crash (D-1841, D-7650).
+/// Syncs `directory` so a new or removed name in it survives a crash.
 fn sync_directory(directory: &Path) -> Result<(), AdapterError> {
     File::open(directory)
         .and_then(|handle| handle.sync_all())
@@ -271,7 +271,7 @@ fn sync_directory(directory: &Path) -> Result<(), AdapterError> {
 }
 
 /// `Ok` when the stored object at `path` holds exactly `bytes`: the length first, then the content
-/// a chunk at a time, so a retry of a large export never holds a second copy of it (L-2552).
+/// a chunk at a time, so a retry of a large export never holds a second copy of it.
 fn same_bytes(path: &Path, bytes: &[u8]) -> Result<(), AdapterError> {
     let stored = File::open(path).and_then(|file| file.metadata().map(|found| (file, found)));
     let (file, found) = stored.map_err(|_| AdapterError::NotSent)?;
@@ -329,7 +329,7 @@ impl StorageAdapter for LocalStorage {
     }
 }
 
-/// PRIV-029, LIC-008, D-5081: only a missing file reads as the not-found answer (`Vendor` 404);
+/// PRIV-029, LIC-008: only a missing file reads as the not-found answer (`Vendor` 404);
 /// any other file-system error is [`AdapterError::OutcomeUnknown`], so a storage fault is never
 /// taken for a missing object or license record.
 pub(crate) fn read_error(error: std::io::Error) -> AdapterError {
@@ -470,7 +470,7 @@ fn discard_if_present(
 }
 
 /// Visits each object file under `directory`, named `<folders><part>/…`: only names this store can
-/// read and delete (Hermes L-2553), without one removed while it lists (Hermes L-2556);
+/// read and delete, without one removed while it lists;
 /// during the photo sweep also reclaim old unused staging files. Do not follow links.
 fn list_under(
     directory: &Path,
@@ -512,7 +512,7 @@ fn list_under(
     Ok(())
 }
 
-/// L-2547: a separate read handle holds the lock until the temporary name is removed.
+/// A separate read handle holds the lock until the temporary name is removed.
 /// The writer still syncs and closes before the hard link. A crash releases the lock.
 fn protect_photo(path: &Path) -> Result<File, AdapterError> {
     let guard = File::open(path).and_then(|f| f.lock_shared().map(|()| f));

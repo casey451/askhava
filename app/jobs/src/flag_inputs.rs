@@ -1,11 +1,11 @@
-//! The owner flag inputs from `jobs` (OPS-031; D-3880, D-3881, D-4037, D-4053, T523).
+//! The owner flag inputs from `jobs` (OPS-031).
 //!
 //! [`record_check_in_answer`] writes one `ops` audit row per applied check-in answer (action
 //! [`CHECK_IN_ANSWER`], subject the job, field code `<day3|day14>_<answer>`, a code name only,
 //! PRIV-028) in the caller's transaction. [`connected_by_window`] reads, for given job IDs and a
 //! month, the jobs that became Connected in it and those of them whose connection drew a day-3 NO
 //! or OTHER: a row counts for a connection only when written at or after that move into Connected
-//! and before the job's next one, in any month (D-4053). Counts and IDs only; the 30% and the two
+//! and before the job's next one, in any month. Counts and IDs only; the 30% and the two
 //! months are T524's settings.
 
 use std::collections::{HashMap, HashSet};
@@ -65,7 +65,7 @@ fn field_code(check: CheckIn, answer: Answer) -> &'static str {
     CODES[usize::from(check == CheckIn::Day14)][column]
 }
 
-/// OPS-031, D-4053: one [`CHECK_IN_ANSWER`] row for `answer` to `check` on job `job`, in the
+/// OPS-031: one [`CHECK_IN_ANSWER`] row for `answer` to `check` on job `job`, in the
 /// caller's transaction, so it commits or rolls back with the answer it records.
 ///
 /// # Errors
@@ -97,7 +97,7 @@ struct Connection {
     answered: bool,
 }
 
-/// OPS-031, D-4053, D-7660: for each of `groups`' jobs and each of `windows` (`from` counted, `to`
+/// OPS-031: for each of `groups`' jobs and each of `windows` (`from` counted, `to`
 /// not), in their order, the jobs that moved into Connected in it, and of those the ones whose
 /// connection drew a `day3_no` or `day3_other` row (read through `ops::api::audit_subjects`) before
 /// the job's next move into Connected. All from one read of the moves and one of the answer rows.

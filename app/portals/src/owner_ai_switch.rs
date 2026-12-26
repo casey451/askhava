@@ -1,6 +1,6 @@
 //! The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account
-//! checklist forms and the switch itself (AI-008, AI-018, SEC-006, SEC-043, A11Y-030; T737,
-//! D-412, D-418, D-492, D-4727, D-5534).
+//! checklist forms and the switch itself
+//! (AI-008, AI-018, SEC-006, SEC-043, A11Y-030).
 //!
 //! [`owner_ai_page`] renders `templates/owner_ai_switch.html` from `ai::api::missing_records`:
 //! each missing record in plain words, the provider-terms form, the policy-version form and the
@@ -96,7 +96,7 @@ impl AiShown {
     }
 }
 
-/// The plain words for a missing record and the field it links to (AI-008, D-492).
+/// The plain words for a missing record and the field it links to (AI-008).
 fn missing_words(missing: Missing) -> (&'static str, &'static str) {
     match missing {
         Missing::Terms => (
@@ -238,7 +238,7 @@ fn parse_policy(form: &PolicyForm) -> Result<PolicyVersion, Vec<(&'static str, S
     }
 }
 
-/// AI-008, AI-018, SEC-006, SEC-043, A11Y-030, D-4727: `change` for `principal` at `now`, after
+/// AI-008, AI-018, SEC-006, SEC-043, A11Y-030: `change` for `principal` at `now`, after
 /// `OwnerAction::AiSwitch`'s fresh factor; see the module docs. Each record or switch change
 /// writes its own IDs-only audit row in `ai`'s transaction.
 ///
@@ -283,7 +283,7 @@ pub async fn owner_ai_change(
     Ok(shown)
 }
 
-/// AI-008, D-841, D-5690: the answer to "off" while a zero-retention date keeps the AI on in live.
+/// AI-008: the answer to "off" while a zero-retention date keeps the AI on in live.
 const STILL_ON: &str = "The switch is off, but the AI still runs on scrubbed text. A signed \
     zero-retention deal is on record. To stop it, record the terms again. Leave the signing date \
     empty.";
@@ -323,8 +323,8 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
     }
 }
 
-/// AI-008, D-5690: the press on the switch. What "off" has to say is read before it is stored, so
-/// a read that fails changes nothing and the failure Casey sees is true (L-0414, L-3222).
+/// AI-008: the press on the switch. What "off" has to say is read before it is stored, so
+/// a read that fails changes nothing and the failure the owner sees is true.
 async fn switch(conn: &mut PgConnection, on: bool, owner: sqlx::types::Uuid) -> Made {
     let done = if on {
         "AI on scrubbed text is now on."
@@ -367,7 +367,7 @@ impl AiView<'_> {
 
 /// AI-008, AI-018, A11Y-030: the AI page for `csrf` showing `shown`: every missing record in plain
 /// words, the switch's state, whether a zero-retention date keeps the AI on whatever the switch
-/// says (D-841, D-5690), the two forms and the buttons. Reads only.
+/// says, the two forms and the buttons. Reads only.
 ///
 /// # Errors
 ///

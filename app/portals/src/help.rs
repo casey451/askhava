@@ -1,5 +1,5 @@
-//! The business portal's Get help form and the site help page's message form (T200; BIZ-047,
-//! OPS-036, CON-034, CON-035, PRIV-031, SEC-014, D-3155, D-4293, D-4372 to D-4375).
+//! The business portal's Get help form and the site help page's message form (BIZ-047,
+//! OPS-036, CON-034, CON-035, PRIV-031, SEC-014).
 //!
 //! Get help ([`GET_HELP_ROUTE`]): a signed-in business picks a [`Topic`], may give a job number and
 //! writes a short message. [`GetHelpForm::parse`] checks it once at the edge; [`send_get_help`]
@@ -8,7 +8,7 @@
 //! answer email: the topic's own template (the help answer first, then BIZ-047's "Got it" line) or,
 //! for "Something else", `business_get_help_answer` alone. [`get_help_page`] shows the form, its
 //! error summary or the same answer on screen. Every page a signed-in business sees extends
-//! `business_layout.html`, which puts the "Get help" link in the shared header (D-3155).
+//! `business_layout.html`, which puts the "Get help" link in the shared header.
 //!
 //! The site help form ([`HELP_FORM_ROUTE`], `POST`): [`admit_help_form`] runs first, 5 posts per
 //! client IP (an IPv6 address by its /64) per hour and 200 for everyone per Arizona day; a refused
@@ -18,7 +18,7 @@
 //! without a number the screen asks for one or says to reply STOP. Every message opens one help
 //! request as a help email does, and a delete or copy request deletes or copies nothing: the answer
 //! always links the homeowner sign-in, where the code to the number on file leads to the portal's
-//! own request (PRIV-031, D-4293). The number is never stored with the request, logged or shown.
+//! own request (PRIV-031). The number is never stored with the request, logged or shown.
 //! T309 serves both routes; this module holds the page functions and route constants only.
 
 use std::net::IpAddr;
@@ -46,13 +46,13 @@ use crate::homeowner_portal::HOMEOWNER_SIGNIN_ROUTE;
 
 /// The Get help form: `GET` shows it to a signed-in business, `POST` sends it (BIZ-047).
 pub const GET_HELP_ROUTE: &str = "/b/help";
-/// The site help page's message form posts here (OPS-036, CON-035, D-491).
+/// The site help page's message form posts here (OPS-036, CON-035).
 pub const HELP_FORM_ROUTE: &str = "/help";
 /// The longest Get help message, in characters (BIZ-047's "short message").
 pub const GET_HELP_MESSAGE_MAX: usize = 500;
-/// SEC-014, D-4293: help-form posts one client IP (an IPv6 /64) may send per hour.
+/// SEC-014: help-form posts one client IP (an IPv6 /64) may send per hour.
 pub const HELP_FORM_PER_IP: Limit = Limit::hourly("portals.help_form_per_ip", 5);
-/// SEC-014, SEC-015, D-4293: help-form posts everyone together may send per Arizona day; the
+/// SEC-014, SEC-015: help-form posts everyone together may send per Arizona day; the
 /// first refusal raises one High alert.
 pub const HELP_FORM_ALL: Limit = Limit::daily("portals.help_form_all", 200);
 /// The template the Get help answer email and screen use for "Something else" (BIZ-047).
@@ -223,7 +223,7 @@ pub struct GetHelpSent {
     pub email: Uuid,
 }
 
-/// BIZ-047, OPS-036, D-4375: opens or joins `who`'s business help request with the topic, job
+/// BIZ-047, OPS-036: opens or joins `who`'s business help request with the topic, job
 /// number and message (scrubbed, the CARD-008 gate before the owner sees it), then queues the
 /// answer email to the person signed in, keyed by the request so a joined message mails nothing new.
 ///
@@ -237,7 +237,7 @@ pub async fn send_get_help(
     form: &GetHelpForm,
     now: Timestamp,
 ) -> Result<GetHelpSent, HelpError> {
-    // The job goes last: a number before a word reads to `scrub` as a street address (D-4376).
+    // The job goes last: a number before a word reads to `scrub` as a street address.
     let job = form.job.map_or_else(String::new, |n| format!(" Job {n}."));
     let said = format!("Get help: {}. {}{job}", form.topic.label(), form.message);
     let words = scrubbed(&said);
@@ -314,7 +314,7 @@ pub fn get_help_page(csrf: &str, screen: GetHelpScreen<'_>) -> Result<String, as
 }
 
 /// The client IP a limit counts: an IPv4 address as is, also when it comes written as an IPv6 one
-/// (`::ffff:192.0.2.7`, L-0362), and an IPv6 address by its /64 (D-4293).
+/// (`::ffff:192.0.2.7`), and an IPv6 address by its /64.
 #[must_use]
 pub fn help_form_client(ip: IpAddr) -> IpAddr {
     match ip.to_canonical() {
@@ -323,7 +323,7 @@ pub fn help_form_client(ip: IpAddr) -> IpAddr {
     }
 }
 
-/// SEC-014, SEC-015, D-4293: admits one help-form post from `ip` (as
+/// SEC-014, SEC-015: admits one help-form post from `ip` (as
 /// `portals::api::security_event_client` reads it) before anything else runs.
 ///
 /// # Errors
@@ -356,7 +356,7 @@ pub enum HelpFormScreen {
     TooMany,
 }
 
-/// OPS-036, CON-035, PRIV-031, D-4293: an admitted help-form post: an opt-out with a `mobile`
+/// OPS-036, CON-035, PRIV-031: an admitted help-form post: an opt-out with a `mobile`
 /// number suppresses it (`RevokeChannel::HelpForm`, the result never shown), and the message
 /// opens one help request with no record tied to it; it deletes or copies nothing.
 ///
@@ -398,7 +398,7 @@ pub async fn send_help_form(
     Ok(screen)
 }
 
-/// D-4373: `message` as the help email `intake::api::receive_help_email` takes: scrubbed, with
+/// `message` as the help email `intake::api::receive_help_email` takes: scrubbed, with
 /// no sender, so it ties to no record.
 pub(crate) fn site_email(message: &str) -> InboundEmail {
     InboundEmail {
@@ -435,7 +435,7 @@ struct HelpFormView<'a> {
     sign_in: &'a str,
 }
 
-/// OPS-036, CON-035, PRIV-031, SEC-014, WORD-029, D-4293, D-4748: the page the site help form
+/// OPS-036, CON-035, PRIV-031, SEC-014, WORD-029: the page the site help form
 /// answers with; every screen but [`HelpFormScreen::TooMany`] links the homeowner sign-in, and
 /// none promises a reply, since the form keeps no sender address.
 ///
@@ -475,7 +475,7 @@ pub fn help_form_page(screen: HelpFormScreen) -> Result<String, askama::Error> {
 #[cfg(test)]
 mod tests {
     //! The Get help form's checks, pages and answers, and the help-form screens (BIZ-047,
-    //! CON-035, PRIV-031, D-4293).
+    //! CON-035, PRIV-031).
 
     use super::*;
 
@@ -545,7 +545,7 @@ mod tests {
         assert!(page.contains("value=\"charge\" checked") && page.contains("value=\"tok\""));
     }
 
-    /// TD-BIZ-23 (D-3155): the Get help page, a business page, carries the header link; the
+    /// TD-BIZ-23: the Get help page, a business page, carries the header link; the
     /// business help page links the form by [`GET_HELP_ROUTE`].
     #[test]
     fn td_biz_23_business_pages_link_get_help() {
@@ -558,7 +558,7 @@ mod tests {
         assert!(!form.contains("data-get-help"));
     }
 
-    /// TD-PRIV-16, TD-CON-17 (D-4293): every help-form answer but the refusal links the sign-in;
+    /// TD-PRIV-16, TD-CON-17: every help-form answer but the refusal links the sign-in;
     /// the opt-out screen acknowledges receipt; the refusal says what to do.
     #[test]
     fn td_priv_16_help_form_screens() {
@@ -592,7 +592,7 @@ mod tests {
         assert_eq!(help_form_client(v4), v4);
     }
 
-    /// L-0362 (SEC-014, SEC-040): an IPv4 client written as an IPv6 address counts as itself, so
+    /// SEC-014, SEC-040: an IPv4 client written as an IPv6 address counts as itself, so
     /// two of them never share one count.
     #[test]
     fn l0362_a_mapped_ipv4_client_counts_as_its_own_address() {
@@ -605,8 +605,8 @@ mod tests {
 
 #[cfg(test)]
 mod db_tests {
-    //! The help form's and Get help's database paths (T200; TD-PRIV-16, TD-BIZ-23, CON-035, SEC-014,
-    //! D-4293, D-4372 to D-4374, D-4376): the request each opens, what it leaves untouched, the
+    //! The help form's and Get help's database paths (TD-PRIV-16, TD-BIZ-23, CON-035, SEC-014):
+    //! the request each opens, what it leaves untouched, the
     //! opt-out it records and the limits that refuse a post. The page halves are `help::tests`. Every
     //! read goes through the owning module's API (TD-SEC-10: no other schema named here). Fake data.
 
@@ -759,7 +759,7 @@ mod db_tests {
         assert!(plain[0].starts_with(&sent.answer[0]) && sent.answer[0].contains("spam"));
     }
 
-    /// CON-035, D-4293: an opt-out with a number lists it; a new, an already listed and a bad number
+    /// CON-035: an opt-out with a number lists it; a new, an already listed and a bad number
     /// get the same screen, and the number is in no queued task. The `help_form` channel is stored in
     /// `messaging.optout_event`, which no `messaging` API reads back, so it is not checked here.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -800,7 +800,7 @@ mod db_tests {
             .expect("ip")
     }
 
-    /// SEC-014, D-4374: the 6th post from one IPv6 /64 within an hour is refused; another /64 is not.
+    /// SEC-014: the 6th post from one IPv6 /64 within an hour is refused; another /64 is not.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_014_the_sixth_post_from_one_64_is_refused(pool: PgPool) {
         for host in 1..=5 {
@@ -813,7 +813,7 @@ mod db_tests {
         assert_eq!(other, Ok(Admission::Admitted));
     }
 
-    /// SEC-014, SEC-015, D-4374: past 200 posts in an Arizona day every post is refused, and one
+    /// SEC-014, SEC-015: past 200 posts in an Arizona day every post is refused, and one
     /// High alert is raised, once.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_014_past_200_a_day_one_high_alert(pool: PgPool) {

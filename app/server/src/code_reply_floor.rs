@@ -1,7 +1,7 @@
 //! The least time a homeowner's sign-in code check takes to answer when it signs no one in.
 //!
 //! A number on file costs database writes and a Verify call that an unknown one does not, so without
-//! a floor the time of the answer would tell a stranger which it was (Hermes L-0106, D-7648).
+//! a floor the time of the answer would tell a stranger which it was.
 //! Requirements: SEC-008, SEC-014.
 
 use std::time::Duration;

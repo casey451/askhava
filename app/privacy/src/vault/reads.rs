@@ -2,7 +2,7 @@
 //!
 //! [`read_audited`] writes one `ops.audit_log` row per field in the read's own transaction; an
 //! unregistered reader is refused and raises an alert.
-//! An in-crate comparison or scrub that hands on no plaintext is not a read (D-7623);
+//! An in-crate comparison or scrub that hands on no plaintext is not a read;
 //! `tests/security/tests/vault_unaudited_opens.rs` lists the four that exist.
 //! Requirements: PRIV-003, PRIV-004, SEC-047.
 
@@ -23,7 +23,7 @@ pub const RATE_MULTIPLE: f64 = 3.0;
 /// The baseline window in hours: 14 days (SEC-047).
 pub const BASELINE_HOURS: f64 = 336.0;
 /// The least baseline used, in reads per hour, so a reader's first few reads in a quiet fortnight
-/// are not a spike; a burst above three reads in one hour still alerts (SEC-047, D-750).
+/// are not a spike; a burst above three reads in one hour still alerts (SEC-047).
 pub const BASELINE_FLOOR: f64 = 1.0;
 /// The alert raised for a read whose reader, purpose or field is not a grant (SEC-047).
 pub(crate) const UNREGISTERED_ALERT: &str = "privacy.vault_read_unregistered";
@@ -31,7 +31,7 @@ pub(crate) const UNREGISTERED_ALERT: &str = "privacy.vault_read_unregistered";
 const SPIKE_ALERT: &str = "privacy.vault_read_spike";
 
 /// Every reader and purpose's `vault_read.<reader>.<purpose>` code name, built once, so a refusal's
-/// alert can name both in its `'static` subject kind (SEC-047, D-752).
+/// alert can name both in its `'static` subject kind (SEC-047).
 static READ_NAMES: LazyLock<Vec<(Reader, Purpose, String)>> = LazyLock::new(|| {
     Reader::ALL
         .into_iter()
@@ -56,7 +56,7 @@ fn read_name(reader: Reader, purpose: Purpose) -> &'static str {
 /// one statement outlives it only inside a transaction block; outside one, each statement is its
 /// own transaction and the setting is gone by the next. No error is raised, so the probe adds
 /// nothing to the server log. The one probe for the vault reads and `photos::open_link`, whose
-/// audit a caller's later rollback could otherwise undo (PRIV-003, SEC-047, D-753, D-1838).
+/// audit a caller's later rollback could otherwise undo (PRIV-003, SEC-047).
 ///
 /// # Errors
 ///
@@ -77,7 +77,7 @@ pub(crate) async fn in_transaction(db: &mut PgConnection) -> Result<bool, sqlx::
 
 /// Fails with [`VaultError::InTransaction`] when `db` is inside a transaction ([`in_transaction`]),
 /// so a caller's later rollback cannot undo a read's audit rows or a refusal's alert (PRIV-003,
-/// SEC-047, D-753).
+/// SEC-047).
 pub(crate) async fn ensure_bare(db: &mut PgConnection) -> Result<(), VaultError> {
     if in_transaction(db).await.map_err(db_err)? {
         return Err(VaultError::InTransaction);
@@ -86,9 +86,9 @@ pub(crate) async fn ensure_bare(db: &mut PgConnection) -> Result<(), VaultError>
 }
 
 /// Refuses a read of contact `id` that matches no grant and raises a High alert at once, its
-/// subject kind `vault_read.<reader>.<purpose>` and its subject the contact (SEC-047, D-752). The
+/// subject kind `vault_read.<reader>.<purpose>` and its subject the contact (SEC-047). The
 /// alert commits on its own: a connection inside a transaction, whose rollback could undo it, is
-/// refused first (D-753).
+/// refused first.
 ///
 /// # Errors
 ///
@@ -115,7 +115,7 @@ pub(crate) async fn refuse(
 /// purpose (the grant's action), one more naming the pick when `pick` is a release's, and the read
 /// counted for SEC-047, all in one transaction that commits before any plaintext is returned
 /// (PRIV-003, PRIV-004, SEC-030). Refused on a connection already in a transaction, whose later
-/// rollback would undo the audit rows after the plaintext left (D-752, D-753).
+/// rollback would undo the audit rows after the plaintext left.
 ///
 /// # Errors
 ///
@@ -133,7 +133,7 @@ pub(crate) async fn read(
 }
 
 /// [`read`] without the bare-connection check, for a read whose plaintext never leaves `privacy`
-/// (`read_inbound_for`, D-1752): on a connection inside a transaction its audit rows and count go
+/// (`read_inbound_for`): on a connection inside a transaction its audit rows and count go
 /// in a savepoint, so they commit or roll back with the caller's transaction (PRIV-003, SEC-047).
 ///
 /// # Errors
@@ -225,7 +225,7 @@ pub(super) async fn audit_read(
     count_read(db, grant.action).await
 }
 
-/// Adds one read to `action`'s count for this UTC hour (SEC-047, D-750).
+/// Adds one read to `action`'s count for this UTC hour (SEC-047).
 pub(crate) async fn count_read(db: &mut PgConnection, action: &str) -> Result<(), VaultError> {
     sqlx::query!(
         "INSERT INTO privacy.read_count (hour, action, reads) VALUES (date_trunc('hour', now(), 'UTC'), $1, 1) \
@@ -246,8 +246,8 @@ pub(crate) fn own_grant(purpose: Purpose) -> &'static Grant {
         .unwrap_or_else(|| unreachable!())
 }
 
-/// Compares each reader-purpose count of the hour holding `hour` (rounded down to the UTC hour,
-/// D-753) with its 14-day hourly baseline
+/// Compares each reader-purpose count of the hour holding `hour` (rounded down to the UTC hour)
+/// with its 14-day hourly baseline
 /// and raises one High alert for each count above three times it (floored at
 /// [`BASELINE_FLOOR`]); returns how many it raised. Safe to run twice: an hour alerts once (SEC-047).
 ///

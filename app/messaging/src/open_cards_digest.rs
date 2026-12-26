@@ -1,5 +1,5 @@
-//! When the daily open-cards email goes, and to whom (CARD-022; T198, D-330, D-345, D-359, D-380,
-//! D-1993).
+//! When the daily open-cards email
+//! goes, and to whom (CARD-022).
 //!
 //! `messaging` cannot read `businesses`, `quotes` or `picks`, so the composer in `picks`
 //! (`open_cards_email.rs`) gathers the facts and asks [`digest_goes`]. A person's chosen times are
@@ -50,7 +50,7 @@ pub fn listable(end: Timestamp, now: Timestamp, min_left: SignedDuration) -> boo
     end.duration_since(now) >= min_left
 }
 
-/// CARD-022, D-330, D-345, D-359: whether `facts`' person gets the open-cards email at `now`: a
+/// CARD-022: whether `facts`' person gets the open-cards email at `now`: a
 /// chosen time is due, the business is neither paused nor busy, and a card is listable or a pick
 /// waits.
 #[must_use]

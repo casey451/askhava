@@ -1,43 +1,43 @@
-//! The home and how-it-works pages, in English and the how-it-works page in Spanish (T102; WEB-001,
+//! The home and how-it-works pages, in English and the how-it-works page in Spanish (WEB-001,
 //! WEB-003 to WEB-005, WEB-009, WEB-012, WEB-021, WEB-022, WEB-026, WEB-028, WORD-002).
 //!
 //! [`page_routes`] serves `/`, `/how-it-works` and `/es/how-it-works`, and answers the old
-//! directory site's own paths, `/categories` and `/events`, with the home page (200, WEB-012,
-//! D-3144); there is no catch-all, so any other unknown path stays a 404. Every page extends
+//! directory site's own paths, `/categories` and `/events`, with the home page (200, WEB-012);
+//! there is no catch-all, so any other unknown path stays a 404. Every page extends
 //! `templates/site_layout.html` (its footer, WEB-003, WEB-004, WORD-002) and sets `banner_shown`
 //! first (WEB-007). The home page's numbers come only from `intake::api::home_numbers` (the card
-//! and quote records, WEB-028, D-466) and show nothing below [`SitePages`]' threshold. The served
+//! and quote records, WEB-028) and show nothing below [`SitePages`]' threshold. The served
 //! `/` keeps the numbers (never the HTML) for `HOME_NUMBERS_WINDOW` in a [`HomeNumbersCache`]
-//! held by the router, and reads the banner and, on a miss, the numbers on one pooled connection
-//! (D-4098); [`home_html`] reads them uncached. The fee
+//! held by the router, and reads the banner and, on a miss, the numbers on one pooled connection;
+//! [`home_html`] reads them uncached. The fee
 //! amounts come from `payments::api::Tier` (WEB-026). GET only; nothing is written.
-//! The home page (T593, D-3331, D-4098) has the request box, a form posting `job` to `/request`
+//! The home page has the request box, a form posting `job` to `/request`
 //! with the token `server`'s chat layer hands it as `ChatCsrf` (empty from [`home_html`]); its
-//! market names come from `catalog::api::markets` (D-1515), and missing ones are the bare 500.
+//! market names come from `catalog::api::markets`, and missing ones are the bare 500.
 //!
-//! [`help_routes`] (T201) serves `/services` (one `#<category code>` section per switched-on
-//! trade, WEB-015), `/coverage` (WEB-023), both read from `catalog::api::category_list`
-//! (D-3879), `/help` (WEB-008, WEB-025, WORD-009, AI-018; the AI switch read through
-//! `intake::api::ai_on`, D-3144) and `/help/roc-complaint` (WEB-011). The help form posts to
-//! `POST /help`, which T309 serves (D-2128); its CSRF token comes from [`HelpFormCsrf`] (D-3890).
+//! [`help_routes`] serves `/services` (one `#<category code>` section per switched-on
+//! trade, WEB-015), `/coverage` (WEB-023), both read from `catalog::api::category_list`,
+//! `/help` (WEB-008, WEB-025, WORD-009, AI-018; the AI switch read through
+//! `intake::api::ai_on`) and `/help/roc-complaint` (WEB-011). The help form posts to
+//! `POST /help`, which T309 serves; its CSRF token comes from [`HelpFormCsrf`].
 //!
-//! [`page_routes`] also serves the Spanish home `/es` (T202, WEB-002, WORD-013), the business page
+//! [`page_routes`] also serves the Spanish home `/es` (WEB-002, WORD-013), the business page
 //! `/business` and its Spanish twin `/es/business` (WEB-018 to WEB-021, WEB-024, WEB-025, WORD-017,
 //! BIZ-030, REC-009) and the business help page `/business/help` (WEB-020's safety tip). The
 //! business page shows one fake sample card per switched-on trade from `catalog::api::category_list`,
 //! the city-license guide ([`CityGuide`]) on no-license cards, and each switched-off trade's
-//! waitlist count from `businesses::api::waitlist_counts` (D-4044, D-7652). Its
+//! waitlist count from `businesses::api::waitlist_counts`. Its
 //! WEB-024 line follows `businesses::api::business_texting_on` with the business number set by
-//! [`SitePages::with_business_number`]; no number or a failed read shows the switch-off line (T769,
-//! D-4931).
+//! [`SitePages::with_business_number`]; no number
+//! or a failed read shows the switch-off line.
 //!
 //! The home page and the Spanish home show the homeowner texting number, each with its consent line
 //! directly after it, only while `businesses::api::homeowner_texting_number` answers one for the
-//! number and Gate C launch date set by [`SitePages::with_homeowner_texting`] (T725, WEB-017,
-//! CON-005, D-4709, D-5279, D-5402); otherwise, or on a failed read, neither page changes.
+//! number and Gate C launch date set by [`SitePages::with_homeowner_texting`] (WEB-017,
+//! CON-005); otherwise, or on a failed read, neither page changes.
 //!
-//! [`page_routes`] also serves the accessibility statement at `/accessibility` (T115, A11Y-020,
-//! D-3155): `docs/legal/accessibility-statement.md`, rendered once by
+//! [`page_routes`] also serves the accessibility statement at `/accessibility` (A11Y-020):
+//! `docs/legal/accessibility-statement.md`, rendered once by
 //! `legal_pages::accessibility_statement` when the router is built, never a third copy.
 
 use std::any::Any;
@@ -62,40 +62,40 @@ use crate::routes::{banner_and_ai, banner_hidden, banner_shown, banner_shown_on}
 
 /// The home page (WEB-001).
 pub const HOME_PATH: &str = "/";
-/// The how-it-works page (WEB-026, D-3878).
+/// The how-it-works page (WEB-026).
 pub const HOW_IT_WORKS_PATH: &str = "/how-it-works";
-/// The Spanish how-it-works page (WEB-002, WEB-026, D-3878).
+/// The Spanish how-it-works page (WEB-002, WEB-026).
 pub const ES_HOW_IT_WORKS_PATH: &str = "/es/how-it-works";
-/// The old directory site's categories path, answered with the home page (WEB-012, D-3144).
+/// The old directory site's categories path, answered with the home page (WEB-012).
 pub const OLD_CATEGORIES_PATH: &str = "/categories";
-/// The old directory site's events path, answered with the home page (WEB-012, D-3144).
+/// The old directory site's events path, answered with the home page (WEB-012).
 pub const OLD_EVENTS_PATH: &str = "/events";
-/// The services page, one section per switched-on trade (WEB-015, D-3878, D-3879).
+/// The services page, one section per switched-on trade (WEB-015).
 pub const SERVICES_PATH: &str = "/services";
-/// The "What we cover now" page (WEB-023, D-3879).
+/// The "What we cover now" page (WEB-023).
 pub const COVERAGE_PATH: &str = "/coverage";
-/// The help page (WEB-008, D-3878).
+/// The help page (WEB-008).
 pub const HELP_PATH: &str = "/help";
 /// The page that links on to the state's contractor complaint form (WEB-011).
 pub const ROC_COMPLAINT_PATH: &str = "/help/roc-complaint";
-/// The Spanish home page (WEB-002, D-3880).
+/// The Spanish home page (WEB-002).
 pub const ES_HOME_PATH: &str = "/es";
-/// The business page (WEB-018, WEB-020, WEB-021, D-3880).
+/// The business page (WEB-018, WEB-020, WEB-021).
 pub const BUSINESS_PATH: &str = "/business";
-/// The Spanish business page (WEB-019, D-3880).
+/// The Spanish business page (WEB-019).
 pub const ES_BUSINESS_PATH: &str = "/es/business";
-/// The business help page with the safety tip for people working alone (WEB-020, D-3880).
+/// The business help page with the safety tip for people working alone (WEB-020).
 pub const BUSINESS_HELP_PATH: &str = "/business/help";
-/// The accessibility statement (A11Y-020, D-3155).
+/// The accessibility statement (A11Y-020).
 pub const ACCESSIBILITY_PATH: &str = "/accessibility";
 
-/// D-3890: the help form's CSRF token, which `server`'s layer on `GET /help` puts in the request's
-/// extensions (T309); the page renders it as the hidden `csrf` field, empty when absent. No
+/// The help form's CSRF token, which `server`'s layer on `GET /help` puts in the request's
+/// extensions; the page renders it as the hidden `csrf` field, empty when absent. No
 /// `Debug`, so the token cannot reach a log (R6).
 #[derive(Clone)]
 pub struct HelpFormCsrf(pub String);
 
-/// WEB-021, WEB-022, D-3890: the "Who runs" block's optional facts, each left out while unset.
+/// WEB-021, WEB-022: the "Who runs" block's optional facts, each left out while unset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WhoRuns {
     /// The LLC's mailing address (`LAFTLY_POSTAL_ADDRESS`).
@@ -107,7 +107,7 @@ pub struct WhoRuns {
 }
 
 impl WhoRuns {
-    /// WEB-021, WEB-022, D-3890: the block's facts read from `settings`.
+    /// WEB-021, WEB-022: the block's facts read from `settings`.
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         Self {
@@ -118,12 +118,12 @@ impl WhoRuns {
     }
 }
 
-/// A setting's value, or `None` while it is unset or empty (WEB-020, WEB-021, D-3890).
+/// A setting's value, or `None` while it is unset or empty (WEB-020, WEB-021).
 fn set(value: Option<&str>) -> Option<String> {
     value.filter(|v| !v.is_empty()).map(str::to_owned)
 }
 
-/// WEB-020, D-3880: the city business-license guide's parts, each left out while its setting is
+/// WEB-020: the city business-license guide's parts, each left out while its setting is
 /// empty; the whole guide is hidden while all three are.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CityGuide {
@@ -136,7 +136,7 @@ pub struct CityGuide {
 }
 
 impl CityGuide {
-    /// WEB-020, D-3880: the guide's parts read from `settings`.
+    /// WEB-020: the guide's parts read from `settings`.
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         let [cost, time, url] = settings.city_license_guide().map(set);
@@ -149,7 +149,7 @@ impl CityGuide {
     }
 }
 
-/// TXT-035, WEB-024, WEB-017, D-4931, D-4709: a configured sending number (business or homeowner),
+/// TXT-035, WEB-024, WEB-017: a configured sending number (business or homeowner),
 /// held type-erased because `site` may not name `messaging`'s `SendingNumber` (`kit/layers.json`);
 /// the pages hand it back to `businesses::api`'s readers, which fix its type. Equal only to itself.
 #[derive(Clone, Default)]
@@ -187,7 +187,7 @@ pub struct SitePages {
 }
 
 impl Default for SitePages {
-    /// WEB-028's default threshold of 50 (D-468) and no optional "Who runs" fact.
+    /// WEB-028's default threshold of 50 and no optional "Who runs" fact.
     fn default() -> Self {
         Self {
             min_jobs: 50,
@@ -201,7 +201,7 @@ impl Default for SitePages {
 }
 
 impl SitePages {
-    /// WEB-020, WEB-021, WEB-028: the pages' settings from `settings` (D-3878, D-3880, D-3890).
+    /// WEB-020, WEB-021, WEB-028: the pages' settings from `settings`.
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         Self {
@@ -214,7 +214,7 @@ impl SitePages {
         }
     }
 
-    /// TXT-035, WEB-024, D-4931: these pages with the configured business sending number
+    /// TXT-035, WEB-024: these pages with the configured business sending number
     /// (`LAFTLY_BUSINESS_NUMBER` as `server::business_number` parses it, a
     /// `messaging::api::SendingNumber`). `None`, or a value of any other type, counts as no number,
     /// so the business page shows the switch-off line.
@@ -225,7 +225,7 @@ impl SitePages {
         self
     }
 
-    /// WEB-017, CON-005, D-4709: these pages with the configured homeowner sending number
+    /// WEB-017, CON-005: these pages with the configured homeowner sending number
     /// (`LAFTLY_HOMEOWNER_NUMBER`, a `messaging::api::SendingNumber`) and the Gate C launch instant
     /// (`LAFTLY_LAUNCH_DATE`). `None`, or a number of any other type, shows no texting number.
     #[must_use]
@@ -281,7 +281,7 @@ impl Fees {
     }
 }
 
-/// D-1515, INT-048, D-4098: the market names the home page reads from `markets.yaml`: the
+/// INT-048: the market names the home page reads from `markets.yaml`: the
 /// kicker's name and state, and the name in running text. Never typed into the template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct HomeMarket {
@@ -290,7 +290,7 @@ struct HomeMarket {
     state_name: String,
 }
 
-/// Why the home page has no market values (D-1515): a refused markets file, no market, or a
+/// Why the home page has no market values: a refused markets file, no market, or a
 /// market without `short_name` or `state_name`. Carries no value.
 #[derive(Debug)]
 struct NoMarket;
@@ -303,7 +303,7 @@ impl std::fmt::Display for NoMarket {
 
 impl std::error::Error for NoMarket {}
 
-/// D-1515, INT-048, T593: the one market `catalog::api::markets` lists (a unit test fails on a
+/// INT-048: the one market `catalog::api::markets` lists (a unit test fails on a
 /// second one, so a second market forces the copy question), with both names it needs.
 fn home_market() -> Result<HomeMarket, NoMarket> {
     let markets = laftly_catalog::api::markets().map_err(|_| NoMarket)?;
@@ -438,7 +438,7 @@ struct BusinessHelpPage {
     banner_shown: bool,
 }
 
-/// A11Y-020, D-3155: the accessibility statement page, its text the rendered statement document.
+/// A11Y-020: the accessibility statement page, its text the rendered statement document.
 #[derive(Template)]
 #[template(path = "accessibility.html")]
 struct AccessibilityPage<'a> {
@@ -485,7 +485,7 @@ async fn help_html(pool: &PgPool, env: Environment, csrf: String) -> Result<Stri
     .render()
 }
 
-/// WEB-025, D-4044: the brand file's `forbidden_alone` word, never typed.
+/// WEB-025: the brand file's `forbidden_alone` word, never typed.
 fn old_name() -> String {
     brand()
         .forbidden_alone()
@@ -494,8 +494,8 @@ fn old_name() -> String {
         .unwrap_or_default()
 }
 
-/// WEB-015 (services, when not `coverage`) or WEB-023 (coverage), read from the catalog's list
-/// (D-3879); a failed read is a bare 500 with one warning and no values (R5), never an empty list.
+/// WEB-015 (services, when not `coverage`) or WEB-023 (coverage), read from the catalog's list;
+/// a failed read is a bare 500 with one warning and no values (R5), never an empty list.
 async fn listed_page(pool: &PgPool, coverage: bool) -> Response {
     let read = async {
         let mut db = pool.acquire().await.ok()?;
@@ -526,12 +526,12 @@ async fn listed_page(pool: &PgPool, coverage: bool) -> Response {
 }
 
 /// WEB-001, WEB-012: the site pages' router over `pool`, with `pages`' settings and its own
-/// home numbers cache of `HOME_NUMBERS_WINDOW` (D-4098).
+/// home numbers cache of `HOME_NUMBERS_WINDOW`.
 pub fn page_routes(pool: PgPool, pages: SitePages) -> Router {
     page_routes_with(pool, pages, HomeNumbersCache::default())
 }
 
-/// WEB-001, WEB-012, WEB-028, D-4098: [`page_routes`] with the home numbers cache `numbers`, which
+/// WEB-001, WEB-012, WEB-028: [`page_routes`] with the home numbers cache `numbers`, which
 /// this router alone holds.
 pub fn page_routes_with(pool: PgPool, pages: SitePages, numbers: HomeNumbersCache) -> Router {
     let state = Arc::new((pool, pages));
@@ -599,7 +599,7 @@ fn business_routes(state: &Arc<(PgPool, SitePages)>) -> Router {
         .route(BUSINESS_HELP_PATH, get(help))
 }
 
-/// WEB-002, WEB-017, WORD-013, D-5402: the Spanish home page, with the texting number and its
+/// WEB-002, WEB-017, WORD-013: the Spanish home page, with the texting number and its
 /// Spanish consent line only while [`homeowner_texting`] answers one; no pooled connection shows
 /// neither.
 async fn es_home_html(pool: &PgPool, pages: &SitePages) -> Result<String, askama::Error> {
@@ -618,7 +618,7 @@ async fn es_home_html(pool: &PgPool, pages: &SitePages) -> Result<String, askama
 ///
 /// # Errors
 ///
-/// The template's error, or `askama::Error::Custom` when the market values are missing (D-1515).
+/// The template's error, or `askama::Error::Custom` when the market values are missing.
 pub(crate) fn es_home_page(
     pages: &SitePages,
     banner_shown: bool,
@@ -636,8 +636,8 @@ pub(crate) fn es_home_page(
 }
 
 /// WEB-018 to WEB-021, WEB-024: the business page, in Spanish when `spanish` (WEB-019). Its
-/// WEB-024 line follows [`texting_on`] (TXT-035, D-4931). Every read is on one pooled connection
-/// (D-7652). A failed facts read is a bare 500 with one warning and no values (R5), never an empty list.
+/// WEB-024 line follows [`texting_on`] (TXT-035). Every read is on one pooled connection.
+/// A failed facts read is a bare 500 with one warning and no values (R5), never an empty list.
 async fn business_page(pool: &PgPool, pages: &SitePages, spanish: bool) -> Response {
     let read = async {
         let mut db = pool.acquire().await.ok()?;
@@ -666,7 +666,7 @@ async fn business_page(pool: &PgPool, pages: &SitePages, spanish: bool) -> Respo
     })
 }
 
-/// TXT-035, BIZ-036, WEB-024, D-4931: whether the business page shows the switch-on line: the
+/// TXT-035, BIZ-036, WEB-024: whether the business page shows the switch-on line: the
 /// stored business-texting switch is on and a business number is set. It fails closed: no number
 /// (nothing is read), the switch off or a failed read is `false`.
 async fn texting_on(db: &mut PgConnection, pages: &SitePages) -> bool {
@@ -678,9 +678,9 @@ async fn texting_on(db: &mut PgConnection, pages: &SitePages) -> bool {
     number.is_some() && business_texting_on(db, number).await
 }
 
-/// WEB-020, D-4044: a sample card per switched-on trade (the guide on no-license ones) and, per
-/// switched-off trade, the waitlisted businesses that chose it, all counted in one statement
-/// (D-7652); `None` when a read fails.
+/// WEB-020: a sample card per switched-on trade (the guide on no-license ones) and, per
+/// switched-off trade, the waitlisted businesses that chose it, all counted in one statement;
+/// `None` when a read fails.
 async fn business_facts(db: &mut PgConnection, pages: &SitePages) -> Option<BusinessFacts> {
     let list = category_list(db).await.ok()?;
     let (on, off): (Vec<_>, Vec<_>) = list.categories.into_iter().partition(|c| c.enabled);
@@ -717,7 +717,7 @@ fn respond(page: Result<String, askama::Error>) -> Response {
 }
 
 /// The served home page: a missing market value is the bare 500 with one warning and no values
-/// (R4, R5, D-1515); any other render failure as [`respond`].
+/// (R4, R5); any other render failure as [`respond`].
 fn respond_home(page: Result<String, askama::Error>) -> Response {
     match page {
         Err(askama::Error::Custom(_)) => {
@@ -733,13 +733,13 @@ fn respond_home(page: Result<String, askama::Error>) -> Response {
 ///
 /// # Errors
 ///
-/// The template's error, or a custom error when the market values are missing (D-1515).
+/// The template's error, or a custom error when the market values are missing.
 pub async fn home_html(pool: &PgPool, pages: &SitePages) -> Result<String, askama::Error> {
     home_read(pool, pages, None, String::new()).await
 }
 
-/// WEB-007, WEB-028, D-4098: the home page on one pooled connection: the banner, then the
-/// numbers from `cache` while fresh or while another request reads them (D-7652), else read (and
+/// WEB-007, WEB-028: the home page on one pooled connection: the banner, then the
+/// numbers from `cache` while fresh or while another request reads them, else read (and
 /// kept when the read succeeds). A read past [`HOME_NUMBERS_LIMIT`] is a failed one, and its
 /// connection is closed, not given back with the query still running. A failed
 /// acquire shows neither (one warning, no values, R5).
@@ -773,7 +773,7 @@ async fn home_read(
     home_page(pages, banner_shown, numbers, (texting, csrf))
 }
 
-/// WEB-017, CON-005, D-4709: the homeowner texting number as the home pages show it, from
+/// WEB-017, CON-005: the homeowner texting number as the home pages show it, from
 /// `businesses::api::homeowner_texting_number` at the current instant; `None` before Gate C, with
 /// texting off or paused, or on a failed read (one warning, never the number).
 async fn homeowner_texting(db: &mut PgConnection, pages: &SitePages) -> Option<String> {
@@ -801,8 +801,8 @@ pub(crate) fn shown_number(number: &str) -> String {
 }
 
 /// The home page with its banner, numbers, texting number (`texting`, shown with its consent line,
-/// WEB-017, D-4709) and request-box token `csrf` decided, its market names read from
-/// `markets.yaml` (D-1515, D-4098, D-4669); no database. `pub(crate)` for the crate's copy checks.
+/// WEB-017) and request-box token `csrf` decided, its market names read from
+/// `markets.yaml`; no database. `pub(crate)` for the crate's copy checks.
 ///
 /// # Errors
 ///
@@ -841,7 +841,7 @@ pub async fn how_it_works_html(pool: &PgPool, spanish: bool) -> Result<String, a
     }
 }
 
-/// WEB-028, D-466: the computed numbers (`Some(None)` below `min_jobs`), or `None` when the read
+/// WEB-028: the computed numbers (`Some(None)` below `min_jobs`), or `None` when the read
 /// fails (one warning, no values, R5).
 async fn numbers(db: &mut PgConnection, min_jobs: u32) -> Option<Option<Shown>> {
     let read = laftly_intake::api::home_numbers(db, min_jobs).await;
@@ -909,8 +909,8 @@ mod tests {
         home_page(&pages, false, None, (None, "fake-token".to_owned())).expect("renders")
     }
 
-    /// D-1515, INT-048, T593: the home page reads the one market `markets.yaml` lists, so a second
-    /// market (T242's inventory) fails here and forces the copy question instead of a guess; and
+    /// INT-048: the home page reads the one market `markets.yaml` lists, so a second
+    /// market (the inventory) fails here and forces the copy question instead of a guess; and
     /// every listed market has `short_name` and `state_name`, so a missing one fails `Ci`, not the
     /// live page.
     #[test]
@@ -932,7 +932,7 @@ mod tests {
         assert!(html.contains(&format!("Local quotes for {} homes", market.short_name)));
     }
 
-    /// WEB-009, A11Y-029, SEC-042, T593: the request box posts to `/request` with the token, a
+    /// WEB-009, A11Y-029, SEC-042: the request box posts to `/request` with the token, a
     /// visible label, the hint tied by `aria-describedby`, no placeholder and the chat's limit.
     #[test]
     fn web_009_the_request_box_posts_with_a_label_and_the_token() {
@@ -952,7 +952,7 @@ mod tests {
         tier.cents() / 100
     }
 
-    /// TD-WEB-09 (WEB-026, D-384): both how-it-works pages hold the fee sentence with the amounts
+    /// TD-WEB-09 (WEB-026): both how-it-works pages hold the fee sentence with the amounts
     /// of the fee tiers, so a changed fee setting changes the pages with it.
     #[test]
     fn td_web_09_the_fee_sentence_matches_the_fee_tiers() {
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(wait_words(SignedDuration::from_mins(-5)), "0 minutes");
     }
 
-    /// WEB-020, D-3880: the three city-license settings fill the guide, trimmed, and an empty
+    /// WEB-020: the three city-license settings fill the guide, trimmed, and an empty
     /// one counts as unset (fake dev settings).
     #[test]
     fn web_020_city_guide_reads_its_three_settings() {
@@ -1269,7 +1269,7 @@ mod tests {
         assert!(es.contains("normalmente se revisan en 4 días"));
     }
 
-    /// TD-WEB-03 (WEB-020, D-3880): the city guide is hidden while every part is unset, and a set
+    /// TD-WEB-03 (WEB-020): the city guide is hidden while every part is unset, and a set
     /// part shows alone.
     #[test]
     fn td_web_03_city_guide_shows_only_set_parts() {
@@ -1405,7 +1405,7 @@ mod tests {
         assert!(help.contains("If anyone is in danger, call 911."));
     }
 
-    /// TD-WEB-08 (A11Y-020, D-3155): the statement page holds the statement's title and its
+    /// TD-WEB-08 (A11Y-020): the statement page holds the statement's title and its
     /// rendered body, the one copy in `docs/legal/accessibility-statement.md`.
     #[test]
     fn td_web_08_statement_page_holds_the_rendered_statement() {

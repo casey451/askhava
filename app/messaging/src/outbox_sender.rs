@@ -1,35 +1,35 @@
 //! The outbox sender: the `messaging.send_due` worker task that sends queued homeowner texts once
-//! (QH-001, QH-006, QH-008, TXT-011, TXT-014, TXT-021, CON-009, CON-030; D-558, D-2188, D-2628).
+//! (QH-001, QH-006, QH-008, TXT-011, TXT-014, TXT-021, CON-009, CON-030).
 //!
 //! Each run queues the next run first, then sweeps a batch still `sending` 5 minutes after
 //! claim ([`STALE_AFTER`], a crash or a lost lease) to `unknown`. A failed settlement waits
 //! another 5 minutes in `sending` before another sweep. Only queued rows can go to the carrier.
 //! For each row, in order: a row queued while the homeowner line was paused, switched off or
-//! suspended (D-2188), and a CON-009 confirmation older than 5 minutes (CON-030), is marked
+//! suspended, and a CON-009 confirmation older than 5 minutes (CON-030), is marked
 //! `expired` with one audit row and never sent; then quiet hours are re-checked at this instant
 //! (`rules::retry`, QH-001, QH-008) unless the row's stored QH-004 exemption still holds at the
-//! row's own send instant (read again per row, never the batch's answer, D-6192 TR-10), and a hold
+//! row's own send instant (read again per row, never the batch's answer), and a hold
 //! sets `not_before` (QH-006) without reaching the carrier; a time-zone lookup that failed holds
 //! the row [`RETRY_LAST`] for a retry and only an area code outside the table (or a number that is
-//! not North American) expires it (QH-003, D-6192 TR-12); then the row goes through
+//! not North American) expires it (QH-003); then the row goes through
 //! `mode::send_on_line` (the line, the `ops` pauses, the suppression list, the 21610 block). A
 //! definite refusal waits for its TXT-014 retry (`retries::record_failure`), and its last one gives
 //! the text up (`retries::give_up`). An unknown outcome is never resent blind: the row becomes
 //! `unknown` with its body dropped in the same statement, an important text goes to its email copy
 //! and portal line, and one Normal ("Low", digest) [`OUTCOME_UNKNOWN_ALERT`] is raised per row, with
 //! no body or phone. The Twilio sent-log lookup that could settle an `unknown` row (OPS-017) is not
-//! built. The clock is read again for each row, so a long batch never sends past 8 p.m. (D-4764).
+//! built. The clock is read again for each row, so a long batch never sends past 8 p.m.
 //!
-//! Business rows (D-4051, D-4913; TXT-035, CON-019, BIZ-037) are taken only while the business
+//! Business rows (TXT-035, CON-019, BIZ-037) are taken only while the business
 //! line is open, which needs [`OutboxSender::with_business`]: without it they wait. A row's
 //! recipient is the phone's line ID; a line that is not in the sender directory (a business ID
 //! queued before D-2042 closed), a phone `may_text` refuses and a number that can never be read
-//! expire the row; a consent `may_text` could not read holds it (D-7412). The number is read through [`LinePhones`] only after the line is open, Arizona
+//! expire the row; a consent `may_text` could not read holds it. The number is read through [`LinePhones`] only after the line is open, Arizona
 //! quiet hours passed and `may_text` passed; it goes to the area-code window check (QH-001,
 //! QH-003) and the carrier call and nowhere else. [`expire_job_rows`] is the job's side of QH-007.
 //!
-//! A homeowner's given-up text with no email on file raises Casey's call-back, due as her job's
-//! urgency sets (INT-023, TXT-015, D-4052): the composition passes an [`UrgencySource`]
+//! A homeowner's given-up text with no email on file raises the owner's call-back, due as her job's
+//! urgency sets (INT-023, TXT-015): the composition passes an [`UrgencySource`]
 //! ([`OutboxSender::with_urgency`]), since `messaging` never reads `intake`; without one the
 //! call-back is no-rush, and a failed read holds the row for its retry.
 
@@ -64,28 +64,28 @@ use crate::rules::{
 use crate::service::{Relation, To};
 use crate::templates::{Audience, Language};
 
-/// The `core.task` kind of the outbox sender; each run queues the next (D-2628).
+/// The `core.task` kind of the outbox sender; each run queues the next.
 pub const SEND_DUE_KIND: &str = "messaging.send_due";
-/// The Normal alert raised once per row whose send outcome is unknown (TXT-011, D-2628).
+/// The Normal alert raised once per row whose send outcome is unknown (TXT-011).
 pub const OUTCOME_UNKNOWN_ALERT: &str = "messaging.send_outcome_unknown";
-/// The `ops.audit_log` action of a row marked `expired` (D-2188, CON-030).
+/// The `ops.audit_log` action of a row marked `expired` (CON-030).
 pub const EXPIRED_ACTION: &str = "messaging.text_expired";
-/// How long a row may stay `sending` before it is `unknown` (D-2628).
+/// How long a row may stay `sending` before it is `unknown`.
 pub const STALE_AFTER: SignedDuration = SignedDuration::from_mins(5);
 /// How often the sender runs.
 pub const SEND_EVERY: SignedDuration = SignedDuration::from_mins(1);
 /// The most rows one run sweeps or sends.
 const BATCH: i64 = 50;
 /// The homeowner portal, the absolute "Manage email notices" link of a text's email copy, as every
-/// other sender renders it (SEC-025, SEC-028, D-4327).
+/// other sender renders it (SEC-025, SEC-028).
 static MANAGE_URL: LazyLock<String> = LazyLock::new(|| OnDomain("/h").to_string());
-/// The first hold of a row the carrier's rate limit refused (TXT-014, D-4052).
+/// The first hold of a row the carrier's rate limit refused (TXT-014).
 const RATE_HOLD: SignedDuration = SignedDuration::from_mins(1);
-/// The longest hold of a rate-limited row (D-4052).
+/// The longest hold of a rate-limited row.
 const RATE_HOLD_MAX: SignedDuration = SignedDuration::from_mins(15);
 pub(crate) const FAILED: HandlerError = HandlerError("outbox sender database call failed");
 
-/// Why [`LinePhones::phone`] gave no number (D-4913).
+/// Why [`LinePhones::phone`] gave no number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PhoneUnread {
     /// It can never be read (no such line, a sealed value that will not open): the row expires.
@@ -95,7 +95,7 @@ pub enum PhoneUnread {
 }
 
 /// Answers a business line's texting number at send time; the composition implements it over the
-/// vault, since `messaging` never names that read (BIZ-037, SEC-047, D-4913).
+/// vault, since `messaging` never names that read (BIZ-037, SEC-047).
 pub trait LinePhones: Send + Sync {
     /// The number of linked phone `line`, read on bare connection `conn`.
     fn phone(
@@ -111,7 +111,7 @@ pub type UrgencyRead<'a> = Pin<Box<dyn Future<Output = Result<Urgency, OutboxErr
 
 /// Answers how soon the homeowner with a given vault contact needs her call-back when her text is
 /// given up with no email on file; the composition implements it over `intake`, as `messaging`
-/// never reads that crate (INT-023, TXT-015, D-4052).
+/// never reads that crate (INT-023, TXT-015).
 pub trait UrgencySource: Send + Sync {
     /// The urgency of the job of the homeowner with vault contact `contact` at `now`, read on
     /// `conn`.
@@ -196,7 +196,7 @@ impl<C> OutboxSender<C> {
         })
     }
 
-    /// TXT-035, CON-019, D-4051, D-4913: the sender that also sends business rows, from `number`
+    /// TXT-035, CON-019: the sender that also sends business rows, from `number`
     /// (none: they wait), each checked by `gate.may_text` and addressed by `phones` at send time.
     pub fn with_business<G: SendChecks, P: LinePhones>(
         self,
@@ -221,19 +221,19 @@ impl<C> OutboxSender<C> {
 }
 
 /// The quiet-hours rule the sender applies to a row's number at its send instant: `rules::retry`
-/// in production; a test passes another to inject a time-zone fault (QH-001, D-6192 TR-12).
+/// in production; a test passes another to inject a time-zone fault (QH-001).
 pub type WindowCheck =
     fn(&AreaCodes, &Outgoing<'_>, Timestamp) -> Result<Decision, QuietHoursError>;
 
 impl<C, G, P> OutboxSender<C, G, P> {
-    /// QH-001, QH-003, D-6192 TR-12: the sender that judges quiet hours with `window` instead of
+    /// QH-001, QH-003: the sender that judges quiet hours with `window` instead of
     /// `rules::retry`; the composition never calls it, it is the seam a fault test uses.
     #[must_use]
     pub fn with_window(self, window: WindowCheck) -> Self {
         Self { window, ..self }
     }
 
-    /// INT-023, TXT-015, D-4052: the sender whose given-up homeowner texts take their call-back
+    /// INT-023, TXT-015: the sender whose given-up homeowner texts take their call-back
     /// urgency from `source` (without it every call-back is no-rush).
     #[must_use]
     pub fn with_urgency(self, source: Arc<dyn UrgencySource>) -> Self {
@@ -244,7 +244,7 @@ impl<C, G, P> OutboxSender<C, G, P> {
     }
 }
 
-/// Registers [`SEND_DUE_KIND`] with `sender` (D-2628, T327's `worker_registry`).
+/// Registers [`SEND_DUE_KIND`] with `sender` (`worker_registry`).
 pub fn register_send_due<C, G, P>(registry: &mut Registry, sender: Arc<OutboxSender<C, G, P>>)
 where
     C: SmsAdapter + Send + Sync + 'static,
@@ -268,9 +268,9 @@ pub async fn schedule_send_due(db: &mut PgConnection, run_at: Timestamp) -> Resu
 }
 
 /// The [`SEND_DUE_KIND`] handler: the next run, then the stale sweep and the due sends, at the
-/// clock's now (TXT-011, QH-001, QH-006, QH-008, D-2628). The next run is queued first, so a failed
+/// clock's now (TXT-011, QH-001, QH-006, QH-008). The next run is queued first, so a failed
 /// batch can retry. A failed settlement waits [`STALE_AFTER`], a failed queued step
-/// [`RETRY_LAST`], never aborting the batch (D-3149). Safe on two workers at once: a row
+/// [`RETRY_LAST`], never aborting the batch. Safe on two workers at once: a row
 /// is claimed only from `queued`, in one statement.
 ///
 /// # Errors
@@ -344,10 +344,10 @@ async fn defer_failed_row(
     held.map(|_| ())
 }
 
-/// One due row (D-2188, CON-030, QH-001, QH-008, TXT-021): expired, held, or sent on its line.
+/// One due row (CON-030, QH-001, QH-008, TXT-021): expired, held, or sent on its line.
 /// Her phone is read here for the expiry and window checks; the send reads it once more, in
-/// `send_checked`, which hands it on to the claim (D-3149). A closed job's row was expired by
-/// [`expire_job_rows`], so `Relation::OpenRequest` holds for a row that reaches here (D-4764).
+/// `send_checked`, which hands it on to the claim. A closed job's row was expired by
+/// [`expire_job_rows`], so `Relation::OpenRequest` holds for a row that reaches here.
 async fn send_one<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
@@ -372,7 +372,7 @@ async fn send_one<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     in_window(db, s, (lines, row), (to, &phone), now).await
 }
 
-/// One due business row (TXT-035, CON-019, BIZ-037, QH-001, QH-003; D-4051, D-4913), in this
+/// One due business row (TXT-035, CON-019, BIZ-037, QH-001, QH-003), in this
 /// order: it waits while the business line is closed or the owner paused texting; Arizona quiet
 /// hours hold it; a recipient that is no linked phone (a business ID queued before D-2042 closed)
 /// and a phone `may_text` refuses expire it, while a consent that could not be read holds it
@@ -432,7 +432,7 @@ async fn in_window<C: SmsAdapter + Sync, G, P>(
     }
 }
 
-/// D-3149: her phone under the send grant. `None` when it can never be read (no such contact, no
+/// Her phone under the send grant. `None` when it can never be read (no such contact, no
 /// phone on file, a number not `+1` and ten digits, a sealed value that will not open): the row
 /// is expired, never left at the head of the queue. `Err` for a failure that may pass (the
 /// database, the audit write): the row is held [`RETRY_LAST`].
@@ -453,7 +453,7 @@ async fn homeowner_phone(
 /// holds, else by `window`, the same rule as a first send (`rules::retry`). A number outside the
 /// area-code table is an error and is never texted (QH-003); a failed time-zone lookup is
 /// [`QuietHoursError::Zone`], which the caller holds, except for an exempt row, which needs no
-/// zone (D-6192 TR-12).
+/// zone.
 fn quiet_hours(
     (areas, window): (&AreaCodes, WindowCheck),
     phone: &str,
@@ -474,7 +474,7 @@ fn quiet_hours(
     }
 }
 
-/// D-2188, CON-009, CON-030: a confirmation older than 5 minutes, or any homeowner row but the
+/// CON-009, CON-030: a confirmation older than 5 minutes, or any homeowner row but the
 /// HELP reply queued while the homeowner line was paused, is never sent.
 async fn must_expire(
     db: &mut PgConnection,
@@ -492,7 +492,7 @@ async fn must_expire(
     models::homeowner_paused_at(db, row.queued_at).await
 }
 
-/// Marks row `id` `expired` with one system audit row, in one transaction (D-2188).
+/// Marks row `id` `expired` with one system audit row, in one transaction.
 pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
     let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
     if models::expire(&mut tx, id).await? {
@@ -514,8 +514,8 @@ async fn audit_expired(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxErro
     logged.map(|_| ()).map_err(|_| OutboxError::Database)
 }
 
-/// The texts [`expire_job_rows`] keeps, as `LIKE` patterns over the template ID (QH-007, D-4764,
-/// D-4899): the close announcements (JOB-012, INT-019), the opt-out confirmation and every HELP
+/// The texts [`expire_job_rows`] keeps, as `LIKE` patterns over the template ID (QH-007):
+/// the close announcements (JOB-012, INT-019), the opt-out confirmation and every HELP
 /// reply (CON-009, CON-018), and the notices a close itself produces (PICK-026, PICK-038, the
 /// pick's end, the release, the refund decisions and the feedback request).
 pub const CLOSE_TEXTS: [&str; 17] = [
@@ -538,11 +538,11 @@ pub const CLOSE_TEXTS: [&str; 17] = [
     "feedback_request",
 ];
 
-/// QH-007, D-4764: `job` reached its final status at `closed_at` (the job's own time, never the
+/// QH-007: `job` reached its final status at `closed_at` (the job's own time, never the
 /// caller's clock), so every queued or held row about it created before then is expired, each
 /// with one [`EXPIRED_ACTION`] audit row, except the [`CLOSE_TEXTS`]; a row created at or after
 /// the close is never touched. Returns how many rows expired. `messaging` cannot read `jobs`, so
-/// the job's side calls this (T744's `jobs.final_status` handler).
+/// the job's side calls this (`jobs.final_status` handler).
 ///
 /// # Errors
 ///
@@ -585,8 +585,8 @@ pub async fn expire_answered_rows(
 }
 
 /// What a failed send leaves: a listed number's row expires (CON-013), and so does a row whose
-/// recipient can never be read or is of the wrong kind (D-3149), so no row stays at the head of the
-/// queue; a vault read that may pass is `Database`, so the batch loop holds it (D-3581); a refusal waits for its TXT-014 retry or is given up; a rate limit is held uncounted (D-4052); an unknown outcome is settled; a
+/// recipient can never be read or is of the wrong kind, so no row stays at the head of the
+/// queue; a vault read that may pass is `Database`, so the batch loop holds it; a refusal waits for its TXT-014 retry or is given up; a rate limit is held uncounted; an unknown outcome is settled; a
 /// row gone, blocked (21610) or already claimed needs nothing.
 async fn after_error<C, G, P>(
     db: &mut PgConnection,
@@ -616,9 +616,9 @@ async fn after_error<C, G, P>(
 }
 
 /// TXT-014, TXT-015, QH-008, INT-023: a refused row waits for its next retry; after the last, with
-/// the footer's postal line, it is given up (email copy and portal line, or Casey's call-back, due
-/// as her job's urgency sets, D-4052). A business row's last refusal expires it: its notice has its
-/// own email (BIZ-037, D-4898).
+/// the footer's postal line, it is given up (email copy and portal line, or the owner's call-back,
+/// due as her job's urgency sets). A business row's last refusal expires it: its notice has its
+/// own email (BIZ-037).
 pub(crate) async fn refused<C, G, P>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,
@@ -643,7 +643,7 @@ pub(crate) async fn refused<C, G, P>(
     }
 }
 
-/// INT-023, TXT-015, D-4052: how soon the homeowner with vault contact `contact` needs her
+/// INT-023, TXT-015: how soon the homeowner with vault contact `contact` needs her
 /// call-back, from the sender's [`UrgencySource`]; with none, no rush.
 async fn urgency<C, G, P>(
     db: &mut PgConnection,
@@ -657,7 +657,7 @@ async fn urgency<C, G, P>(
     }
 }
 
-/// TXT-011, TXT-014, D-4052: a row the carrier's rate limit refused (nothing was sent) is held with
+/// TXT-011, TXT-014: a row the carrier's rate limit refused (nothing was sent) is held with
 /// no counted failure, so rate limits never give a text up. The hold comes from the row's current
 /// one: [`RATE_HOLD`] past the time from its queueing to that hold's end, at most
 /// [`RATE_HOLD_MAX`]; a row tried as soon as it is due thus waits 1, 2, 4, 8, then 15 minutes.
@@ -710,7 +710,7 @@ fn send_task(run_at: Timestamp) -> NewTask {
     task
 }
 
-/// JOB-006, L-2228: seed only a missing SMS chain. A pending retry,
+/// JOB-006: seed only a missing SMS chain. A pending retry,
 /// lease or future successor already covers it. A dead or completed
 /// minute keeps its key, so the next minute can start a fresh chain.
 ///
@@ -720,9 +720,9 @@ pub async fn ensure_send_due(db: &mut PgConnection, now: Timestamp) -> Result<()
     laftly_core::api::enqueue_if_idle(db, &send_task(now)).await
 }
 
-/// TXT-014, L-2235: check the audience before any homeowner vault read.
+/// TXT-014: check the audience before any homeowner vault read.
 /// A failed read leaves the address unresolved. Queue the same copy as for
-/// an address on file so the email drain can retry the lookup (D-7412).
+/// an address on file so the email drain can retry the lookup.
 async fn copy_recipient(
     db: &mut PgConnection,
     vault: &Vault,
@@ -747,7 +747,7 @@ async fn copy_recipient(
     }
 }
 
-/// TXT-011, TXT-014, D-558, D-2628: settle an unknown outcome, clear the body,
+/// TXT-011, TXT-014: settle an unknown outcome, clear the body,
 /// record the portal notice, queue any email copy and raise one Normal alert
 /// in one transaction. The vault read must precede that transaction.
 async fn settle_unknown<C, G, P>(
@@ -797,7 +797,7 @@ async fn settle_unknown<C, G, P>(
     tx.commit().await.map_err(|_| OutboxError::Database)
 }
 
-/// QH-001, QH-004, QH-008, L-2229: the existing explicit-time APIs use
+/// QH-001, QH-004, QH-008: the existing explicit-time APIs use
 /// `Fixed`. The worker also supplies its live clock and both-zone policy.
 #[derive(Clone, Copy)]
 pub(crate) enum Dispatch<'a> {

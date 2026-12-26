@@ -1,5 +1,5 @@
 //! The daily purge of short-lived counters, code challenges, web chat sessions and typed numbers.
-//! Requirements: PRIV-010, PRIV-032. Decisions: D-7658, D-7676, D-5836.
+//! Requirements: PRIV-010, PRIV-032.
 //!
 //! One worker task, [`SHORT_LIVED_PURGE_KIND`], runs each module's own purge: `calls`' PIN and LINK
 //! counts, `ai`'s call budgets and `intake`'s web chat sessions after 7 days, `portals`' code
@@ -19,14 +19,14 @@ use sqlx::{PgConnection, PgPool};
 
 use super::registry_purges::alert_if_last;
 
-/// The `core.task` kind of the daily purge of short-lived rows (PRIV-010, D-7658).
+/// The `core.task` kind of the daily purge of short-lived rows (PRIV-010).
 pub const SHORT_LIVED_PURGE_KIND: &str = "privacy.short_lived_purge";
-/// The most rows one statement deletes, as in the other daily prunes (D-2306).
+/// The most rows one statement deletes, as in the other daily prunes.
 const BATCH: i64 = 5_000;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 const FAILED: HandlerError = HandlerError("a short-lived purge database call failed");
 
-/// Queues [`SHORT_LIVED_PURGE_KIND`] for the day after `now`, once per day (PRIV-010, D-7658).
+/// Queues [`SHORT_LIVED_PURGE_KIND`] for the day after `now`, once per day (PRIV-010).
 ///
 /// # Errors
 ///
@@ -39,7 +39,7 @@ pub async fn schedule(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskE
     enqueue(db, &task).await.map(drop)
 }
 
-/// Registers the daily purge on the worker's `clock` (PRIV-010, D-7658).
+/// Registers the daily purge on the worker's `clock` (PRIV-010).
 pub(super) fn register(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(SHORT_LIVED_PURGE_KIND, move |pool, task| {
@@ -51,7 +51,7 @@ pub(super) fn register(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     });
 }
 
-/// PRIV-010, D-7658: queues the next day's run from `schedule_now`, then runs every module's purge
+/// PRIV-010: queues the next day's run from `schedule_now`, then runs every module's purge
 /// with the rows aged at `real_now`.
 async fn run(
     pool: &PgPool,

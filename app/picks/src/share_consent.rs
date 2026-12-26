@@ -1,9 +1,9 @@
-//! The homeowner's share box at the pick (PICK-049; D-443, D-492, D-3032; T214).
+//! The homeowner's share box at the pick (PICK-049).
 //!
 //! The pick review step's box "Share my first name and the job address with <Business> once they
 //! accept." starts unticked and is required to pick: the final Pick refuses an unticked box and
 //! stores nothing. [`tick_share`] logs a ticked final Pick, tied to her browser (the SHA256 of the
-//! page's CSRF token; `migrations/0158_picks_share_box.sql`). As `backup_choice` does (D-7582),
+//! page's CSRF token; `migrations/0158_picks_share_box.sql`). As `backup_choice` does,
 //! `for_quote` holds the quote's kept shown number, found by its business, never a page place: a
 //! place moves when a quote received earlier is confirmed later, and her tick would then stand for
 //! a business she never agreed to share with (PICK-008). A quote never shown has no number, so its
@@ -11,7 +11,7 @@
 //! [`share_ticked`] tells the code step whether that browser ticked it for that quote, and
 //! [`bind_share`] logs the tick with the pick, in the transaction that stores (or keeps) the pick
 //! after her code passed. Each row is new; nothing is updated or deleted. A tick this browser already
-//! gave for that quote stores no second row (L-3104, D-7665): the first one stands.
+//! gave for that quote stores no second row: the first one stands.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -21,9 +21,9 @@ use sqlx::{Connection, PgConnection};
 use crate::backup_choice::{Browser, shown_number};
 use crate::models::{self, PicksError};
 
-/// PICK-049, D-3032: logs the ticked share box `browser` sent with the final Pick of
-/// `business`'s quote on `job`; nothing for a quote never shown or one this browser already ticked
-/// (L-3104). It is bound to a pick only by [`bind_share`] after her code passed.
+/// PICK-049: logs the ticked share box `browser` sent with the final Pick of
+/// `business`'s quote on `job`; nothing for a quote never shown or one this browser already ticked.
+/// It is bound to a pick only by [`bind_share`] after her code passed.
 ///
 /// # Errors
 ///
@@ -55,7 +55,7 @@ pub async fn tick_share(
     tx.commit().await.map_err(|_| PicksError::Database)
 }
 
-/// PICK-049, D-3032: whether `browser` ticked the share box with a final Pick of `business`'s quote
+/// PICK-049: whether `browser` ticked the share box with a final Pick of `business`'s quote
 /// on `job`; the code step stores no pick without it.
 ///
 /// # Errors
@@ -90,7 +90,7 @@ async fn ticked(
     .map_err(|_| PicksError::Database)
 }
 
-/// PICK-049, D-3032: inside the transaction that stores (or keeps) waiting pick `pick` after her code
+/// PICK-049: inside the transaction that stores (or keeps) waiting pick `pick` after her code
 /// passed, logs `browser`'s tick with the pick (a new row with `pick_id`), for the pick's own job
 /// and business.
 ///

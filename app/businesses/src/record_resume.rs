@@ -1,5 +1,5 @@
-//! "That number is old" resumes when the record shows a new contact (T690, D-4361; BIZ-026,
-//! BIZ-002, QH-001, LIC-008; D-178, D-254, D-1699, D-1712, D-2954).
+//! "That number is old" resumes when the record shows a new contact (BIZ-026,
+//! BIZ-002, QH-001, LIC-008).
 //!
 //! [`run_record_resume`] is the daily [`RESUME_KIND`] run chain, due [`RESUME_LAG`] after the ROC
 //! list's run hour. Its payload carries the last ROC list it acted on and the last sign-up it
@@ -8,24 +8,24 @@
 //! ([`RESUME_BATCH_KEY`], default [`RESUME_BATCH`]) per list, in business ID order from the one
 //! after the last queued round to the start, so every waiting sign-up is reached in turn and those
 //! not reached on one list come first on the next; the dedupe key `<kind>.<business>.<list date>`
-//! gives one lookup per list. No column is added and no SQL here names `core` (TD-SEC-10; D-5217):
+//! gives one lookup per list. No column is added and no SQL here names `core` (TD-SEC-10):
 //! the start-up seed asks `core::api::due_or_running` whether a run is live and keys by due time.
 //!
 //! [`run_resume_one`] holds itself to 8 a.m. Arizona before any lookup outside 8 a.m. to 8 p.m.
 //! Arizona. It releases its checkout for the license lookup and rechecks the binding
 //! afterwards (a failed, misread or missing record does nothing and
 //! waits for the next list), then calls [`crate::signup::resume_wait`] and the identity chain with
-//! the record held in memory, so the code goes only to the new record contact (D-1712). A text step
+//! the record held in memory, so the code goes only to the new record contact. A text step
 //! whose record phone's area-code time is still outside 8 a.m. to 8 p.m. rolls back and re-queues
 //! under `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
 //!
-//! The send is in three parts (D-7683, L-2862; SEC-018): the resume commits with a task that says
+//! The send is in three parts (SEC-018): the resume commits with a task that says
 //! the send began, Verify is called with no connection held, and the step is recorded. A run that
 //! ends in between sends nothing again, since Twilio does not honour our key: the retry finds no
 //! wait, and the task records the step [`SETTLE_AFTER`] later, so the person's page shows the code
 //! screen with the next way to get a code. On the record's last step there is no such task; the
 //! page then still offers the code, and a press sends it under the same key.
-//! Nothing from the record is stored or logged (PRIV-001, D-1699).
+//! Nothing from the record is stored or logged (PRIV-001).
 
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
@@ -57,7 +57,7 @@ pub const RESUME_BATCH: u32 = 25;
 /// How long after the ROC list's run hour the resume run is due.
 pub const RESUME_LAG: SignedDuration = SignedDuration::from_mins(30);
 /// How long after a send began its step is recorded if the run never did: past Verify's timeout, as
-/// the sign-in code's reservation (`portals.code_send`, D-2349).
+/// the sign-in code's reservation (`portals.code_send`).
 const SETTLE_AFTER: SignedDuration = SignedDuration::from_secs(75);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 const FAILED: HandlerError = HandlerError("the record resume database call failed");
@@ -85,7 +85,7 @@ where
 
 /// Queues the next run due after `now`, [`RESUME_LAG`] after a daily list run hour, carrying
 /// `payload`, once per day (dedupe key by the slot). A call between the list hour and its run takes
-/// today's run, not tomorrow's (Hermes L-2859). Returns whether it was queued now.
+/// today's run, not tomorrow's. Returns whether it was queued now.
 async fn queue_run(
     conn: &mut PgConnection,
     now: Timestamp,
@@ -107,8 +107,8 @@ async fn queue_run(
 /// chain is due or running (`core::api::due_or_running`), so a start-up never takes the key the
 /// live chain's next run needs, even with an overdue run not yet claimed. Otherwise it queues the
 /// next run (`queue_run`). A chain lost to a dead letter is seeded again. The check and the queue
-/// hold one lock, so of two workers starting at once the second sees the first one's run (Hermes
-/// L-2857); a running chain needs no lock, since its task stays live until its next run is queued.
+/// hold one lock, so of two workers starting at once the second sees the first one's run;
+/// a running chain needs no lock, since its task stays live until its next run is queued.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -211,7 +211,7 @@ pub type ResumeParts<'a, S, V> = (&'a S, &'a V, &'a SecretString);
 /// The [`RESUME_ONE_KIND`] handler (BIZ-026, BIZ-002, QH-001, LIC-008): outside 8 a.m. to 8 p.m.
 /// Arizona it re-queues itself for 8 a.m. with no lookup; otherwise one lookup and, on a changed
 /// record contact, the resume and the next code (the module doc). The time is read from `clock`
-/// again after the lookup, so a lookup that runs past 8 p.m. holds the code too (Hermes L-2861).
+/// again after the lookup, so a lookup that runs past 8 p.m. holds the code too.
 /// A task that carries a begun send ([`begun_task`]) only settles it, at any hour.
 ///
 /// # Errors
@@ -249,7 +249,7 @@ pub async fn run_resume_one<S: LicenseRecords, V: VerifyAdapter>(
 
 /// BIZ-026, LIC-008: `business`'s one record lookup, with `conn` given back while the outside
 /// source is read, and a connection after it; `None` for a failed or missing record or when the
-/// business bound another license meanwhile (L-2865).
+/// business bound another license meanwhile.
 async fn look_up(
     pool: &PgPool,
     mut conn: PoolConnection<Postgres>,
@@ -274,7 +274,7 @@ async fn look_up(
     })
 }
 
-/// D-7683 (L-2862): the resume on `found`'s new contact committed with its begun send, then
+/// The resume on `found`'s new contact committed with its begun send, then
 /// Verify's send with no connection or lock held, then the step recorded. A code Verify refused
 /// (`AdapterError::refused`) puts the wait back and the retry sends it under the same key. One
 /// whose outcome is unknown, a 5xx answer included, is never sent again by itself: it is recorded as sent, or, on the record's last step, left for
@@ -322,7 +322,7 @@ enum Resumed<'a> {
     Send(ChainSend<'a>),
 }
 
-/// The resume and what the send needs in one short transaction (D-7683): the wait ended, the
+/// The resume and what the send needs in one short transaction: the wait ended, the
 /// step's episode and, with a later step left on the record, the [`begun_task`] that records the
 /// step if this run never does. Held when the step's text is outside the record phone's window at
 /// `now` (QH-001).
@@ -394,7 +394,7 @@ impl Begun {
     }
 }
 
-/// D-7683: the task, committed with the resume, that records `begun`'s step [`SETTLE_AFTER`] later
+/// The task, committed with the resume, that records `begun`'s step [`SETTLE_AFTER`] later
 /// when the run that sends its code never came back to do so. It sends nothing. The task of a
 /// refused try can also record the step of a later try under the same episode, a little early.
 fn begun_task(business: Uuid, begun: Begun, now: Timestamp) -> Result<NewTask, HandlerError> {
@@ -412,7 +412,7 @@ fn begun_task(business: Uuid, begun: Begun, now: Timestamp) -> Result<NewTask, H
     Ok(task)
 }
 
-/// D-7683: records `begun`'s step while the sign-up is still as its resume left it; a wait put
+/// Records `begun`'s step while the sign-up is still as its resume left it; a wait put
 /// back, a press of the person's own or a step already recorded changes nothing.
 async fn record_step(
     conn: &mut PgConnection,

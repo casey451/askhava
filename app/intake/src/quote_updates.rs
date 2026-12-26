@@ -1,20 +1,20 @@
 //! The sender of the quote-count update text: the `quotes.count_update` handler (TXT-017, QH-007,
-//! TXT-042, TXT-025, QH-001, QH-004, CON-021, CON-028, SEC-037; D-012, D-158, D-1190, D-4052,
-//! D-4280, D-4419).
+//! TXT-042, TXT-025, QH-001, QH-004,
+//! CON-021, CON-028, SEC-037).
 //!
 //! `quotes` queues one `quotes::api::COUNT_UPDATE_KIND` event (the job ID only) for each quote
 //! newly shown on a Quotes ready job. [`quote_update_step`] finds the job's open request, her
 //! vault contact and language (`job_texts::job_homeowner`), asks `job_texts::way` how the update
-//! goes (T840, D-5639, D-5640: her update channel `Email`, or `Both` with a failed text gate, is
+//! goes (D-5640: her update channel `Email`, or `Both` with a failed text gate, is
 //! her update email alone through `messaging::api::queue_update_email`, now and with no text
-//! row; else it skips a job whose request has no `sms` consent record of its own (CON-021, D-5848) and a number
+//! row; else it skips a job whose request has no `sms` consent record of its own (CON-021) and a number
 //! `messaging::api::send_window` calls opted out (CON-028) or not textable), then, in one transaction, takes her request's lock and the job's row lock (`jobs::api::lock_for_quote_change`), so two
 //! events for one job never run side by side, and skips a job no longer Quotes ready: closed,
 //! cancelled or picked (QH-007; no update follows a pick, TXT-042).
 //!
 //! Under the lock it reads the previous quote update (`messaging::api::last_quote_text`, text or
 //! update email, sent or still queued, never a failed, dropped or bounced one) and the count it
-//! went by, read from that row's subject IDs (every confirmed quote then, withdrawn ones too, D-7644; a
+//! went by, read from that row's subject IDs (every confirmed quote then, withdrawn ones too; a
 //! `first_quote` is 1); a row with none falls back to
 //! the latest `intake.intake_answer` row of her request with question ID `quote_told.<job simple>`
 //! (codes only, one row per job and count, written only when the update was newly stored). A
@@ -28,8 +28,8 @@
 //! first-quote text is `jobs.homeowner_text`'s). The count is read at send time, so several events
 //! released at one instant send one text with the latest count and the rest find nothing new.
 //!
-//! T708 (D-4419, D-4571): an `Update` in quiet hours is queued again for the window's opening, so
-//! events held overnight become one task sending one text with the latest count (TXT-025, D-158);
+//! An `Update` in quiet hours is queued again for the window's opening, so
+//! events held overnight become one task sending one text with the latest count (TXT-025);
 //! an emergency job's goes at any hour (QH-004, [`update`]); a `First` with more than one shown
 //! quote, the first-quote text still held, is retried once ([`first_held`]).
 
@@ -61,7 +61,7 @@ use crate::service::Queued;
 const UPDATE_TEMPLATE: &str = "quote_update";
 const BAD_PAYLOAD: &str = "bad quotes count-update payload";
 const FAILED: &str = "the quotes count-update step failed";
-/// D-4419: a `First` with more than one shown quote is tried again this many minutes after the
+/// A `First` with more than one shown quote is tried again this many minutes after the
 /// window's next opening.
 const RETRY_MINUTES: i64 = 15;
 
@@ -71,7 +71,7 @@ pub enum QuoteUpdateStep {
     /// The update text was queued.
     Queued(Queued),
     /// The event was queued again for this instant: the 3-hour gap has not passed (TXT-017), quiet
-    /// hours hold her texts (QH-001, TXT-025) or the first-quote text is still held (D-4419).
+    /// hours hold her texts (QH-001, TXT-025) or the first-quote text is still held.
     Held(Timestamp),
     /// Nothing new to tell, or the first quote's text is due (TXT-016's own path).
     Nothing,
@@ -163,7 +163,7 @@ pub async fn quote_update_step(
     Ok(step)
 }
 
-/// TXT-016, D-5639: whether her `update.first_quote` email about `job` was dropped or bounced.
+/// TXT-016: whether her `update.first_quote` email about `job` was dropped or bounced.
 async fn untold_first(
     tx: &mut PgConnection,
     her: &JobHomeowner,
@@ -174,7 +174,7 @@ async fn untold_first(
         .map_err(|_| IntakeError::Outbox)
 }
 
-/// TXT-016, TXT-017, D-4419, D-5639, D-5640: gate the bounced email's text outside
+/// TXT-016, TXT-017: gate the bounced email's text outside
 /// the transaction, then recheck and queue it with the one count retry under lock.
 async fn first_now(
     db: &mut PgConnection,
@@ -209,7 +209,7 @@ fn told_question(job: Uuid) -> String {
     format!("quote_told.{}", job.simple())
 }
 
-/// TXT-017, TXT-018, D-1190, D-5639: the previous quote update to her about `job`, text or email,
+/// TXT-017, TXT-018: the previous quote update to her about `job`, text or email,
 /// and the count it told, read from that row (1 for the first quote); a row with no count in its
 /// subject IDs falls back to the latest told count on her request (at least 1).
 async fn previous(
@@ -241,7 +241,7 @@ async fn previous(
     }))
 }
 
-/// QH-001, QH-004, TXT-025, TXT-034, D-4419, D-5639: an `Update` by email only goes now by
+/// QH-001, QH-004, TXT-025, TXT-034: an `Update` by email only goes now by
 /// email; an emergency job's goes now with the exemption; any other goes now inside the window,
 /// else the event is held to the window's opening.
 async fn update(
@@ -268,7 +268,7 @@ async fn update(
     }
 }
 
-/// How [`send`] stores the update (TXT-018, D-5640).
+/// How [`send`] stores the update (TXT-018).
 #[derive(Debug, Clone, Copy)]
 enum By {
     /// The text through the shared insert (with its exemption, QH-004).
@@ -277,7 +277,7 @@ enum By {
     Email,
 }
 
-/// D-4419, D-1190: `First` with more than one shown quote means the first-quote text is still held
+/// `First` with more than one shown quote means the first-quote text is still held
 /// (no outbox row yet), so the event is queued once more, marked as the retry, [`RETRY_MINUTES`]
 /// after `opens` (the window's next opening, or now inside it); one shown quote sends nothing.
 async fn first_held(
@@ -322,9 +322,9 @@ async fn hold(
     Ok(QuoteUpdateStep::Held(until))
 }
 
-/// TXT-017, TXT-018, TXT-032, SEC-037, D-5640: renders "You now have <k> quotes" in her language
+/// TXT-017, TXT-018, TXT-032, SEC-037: renders "You now have <k> quotes" in her language
 /// with her `/q/` link and stores it `by` text (keyed on template, contact, job and the
-/// confirmed count, D-7644) or by her update email alone, with the told row for that count only when this call stored it; a row
+/// confirmed count) or by her update email alone, with the told row for that count only when this call stored it; a row
 /// already stored gives [`QuoteUpdateStep::Nothing`] and no email stored
 /// [`JobTextSkip::NoUpdateEmail`] (its transaction rolls back). `Queued`'s ID is then the email's.
 async fn send(
@@ -368,7 +368,7 @@ async fn send(
 }
 
 /// TXT-017, TXT-032, SEC-037: the update's words for `quoted` in her language with her `/q/` link
-/// (the job's live token, D-7605).
+/// (the job's live token).
 async fn body(
     tx: &mut PgConnection,
     keys: &JobTextKeys,

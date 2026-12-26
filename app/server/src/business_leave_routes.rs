@@ -1,5 +1,5 @@
 //! The served leave screen and the pause question (BIZ-051, BIZ-054, SEC-038, PICK-047, PICK-046,
-//! PICK-051, SEC-009, SEC-034, SEC-042; T734, D-4727, D-5670).
+//! PICK-051, SEC-009, SEC-034, SEC-042).
 //!
 //! [`routes`] serves `GET` and `POST` [`LEAVE_ROUTE`] and [`PAUSE_REASON_ROUTE`] over `portals`'
 //! `leave_page`, `leave` and `pause_reason`, behind `refuse_cross_site` and `no_store`; every
@@ -10,13 +10,13 @@
 //! (`LeaveError::NotOwner`); without a code from the last 5 minutes it is a 303 to the step-up
 //! form and back (SEC-038); on success the left screen, with the session cookie cleared because
 //! `leave` already ended every session. Each ended pick's PICK-047 or PICK-046 text was queued by
-//! `picks::api::end_for_leaving` inside `leave` (the sender T669's ended pending pick uses), so
+//! `picks::api::end_for_leaving` inside `leave` (the sender the ended pending pick uses), so
 //! nothing here queues a second one. A detach failure is counted in `Left::detach_failed` and
 //! logged once by `leave`. The cards stay removed and the worker retries unconfirmed detaches.
 //! `GET /b/pause-reason` shows the question to the owner or a "Confirm and billing" member
 //! while `pause_ask_due` holds, else a 303 to the
 //! home; its `POST` stores the answer through `pause_reason` (which re-checks both) and answers 303
-//! to the home. The answer never changes routing or fees (D-463).
+//! to the home. The answer never changes routing or fees.
 //!
 //! `CardDetach` is `portals`' trait and `adapters` may name no other module, so [`ServedDetach`]
 //! is the server-local wrapper over `adapters::api::StripeCardDetach` (the orphan rule rules out
@@ -52,7 +52,7 @@ use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE, stripe_base, stripe_mode
 type DetachFuture = Pin<Box<dyn Future<Output = Result<(), AdapterError>> + Send>>;
 type DetachFn = dyn Fn(String) -> DetachFuture + Send + Sync;
 
-/// BIZ-051, D-5670: `portals`' `CardDetach` for the composition: the Stripe adapter's detach, a
+/// BIZ-051: `portals`' `CardDetach` for the composition: the Stripe adapter's detach, a
 /// caller's function (tests), or none (every detach `NotSent`).
 #[derive(Clone, Default)]
 pub struct ServedDetach(Option<Arc<DetachFn>>);
@@ -106,7 +106,7 @@ pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
 /// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads, by its own rules:
 /// the mode (`stripe_mode`), the secret key and the base URL (`stripe_base`). With no key in dev
 /// or CI it is none. Both processes build this one at start, so a mode that is unknown or does
-/// not fit the environment always stops them, key or no key (SEC-002, L-0031).
+/// not fit the environment always stops them, key or no key (SEC-002).
 ///
 /// # Errors
 /// A bad mode, a missing key in test or live, or a bad base URL, named, never a value.
@@ -323,7 +323,7 @@ async fn pause_screen(State(served): State<Served>, jar: CookieJar) -> Response 
     }
 }
 
-/// `POST` [`PAUSE_REASON_ROUTE`] (BIZ-054, D-463): stores the answer (or the skip) once through
+/// `POST` [`PAUSE_REASON_ROUTE`] (BIZ-054): stores the answer (or the skip) once through
 /// `pause_reason`, which re-checks who and when; a 303 to the home either way.
 async fn pause_press(
     State(served): State<Served>,
@@ -346,7 +346,7 @@ async fn pause_press(
 
 #[cfg(test)]
 mod tests {
-    //! L-0032: the Stripe card detach refuses a cleartext remote base URL while accepting the
+    //! The Stripe card detach refuses a cleartext remote base URL while accepting the
     //! local stand-in and HTTPS. Fake values only.
 
     use laftly_core::api::Settings;
@@ -401,7 +401,7 @@ mod tests {
         );
     }
 
-    /// L-0031 (SEC-002): a mode that is no mode, or not this environment's, stops startup, with or
+    /// SEC-002: a mode that is no mode, or not this environment's, stops startup, with or
     /// without a key or a base URL; it never means Stripe's own API.
     #[test]
     fn l_0031_an_unknown_stripe_mode_is_refused() {

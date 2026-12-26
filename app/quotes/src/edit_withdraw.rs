@@ -1,5 +1,5 @@
 //! Saving, editing and withdrawing a business's quote before any pick (PICK-051, PICK-052,
-//! REC-010; D-446, D-2912).
+//! REC-010).
 //!
 //! [`save_quote`] (a first quote or an edit through `intake::submit_quote` and
 //! `models::upsert_quote`, which sets `edited_at`) and [`withdraw_quote`] (a guarded
@@ -28,7 +28,7 @@ pub enum Saved {
     /// `submit_quote`'s answer; the schedule was stored only with [`Submitted::Saved`].
     Stored(Submitted),
     /// The note goes back with this reason; no quote was stored, only the
-    /// `quotes.note_returned` audit row (PICK-052, D-3844).
+    /// `quotes.note_returned` audit row (PICK-052).
     NoteBack(NoteProblem),
 }
 
@@ -45,7 +45,7 @@ pub enum Withdrawal {
     EditClosed,
 }
 
-/// Takes the job's row lock in `tx` and returns its status (D-2912).
+/// Takes the job's row lock in `tx` and returns its status.
 async fn lock(
     tx: &mut PgConnection,
     job: Uuid,
@@ -55,13 +55,13 @@ async fn lock(
         .map_err(|_| QuotesError::Job)
 }
 
-/// PICK-051, PICK-052, REC-010, D-2912: stores `quote` from `business` on `job` at `now` with
+/// PICK-051, PICK-052, REC-010: stores `quote` from `business` on `job` at `now` with
 /// its visit `schedule`, under the job's row lock: the note passes [`check_note`] first, then
 /// `submit_quote` re-reads the window, the status and the edit facts and refuses an edit after a
 /// pick ([`Submitted::EditClosed`]). One transaction, committed only when stored: the old
 /// schedule is cleared before the upsert (migration 0157 keeps a schedule only beside a per-visit
 /// period) and the new one set after it; nothing is kept on a refusal or error. A returned note
-/// writes only its `record_note_returned` audit row, in a transaction of its own (D-3844).
+/// writes only its `record_note_returned` audit row, in a transaction of its own.
 ///
 /// # Errors
 ///
@@ -91,7 +91,7 @@ pub async fn save_quote(
     Ok(Saved::Stored(done))
 }
 
-/// PICK-051, D-2912: withdraws under the job lock before a pick while edits
+/// PICK-051: withdraws under the job lock before a pick while edits
 /// are allowed. The row remains. A later [`save_quote`] clears the withdrawal.
 ///
 /// # Errors

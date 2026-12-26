@@ -1,5 +1,5 @@
-//! A job's own feedback for the homeowner's "Download my data" file (T820, D-5399, D-5526,
-//! D-5709; PRIV-031, JOB-017).
+//! A job's own feedback for the homeowner's "Download my data" file
+//! (PRIV-031, JOB-017).
 //!
 //! `feedback::shown` gives only ticked, kept feedback for the public pages. [`of_jobs`] gives
 //! each job's one feedback, shared or not and removed or not, with its share tick, so her file holds
@@ -34,7 +34,7 @@ impl std::fmt::Debug for GivenFeedback {
     }
 }
 
-/// PRIV-031, JOB-017, D-5526, D-7660: the feedback of each of `jobs` with its share tick, by job,
+/// PRIV-031, JOB-017: the feedback of each of `jobs` with its share tick, by job,
 /// read in one statement; a job with none, or whose words were blanked, is absent.
 ///
 /// # Errors

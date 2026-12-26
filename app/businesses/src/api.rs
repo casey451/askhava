@@ -1,31 +1,31 @@
-//! The public face of `laftly-businesses`: everything other crates may call (D-481).
+//! The public face of `laftly-businesses`: everything other crates may call.
 //!
 //! The business account and its status moves (BIZ-009, BIZ-003, BIZ-016), the towns and the
 //! job-type checklist within the license (BIZ-004, BIZ-010), the overflow switch, the Spanish
 //! tick, the business-reported insurance answer and the after-hours tick (BIZ-005 to BIZ-008), and
-//! the night count for INT-033 (D-491); the self-pause and own quiet times (BIZ-010, D-085); team
+//! the night count for INT-033; the self-pause and own quiet times (BIZ-010); team
 //! members with their roles, the main and staff phones kept in `messaging`'s sender directory, and
-//! `notice_addresses` (BIZ-023, CALL-012, D-491, D-492); sign-up, the identity chain and activation,
+//! `notice_addresses` (BIZ-023, CALL-012); sign-up, the identity chain and activation,
 //! the About us screen and the business terms acceptance (BIZ-001 to BIZ-003, BIZ-016, BIZ-019 to
-//! BIZ-022, BIZ-053, FEE-011, TERMS-016, TERMS-033; T081); the sign-up screens' records: the
+//! BIZ-022, BIZ-053, FEE-011, TERMS-016, TERMS-033); the sign-up screens' records: the
 //! masked record contact, the "That number is old" wait and resume, the review target, the fee
 //! summary, the trade count and the launch notice's sent-once claim (BIZ-024, BIZ-026, BIZ-027,
-//! BIZ-030, BIZ-031; T193); the E-SIGN consent box and records, the welcome request and gate, the
+//! BIZ-030, BIZ-031); the E-SIGN consent box and records, the welcome request and gate, the
 //! business STOP email request, the auto-reply rule and the recruiting-email rules (CON-019,
-//! CON-020, BIZ-017, BIZ-032, BIZ-048; T082); complaints with the homeowner's reply, the business's
+//! CON-020, BIZ-017, BIZ-032, BIZ-048); complaints with the homeowner's reply, the business's
 //! 5-day reply box, the 3-in-90-days pause and the digest listing, and the owner's email request
-//! when another member links a phone (BIZ-011, BIZ-012, BIZ-029, BIZ-033; T083); the sign-up inbox check,
+//! when another member links a phone (BIZ-011, BIZ-012, BIZ-029, BIZ-033); the sign-up inbox check,
 //! the sample card and sample pick, and each person's backup notice address, which
-//! `notice_addresses` adds (BIZ-042, BIZ-043; T149); the "Emergency emails at any hour" switch,
+//! `notice_addresses` adds (BIZ-042, BIZ-043); the "Emergency emails at any hour" switch,
 //! its test emergency email, the after-hours tick's conditions and the covered night count
-//! (BIZ-007, BIZ-037, BIZ-042, INT-033; T150); the licensing holder read, [`holding`] (LIC-019,
-//! BIZ-049, CARD-001; T374); the business's own names and its checked Google and Yelp links
-//! (BIZ-022, BIZ-052, PICK-041, SEC-041; T165); the public business name read for the LIST reply
-//! and the who's-calling text, [`public_names`] (PICK-041, BIZ-022, TXT-031, D-2943; T316);
-//! leaving and the optional BIZ-054 reason (BIZ-051, BIZ-054; T228); the sign-up read of the
-//! business's own record, [`signup_record`] (BIZ-002, BIZ-016, LIC-008, LIC-011; T385, D-2954); the free first
-//! win's join facts, [`join_facts`] (FEE-010, D-152, D-3779; T486); the `g` code registry,
-//! [`resolve_source_code`] and [`register_source_code`] (BIZ-053, INT-047, D-6342; T977).
+//! (BIZ-007, BIZ-037, BIZ-042, INT-033); the licensing holder read, [`holding`] (LIC-019,
+//! BIZ-049, CARD-001); the business's own names and its checked Google and Yelp links
+//! (BIZ-022, BIZ-052, PICK-041, SEC-041); the public business name read for the LIST reply
+//! and the who's-calling text, [`public_names`] (PICK-041, BIZ-022, TXT-031);
+//! leaving and the optional BIZ-054 reason (BIZ-051, BIZ-054); the sign-up read of the
+//! business's own record, [`signup_record`] (BIZ-002, BIZ-016, LIC-008, LIC-011); the free first
+//! win's join facts, [`join_facts`] (FEE-010); the `g` code registry,
+//! [`resolve_source_code`] and [`register_source_code`] (BIZ-053, INT-047).
 
 use jiff::Timestamp;
 use secrecy::SecretString;
@@ -184,7 +184,7 @@ pub use crate::signup_record::{
 pub use crate::signup_view::{
     SignupProgress, match_recorded, same_pending_signup, signup_progress,
 };
-/// BIZ-053, INT-047, D-6342 (T977): the `g` code registry, registered here, not in `lib.rs`.
+/// BIZ-053, INT-047: the `g` code registry, registered here, not in `lib.rs`.
 #[path = "source_codes.rs"]
 mod source_codes;
 pub use crate::status::{AccountStatus, PauseReason, Refused};
@@ -197,11 +197,11 @@ pub use crate::texting_switch::business_texting_on;
 pub use crate::texting_switch::homeowner_texting_number;
 pub use source_codes::{WEB_SOURCE, register_source_code, resolve_source_code};
 
-/// SEC-038, D-480, D-5314: whether `by`, a current member of `by.business`, passed a Verify code
+/// SEC-038: whether `by`, a current member of `by.business`, passed a Verify code
 /// (to their verified phone, or email without a texting phone) in the portal session `session`
 /// (its `portals.session` row ID) no more than [`STEP_UP_LIFE`] before `now`; a code passed in
-/// another session of the same member, or bound to none, is not fresh, nor is a time after `now`
-/// (T085, D-1850, T813).
+/// another session of the same member, or bound to
+/// none, is not fresh, nor is a time after `now`.
 ///
 /// # Errors
 ///
@@ -230,7 +230,7 @@ pub async fn has_fresh_step_up(
 
 /// SEC-004, PICK-024, BIZ-051, D-1761, C06: the businesses where `mailbox` (a sign-in email's
 /// opaque ID) is a current team member, in ID order, leaving out a business that left (`removed`;
-/// its member rows stay until retention). Notice links (T269) and the sign-in form (T931) ask it.
+/// its member rows stay until retention). Notice links and the sign-in form ask it.
 ///
 /// # Errors
 ///
@@ -250,7 +250,7 @@ pub async fn businesses_of_mailbox(
     .map_err(|_| BusinessesError::Database)
 }
 
-/// BIZ-051, SEC-004 (T931, C06): whether `business` exists and has not left (status other than
+/// BIZ-051, SEC-004: whether `business` exists and has not left (status other than
 /// `removed`); a plain read, for the session check of every business principal.
 ///
 /// # Errors
@@ -270,7 +270,7 @@ pub async fn business_not_left(
     Ok(found.unwrap_or(false))
 }
 
-/// BIZ-051, SEC-004 (T931, C06): in the caller's transaction, share-locks `business`'s row
+/// BIZ-051, SEC-004: in the caller's transaction, share-locks `business`'s row
 /// (`SELECT ... FOR SHARE`) and says whether it has not left. Leaving's status change waits on
 /// the lock, and a caller waiting on a leave re-reads the committed `removed` row and gets
 /// `false`, so a sign-in link or session admitted under it never outlives the leave. Lock order:
@@ -314,7 +314,7 @@ async fn locked_departure(
     .map_err(|_| BusinessesError::Database)
 }
 
-/// PICK-024, BIZ-043, PRIV-005, D-6238 (T925): in the caller's transaction, share-locks member
+/// PICK-024, BIZ-043, PRIV-005: in the caller's transaction, share-locks member
 /// `member`'s row in `business` (`SELECT ... FOR SHARE`) and returns that current member, or `None`
 /// when they are not (removed, or never on its team). A removal or role change waits on the lock,
 /// so a released re-view deciding on this seat commits before it or reads the change. Lock order:
@@ -351,7 +351,7 @@ pub async fn lock_member_seat(
     .transpose()
 }
 
-/// LIC-039, D-230, D-2704 (T371): up to `limit` active businesses with an ID after `after`, by
+/// LIC-039: up to `limit` active businesses with an ID after `after`, by
 /// ID, each with the ROC license number its latest daily check is under (one never checked is
 /// skipped); the `licensing.daily_lists` run's lookups while the ROC list fails.
 ///
@@ -395,7 +395,7 @@ pub async fn active_license_numbers(
     Ok(found)
 }
 
-/// L-0223, D-7423: the sign-up's stores on a caller's transaction, and the Stripe step after it.
+/// The sign-up's stores on a caller's transaction, and the Stripe step after it.
 pub use crate::signup::{
     RecordedSignUp, check_stored_signup, record_sign_up, record_stored_signup, with_customer,
 };
@@ -439,9 +439,9 @@ pub async fn job_types(
 }
 
 /// Links a phone as `team::link_phone` does (CALL-012) and, in the same transaction, queues the
-/// owner's [`PHONE_LINKED_KIND`] email when the linking member is not the owner (BIZ-033, D-258,
-/// D-311). A member's phone waits for the owner's `approve_phone` (T396, D-3081); the owner text
-/// is T148's (D-493).
+/// owner's [`PHONE_LINKED_KIND`] email when the linking member is not the owner (BIZ-033).
+/// A member's phone waits for the owner's `approve_phone`; the owner text
+/// is T148's.
 ///
 /// # Errors
 ///
@@ -466,7 +466,7 @@ pub async fn link_phone(
 }
 
 /// Changes a phone's number as `team::change_phone` does (CALL-012), at the current time, with
-/// the owner email of [`change_phone_at`] (BIZ-033, D-3081, IC-95).
+/// the owner email of [`change_phone_at`] (BIZ-033, IC-95).
 ///
 /// # Errors
 ///
@@ -486,7 +486,7 @@ pub async fn change_phone(
 /// Changes a phone's number as `team::change_phone_at` does (CALL-012) and, in the same
 /// transaction, queues a fresh owner [`PHONE_LINKED_KIND`] email for the new number when the
 /// member changing it is not the owner, so the owner is told of every number they are asked to
-/// approve (BIZ-033, D-3081, IC-95).
+/// approve (BIZ-033, IC-95).
 ///
 /// # Errors
 ///

@@ -1,4 +1,4 @@
-//! The web chat's code send for one client's address, counted (SEC-014, PICK-055, D-7638, L-1935):
+//! The web chat's code send for one client's address, counted (SEC-014, PICK-055):
 //! the portals' per-address counter before her number is looked up, then the chat's own counters
 //! and the portals' daily total. `intake` may not call `portals`, so the composition counts.
 
@@ -12,7 +12,7 @@ use secrecy::SecretString;
 use sqlx::postgres::PgConnection;
 use sqlx::types::Uuid;
 
-/// SEC-014, D-7638: [`ChatCodes`] for one client's code send, which spends the portals' per-IP and
+/// SEC-014: [`ChatCodes`] for one client's code send, which spends the portals' per-IP and
 /// global counters and the chat's own ones before the challenge is claimed.
 pub(crate) struct CountedCodes<'a> {
     /// The process's code step.

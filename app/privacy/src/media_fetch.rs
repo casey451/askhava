@@ -1,5 +1,5 @@
 //! Photos into storage from a picture text or the upload page, and the concept image (INT-044,
-//! INT-046, SEC-041, PRIV-014, PRIV-025; D-432, D-433, D-491, D-492).
+//! INT-046, SEC-041, PRIV-014, PRIV-025).
 //!
 //! [`prepare_upload`] and [`take_upload`] share the same checks: [`clean`] checks the format and size,
 //! strips metadata and re-encodes on Laftly's own server (no outside AI); a file that will not
@@ -66,7 +66,7 @@ pub struct PictureText {
     pub media: MediaState,
 }
 
-/// The provider's copy of a picture text's media after [`take_picture_text`] (INT-044, D-491).
+/// The provider's copy of a picture text's media after [`take_picture_text`] (INT-044).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaState {
     /// The fetch was refused before any request (a bad URL, a non-Twilio host, a private address
@@ -96,7 +96,7 @@ impl MediaState {
     }
 }
 
-/// A picture text's media at the texting provider (INT-044, SEC-041, SEC-018, D-491).
+/// A picture text's media at the texting provider (INT-044, SEC-041, SEC-018).
 pub trait PictureTextMedia {
     /// The media bytes at `url`; the live and stand-in fetch is [`fetch_twilio_media`].
     fn fetch_media(&self, url: &str) -> impl Future<Output = Result<Vec<u8>, FetchError>> + Send;
@@ -269,7 +269,7 @@ pub async fn delete_picture_text<M: PictureTextMedia>(
     }
 }
 
-/// INT-044, SEC-041, D-491: fetches a picture text's media at `url`, takes it as [`take_upload`]
+/// INT-044, SEC-041: fetches a picture text's media at `url`, takes it as [`take_upload`]
 /// does, then deletes it at the provider, so no copy stays there once it is stored or refused. A
 /// refused fetch keeps nothing and deletes nothing ([`MediaState::NothingToDelete`]); a fetch
 /// that reached or tried the Twilio host and failed, or a failed delete, is
@@ -332,7 +332,7 @@ impl ProjectFile {
 }
 
 /// The image maker behind the "Concept images" switch: the stand-in until the account checkpoint
-/// chooses a provider (INT-046, D-492).
+/// chooses a provider (INT-046).
 pub trait ConceptImageAdapter {
     /// Makes one image from `request` (the project file and the label) under `idempotency`.
     fn make_image(
@@ -355,7 +355,7 @@ pub enum Concept {
     Failed,
 }
 
-/// INT-046, D-492: make a concept from the written project only. `current` reads
+/// INT-046: make a concept from the written project only. `current` reads
 /// (change round, switch on) before generation and again just before storage. Zero
 /// is the first image. A disabled or superseded round never stores its result.
 ///
@@ -422,7 +422,7 @@ mod tests {
         shorter_side(&clean(png).await.expect("clean"))
     }
 
-    /// TD-INT-27, D-491: a refused URL leaves nothing to delete; a Twilio host tried and failed
+    /// TD-INT-27: a refused URL leaves nothing to delete; a Twilio host tried and failed
     /// leaves the media pending for the delete retry.
     #[test]
     fn td_int_27_a_failed_fetch_names_the_media_state() {

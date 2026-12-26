@@ -1,5 +1,5 @@
-//! The owner-inbox email for each request no business covers (OPS-041; T215, D-435, D-3332,
-//! D-3334, D-3336).
+//! The owner-inbox email for each
+//! request no business covers (OPS-041).
 //!
 //! `intake::routing` queues one `intake.not_covered` task (one per request and trade) in the
 //! transaction that logs the request as recruiting demand. [`run_coverage_notice`] handles it:
@@ -103,10 +103,10 @@ fn payload(task: &Claimed) -> Result<Payload, HandlerError> {
     })
 }
 
-/// OPS-041, D-435, D-3336: emails the owner inbox once per not-covered request and trade:
+/// OPS-041: emails the owner inbox once per not-covered request and trade:
 /// trade, town, request number and the month's count, no homeowner detail; [`Ran::Done`] once
 /// the provider took it, now or on an earlier run, [`Ran::WaitUntil`] while the provider holds it
-/// (the task waits with no attempt spent, D-7418).
+/// (the task waits with no attempt spent).
 ///
 /// # Errors
 ///

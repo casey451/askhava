@@ -1,17 +1,17 @@
-//! The plain-code scrubber and `ScrubbedText` (AI-002, AI-003, AI-004, AI-020; D-146, D-373, D-800).
+//! The plain-code scrubber and `ScrubbedText` (AI-002, AI-003, AI-004, AI-020).
 //!
-//! Every text bound for the AI, homeowner or business (quote wording too, D-373), passes
+//! Every text bound for the AI, homeowner or business (quote wording too), passes
 //! [`scrub`] first. It matches on a normalized copy: NFKC, Unicode format characters (category Cf,
 //! the tag block included) removed, Arabic-Indic and Devanagari digits read as ASCII digits, curly
 //! apostrophes made straight (AI-020). It then removes, each run replaced by [`REMOVED`]: up to two
 //! words after "this is", "my name is", "I'm", "im", "it's", "soy", "me llamo" or "mi nombre es"
-//! unless the first is a common word (D-146); any phone-shaped run of 7 or more digits, digits and
+//! unless the first is a common word; any phone-shaped run of 7 or more digits, digits and
 //! English or Spanish number words mixed ("nine two eight", "9two8", "twenty-eight", "double
 //! five", "555-O1l2"); emails, "at"/"dot" spelled emails, @handles, links and bare domains; street
 //! numbers with their street names or a capitalised name ("2150 Mesquite"); gate codes;
 //! sign-off names; and the vault name and every name the person stated earlier (AI-003, AI-020).
 //! No word of `messaging`'s opt-out, HELP and START lists ([`NEVER_A_NAME`]) is ever cut, kept or
-//! removed as a name, so an opt-out after a name is still heard (CON-010, D-2621).
+//! removed as a name, so an opt-out after a name is still heard (CON-010).
 //! [`ScrubbedText`] has a private field and no public constructor, so only this crate can make one
 //! and `ai` never receives unscrubbed text (AI-004; `tests/security/ui/forge_scrubbed_text.rs`).
 
@@ -45,7 +45,7 @@ pub struct ScrubbedText {
     text: String,
 }
 
-/// AI-004, PRIV-016 (CR-VAULT V08, D-6391): a fixed redacted form, so no processed word reaches a
+/// AI-004, PRIV-016 (CR-VAULT V08): a fixed redacted form, so no processed word reaches a
 /// log or panic message through `{:?}`.
 impl fmt::Debug for ScrubbedText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -61,7 +61,7 @@ impl ScrubbedText {
     }
 }
 
-/// The words a stated name is checked against (AI-002, D-146), lower-cased.
+/// The words a stated name is checked against (AI-002), lower-cased.
 #[derive(Debug, Clone)]
 pub struct CommonWords(HashSet<String>);
 
@@ -107,7 +107,7 @@ pub struct Known<'a> {
 struct Token {
     text: String,
     key: String,
-    /// Whether a line break follows the token (a sentence end, D-6090).
+    /// Whether a line break follows the token (a sentence end).
     brk: bool,
 }
 
@@ -136,23 +136,23 @@ pub fn scrub(raw: &str, known: &Known<'_>, memory: &mut NameMemory) -> ScrubbedT
     }
 }
 
-/// Every invisible formatting character, `core`'s one list (D-7425); `messaging` reads it too.
+/// Every invisible formatting character, `core`'s one list; `messaging` reads it too.
 pub use laftly_core::api::is_invisible as is_format;
 /// NFKC, invisible characters dropped, every script's digits as ASCII, curly apostrophes
-/// straight, every dash and the minus sign as `-` ("12–34" is a code, AI-020, D-6166) and the
+/// straight, every dash and the minus sign as `-` ("12–34" is a code, AI-020) and the
 /// ideographic full stop as `.`: `core`'s one normalization (`laftly_core::api::unify_text`),
 /// which every text screen reads through, so the scrubber, [`crate::models::phone_shaped`] and
-/// the AI, business and quote screens never disagree on a spelling (D-7425). So "৯২৮" reads
+/// the AI, business and quote screens never disagree on a spelling. So "৯২৮" reads
 /// "928", "928‒555" and "12―34" are one run, and a joiner or selector inside a word leaves it
 /// whole. The scrub cuts on this copy and returns it, so what it checked is what the AI sees
 /// (AI-002, AI-020).
 /// Before D-7425 its own short lists missed Bengali or Thai digits, a figure dash and a combining
-/// grapheme joiner (Hermes L-0886, L-0887, L-2601); `phone_shaped`'s joiners are dashes (D-6388).
+/// grapheme joiner; `phone_shaped`'s joiners are dashes.
 pub(crate) fn normalize(raw: &str) -> String {
     laftly_core::api::unify_text(raw)
 }
 
-/// The whitespace-split words of `text`, each noting whether a line break follows it (D-6090).
+/// The whitespace-split words of `text`, each noting whether a line break follows it.
 fn tokenize(text: &str) -> Vec<Token> {
     let mut tokens: Vec<Token> = Vec::new();
     for line in text.split([
@@ -172,10 +172,10 @@ fn tokenize(text: &str) -> Vec<Token> {
 }
 
 /// The lower-cased token, percent-decoded once ("name%40example.com" is checked as
-/// "name@example.com", D-4765) and then [`normalize`]d, so a percent-encoded fullwidth or
-/// Arabic-Indic digit is the digit it spells ("555%EF%BC%91234" holds 7, D-7425, Hermes L-0889),
+/// "name@example.com") and then [`normalize`]d, so a percent-encoded fullwidth or
+/// Arabic-Indic digit is the digit it spells ("555%EF%BC%91234" holds 7),
 /// without edge punctuation (a leading `@` kept), `(at)`, `[at]`, `(dot)` and `[dot]` read as `@`
-/// and `.` ("steve(at)gmail(dot)com", AI-020, D-2622).
+/// and `.` ("steve(at)gmail(dot)com", AI-020).
 fn key_of(token: &str) -> String {
     let mut lower = normalize(&percent_decode(token)).to_lowercase();
     for (spelled, mark) in [("(at)", "@"), ("[at]", "@"), ("(dot)", "."), ("[dot]", ".")] {
@@ -188,7 +188,7 @@ fn key_of(token: &str) -> String {
 
 /// One pass of percent-decoding, so the result never depends on a second look ("%2540" gives
 /// "%40", which stays). A `%` without two hex digits, and a decoded byte that is not UTF-8,
-/// stays as typed, so a bad sequence cannot hide the address beside it (AI-020, D-4765).
+/// stays as typed, so a bad sequence cannot hide the address beside it (AI-020).
 fn percent_decode(token: &str) -> String {
     let bytes = token.as_bytes();
     let hex = |i: usize| bytes.get(i).and_then(|b| char::from(*b).to_digit(16));
@@ -228,7 +228,7 @@ fn render(tokens: &[Token], cut: &[bool]) -> String {
 }
 
 /// `key` lower-cased, accents off by NFD and dropping combining marks, apostrophes dropped
-/// (CON-010, D-2621, D-6102).
+/// (CON-010).
 fn fold(key: &str) -> String {
     key.to_lowercase()
         .nfd()
@@ -236,7 +236,7 @@ fn fold(key: &str) -> String {
         .collect()
 }
 
-/// Whether the folded `word` is one of the space-separated words of `list` (D-6102).
+/// Whether the folded `word` is one of the space-separated words of `list`.
 fn on(list: &[&str], word: &str) -> bool {
     list.iter()
         .flat_map(|line| line.split_whitespace())

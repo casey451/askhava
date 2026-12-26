@@ -1,12 +1,12 @@
-//! Laftly's own receipt email for every charge, beside Stripe's (FEE-031, FEE-053, D-225,
-//! D-491, D-492).
+//! Laftly's own receipt email for every
+//! charge, beside Stripe's (FEE-031, FEE-053).
 //!
 //! `picks` handles `payments`' receipt event and queues one [`RECEIPT_EMAIL_KIND`] task with the
 //! business's money recipients (opaque address IDs), the pick, the job number, the fee and the
 //! charge description "Laftly introduction service, job <n>". [`run_receipt_email`] composes the
 //! receipt for each recipient inside `templates/email_layout.html` (the SEC-028 footer) and stores
-//! it once in T094's email outbox under an `email.send` key over the template, recipient and pick;
-//! T094's `send_email` sends it. The receipt names the charge, says "Tax included." and links the
+//! it once in the email outbox under an `email.send` key over the template, recipient and pick;
+//! `send_email` sends it. The receipt names the charge, says "Tax included." and links the
 //! pick's "Why was I charged?" page; one pick, one charge, one line (FEE-053).
 
 use std::sync::Arc;
@@ -26,12 +26,12 @@ use crate::email::{
 use crate::models::{self, EmailError};
 use crate::templates::{Audience, Language};
 
-/// The `core.task` kind through which `picks` asks for a charge's receipt email (D-492).
+/// The `core.task` kind through which `picks` asks for a charge's receipt email.
 pub const RECEIPT_EMAIL_KIND: &str = "messaging.charge_receipt";
 /// The receipt email's template ID; with the recipient and pick it makes the email's key.
 pub const RECEIPT_TEMPLATE: &str = "charge_receipt";
 /// The "Why was I charged?" page of a pick is this prefix, the pick ID and nothing else (FEE-031),
-/// on the brand's domain (D-1932).
+/// on the brand's domain.
 pub const WHY_CHARGED_PREFIX: OnDomain = OnDomain("/b/charges/");
 /// The business portal, the receipt's "Manage email notices" link (SEC-028).
 const PORTAL: OnDomain = OnDomain("/b");
@@ -92,7 +92,7 @@ struct ReceiptView<'a> {
     postal: &'a str,
 }
 
-/// The receipt's words in `language`: subject (opening with the brand's short name, D-1932), tax
+/// The receipt's words in `language`: subject (opening with the brand's short name), tax
 /// line, one-charge line and link label (FEE-031); the footer is `email/wording.rs`'s business footer
 /// (SEC-028). Spanish is a draft (TXT-003).
 fn words(language: Language, job: i64) -> (String, [&'static str; 3]) {
@@ -181,13 +181,13 @@ fn parse(payload: &serde_json::Value) -> Option<(ReceiptFacts, Vec<Uuid>)> {
     Some((facts, to.collect::<Option<Vec<_>>>()?))
 }
 
-/// The [`RECEIPT_EMAIL_KIND`] handler (FEE-031, D-492): stores one receipt per recipient in the
+/// The [`RECEIPT_EMAIL_KIND`] handler (FEE-031): stores one receipt per recipient in the
 /// email outbox, in one transaction; a second run stores nothing new (JOB-006, SEC-018). Business
-/// notices are in English until the recipient's language is passed (BIZ-018, D-1559).
+/// notices are in English until the recipient's language is passed (BIZ-018).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event, an event with no recipient (`picks` alerts and queues
-/// none, so one reaching here is a fault and is dead-lettered, never a silent success, D-1561), or
+/// none, so one reaching here is a fault and is dead-lettered, never a silent success), or
 /// a failed render or statement; the queue tries again.
 pub async fn run_receipt_email(
     pool: PgPool,
@@ -232,7 +232,7 @@ pub async fn run_receipt_email(
 
 #[cfg(test)]
 mod token_tests {
-    //! TD-WEB-11 (WEB-027, D-3878): the receipt, layout included, holds only section 2's colours
+    //! TD-WEB-11 (WEB-027): the receipt, layout included, holds only section 2's colours
     //! and no text under 16 px. Fake pick, job and mailbox only.
 
     use secrecy::SecretString;

@@ -1,6 +1,6 @@
 //! Business sign-in: the single-use 15-minute emailed link, the 30-day business session, the
 //! signed-in business principal every business route is scoped by, and ending a removed member's
-//! sessions (SEC-004, SEC-006, SEC-019, SEC-024, SEC-026, A11Y-030; T084, D-1724 to D-1726).
+//! sessions (SEC-004, SEC-006, SEC-019, SEC-024, SEC-026, A11Y-030).
 //!
 //! `GET` [`SIGNIN_ROUTE`] asks for the sign-in email; its `POST` hands the address to the
 //! composition's [`SignInMail`], which names the team members it is on file for, and emails each
@@ -12,26 +12,26 @@
 //! [`BUSINESS_SESSION_LIFE`]. A used, expired or unknown link signs no one in and is logged as an
 //! `auth_failed` security event.
 //!
-//! The new-device code (T194, SEC-004, TXT-038, D-1773 to D-1775): with [`DeviceCodes`] set
+//! The new-device code (SEC-004, TXT-038): with [`DeviceCodes`] set
 //! ([`SignIn::with_device_codes`]), the button on a browser that is not a known device of that
 //! member sends one Twilio Verify code, by text to the member's own phone that gets texts, else by
 //! email to the member's own sign-in address, never by a call, and shows the code field; only a
 //! correct code uses the link and signs in, and marks the browser a known device for
 //! [`DEVICE_LIFE`] ([`DEVICE_COOKIE`]). Twilio ignores idempotency keys, so a link's one code is
-//! reserved server-side before it goes (`portals.code_send`, D-1776, D-2349): pressing again,
+//! reserved server-side before it goes (`portals.code_send`): pressing again,
 //! or twenty times at once, sends one; a failed send can be pressed again. A check needs that
 //! code sent, then reserves one of [`CODE_TRIES`] numbered tries (`portals.code_try`) before
-//! Verify is called; a try never finished still counts, and with none left the link is used up
-//! (D-1777, D-1837). Each wrong code or failed check is an `auth_failed` event naming the link,
-//! and so is the press that finds its tries used up; the log says which (D-7646).
+//! Verify is called; a try never finished still counts, and with none left the link is used up.
+//! Each wrong code or failed check is an `auth_failed` event naming the link,
+//! and so is the press that finds its tries used up; the log says which.
 //! No transaction or pooled connection is held across a Verify call or the link email: the link
-//! cap's count and insert commit under the member's advisory lock first (T272, D-1837, D-2349,
-//! PT-04). Each person signs in as themself
+//! cap's count and insert commit under the member's advisory lock first
+//! (PT-04). Each person signs in as themself
 //! (BIZ-023): the link, the code and the session all name one team member. [`SignIn::into_router`]
 //! refuses state without [`DeviceCodes`]; [`SignIn::new_link_only_for_tests`] is the explicit test
-//! path for T084's link-only behaviour (D-1777, L-0194).
+//! path for the link-only behaviour.
 //!
-//! The release notice's signed link (T269, PICK-024, SEC-004, D-1761): `GET` [`SIGNIN_ROUTE`]
+//! The release notice's signed link (PICK-024, SEC-004): `GET` [`SIGNIN_ROUTE`]
 //! through [`signin_page`] with `p` (the person's mailbox ID), `j` (job number), `e` (expiry, Unix
 //! seconds) and `t`, the `messaging` sender's `core` Action token over `p` salted with `j` and `e`
 //! (8 big-endian bytes each). With [`SignIn::with_notice_links`] set, the token is recomputed and
@@ -43,19 +43,19 @@
 //! goes straight to the job page, which checks the session itself. The link alone starts no
 //! session and this file reads no job.
 //!
-//! T464 (BIZ-049, D-3676, D-3852): a finished sign-in's done screen keeps its words and, when the
+//! BIZ-049: a finished sign-in's done screen keeps its words and, when the
 //! signed-in member is the owner of a business with no saved capability row
 //! (`businesses::api::capabilities`, read in the sign-in's own transaction), adds one line linking
 //! to [`CAPABILITY_ROUTE`], the sign-up's capability step; every other sign-in is unchanged.
 //!
 //! [`business_principal`] is the only way a business route learns who is signed in: a business
 //! session whose member is still a current member of its business; owner and homeowner sessions
-//! are never one, so the owner realm (its own 12-hour sign-in, SEC-005, T086) and the homeowner
+//! are never one, so the owner realm (its own 12-hour sign-in, SEC-005) and the homeowner
 //! realm (phone and code, SEC-008) stay separate (SEC-006). [`BusinessPrincipal::may`] scopes
-//! each route to that business and role (SEC-019, D-492). [`BusinessPrincipal::session_proof`]
+//! each route to that business and role (SEC-019). [`BusinessPrincipal::session_proof`]
 //! is the business session extractor's one use of the `privacy` session mint: it makes the
 //! [`BusinessSessionProof`] that `picks::api::released_view` takes, for a member still on the team
-//! (SEC-046, D-1739); this file names no vault read.
+//! (SEC-046); this file names no vault read.
 
 use std::future::Future;
 use std::net::IpAddr;
@@ -102,30 +102,30 @@ use crate::signin_refusal::{Reason, auth_failed};
 pub const SIGNIN_ROUTE: &str = "/b/sign-in";
 /// The emailed link; the token is the one path segment (SEC-026).
 pub const SIGNIN_LINK_ROUTE: &str = "/b/sign-in/{token}";
-/// The path segment after [`SIGNIN_ROUTE`] whose `POST` takes a notice link's button (D-1761).
+/// The path segment after [`SIGNIN_ROUTE`] whose `POST` takes a notice link's button.
 pub const NOTICE_SEGMENT: &str = "notice";
 /// The business job page, the next page after a notice link's sign-in: this then the job number.
 pub const JOB_PAGE_PREFIX: &str = "/b/jobs/";
 /// SEC-004: a sign-in link works for 15 minutes.
 pub const LINK_LIFE: SignedDuration = SignedDuration::from_mins(15);
-/// SEC-004, D-014: a business session lasts 30 days.
+/// SEC-004: a business session lasts 30 days.
 pub const BUSINESS_SESSION_LIFE: SignedDuration = SignedDuration::from_hours(30 * 24);
-/// At most this many links go to one member in any [`LINK_LIFE`] (D-1725).
+/// At most this many links go to one member in any [`LINK_LIFE`].
 pub const LINKS_PER_LIFE: i64 = 5;
-/// The cookie that marks a known device: a 256-bit token, stored only as SHA256 (D-1773).
+/// The cookie that marks a known device: a 256-bit token, stored only as SHA256.
 pub const DEVICE_COOKIE: &str = "__Host-laftly-device";
-/// How long a device stays known after a correct code (D-1773).
+/// How long a device stays known after a correct code.
 pub const DEVICE_LIFE: SignedDuration = SignedDuration::from_hours(180 * 24);
 /// SEC-025, WORD-001: the site the emailed link points at, `https://` on the brand file's public
-/// domain only (D-1932, T294).
+/// domain only.
 pub(crate) fn site() -> String {
     format!("https://{}", laftly_core::api::brand().domain())
 }
 /// Code tries one link takes, each reserved in `portals.code_try` before Verify is called; the
-/// next check uses the link up (D-1777, D-1837).
+/// next check uses the link up.
 pub const CODE_TRIES: i64 = 5;
 /// A code send left `pending` this long (the adapter's 15-second timeout plus a minute) was cut
-/// off by a crash, so a press may retake it (D-2349).
+/// off by a crash, so a press may retake it.
 const SEND_STALE: SignedDuration = SignedDuration::from_secs(75);
 
 /// One team member's sign-in address on file: the business and the address's opaque mailbox ID.
@@ -172,7 +172,7 @@ pub trait SignInMail: Send + Sync + 'static {
 /// A boxed future, so the code traits can sit behind `dyn` in [`SignIn`]'s state.
 pub type CodeFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// Where one person's new-device code goes; never another person's phone (SEC-004, D-366).
+/// Where one person's new-device code goes; never another person's phone (SEC-004).
 pub enum CodeTo {
     /// That person's own phone that gets texts.
     Phone(SecretString),
@@ -181,7 +181,7 @@ pub enum CodeTo {
 }
 
 impl CodeTo {
-    /// By text to a phone, by email to an address, never by a call (TXT-038, D-366).
+    /// By text to a phone, by email to an address, never by a call (TXT-038).
     #[must_use]
     pub fn channel(&self) -> CodeChannel {
         match self {
@@ -236,7 +236,7 @@ impl DeviceCodes {
     }
 }
 
-/// What a business route needs of the signed-in person (BIZ-023, D-492).
+/// What a business route needs of the signed-in person (BIZ-023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
     /// Any current member of the business.
@@ -265,7 +265,7 @@ impl BusinessPrincipal {
         self.member
     }
 
-    /// The `portals.session` row ID this person is signed in with (SEC-038, D-5314): never the
+    /// The `portals.session` row ID this person is signed in with (SEC-038): never the
     /// cookie or its hash; a business session keeps its row ID while it lives.
     #[must_use]
     pub fn session(&self) -> Uuid {
@@ -279,7 +279,7 @@ impl BusinessPrincipal {
     }
 
     /// Whether this person may act for `business` where a route needs `need`: only their own
-    /// business, and only with the role, which the owner always holds (SEC-019, BIZ-023, D-492).
+    /// business, and only with the role, which the owner always holds (SEC-019, BIZ-023).
     #[must_use]
     pub fn may(&self, business: Uuid, need: Need) -> bool {
         let role = match need {
@@ -291,14 +291,14 @@ impl BusinessPrincipal {
     }
 
     /// Whether the person is the business's owner (BIZ-023): the capability step is the owner's
-    /// (BIZ-049, D-3676).
+    /// (BIZ-049).
     #[must_use]
     pub fn is_owner(&self) -> bool {
         self.owner
     }
 
     /// The `privacy` proof of this verified business session, naming the member and the business
-    /// (SEC-046, D-1739); `picks` still checks the pick's business and the member's role at each
+    /// (SEC-046); `picks` still checks the pick's business and the member's role at each
     /// use.
     #[must_use]
     pub fn session_proof(&self, mint: &SessionMint) -> BusinessSessionProof {
@@ -345,7 +345,7 @@ pub async fn business_principal(
 }
 
 /// Ends every session of a removed member and uses up its unused links (SEC-004, SEC-024): the
-/// `businesses.member_removed` handler also rechecks after-hours cover (BIZ-007, D-2008).
+/// `businesses.member_removed` handler also rechecks after-hours cover (BIZ-007).
 ///
 /// # Errors
 /// A missing member or business ID, or a database failure. Safe to retry.
@@ -410,7 +410,7 @@ impl<M: SignInMail> SignIn<M> {
 
     /// Asks for the new-device code before a link signs a new device in (SEC-004, TXT-038).
     /// [`SignIn::into_router`] refuses state without it; link-only tests use
-    /// [`SignIn::new_link_only_for_tests`] (D-1777).
+    /// [`SignIn::new_link_only_for_tests`].
     #[must_use]
     pub fn with_device_codes(mut self, codes: DeviceCodes) -> Self {
         self.codes = SignInCodes::Set(Arc::new(codes));
@@ -418,7 +418,7 @@ impl<M: SignInMail> SignIn<M> {
     }
 
     /// Checks the release notice's signed links with `secret`, the `ID_SECRET` the `messaging`
-    /// notice sender signs them with (PICK-024, D-1761); without it every notice link opens plain
+    /// notice sender signs them with (PICK-024); without it every notice link opens plain
     /// sign-in.
     #[must_use]
     pub fn with_notice_links(mut self, secret: IdSecret) -> Self {
@@ -429,7 +429,7 @@ impl<M: SignInMail> SignIn<M> {
     /// `routes` (the handlers below on [`SIGNIN_ROUTE`] and [`SIGNIN_LINK_ROUTE`]) with this state,
     /// `no-store` (a link page holds its token) and the cross-site refusal (SEC-004, SEC-042). The
     /// composition writes the two `.route` lines and calls this once its [`SignInMail`] exists;
-    /// until then no page is served, so the Ally route table lists none (D-1724, D-1728).
+    /// until then no page is served, so the Ally route table lists none.
     pub fn into_router(self, routes: Router<Self>) -> Router {
         let security = self.security.clone();
         routes
@@ -440,7 +440,7 @@ impl<M: SignInMail> SignIn<M> {
 }
 
 /// `templates/business_signin.html`: one of the six screens. `capability` is the done screen's
-/// link to the capability step, for an owner with no saved capability row (BIZ-049, D-3676).
+/// link to the capability step, for an owner with no saved capability row (BIZ-049).
 #[derive(Template)]
 #[template(path = "business_signin.html")]
 struct View<'a> {
@@ -456,7 +456,7 @@ fn page(jar: CookieJar, screen: &str, (email, token): (&str, &str), failed: bool
     shown(jar, screen, (email, token), (failed, None))
 }
 
-/// The done screen; `unset` adds the line linking to [`CAPABILITY_ROUTE`] (BIZ-049, D-3676).
+/// The done screen; `unset` adds the line linking to [`CAPABILITY_ROUTE`] (BIZ-049).
 fn done_page(jar: CookieJar, unset: bool) -> Response {
     shown(
         jar,
@@ -467,7 +467,7 @@ fn done_page(jar: CookieJar, unset: bool) -> Response {
 }
 
 /// The link's page at a code-send limit: `token`'s button under Confirm's "too many codes" line,
-/// a 429 (SEC-014, D-7640).
+/// a 429 (SEC-014).
 fn limited_page(jar: CookieJar, token: &str) -> Response {
     let mut answer = page(jar, "limited", ("", token), false);
     if answer.status().is_success() {
@@ -510,7 +510,7 @@ pub async fn signin_form(jar: CookieJar) -> Response {
     page(jar, "form", ("", ""), false)
 }
 
-/// A job number from the URL: ASCII digits only, positive, no sign (D-3026, D-3028).
+/// A job number from the URL: ASCII digits only, positive, no sign.
 fn job_number(raw: &str) -> Option<i64> {
     if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -526,7 +526,7 @@ struct Notice {
     token: LinkToken,
 }
 
-/// PICK-024, SEC-004, D-1761: the notice link in `q` when its token is `core`'s Action token over
+/// PICK-024, SEC-004: the notice link in `q` when its token is `core`'s Action token over
 /// `p`, salted with `j` and `e` as 8 big-endian bytes each (compared in constant time), and `now`
 /// is before `e`; else `None`.
 fn signed_notice(secret: &IdSecret, q: &NoticeQuery, now: Timestamp) -> Option<Notice> {
@@ -592,7 +592,7 @@ fn job_page(job: i64) -> Response {
 
 /// `GET` [`SIGNIN_ROUTE`] for the composition: a valid notice link's "Sign in" button (posting
 /// the link to [`NOTICE_SEGMENT`]), the job page when its person is already signed in, else the
-/// email form. Changes nothing (SEC-026, PICK-024, D-1761).
+/// email form. Changes nothing (SEC-026, PICK-024).
 pub async fn signin_page<M: SignInMail>(
     State(state): State<SignIn<M>>,
     RawQuery(raw): RawQuery,
@@ -613,7 +613,7 @@ pub async fn signin_page<M: SignInMail>(
 
 /// The notice button's `POST`: checks the link again and emails its person the one-time link
 /// with the job next, at most [`LINKS_PER_LIFE`] as always; the "check your email" screen either
-/// way. Signs no one in (SEC-004, PICK-024, D-1761).
+/// way. Signs no one in (SEC-004, PICK-024).
 async fn notice_post<M: SignInMail>(
     state: &SignIn<M>,
     jar: CookieJar,
@@ -647,7 +647,7 @@ async fn notice_post<M: SignInMail>(
     page(jar, "sent", ("", ""), false)
 }
 
-/// The job number an emailed link carries as `?job=`, when it is one (D-1761, D-3028).
+/// The job number an emailed link carries as `?job=`, when it is one.
 fn next_job(q: &NoticeQuery) -> Option<i64> {
     q.job.as_deref().and_then(job_number)
 }
@@ -683,7 +683,7 @@ fn plausible(email: &str) -> bool {
 /// `POST` [`SIGNIN_ROUTE`]: emails a link to every member the address is on file for, then shows
 /// the same "check your email" screen either way (SEC-004). Whatever the lookup and the sends do,
 /// a failure included, the answer comes no sooner than [`REPLY_WINDOW`] after the request
-/// ([`wait_for_reply`]; SEC-026, D-7640, D-7648, Hermes L-3191).
+/// ([`wait_for_reply`]; SEC-026).
 pub async fn signin_request<M: SignInMail>(
     State(state): State<SignIn<M>>,
     jar: CookieJar,
@@ -725,9 +725,9 @@ async fn email_links<M: SignInMail>(
 /// When a link is made, its `?job=`, and the time after which an earlier one makes it needless.
 type LinkTiming = (Timestamp, Option<i64>, Option<Timestamp>);
 
-/// Send the current member a link with an optional `?job=` (D-1761). Commit the count
+/// Send the current member a link with an optional `?job=`. Commit the count
 /// and insert under the member lock before email so concurrent requests respect
-/// [`LINKS_PER_LIFE`] without holding a transaction during delivery (SEC-014, D-1725, D-1837).
+/// [`LINKS_PER_LIFE`] without holding a transaction during delivery (SEC-014).
 async fn send_one<M: SignInMail>(
     pool: &PgPool,
     mail: &M,
@@ -742,7 +742,7 @@ async fn send_one<M: SignInMail>(
 }
 
 /// BIZ-040: the activation path shares the sign-in form's pooled delivery. Nothing is sent when
-/// the member got a link after `once`, so the code posted again sends no second (D-7642).
+/// the member got a link after `once`, so the code posted again sends no second.
 ///
 /// # Errors
 /// As [`send_sign_in_link`].
@@ -757,7 +757,7 @@ pub async fn send_sign_in_link_pooled<M: SignInMail>(
 
 /// The body of [`send_one`] and [`send_sign_in_link`]: the member check, the capped insert under
 /// the business's share lock (none for a business that left) and the member's lock, then
-/// return the link with no lock held (SEC-004, SEC-014, BIZ-051, D-1725, D-1837, C06).
+/// return the link with no lock held (SEC-004, SEC-014, BIZ-051).
 async fn prepare_link(
     db: &mut PgConnection,
     to: SignInAddress,
@@ -785,7 +785,7 @@ async fn prepare_link(
     Ok(Some(link))
 }
 
-/// A link token's shape, 64 lower-case hex (SEC-025, D-4425): sign-in and action links ask it.
+/// A link token's shape, 64 lower-case hex (SEC-025): sign-in and action links ask it.
 pub(crate) fn well_formed(token: &str) -> bool {
     token.len() == 64
         && token
@@ -794,7 +794,7 @@ pub(crate) fn well_formed(token: &str) -> bool {
 }
 
 /// `GET` [`SIGNIN_LINK_ROUTE`]: the "Sign in" button for a usable link, or the "ended" screen.
-/// Uses nothing up (SEC-026); a `?job=` rides on to the button's form (D-1761).
+/// Uses nothing up (SEC-026); a `?job=` rides on to the button's form.
 pub async fn signin_open<M: SignInMail>(
     State(state): State<SignIn<M>>,
     Path(token): Path<String>,
@@ -838,7 +838,7 @@ enum Step {
     Refused(Option<Uuid>),
     /// The code field; `phone` when the code went by text, `failed` after a wrong code.
     Code { phone: bool, failed: bool },
-    /// Past a code-send limit: no code went (SEC-014, D-7640).
+    /// Past a code-send limit: no code went (SEC-014).
     Limited,
     /// Sign in; `remember` marks the browser a known device.
     SignIn { remember: bool },
@@ -848,8 +848,8 @@ enum Step {
 /// new-device code on a browser that is not a known device of that member when [`DeviceCodes`] is
 /// set; a bad link or a wrong code is an `auth_failed` event (SEC-004, SEC-048, TXT-038). With a
 /// `?job=` a finished sign-in is a 303 to that job page; [`NOTICE_SEGMENT`] is a notice link's
-/// button, which only emails a link (D-1761). Otherwise the done screen, with the link to the
-/// capability step for an owner whose business has no saved capability row (BIZ-049, D-3676).
+/// button, which only emails a link. Otherwise the done screen, with the link to the
+/// capability step for an owner whose business has no saved capability row (BIZ-049).
 pub async fn signin_post<M: SignInMail>(
     State(state): State<SignIn<M>>,
     Path(token): Path<String>,
@@ -898,9 +898,9 @@ pub async fn signin_post<M: SignInMail>(
 
 /// The new-device step for an open link: a known device signs in; otherwise an empty `code`
 /// sends the link's one Verify code ([`send_once`]) and a correct one signs in and is remembered;
-/// past [`CODE_TRIES`] the link is refused (SEC-004, TXT-038, D-1773, D-1774, D-1776, D-1777).
+/// past [`CODE_TRIES`] the link is refused (SEC-004, TXT-038).
 /// Each database step takes a pooled connection and gives it back before Verify is called, so
-/// a slow or hanging Verify holds no connection (PT-04, D-2349). The error names what failed.
+/// a slow or hanging Verify holds no connection (PT-04). The error names what failed.
 async fn device_step(
     codes: &DeviceCodes,
     pool: &PgPool,
@@ -954,9 +954,9 @@ async fn device_step(
 /// send is reserved first in `portals.code_send`, in one committed statement: a second or racing
 /// press finds it reserved or sent and sends nothing. Verify is then called with no transaction
 /// and no connection held, and the outcome recorded: a failed send can be pressed again, and a
-/// reservation a crash left `pending` is retaken after [`SEND_STALE`] (SEC-004, SEC-018, D-1776,
-/// D-2349). A reserved send is then counted by [`admit_signin_code_send`] for the address and the
-/// member (SEC-014, D-7640), so a press that finds the code sent counts nothing; past a limit nothing
+/// reservation a crash left `pending` is retaken after [`SEND_STALE`] (SEC-004, SEC-018).
+/// A reserved send is then counted by [`admit_signin_code_send`] for the address and the
+/// member (SEC-014), so a press that finds the code sent counts nothing; past a limit nothing
 /// is sent and the answer is `false`; a count that failed ends as a failed send does.
 async fn send_once(
     codes: &DeviceCodes,
@@ -989,11 +989,11 @@ async fn send_once(
 }
 
 /// Checks `code` for `link`. A link whose code was not sent reaches no Verify and uses no try: it
-/// is an `auth_failed` event and `Some(false)` (PT-03, D-2349). Otherwise the next of
+/// is an `auth_failed` event and `Some(false)` (PT-03). Otherwise the next of
 /// [`CODE_TRIES`] numbered tries is reserved first (none left: the link is used up and `None`),
 /// Verify is called with nothing held, and the try's outcome recorded; a wrong code or a failed
 /// check is an `auth_failed` event naming the link, then `Some(false)` or the error. A try whose
-/// outcome was never recorded still counts (SEC-004, SEC-020, SEC-048, D-1777, D-1837).
+/// outcome was never recorded still counts (SEC-004, SEC-020, SEC-048).
 async fn check_once(
     codes: &DeviceCodes,
     pool: &PgPool,
@@ -1055,7 +1055,7 @@ async fn open_link(
     Ok(staying(db, business).await?.then_some((link, member)))
 }
 
-/// Whether the browser's [`DEVICE_COOKIE`] names a live known device of `member` (D-1773): a
+/// Whether the browser's [`DEVICE_COOKIE`] names a live known device of `member`: a
 /// `login_link` row born used whose life is [`DEVICE_LIFE`], never a 15-minute link.
 async fn known_device(
     db: &mut PgConnection,
@@ -1079,7 +1079,7 @@ async fn known_device(
     Ok(known.unwrap_or(false))
 }
 
-/// Stores a new known device of `member` and sets its `__Host-` cookie (SEC-009, D-1773).
+/// Stores a new known device of `member` and sets its `__Host-` cookie (SEC-009).
 async fn remember_device(
     db: &mut PgConnection,
     jar: CookieJar,
@@ -1107,7 +1107,7 @@ async fn remember_device(
     let line =
         format!("{DEVICE_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}");
     // The hex token and fixed attributes always parse; the one computed part is the device
-    // life's Max-Age, so a refusal is reported as a bad lifetime (D-1777).
+    // life's Max-Age, so a refusal is reported as a bad lifetime.
     let cookie = Cookie::parse(line).map_err(|_| PortalsError::BadLifetime)?;
     Ok(jar.add(cookie))
 }
@@ -1162,7 +1162,7 @@ fn code_page(jar: CookieJar, token: &str, phone: bool, failed: bool) -> Response
 /// In one transaction: uses `token` under its business's lock ([`use_link_of_staying`]), checks
 /// its member is on the team, starts the 30-day session, names its business and, if `remember`,
 /// stores the known device. `None` (nothing changed) when a check fails; else the cookies and
-/// whether the member owns a business with no saved capability row (BIZ-049, D-3676, C06).
+/// whether the member owns a business with no saved capability row (BIZ-049).
 async fn start(
     pool: &PgPool,
     jar: CookieJar,
@@ -1218,7 +1218,7 @@ async fn link_candidate(
     Ok(row.map(|r| (r.id, r.member_id, r.business_id)))
 }
 
-/// BIZ-051, SEC-004 (T931, C06): the final admission of [`start`]: share-locks the business of
+/// BIZ-051, SEC-004: the final admission of [`start`]: share-locks the business of
 /// `token`'s unused link before the link row (leaving's order), then uses the link; `None` when
 /// there is no such link, its business left (a leave racing this waits or is waited on), or the
 /// used row names another business.
@@ -1238,14 +1238,14 @@ async fn use_link_of_staying(
     Ok(used.filter(|&(_, of)| of == business))
 }
 
-/// BIZ-051, SEC-004 (T931, C06): whether `business` has not left; a plain read.
+/// BIZ-051, SEC-004: whether `business` has not left; a plain read.
 async fn staying(db: &mut PgConnection, business: Uuid) -> Result<bool, PortalsError> {
     business_not_left(db, business)
         .await
         .map_err(|_| PortalsError::Database)
 }
 
-/// BIZ-051, SEC-004, SEC-014, D-1837 (T931, C06): in one transaction, share-locks the business
+/// BIZ-051, SEC-004, SEC-014: in one transaction, share-locks the business
 /// (refused once it left; a leave racing this waits or is waited on) before `models::admit_link`'s
 /// capped insert under the member's lock, so no new link row outlives a leave's commit.
 async fn admit_staying(
@@ -1268,11 +1268,11 @@ async fn admit_staying(
     Ok(true)
 }
 
-/// SEC-004, SEC-025, SEC-026, BIZ-040 (T468, D-3743): stores and emails `to`'s normal sign-in
+/// SEC-004, SEC-025, SEC-026, BIZ-040: stores and emails `to`'s normal sign-in
 /// link on a caller-owned connection. Routes use [`send_sign_in_link_pooled`] to release the
 /// checkout during delivery. As for [`SIGNIN_ROUTE`], nothing is sent when `to.mailbox` is
 /// not a current member of `to.business`, and nothing past [`LINKS_PER_LIFE`] links in
-/// [`LINK_LIFE`], counted under the member's lock (D-1725, D-1837). `M` must deliver the link
+/// [`LINK_LIFE`], counted under the member's lock. `M` must deliver the link
 /// only to `to.mailbox`'s own address, never to another (SEC-004).
 ///
 /// # Errors
@@ -1305,13 +1305,13 @@ impl<V: VerifyAdapter + Send + Sync + 'static> Codes for V {
 }
 
 /// How long [`signin_request`] takes to reply whether or not the address is on file (SEC-004,
-/// SEC-026, L-0201): all sends start at once, and the reply waits at most this long for them.
+/// SEC-026): all sends start at once, and the reply waits at most this long for them.
 const REPLY_WINDOW: std::time::Duration = std::time::Duration::from_millis(300);
 
-/// The longest a link-only test's reply waits for its emails (D-7606); no served state uses it.
+/// The longest a link-only test's reply waits for its emails; no served state uses it.
 const TEST_EMAIL_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Sends one link off the request (L-0201); a failed or slow send never changes the reply.
+/// Sends one link off the request; a failed or slow send never changes the reply.
 async fn deliver_link<M: SignInMail>(
     pool: PgPool,
     mail: Arc<M>,
@@ -1325,7 +1325,7 @@ async fn deliver_link<M: SignInMail>(
 
 /// Waits for the deliveries until the reply window, counted from `started`, ends; any still running
 /// keep going in the background, and the reply is never sent before the window ends (SEC-004,
-/// SEC-026, L-0201). `longest` is [`REPLY_WINDOW`] itself except in link-only tests (D-7606).
+/// SEC-026). `longest` is [`REPLY_WINDOW`] itself except in link-only tests.
 async fn wait_for_reply(
     started: tokio::time::Instant,
     deliveries: Vec<tokio::task::JoinHandle<()>>,
@@ -1346,13 +1346,13 @@ mod signin_reply;
 
 #[cfg(test)]
 mod session_tests {
-    //! The principal's session (SEC-038, D-5314).
+    //! The principal's session (SEC-038).
 
     use laftly_businesses::api::{add_owner, create};
 
     use super::*;
 
-    /// SEC-038, D-5314: the principal carries the `portals.session` row ID of its cookie.
+    /// SEC-038: the principal carries the `portals.session` row ID of its cookie.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_the_principal_session_is_the_cookie_row(pool: PgPool) {
         let mut db = pool.acquire().await.expect("conn");
@@ -1376,7 +1376,7 @@ mod session_tests {
     }
 }
 
-/// How [`SignIn`] checks new devices on sign-in links (SEC-004, L-0194).
+/// How [`SignIn`] checks new devices on sign-in links (SEC-004).
 #[derive(Clone)]
 enum SignInCodes {
     /// No device codes; [`SignIn::into_router`] refuses this state.
@@ -1401,7 +1401,7 @@ impl SignInCodes {
     }
 
     /// The longest a sign-in reply waits for its emails: always [`REPLY_WINDOW`] outside link-only
-    /// tests (SEC-004, SEC-026, D-7606).
+    /// tests (SEC-004, SEC-026).
     fn longest_wait(&self) -> std::time::Duration {
         match self {
             Self::LinkOnlyForTests(longest) => *longest,
@@ -1411,13 +1411,13 @@ impl SignInCodes {
 }
 
 impl<M: SignInMail> SignIn<M> {
-    /// The link-only sign-in state for T084's tests (SEC-004, D-1777): without [`DeviceCodes`] the
+    /// The link-only sign-in state for the tests (SEC-004): without [`DeviceCodes`] the
     /// link alone signs in on any device. Never use this in production; only this named test
     /// constructor lets [`SignIn::into_router`] accept state without device codes.
     ///
     /// Its reply waits for the email (up to [`TEST_EMAIL_WAIT`]), so a test that reads the link next
     /// finds it on a stalled runner too; [`SignIn::with_reply_window_for_tests`] keeps the served
-    /// timing (D-7606).
+    /// timing.
     #[must_use]
     pub fn new_link_only_for_tests(pool: PgPool, clock: Arc<dyn Clock>, mail: Arc<M>) -> Self {
         let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -1432,7 +1432,7 @@ impl<M: SignInMail> SignIn<M> {
     }
 
     /// Link-only test state whose reply waits for its emails exactly as the served one does, for the
-    /// tests of that timing (SEC-004, SEC-026, L-0201, D-7606).
+    /// tests of that timing (SEC-004, SEC-026).
     #[must_use]
     pub fn with_reply_window_for_tests(mut self) -> Self {
         if let SignInCodes::LinkOnlyForTests(longest) = &mut self.codes {
@@ -1441,7 +1441,7 @@ impl<M: SignInMail> SignIn<M> {
         self
     }
 
-    /// Refuses state built without device codes (SEC-004, L-0194).
+    /// Refuses state built without device codes (SEC-004).
     fn assert_servable(self) -> Self {
         assert!(
             self.codes.is_servable(),
@@ -1453,7 +1453,7 @@ impl<M: SignInMail> SignIn<M> {
 
 #[cfg(test)]
 mod signin_guard_tests {
-    //! Sign-in router construction requires device codes (L-0194, SEC-004).
+    //! Sign-in router construction requires device codes (SEC-004).
 
     use jiff::Timestamp;
     use laftly_core::api::ManualClock;

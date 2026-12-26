@@ -1,13 +1,13 @@
 //! The lines at the top of the quote page's code step, in English and Spanish.
 //!
-//! Requirements: PICK-013, PICK-029, PICK-055, TXT-039 (T187, T863, D-6748, D-7646).
+//! Requirements: PICK-013, PICK-029, PICK-055, TXT-039.
 
 /// A line at the top of the code step: its element ID, its English words and its Spanish ones
-/// (drafts for the copy panel and the native review, D-1604, D-7646). A line can't be written
-/// without its Spanish (L-3237), which says "usted" (`docs/voice.md`).
+/// (drafts for the copy panel and the native review). A line can't be written
+/// without its Spanish, which says "usted" (`docs/voice.md`).
 pub(crate) type PageLine = (&'static str, &'static str, &'static str);
 
-/// Without keys: today's words, unchanged (D-1264).
+/// Without keys: today's words, unchanged.
 pub(crate) const NOT_OPEN: PageLine = (
     "pick-not-open",
     "Nothing was picked, and no code was sent. Picking on this page isn't open yet.",
@@ -57,7 +57,7 @@ pub(crate) const CONFIRMED: PageLine = (
     "You already have a pick, and that business has accepted it. Your pick stays as it is.",
     "Usted ya eligió, y ese negocio ya aceptó. Su elección se queda como está.",
 );
-/// Five wrong tries: the cooldown (D-015).
+/// Five wrong tries: the cooldown.
 pub(crate) const COOLING_DOWN: PageLine = (
     "pick-not-open",
     "That code didn't match 5 times, so new codes are paused for 15 minutes. After that, press \"Send a new code\".",
@@ -69,7 +69,7 @@ pub(crate) const CAPPED: PageLine = (
     "We've sent as many codes as we can today. Please try again tomorrow.",
     "Ya mandamos todos los códigos que podemos hoy. Inténtelo de nuevo mañana.",
 );
-/// Too many new choices from one address in an hour (L-3104, D-7665).
+/// Too many new choices from one address in an hour.
 pub(crate) const TOO_MANY: PageLine = (
     "pick-not-open",
     "We can't save more changes to your pick right now, so nothing was picked and no code was sent. Please try again in an hour.",

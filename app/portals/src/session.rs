@@ -1,5 +1,5 @@
 //! Portal sessions, their `__Host-` cookies and the CSRF tokens bound to them (SEC-009, SEC-042,
-//! SEC-046, D-099, D-480, D-943).
+//! SEC-046).
 //!
 //! A session cookie is `__Host-laftly-session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`
 //! and no `Domain`, holding 256 random bits; only the token's SHA256 is stored, in
@@ -13,7 +13,7 @@
 //!
 //! Expired rows are not kept: the daily [`SWEEP_KIND`] task ([`run_session_sweep_at`]) deletes
 //! sessions that expired more than a day earlier, [`SWEEP_BATCH`] rows per statement, and queues
-//! the next day's run first (SEC-004, D-2207).
+//! the next day's run first (SEC-004).
 
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
@@ -28,16 +28,16 @@ use thiserror::Error;
 
 use crate::models::new_link_token;
 
-/// The signed-in session cookie (SEC-009, D-099).
+/// The signed-in session cookie (SEC-009).
 pub const SESSION_COOKIE: &str = "__Host-laftly-session";
 /// The pre-session cookie a form without a session is bound to (SEC-042).
 pub const PRE_SESSION_COOKIE: &str = "__Host-laftly-pre";
-/// The daily task that deletes sessions expired more than a day earlier (SEC-004, D-2207).
+/// The daily task that deletes sessions expired more than a day earlier (SEC-004).
 pub const SWEEP_KIND: &str = "portals.session_sweep";
-/// The most sessions one sweep statement deletes (D-2207).
+/// The most sessions one sweep statement deletes.
 pub const SWEEP_BATCH: i64 = 5_000;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
-/// The sweep handler's fixed error when a sweep time cannot be represented (L-0553).
+/// The sweep handler's fixed error when a sweep time cannot be represented.
 const SWEEP_TIME: HandlerError = HandlerError("session sweep time is out of range");
 
 /// Why a session step failed. No variant carries a token, an ID or a value (PRIV-016).
@@ -64,7 +64,7 @@ pub enum Realm {
     Homeowner,
     /// A business person; never a vault plaintext read.
     Business,
-    /// Casey's owner portal.
+    /// The owner's owner portal.
     Owner,
 }
 
@@ -128,8 +128,8 @@ fn sha256(parts: &[&[u8]]) -> [u8; 32] {
         .into()
 }
 
-/// A `__Host-` cookie: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (SEC-009,
-/// D-099); `max_age` makes it outlive the browser session.
+/// A `__Host-` cookie: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain` (SEC-009);
+/// `max_age` makes it outlive the browser session.
 fn host_cookie(name: &str, value: &str, max_age: Option<SignedDuration>) -> Cookie<'static> {
     let age = max_age.map_or(String::new(), |age| {
         format!("; Max-Age={}", age.as_secs().max(0))
@@ -145,7 +145,7 @@ fn removal(name: &'static str) -> Cookie<'static> {
 }
 
 /// Signs `actor_id` in to `realm` for `lifetime`: deletes the session the browser held, drops the
-/// pre-session cookie and sets a new session cookie with a new token (SEC-009, SEC-042, D-480).
+/// pre-session cookie and sets a new session cookie with a new token (SEC-009, SEC-042).
 /// Sign-in tasks call it only after their checks pass, with their realm's lifetime (SEC-005,
 /// SEC-008).
 ///
@@ -229,7 +229,7 @@ pub async fn current_session(
 }
 
 /// Deletes at most `most` sessions that expired before `before`, in one short statement on its
-/// own, and returns how many (SEC-004, D-2207). The `expires_at` index serves it.
+/// own, and returns how many (SEC-004). The `expires_at` index serves it.
 ///
 /// # Errors
 ///
@@ -248,7 +248,7 @@ pub async fn sweep_batch(pool: &PgPool, before: Timestamp, most: i64) -> Result<
 }
 
 /// Queues [`SWEEP_KIND`] for the day after `now`, once per day (dedupe key by day number,
-/// SEC-004, D-2207).
+/// SEC-004).
 ///
 /// # Errors
 ///
@@ -265,7 +265,7 @@ pub async fn schedule_session_sweep(
     Ok(())
 }
 
-/// SEC-004, D-2207: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues the next
+/// SEC-004: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues the next
 /// day's sweep first, so a run that fails for good still leaves it, then deletes every session
 /// that expired more than a day before `now`, [`SWEEP_BATCH`] rows per statement, until a batch
 /// comes back short. A live session and one expired less than a day ago stay. Safe to run twice.
@@ -281,7 +281,7 @@ pub async fn run_session_sweep_at(
     run_session_sweep_on(pool, task, (now, now)).await
 }
 
-/// SEC-004, D-2207, D-5836: [`run_session_sweep_at`] with the next sweep scheduled from
+/// SEC-004: [`run_session_sweep_at`] with the next sweep scheduled from
 /// `schedule_now` (the worker's clock, so the daily dedupe chain stays on it) and the expiry
 /// cutoff from `cutoff_now` (the clock's `real_now()`, the time sessions are issued and read at),
 /// so a test-control advance never deletes a live session.
@@ -313,7 +313,7 @@ pub async fn run_session_sweep_on(
     }
 }
 
-/// Validates both sweep times before any enqueue or cleanup (L-0553): returns the expiry cutoff
+/// Validates both sweep times before any enqueue or cleanup: returns the expiry cutoff
 /// `DAY` before `cutoff_now`, and rejects an unrepresentable next run or cutoff with
 /// [`SWEEP_TIME`].
 fn sweep_cutoff(schedule_now: Timestamp, cutoff_now: Timestamp) -> Result<Timestamp, HandlerError> {
@@ -356,7 +356,7 @@ pub fn csrf_matches(jar: &CookieJar, presented: &str) -> bool {
 }
 
 impl Session {
-    /// L-0114, SEC-046: the signed-in homeowner's own contact; `None` in any other realm.
+    /// SEC-046: the signed-in homeowner's own contact; `None` in any other realm.
     #[must_use]
     pub fn homeowner_contact(&self) -> Option<Uuid> {
         (self.realm == Realm::Homeowner).then_some(self.actor_id)

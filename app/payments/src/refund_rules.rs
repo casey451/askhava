@@ -1,14 +1,14 @@
 //! Automatic refund rules for an introduced pick, judged from the call log (FEE-022 to FEE-025,
-//! FEE-035, CALL-007, D-047, D-048, D-049, D-141, D-143, D-243, D-286, D-336, D-440).
+//! FEE-035, CALL-007).
 //!
 //! Pure: facts in, a [`RefundDecision`] out; nothing here talks to Stripe or the database.
-//! `picks` gathers the facts (the call log, replies, the cancel) and calls `payments::api`
-//! (D-491). Talking means any call in either direction answered by a person, whatever its length;
+//! `picks` gathers the facts (the call log, replies, the cancel) and calls `payments::api`.
+//! Talking means any call in either direction answered by a person, whatever its length;
 //! a machine answer never counts and the homeowner's own calls are never business attempts
-//! (CALL-007, D-141). Each pick is refunded at most once: a pick already refunded is never
+//! (CALL-007). Each pick is refunded at most once: a pick already refunded is never
 //! refunded again, and every refund of a pick carries the one [`refund_label`] (FEE-026). A
-//! no-show is never refunded (FEE-035, D-047); [`no_show`] only says whether one is recorded,
-//! and a business that talked to the homeowner is never a no-show (D-1531). FEE-026's retry and
+//! no-show is never refunded (FEE-035); [`no_show`] only says whether one is recorded,
+//! and a business that talked to the homeowner is never a no-show. FEE-026's retry and
 //! its block on a disputed charge are T066's (`refunds.rs`, `disputes.rs`), not modelled here.
 
 use jiff::{SignedDuration, Timestamp};
@@ -28,7 +28,7 @@ pub enum Caller {
     /// The business called the homeowner: a business call attempt.
     Business,
     /// The person who asked for the work (the homeowner) called the business: never a business
-    /// attempt (D-141). Named for the role, as `payments` code never names a homeowner (FEE-009).
+    /// attempt. Named for the role, as `payments` code never names a homeowner (FEE-009).
     Customer,
 }
 
@@ -37,7 +37,7 @@ pub enum Caller {
 pub enum Answer {
     /// A person answered: the business has talked to the homeowner, whatever the length.
     Person,
-    /// Voicemail or another machine answered: never counts as talking (D-141).
+    /// Voicemail or another machine answered: never counts as talking.
     Machine,
     /// Nobody answered.
     NoAnswer,
@@ -54,27 +54,27 @@ pub struct CallRecord {
     pub answer: Answer,
 }
 
-/// CALL-007, D-141: whether any call in `calls`, in either direction, was answered by a person.
+/// CALL-007: whether any call in `calls`, in either direction, was answered by a person.
 #[must_use]
 pub fn talked(calls: &[CallRecord]) -> bool {
     calls.iter().any(|c| c.answer == Answer::Person)
 }
 
-/// The contact method the homeowner chose at the pick (D-049, D-143).
+/// The contact method the homeowner chose at the pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Contact {
     /// The homeowner wants a call.
     Call,
-    /// The homeowner prefers email; the masked line still opens (D-049).
+    /// The homeowner prefers email; the masked line still opens.
     Email,
 }
 
-/// The homeowner's reply to the 72-hour email question or the day-3 check-in (JOB-027, D-143).
+/// The homeowner's reply to the 72-hour email question or the day-3 check-in (JOB-027).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmailCheck {
     /// No reply yet.
     NoReply,
-    /// YES: the business emailed and agreed a time (stops the unreachable refund, D-243).
+    /// YES: the business emailed and agreed a time (stops the unreachable refund).
     Yes,
     /// NO: the business has not reached the homeowner.
     No,
@@ -91,7 +91,7 @@ pub enum RefundReason {
     ChargedAfterCancel,
 }
 
-/// The condition that was not met, for the decision email to the business (FEE-022, D-336).
+/// The condition that was not met, for the decision email to the business (FEE-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unmet {
     /// FEE-026: this pick was already refunded; a refund happens once.
@@ -104,11 +104,11 @@ pub enum Unmet {
     TooFewAttempts(u8),
     /// FEE-022: the counted attempts were less than 3 hours apart.
     AttemptsTooClose,
-    /// FEE-022, D-286: Laftly neither sent nor attempted the missed-call text or its email.
+    /// FEE-022: Laftly neither sent nor attempted the missed-call text or its email.
     NoMissedCallNotice,
     /// FEE-022: the homeowner replied DONE or PROBLEM.
     DoneOrProblemReply,
-    /// FEE-022, JOB-027, D-243: an email-contact homeowner replied YES.
+    /// FEE-022, JOB-027: an email-contact homeowner replied YES.
     EmailedAndAgreed,
 }
 
@@ -119,24 +119,24 @@ pub enum RefundDecision {
     NotYet,
     /// Refund the pick's full charge once, keyed by [`refund_label`] (FEE-026).
     Refund(RefundReason),
-    /// No refund, and the condition that failed (D-336).
+    /// No refund, and the condition that failed.
     NoRefund(Unmet),
 }
 
-/// The facts FEE-022 judges at 96 hours, gathered by `picks` (D-491).
+/// The facts FEE-022 judges at 96 hours, gathered by `picks`.
 #[derive(Debug, Clone, Copy)]
 pub struct UnreachableFacts<'a> {
     /// When the contact details were released to the business.
     pub released_at: Timestamp,
-    /// PICK-018, D-440: an emergency job counts attempts at any hour.
+    /// PICK-018: an emergency job counts attempts at any hour.
     pub emergency: bool,
     /// The pick's call log, both directions.
     pub calls: &'a [CallRecord],
-    /// D-286: the TXT-030 text or its email copy was sent or attempted (a failed delivery counts).
+    /// The TXT-030 text or its email copy was sent or attempted (a failed delivery counts).
     pub notice_attempted: bool,
     /// The homeowner replied DONE or PROBLEM.
     pub done_or_problem: bool,
-    /// The homeowner's contact choice (D-049).
+    /// The homeowner's contact choice.
     pub contact: Contact,
     /// The reply to the 72-hour email question (JOB-027); read only for email contact.
     pub email_check: EmailCheck,
@@ -146,7 +146,7 @@ pub struct UnreachableFacts<'a> {
     pub refunded_before: bool,
 }
 
-/// FEE-022, D-141, D-440: the business attempts that count, oldest first: business calls not
+/// FEE-022: the business attempts that count, oldest first: business calls not
 /// answered by a person, inside 72 hours of the release and 8 a.m. to 8 p.m. Arizona time
 /// (any hour when `emergency`).
 #[must_use]
@@ -181,7 +181,7 @@ fn attempts_unmet(attempts: &[Timestamp]) -> Option<Unmet> {
     }
 }
 
-/// FEE-022, FEE-026, D-141, D-243, D-286, D-336: the unreachable-homeowner refund, decided at 96
+/// FEE-022, FEE-026: the unreachable-homeowner refund, decided at 96
 /// hours after the release. Checks run in a fixed order and the first that fails is named.
 #[must_use]
 pub fn decide_unreachable(facts: &UnreachableFacts<'_>, now: Timestamp) -> RefundDecision {
@@ -229,7 +229,7 @@ pub struct CancelFacts<'a> {
     pub refunded_before: bool,
 }
 
-/// FEE-023, FEE-024, FEE-025, FEE-026, D-048, D-141: the refund on a homeowner's cancel. A charge
+/// FEE-023, FEE-024, FEE-025, FEE-026: the refund on a homeowner's cancel. A charge
 /// taken after the cancel is always refunded; otherwise the business is refunded only if no call
 /// in either direction was answered by a person before the cancel.
 #[must_use]
@@ -256,18 +256,18 @@ pub fn decide_cancel(facts: &CancelFacts<'_>) -> RefundDecision {
     }
 }
 
-/// Whether a no-show is recorded (FEE-035, D-047, D-143).
+/// Whether a no-show is recorded (FEE-035).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoShow {
     /// Too early to judge: under 72 hours since the release, call contact.
     NotYet,
-    /// A no-show: close the call line, record it, alert Casey; never refunded (D-047).
+    /// A no-show: close the call line, record it, alert the owner; never refunded.
     Recorded,
     /// Not a no-show.
     No,
 }
 
-/// FEE-035, D-047, D-143, D-1531: call contact is a no-show when the business placed no call at
+/// FEE-035: call contact is a no-show when the business placed no call at
 /// all within 72 hours of the release; email contact only when the homeowner replies NO at the
 /// day-3 check-in. Never when a call in either direction was answered by a person (CALL-007): the
 /// call log shows the business reached the homeowner. A no-show is never refunded.

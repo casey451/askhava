@@ -1,8 +1,8 @@
 //! The served owner refund review, audit log viewer and health page (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, FEE-026, FEE-050, OPS-008, OPS-010; T304, D-2128, D-2204, D-3155, D-3844,
-//! D-3890, D-5159).
+//! SEC-043, SEC-048, FEE-026, FEE-050, OPS-008,
+//! OPS-010).
 //!
-//! [`routes`] serves `portals`' pages (T205, T476) over the pool: `GET` [`OWNER_REFUND_ROUTE`]
+//! [`routes`] serves `portals`' pages over the pool: `GET` [`OWNER_REFUND_ROUTE`]
 //! (pick P's review step), `POST` [`OWNER_REFUND_PRESS_ROUTE`] (`portals::owner_refund`: after a
 //! fresh factor one Stripe refund and one ledger row, a disputed charge blocked), `POST`
 //! [`OWNER_EVIDENCE_ROUTE`] (`portals::owner_dispute_evidence` with the route's pick and the
@@ -17,7 +17,7 @@
 //! charge, another pick's dispute, no Stripe part) is a 400 with the step again; a `{pick}` that
 //! is no UUID is the owner's bare 404. The refund uses the Stripe hooks' own client and
 //! `LAFTLY_ID_SECRET` from the Confirm settings, the secret the worker's retry derives its keys
-//! from (D-3890); without either the routes are still served and a press changes nothing.
+//! from; without either the routes are still served and a press changes nothing.
 //! [`SecretReport`] is what `main` tells the health page about the settings: flags per secret
 //! name, the SEC-036 account identifiers and the email limits, never a secret's value, length
 //! or hash (OPS-008).
@@ -60,7 +60,7 @@ const REQUIRED_SECRETS: [&str; 6] = [
 const EMAIL_DAILY: (&str, u64) = ("LAFTLY_EMAIL_DAILY_LIMIT", 100);
 const EMAIL_MONTHLY: (&str, u64) = ("LAFTLY_EMAIL_MONTHLY_LIMIT", 3_000);
 
-/// OPS-008, SEC-036, D-3155, D-3844: what the health page is told about this process's settings:
+/// OPS-008, SEC-036: what the health page is told about this process's settings:
 /// each required secret's flags, the four account identifiers (not secrets), the email limits
 /// and the spot-check cadence. It holds no secret's value, length or hash.
 #[derive(Debug, Clone)]
@@ -73,7 +73,7 @@ pub struct SecretReport {
 
 impl Default for SecretReport {
     /// "Not checked": no secret line, no account, the default limits and cadence; what a caller
-    /// that passes no report gets (D-3890).
+    /// that passes no report gets.
     fn default() -> Self {
         Self {
             secrets: Vec::new(),
@@ -88,7 +88,7 @@ impl SecretReport {
     /// OPS-008: the report of `settings` and the process's `pairs`. `settings` parsed and passed
     /// its environment checks at start (`Settings::from_pairs`, SEC-002), so a secret that is set
     /// is also shown parsed and environment-matched; one not set shows "No" three times. Only
-    /// whether a value is empty is read here. Limit (D-5128, D-5132): outside the Stripe secret
+    /// whether a value is empty is read here. Limit: outside the Stripe secret
     /// key, the start check is the SEC-002 marker scan alone, so "environment-matched" does not
     /// prove a token belongs to this environment's account.
     #[must_use]
@@ -143,7 +143,7 @@ impl FromRef<Tools> for WebSecurity {
     }
 }
 
-/// The evidence press with its CSRF token; a missing field reaches the CSRF check (D-3878).
+/// The evidence press with its CSRF token; a missing field reaches the CSRF check.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EvidenceBody {
@@ -159,8 +159,8 @@ impl CsrfField for EvidenceBody {
     }
 }
 
-/// The routes `build_router` merges (D-2128): the refund takes `stripe`'s client and
-/// `confirm`'s `LAFTLY_ID_SECRET` (D-3890), and with either missing refunds nothing; `report`
+/// The routes `build_router` merges: the refund takes `stripe`'s client and
+/// `confirm`'s `LAFTLY_ID_SECRET`, and with either missing refunds nothing; `report`
 /// is what the health page shows of the settings.
 pub fn routes(
     pool: PgPool,
@@ -241,7 +241,7 @@ async fn review(
     )
 }
 
-/// SEC-043, D-3878: the answer to a press `portals` did not make: a stale factor is a 401 with
+/// SEC-043: the answer to a press `portals` did not make: a stale factor is a 401 with
 /// the step naming the step-up page, a refusal a 400 with the step, a database failure a 500.
 async fn not_made(tools: &Tools, jar: &CookieJar, pick: Uuid, error: OwnerToolError) -> Response {
     match error {
@@ -304,7 +304,7 @@ async fn refund_press(
     }
 }
 
-/// `POST` [`OWNER_EVIDENCE_ROUTE`] (FEE-050, SEC-043, D-2204, D-4506): "I submitted the evidence
+/// `POST` [`OWNER_EVIDENCE_ROUTE`] (FEE-050, SEC-043): "I submitted the evidence
 /// myself" for the form's dispute of the route's pick; `portals` records the countering fee once
 /// and a second press changes nothing. Another pick's dispute is a 400 with the step's error.
 async fn evidence_press(
@@ -340,7 +340,7 @@ async fn evidence_press(
     }
 }
 
-/// The audit log viewer's query (SEC-010, D-5410): only `after`, kept as text so a value that is
+/// The audit log viewer's query (SEC-010): only `after`, kept as text so a value that is
 /// not a number still means 0; any other key is refused.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -352,7 +352,7 @@ struct AuditQuery {
 /// `GET` [`OWNER_AUDIT_LOG_ROUTE`]: the audit log viewer after row `?after=` (0 when missing or
 /// not a number), for the owner only (SEC-006, SEC-034, OPS-010). The query is read only after
 /// `require_owner`, so a signed-out request gets the door's refusal; for the owner an unknown
-/// key is the 400 its rejection carries (SEC-010, D-5410). Reads only.
+/// key is the 400 its rejection carries (SEC-010). Reads only.
 async fn audit_log(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,
@@ -374,7 +374,7 @@ async fn audit_log(
 }
 
 /// `GET` [`OWNER_HEALTH_ROUTE`]: the health page, for the owner only (SEC-006, SEC-034,
-/// OPS-008, D-3753): T475's figures, this process's time since start and the worker state
+/// OPS-008): the figures, this process's time since start and the worker state
 /// `/healthz` reports, and the [`SecretReport`]. Reads only.
 async fn health(
     State(tools): State<Tools>,
@@ -408,8 +408,8 @@ async fn health(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    //! OPS-008: `SecretReport::from_settings` over fake pairs (T304 fix round, D-5132); SEC-010,
-    //! D-5410: the evidence form and the audit log query refuse an unknown name.
+    //! OPS-008: `SecretReport::from_settings` over fake pairs (T304 fix round); SEC-010:
+    //! the evidence form and the audit log query refuse an unknown name.
 
     use super::*;
 
@@ -442,7 +442,7 @@ pub(crate) mod tests {
     }
 
     /// OPS-008: a missing secret and a blank one show "No" three times, a set one "Yes" three
-    /// times (D-5128), in the required-secrets order, and no line holds a value.
+    /// times, in the required-secrets order, and no line holds a value.
     #[test]
     fn a_missing_or_blank_secret_is_never_reported_set() {
         let report = report(&[]);
@@ -478,7 +478,7 @@ pub(crate) mod tests {
         assert_eq!(accounts.storage_bucket, None);
     }
 
-    /// OPS-008, D-5128: the email limits are the `LAFTLY_EMAIL_*_LIMIT` values; one missing or
+    /// OPS-008: the email limits are the `LAFTLY_EMAIL_*_LIMIT` values; one missing or
     /// not a number is the default (100 a day, 3,000 a month).
     #[test]
     fn the_email_limits_are_read_from_the_pairs() {
@@ -512,7 +512,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// SEC-010, D-5410: the evidence press takes `owner_refund.html`'s names and refuses an
+    /// SEC-010: the evidence press takes `owner_refund.html`'s names and refuses an
     /// unknown one.
     #[test]
     fn the_evidence_press_refuses_an_unknown_field() {
@@ -526,7 +526,7 @@ pub(crate) mod tests {
         query.map(|Query(q)| q.after).map_err(|r| r.status())
     }
 
-    /// SEC-010, D-5410: `after` alone (missing, a number or not) is taken; an unknown or a
+    /// SEC-010: `after` alone (missing, a number or not) is taken; an unknown or a
     /// repeated key is the rejection's 400.
     #[test]
     fn the_audit_query_refuses_an_unknown_key() {

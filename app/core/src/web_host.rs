@@ -1,5 +1,5 @@
 //! The host of a special-scheme URL (`http`, `https`) as the WHATWG URL standard reads it, the
-//! reading of the HTTP client's own parser (SEC-032, D-690, Hermes L-2649): tabs and newlines
+//! reading of the HTTP client's own parser (SEC-032): tabs and newlines
 //! removed, any run of `/` or `\` after `://` skipped, the authority ending at `/`, `\`, `?` or
 //! `#`, user info dropped, the port cut at the first `:` outside brackets, the host
 //! percent-decoded and folded (NFKC, lower case, the full stops of other scripts read as `.`),

@@ -5,9 +5,9 @@
 //! transaction (R11). A timer is a `core.task` of kind [`TIMER_KIND`] carrying the job ID, status and
 //! version; when it fires it re-checks all three and does nothing if the job moved on (JOB-006).
 //! A later task that must count a wait from a later event (a reply, a decline, a visit date, the end
-//! of a HOLD or a pause) calls [`restart_timer`], which supersedes the pending timer (D-807).
+//! of a HOLD or a pause) calls [`restart_timer`], which supersedes the pending timer.
 //! Every job gets its number in the transaction that creates it and keeps it for ever; after a
-//! restore the replay raises the counter with [`raise_number_floor`] (JOB-024, D-851).
+//! restore the replay raises the counter with [`raise_number_floor`] (JOB-024).
 //!
 //! Same-moment collisions (JOB-004, TD-JOB-02): a move's first statement is the guarded
 //! `UPDATE … WHERE status = from`, which takes the job's row lock. Two events that try to move one
@@ -39,7 +39,7 @@ use crate::status::JobStatus;
 pub const TIMER_KIND: &str = "jobs.timeout";
 /// The audit subject kind of a job (PRIV-028).
 const SUBJECT: &str = "jobs.job";
-/// The fixed handler error sentences (D-491).
+/// The fixed handler error sentences.
 const BAD_PAYLOAD: &str = "bad jobs timer payload";
 const DB: &str = "the jobs database statement failed";
 
@@ -108,7 +108,7 @@ pub async fn job_number(db: &mut PgConnection, id: Uuid) -> Result<i64, JobsErro
         .ok_or(JobsError::NotFound)
 }
 
-/// Each of `ids`' numbers ([`job_number`]), read in one statement (JOB-024, D-7660).
+/// Each of `ids`' numbers ([`job_number`]), read in one statement (JOB-024).
 ///
 /// # Errors
 ///
@@ -128,7 +128,7 @@ pub async fn job_numbers(
 }
 
 /// When each of `ids` entered its status ([`models::JobRow::status_at`]), read in one statement
-/// (JOB-001, D-7660).
+/// (JOB-001).
 ///
 /// # Errors
 ///
@@ -158,9 +158,9 @@ fn all_found<T>(
 }
 
 /// After a restore, makes every later job number higher than `highest_texted`, the highest job
-/// number the replay found in the vendors' sent-message records (JOB-024, OPS-015, D-851). The
+/// number the replay found in the vendors' sent-message records (JOB-024, OPS-015). The
 /// restored counter only moves up, so a number texted after the backup is never issued again.
-/// The replay (T110) calls it before the app takes new jobs.
+/// The replay calls it before the app takes new jobs.
 ///
 /// # Errors
 ///
@@ -183,7 +183,7 @@ pub async fn raise_number_floor(
 /// arrow is refused and logged as a bug before anything is read or written. If the job is no
 /// longer in `from`, nothing changes and the result is [`Guarded::MovedOn`]. Otherwise the status,
 /// the history row, the audit row and the new status's timer commit together, with one
-/// `jobs.final_status` task when `to` is final (`final_event`, PICK-026, D-4361).
+/// `jobs.final_status` task when `to` is final (`final_event`, PICK-026).
 ///
 /// # Errors
 ///
@@ -236,7 +236,7 @@ pub(crate) async fn apply(
     Ok(Guarded::Applied(()))
 }
 
-/// Restarts job `id`'s wait in `status` so it counts from `from` (D-807): INT-019's last reply,
+/// Restarts job `id`'s wait in `status` so it counts from `from`: INT-019's last reply,
 /// JOB-014's decline, JOB-015's later of release and visit, the end of a HOLD or away time
 /// (PICK-043, BIZ-034) or a pause (FEE-018, FEE-038, as `timer_from` plus the paused time). The
 /// pending timer is superseded and does nothing; a new one is queued in the same transaction. A
@@ -260,7 +260,7 @@ pub async fn restart_timer(
 }
 
 /// The dedupe key of job `id`'s timer at `version` and timer version `timer` (JOB-006): the
-/// timer backstop finds a job's current timer by it (T366, D-2640).
+/// timer backstop finds a job's current timer by it.
 pub(crate) fn timer_key(id: Uuid, version: i32, timer: i32) -> String {
     format!("{TIMER_KIND}.{id}.{version}.{timer}")
 }
@@ -286,11 +286,11 @@ pub(crate) async fn queue_timer(
 }
 
 /// Runs one job timer (JOB-003, JOB-004, JOB-006): re-checks the job's status, version and timer
-/// version first and does nothing if it moved on or its wait was restarted (D-807); otherwise
+/// version first and does nothing if it moved on or its wait was restarted; otherwise
 /// moves it to its timeout's target at the timer's due time, as the system, with the status's
-/// timeout text (`JobStatus::timeout_text`: JOB-010 at 6 p.m., JOB-011, JOB-012; D-030, D-461).
+/// timeout text (`JobStatus::timeout_text`: JOB-010 at 6 p.m., JOB-011, JOB-012).
 /// A live Payment pending timer moves nothing: it queues one `picks.payment_returned` task
-/// (`payment_wait`, JOB-014, D-4349), since `payments` may still hold the pick.
+/// (`payment_wait`, JOB-014), since `payments` may still hold the pick.
 /// Safe to run twice: the second run finds the version moved on (or the task's key used).
 ///
 /// # Errors

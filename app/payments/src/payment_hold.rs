@@ -1,13 +1,13 @@
 //! What `payments` still holds for a pick whose job waits in Payment pending (JOB-014, FEE-018,
-//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-022; T663, D-4349).
+//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-022).
 //!
 //! `payments` runs the real payment waits on its own timers (FEE-020's card fix, FEE-018's
 //! 4-hour Stripe-down release, both stopped while charges are paused, FEE-038) and ends the pick
 //! itself through `payments.pick_ended`. `jobs`' Payment pending timer therefore never returns a
 //! job on its own: `picks::api::run_payment_returned` asks [`payment_held`] first, and only a pick
 //! nothing holds is ended (through [`end_pick_intent`], `payments`' own pick end). `picks` never
-//! reads safe mode or the charging switch itself (OPS-001, D-4726); [`press_may_charge`] is the
-//! one question a Confirm press asks before it moves a job (T664).
+//! reads safe mode or the charging switch itself (OPS-001); [`press_may_charge`] is the
+//! one question a Confirm press asks before it moves a job.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -26,16 +26,16 @@ pub enum PaymentHold {
     Free,
     /// A pay timer runs or is stopped, an attempt is `sent`, `processing` or `needs_action`,
     /// charges are paused (safe mode or the owner's charging switch, FEE-038), or a `succeeded`
-    /// attempt's refund has succeeded while its PaymentIntent is unended (FEE-052, D-5888).
+    /// attempt's refund has succeeded while its PaymentIntent is unended (FEE-052).
     Held,
     /// A `succeeded` attempt or a recorded $0 decision: the pick is to be settled and released
     /// (PICK-022), never ended as failed.
     Success,
 }
 
-/// JOB-014, FEE-018, FEE-020, FEE-038, OPS-024, PICK-022, D-4349: what `payments` holds for pick
+/// JOB-014, FEE-018, FEE-020, FEE-038, OPS-024, PICK-022: what `payments` holds for pick
 /// `pick`. A recorded $0 decision or a `succeeded` attempt on an unended PaymentIntent is
-/// [`PaymentHold::Success`], unless that attempt's refund has succeeded (FEE-052, D-5888): the
+/// [`PaymentHold::Success`], unless that attempt's refund has succeeded (FEE-052): the
 /// fraud end is the pick's, so it is [`PaymentHold::Held`] (never `Success`, which would queue a
 /// release refused each hour, nor `Free`, which would end it as `payment_failed`), and a stuck one
 /// is caught by `picks`' 24-hour held alert. Then paused charges, an unended pay timer (running or
@@ -78,7 +78,7 @@ pub async fn payment_held(conn: &mut PgConnection, pick: Uuid) -> Result<Payment
 }
 
 /// Whether the ledger holds the $0 decision for pick `pick`'s own business and job, through
-/// `no_fee_release`'s check (FEE-010, FEE-013, FEE-045, D-1871).
+/// `no_fee_release`'s check (FEE-010, FEE-013, FEE-045).
 async fn free_decided(conn: &mut PgConnection, pick: Uuid) -> Result<bool, ChargeError> {
     let fee = pick_fee(conn, pick).await;
     let Some(fee) = fee.map_err(|_| ChargeError::Database)? else {
@@ -91,8 +91,8 @@ async fn free_decided(conn: &mut PgConnection, pick: Uuid) -> Result<bool, Charg
     }
 }
 
-/// OPS-024, FEE-038, D-4349: whether a Confirm press may charge now: false while charges are
-/// paused by safe mode or the owner's charging switch (T664's press asks before it moves a job).
+/// OPS-024, FEE-038: whether a Confirm press may charge now: false while charges are
+/// paused by safe mode or the owner's charging switch (the press asks before it moves a job).
 ///
 /// # Errors
 /// [`ChargeError::Database`].
@@ -100,7 +100,7 @@ pub async fn press_may_charge(conn: &mut PgConnection) -> Result<bool, ChargeErr
     charges_paused(conn).await.map(|paused| !paused)
 }
 
-/// FEE-021, FEE-020, D-2290, D-2958, D-4349: ends pick `pick`'s PaymentIntent through `payments`'
+/// FEE-021, FEE-020: ends pick `pick`'s PaymentIntent through `payments`'
 /// own pick end at `at`, in the caller's transaction, whatever attempt is in flight: a success
 /// stored before it gets its one late-success refund here, and one recorded after it gets it in
 /// `record`. Returns false, changing nothing, for a pick already ended or with no PaymentIntent.

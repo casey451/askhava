@@ -2,7 +2,7 @@
 //!
 //! Sends the identity letter to a business address and reads its status back.
 //! The letter body (addresses, file, colour) is built by the caller as Lob's
-//! JSON; Lob's Basic auth carries the key as user (D-453).
+//! JSON; Lob's Basic auth carries the key as user.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -39,7 +39,7 @@ pub trait LettersAdapter {
     ) -> impl Future<Output = Result<SentLetter, AdapterError>> + Send;
 }
 
-/// The one HTTP Lob client (D-453).
+/// The one HTTP Lob client.
 #[derive(Debug, Clone)]
 pub struct LobLetters {
     http: VendorHttp,

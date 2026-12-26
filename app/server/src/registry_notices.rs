@@ -14,17 +14,17 @@ use super::registry_texts::business_number;
 use super::startup_parts::vault_from;
 use super::{account_directory, email_provider};
 
-/// The composition's send-time checks for a business notice (D-1715, D-1760, D-1828): CON-019's
+/// The composition's send-time checks for a business notice: CON-019's
 /// `businesses::api::may_text` read at the send ([`notice_may_text`]), PICK-019's "Accept by" from
 /// `picks::api::notice_sent` with the worker's Confirm window ([`accept_by`]), and the pick email
 /// ([`pick_email`]); a pick that moved on sends no pick notice, while a failed consent or pick
-/// email read is an error, never a refusal or "no email"; the task fails for the queue to retry (D-7403, D-7412).
+/// email read is an error, never a refusal or "no email"; the task fails for the queue to retry.
 pub(super) struct NoticeChecks {
     pub(super) confirm: laftly_picks::api::ConfirmSettings,
     pub(super) waiver: PickWaiver,
 }
 
-/// PICK-019, PICK-044, D-1503, D-1828, D-7403 (L-1477): the pick notice's "Accept by" from
+/// PICK-019, PICK-044: the pick notice's "Accept by" from
 /// `notice_sent`'s answer for a send at `now`. A started window gives its end; `Ok(None)` is an
 /// emergency job, whose notice still goes, with `now` plus PICK-044's 60 clock minutes
 /// (`WindowRules::emergency_minutes`); only [`PicksError::MovedOn`] is a pick that moved on
@@ -54,8 +54,8 @@ fn accept_by(
     }
 }
 
-/// What the pick email's fee check runs `portals::api::decide_at_confirm` with (FEE-010, PICK-037,
-/// D-3813, D-6682): `LAFTLY_ID_SECRET` and the launch setting (`None`: no launch window, so no
+/// What the pick email's fee check runs `portals::api::decide_at_confirm` with (FEE-010, PICK-037):
+/// `LAFTLY_ID_SECRET` and the launch setting (`None`: no launch window, so no
 /// free first win, as at Confirm).
 #[derive(Clone)]
 pub struct PickWaiver {
@@ -107,7 +107,7 @@ impl laftly_messaging::api::SendChecks for NoticeChecks {
     }
 }
 
-/// CON-019, D-7412 (L-1476, L-2088): whether a business notice may text `phone` of `business`
+/// CON-019: whether a business notice may text `phone` of `business`
 /// now, by `businesses::api::may_text`. A consent that could not be read is
 /// [`EmailError::Database`](laftly_messaging::api::EmailError::Database), never a refusal: the
 /// notice task fails for the queue to retry and a queued text is held, not expired or swapped for
@@ -125,23 +125,23 @@ pub async fn notice_may_text(
         .map_err(|_| laftly_messaging::api::EmailError::Database)
 }
 
-/// A failed read behind the pick email (D-7412): the notice task fails and is tried again.
+/// A failed read behind the pick email: the notice task fails and is tried again.
 const PICK_EMAIL_UNREAD: laftly_messaging::api::EmailError =
     laftly_messaging::api::EmailError::Database;
 
-/// PICK-037, PICK-021, BIZ-043, SEC-025, D-6494, D-7412: the pick email for `ask.mailbox`. The
+/// PICK-037, PICK-021, BIZ-043, SEC-025: the pick email for `ask.mailbox`. The
 /// mailbox is bound to its member only through `businesses::api::notice_mailboxes` (a backup gets
 /// its member's link; an unmatched mailbox gets none); the Confirm link is minted by
 /// `portals::api::mint_action_link` for that pick, business and member, from the send to the
 /// "Accept by" end; the fee is the one Confirm would charge now ([`fee_due`]: 0 for a fee-free job
-/// type, a free first win or a repeat customer, D-478, D-6682), the town and job type the sent
+/// type, a free first win or a repeat customer), the town and job type the sent
 /// card's. `Ok(None)` (no email, nothing logged) when there is no such fee, card, category or
 /// member mailbox, the fee is no tier or the mint is refused (an ended window, a role without the
 /// action).
 ///
 /// # Errors
 /// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when a read or the
-/// link store failed (L-2086): the notice task fails for the queue to retry, never "no email".
+/// link store failed: the notice task fails for the queue to retry, never "no email".
 pub async fn pick_email(
     conn: &mut sqlx::PgConnection,
     ask: laftly_messaging::api::PickEmailAsk,
@@ -180,9 +180,9 @@ pub async fn pick_email(
     }))
 }
 
-/// The pick email's member, job type and town for `ask.mailbox` (PICK-037, BIZ-043, D-6494):
+/// The pick email's member, job type and town for `ask.mailbox` (PICK-037, BIZ-043):
 /// `Ok(None)` for a mailbox that is no member's under "Picks and release" or a job with no sent
-/// card or no such category; a failed read is an error (D-7412).
+/// card or no such category; a failed read is an error.
 async fn pick_email_facts(
     conn: &mut sqlx::PgConnection,
     ask: &laftly_messaging::api::PickEmailAsk,
@@ -206,7 +206,7 @@ async fn pick_email_facts(
     Ok(Some((member.member, category.name, town)))
 }
 
-/// FEE-010 to FEE-013, FEE-045, PICK-037, D-478, D-6682: the fee Confirm would charge for `pick`
+/// FEE-010 to FEE-013, FEE-045, PICK-037: the fee Confirm would charge for `pick`
 /// now: 0 for a fee-free job type, else `portals::api::decide_at_confirm` run in a transaction
 /// (a savepoint inside a caller's) that is always rolled back, so nothing is written: 0 for a free
 /// first win or a repeat customer, the stored fee otherwise or when another Confirm raced it (as
@@ -215,7 +215,7 @@ async fn pick_email_facts(
 ///
 /// # Errors
 /// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when the transaction, the
-/// homeowner's jobs, the join dates or a free-win read or write failed (D-7412).
+/// homeowner's jobs, the join dates or a free-win read or write failed.
 async fn fee_due(
     conn: &mut sqlx::PgConnection,
     fee: &laftly_payments::api::StoredPickFee,
@@ -257,7 +257,7 @@ async fn fee_due(
     }
 }
 
-/// FEE-005, D-3717: a stored charged fee of `cents` as the `PickedFee` the waiver check reads,
+/// FEE-005: a stored charged fee of `cents` as the `PickedFee` the waiver check reads,
 /// rebuilt through `payments::api::fee_at_pick` with its tier as a flat edit; `None` for no tier.
 fn charged_fee(cents: u64) -> Option<laftly_payments::api::PickedFee> {
     use laftly_payments::api::{
@@ -277,13 +277,13 @@ fn charged_fee(cents: u64) -> Option<laftly_payments::api::PickedFee> {
     fee_at_pick(FeeQuote::Fixed(cents), None, job, FeeMode::Flat, tier).ok()
 }
 
-/// FEE-013, D-3719: the jobs of the homeowner of `job` (her vault contact's, through
+/// FEE-013: the jobs of the homeowner of `job` (her vault contact's, through
 /// `intake::api::job_homeowner` and `jobs_of_contact`), so the waiver check finds a repeat
 /// customer; none when no open request opened the job.
 ///
 /// # Errors
-/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when a read fails
-/// (D-7412).
+/// [`EmailError::Database`](laftly_messaging::api::EmailError::Database)
+/// when a read fails.
 async fn her_jobs(
     conn: &mut sqlx::PgConnection,
     job: Uuid,
@@ -298,8 +298,8 @@ async fn her_jobs(
         .map_err(|_| PICK_EMAIL_UNREAD)
 }
 
-/// The business-notice and receipt senders over the footer's postal line (SEC-028, D-1826 (1)),
-/// and the pick email's waiver settings (D-6682).
+/// The business-notice and receipt senders over the footer's postal line (SEC-028),
+/// and the pick email's waiver settings.
 type NoticeSenders = (
     laftly_messaging::api::NoticeSender,
     laftly_messaging::api::ReceiptSender,
@@ -309,7 +309,7 @@ type NoticeSenders = (
 /// Both senders from `LAFTLY_POSTAL_ADDRESS` (a P.O. box or private mailbox, whichever the line
 /// names) and `ID_SECRET` (the email key and the version-1 link key, as [`job_text_keys`]); with no
 /// postal setting `None` in dev and CI (nothing registered, so those tasks wait) and an error
-/// naming the key in test and live, as [`twilio_config`] (T313, D-3095).
+/// naming the key in test and live, as [`twilio_config`].
 pub(super) fn notice_senders(
     settings: &Settings,
     id_secret: &SecretString,
@@ -336,8 +336,8 @@ pub(super) fn notice_senders(
 }
 
 /// Registers `messaging.business_notice` (`run_business_notice` with [`NoticeChecks`] and the
-/// worker's clock: CARD-020, CARD-021, BIZ-019, QH-005, D-2203) and `messaging.charge_receipt`
-/// (`run_receipt_email`, FEE-031, D-2287), the two senders [`notice_senders`] built (with the
+/// worker's clock: CARD-020, CARD-021, BIZ-019, QH-005) and `messaging.charge_receipt`
+/// (`run_receipt_email`, FEE-031), the two senders [`notice_senders`] built (with the
 /// pick email's [`PickWaiver`]).
 pub(super) fn register_notice_senders(
     registry: &mut Registry,
@@ -365,15 +365,15 @@ pub(super) fn register_notice_senders(
     });
 }
 
-/// The business-account handlers (T490, D-3750, D-3882, D-4293): the complaint box's close
-/// (BIZ-029, T083), the end of a "Busy for <n> days" pause at the clock (BIZ-028, T463), a removed member's sessions and links ended (SEC-004, SEC-024, T084), the
-/// OPS-041 owner-inbox email of a not-covered request (T215), the welcome and phone-stopped emails
-/// (CON-020, BIZ-017, T268), the business account event emails (`NOTICE_KINDS`, T329) and the
+/// The business-account handlers: the complaint box's close
+/// (BIZ-029), the end of a "Busy for <n> days" pause at the clock (BIZ-028), a removed member's sessions and links ended (SEC-004, SEC-024), the
+/// OPS-041 owner-inbox email of a not-covered request, the welcome and phone-stopped emails
+/// (CON-020, BIZ-017), the business account event emails (`NOTICE_KINDS`) and the
 /// accepted-quote email ([`register_accepted_quote`]). Every mailer is built from
 /// [`email_provider::email_provider`] (one client, one shared daily limit) and reads addresses
 /// through [`account_directory::VaultAccountDirectory`]; with no provider or vault (dev and CI
 /// without the Resend key) each is `None` as before: those tasks fail with `NO_ACCOUNT_SENDER`
-/// and are tried again, so a welcome is never marked sent without its email (D-3186). The
+/// and are tried again, so a welcome is never marked sent without its email. The
 /// coverage notice also needs [`OWNER_INBOX_EMAIL`], whose absence is an error naming the key in
 /// test and live.
 pub(super) fn register_business_handlers(
@@ -420,7 +420,7 @@ pub(super) fn register_business_handlers(
     register_accepted_quote(registry, settings, provider.as_ref(), pairs)
 }
 
-/// BIZ-029, BIZ-028, D-4196: `businesses`' complaint reply-box close and Busy end, each on the
+/// BIZ-029, BIZ-028: `businesses`' complaint reply-box close and Busy end, each on the
 /// worker clock.
 fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
@@ -434,12 +434,12 @@ fn register_business_clocked(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     });
 }
 
-/// How long the BIZ-033 Approve link in the owner's phone-linked email works (D-3683).
+/// How long the BIZ-033 Approve link in the owner's phone-linked email works.
 const APPROVE_LINK_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(7 * 24);
 
-/// The business event emails' parts (T329, D-3112, D-3684, T490): each address through
-/// [`account_directory::VaultAccountDirectory`] (D-4293); a team member is named by their sign-in
-/// address, as on the phones page (D-3744, D-7657); no language choice is readable yet (D-3186), so
+/// The business event emails' parts: each address through
+/// [`account_directory::VaultAccountDirectory`]; a team member is named by their sign-in
+/// address, as on the phones page; no language choice is readable yet, so
 /// English is used; the Approve link is
 /// `portals::api::mint_action_link`'s and the re-test link is the Emergency emails page.
 struct PortalNoticeParts(account_directory::VaultAccountDirectory);

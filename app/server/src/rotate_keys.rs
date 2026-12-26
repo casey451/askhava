@@ -1,24 +1,24 @@
 //! `server rotate-keys` and `server retire-index-version <version>`: the vault key rotation run to
-//! the end, for the runbook's rotation step (PRIV-024, D-4418, D-4748, D-5412, D-5420).
+//! the end, for the runbook's rotation step (PRIV-024).
 //!
 //! `rotate-keys` builds the vault from `VAULT_KEY` and `VAULT_INDEX_KEY` as the server does and the
 //! photo keys from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` as
 //! `homeowner_portal::photo_parts` does, then runs `messaging`'s batch that files opt-out events
 //! under the active index version (first: `privacy`'s contact batch removes the digests of a dropped
-//! version, D-7672), `privacy`'s contact, photo and business batches and `messaging`'s opt-out
+//! version), `privacy`'s contact, photo and business batches and `messaging`'s opt-out
 //! re-keying batch, each until it returns 0, printing one count line per
 //! batch: rows moved and rows skipped (the backlog left once the batch returns 0). Without the
 //! photo settings it refuses, before any batch, while a photo sits under an older `VAULT_KEY`
 //! version (dropping that version would strand it). Each loop is capped at its starting backlog
-//! divided by the batch size plus 2 passes (D-753). A batch error stops the run with the error's
+//! divided by the batch size plus 2 passes. A batch error stops the run with the error's
 //! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
 //! run non-zero. The owner's authenticator secrets come last, over the migration role's URL when any
-//! needs moving (L-0393). `retire-index-version` removes an index version's opt-out rows once every one is
+//! needs moving. `retire-index-version` removes an index version's opt-out rows once every one is
 //! listed under the active version; it refuses a version that is not an older one it knows, and any
 //! while a contact, name, staff phone, mailbox or opt-out event still has to be moved, or a text
 //! line or pending `LINK` is known only by an older digest, so no index key still in use is called
-//! droppable
-//! (L-1560, D-7664). Neither runs `check_index_keys` first (this is how a refused
+//! droppable.
+//! Neither runs `check_index_keys` first (this is how a refused
 //! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
 
 use std::fmt;
@@ -47,7 +47,7 @@ const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 /// The ID secret setting the photo moves derive their storage idempotency keys from.
 const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 
-/// Why a batch loop stopped before its batch returned 0 (PRIV-024, D-753).
+/// Why a batch loop stopped before its batch returned 0 (PRIV-024).
 #[derive(Debug, PartialEq, Eq)]
 pub enum BatchStop {
     /// The batch still moved rows after the loop's pass cap.
@@ -70,7 +70,7 @@ impl fmt::Display for BatchStop {
 
 /// Runs `step` (one batch of at most `size` rows, answering how many it moved) until it answers 0
 /// and returns the rows moved; capped at `backlog / size + 2` passes, `backlog` being the rows the
-/// batch had to move when the loop began (PRIV-024, D-753, D-5412).
+/// batch had to move when the loop began (PRIV-024).
 ///
 /// # Errors
 ///
@@ -98,7 +98,7 @@ where
 
 /// Runs `server rotate-keys` or `server retire-index-version <version>` (`args` from the command
 /// word on) over `db`, an app-role connection outside any transaction, with the settings in
-/// `pairs`, writing its count lines to `out` (PRIV-024, D-5412).
+/// `pairs`, writing its count lines to `out` (PRIV-024).
 ///
 /// # Errors
 ///
@@ -124,7 +124,7 @@ pub async fn run(
             reseal_owner(settings, db, &vault, out).await
         }
         [word, version] if word == "retire-index-version" => {
-            // Key versions are kept as `smallint`; a higher one is a mistyped command (L-1561).
+            // Key versions are kept as `smallint`; a higher one is a mistyped command.
             let version: i16 = version.trim().parse().map_err(|_| usage())?;
             let version = u16::try_from(version).map_err(|_| usage())?;
             retire(db, &vault()?, version, out).await
@@ -174,7 +174,7 @@ fn photo_keys(settings: &Settings, pairs: &[(String, String)]) -> io::Result<Opt
 }
 
 /// Every batch to 0 in turn, one count line each; refuses first while a photo would be stranded
-/// (PRIV-023, PRIV-024, D-5412).
+/// (PRIV-023, PRIV-024).
 async fn rotate_keys(
     db: &mut PgConnection,
     vault: &Vault,
@@ -209,7 +209,7 @@ async fn rotate_keys(
     Ok(())
 }
 
-/// The owner's authenticator secrets to the active key (L-0393, D-7663). The app role may not change
+/// The owner's authenticator secrets to the active key. The app role may not change
 /// one, so when any is under an older version this step alone connects as the migration role.
 async fn reseal_owner(
     settings: &Settings,
@@ -250,7 +250,7 @@ fn stopped(label: &'static str) -> impl Fn(BatchStop) -> io::Error {
 
 /// Opt-out and START events filed under the active index version to 0 (`link_optout_events_batch`),
 /// before the contact batch, which drops the digests of a version off the list; skipped is the
-/// backlog left. Events no contact's phone matches are in neither count (D-7672).
+/// backlog left. Events no contact's phone matches are in neither count.
 async fn link_optout_events(
     db: &mut PgConnection,
     vault: &Vault,
@@ -341,7 +341,7 @@ async fn rotate_business(
 }
 
 /// Opt-out listings to 0 (`rekey_suppression_batch`); skipped is the suppression backlog left: the
-/// listings no contact's phone matches (D-4748).
+/// listings no contact's phone matches.
 async fn rekey_optouts(
     db: &mut PgConnection,
     vault: &Vault,
@@ -367,10 +367,10 @@ async fn rekey_optouts(
     report(out, label, moved, left)
 }
 
-/// Retires index key `version` and prints the opt-out rows removed (PRIV-024, D-4748); refused,
+/// Retires index key `version` and prints the opt-out rows removed (PRIV-024); refused,
 /// changing nothing, while a contact, name, phone, mailbox or opt-out event of a number we hold
-/// (D-7672) still waits for `rotate-keys`, or a text line or pending `LINK` is found only by an older
-/// key, since the last line tells the operator to drop the key (D-7664).
+/// still waits for `rotate-keys`, or a text line or pending `LINK` is found only by an older
+/// key, since the last line tells the operator to drop the key.
 async fn retire(
     db: &mut PgConnection,
     vault: &Vault,

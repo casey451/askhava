@@ -1,5 +1,5 @@
 //! The daily delete of contacts made from a typed number that nobody proved.
-//! Requirements: PRIV-032, PRIV-001, CON-035. Decisions: D-7676.
+//! Requirements: PRIV-032, PRIV-001, CON-035.
 //!
 //! The web chat stores a typed number's contact before its code is checked. 48 hours after it was
 //! made, such a contact is deleted when no module holds a record of it ([`held`]); a right code ends

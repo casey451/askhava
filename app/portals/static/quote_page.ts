@@ -1,10 +1,10 @@
-// The quote page's live list (PICK-009, A11Y-033, D-492). While the job is live it fetches this
+// The quote page's live list (PICK-009, A11Y-033). While the job is live it fetches this
 // same page every 30 seconds, adds each quote it has not shown yet at the end of the list, swaps a
 // card that became "no longer available", whose Pick form came or went or whose quote was edited
 // or withdrawn (PICK-051), and writes one short line per batch into the status region (new quotes
 // and quotes no longer available together), never one line per quote. Every word it writes comes from the page's own data attributes, so
 // the words stay in the template. Without JavaScript the page works the same on a reload. A card
-// imported after load loses its `rise` class first, so it appears with no motion (WEB-029, T608).
+// imported after load loses its `rise` class first, so it appears with no motion (WEB-029).
 
 const POLL_MS = 30_000;
 // Larger values overflow the signed 32-bit browser timer and can retry immediately.

@@ -1,5 +1,5 @@
 //! The daily delete of AI call budgets no call has used for a week.
-//! Requirements: PRIV-010, AI-028, AI-021. Decisions: D-7658.
+//! Requirements: PRIV-010, AI-028, AI-021.
 //!
 //! A counter ages from its last use (`ai.call_budget.last_used_at`), so today's caps and the budget
 //! of a job still being worked on are never deleted. A refused call is a use too, noted at most once
@@ -13,7 +13,7 @@ use sqlx::PgPool;
 
 use crate::models::AiError;
 
-/// PRIV-010, D-7658: deletes every budget row last used or last refused more than 7 days before `now`, at most
+/// PRIV-010: deletes every budget row last used or last refused more than 7 days before `now`, at most
 /// `most` rows a statement; returns how many went. Safe to run twice.
 ///
 /// # Errors

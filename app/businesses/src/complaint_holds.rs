@@ -1,9 +1,9 @@
 //! Complaint holds on the retention purge: `businesses` may not call `privacy`, so it queues a hold
 //! event for each open complaint on a job and a release event once its box has closed, which
-//! `privacy::api::run_complaint_hold` applies (PRIV-007, D-491).
+//! `privacy::api::run_complaint_hold` applies (PRIV-007).
 //!
-//! A complaint (T083) is open until its 5-day reply box closes and it is listed for Casey's digest
-//! (`listed_at`): a product choice (D-1800, in `docs/for-casey-review.md`), since T083 records no
+//! A complaint is open until its 5-day reply box closes and it is listed for Casey's digest
+//! (`listed_at`): a product choice (in `docs/for-casey-review.md`), since T083 records no
 //! resolution, so a complaint still unresolved after its box closes no longer holds the purge. The composition runs [`run_complaint_holds`] on `jobs`' contact-stage purge task
 //! and `privacy`'s re-checks, before `privacy` decides, so a complaint opened before the contact
 //! purge holds it and a closed one lets it go. Each event's dedupe key is the complaint and its
@@ -18,7 +18,7 @@ use sqlx::{PgConnection, PgPool};
 /// The hold and release event `privacy` applies: payload `{"complaint", "job", "open"}`.
 pub const COMPLAINT_HOLD_KIND: &str = "businesses.complaint_hold";
 
-/// PRIV-007, D-491: queues, at `now`, a hold event for each open complaint about `job` and a
+/// PRIV-007: queues, at `now`, a hold event for each open complaint about `job` and a
 /// release event for each closed one; returns how many events were new.
 ///
 /// # Errors
@@ -54,9 +54,9 @@ pub async fn run_complaint_holds(pool: PgPool, task: Claimed) -> Result<usize, H
     run_complaint_holds_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, BIZ-029, D-4196: the composition's step on a contact-stage purge task (payload
+/// PRIV-007, BIZ-029: the composition's step on a contact-stage purge task (payload
 /// `{"job", "stage"}`): runs [`queue_complaint_holds`] at `now` (the worker's clock) and returns
-/// how many events were new, so `privacy` waits for them before it decides (D-1799); any other
+/// how many events were new, so `privacy` waits for them before it decides; any other
 /// stage is left alone (0).
 ///
 /// # Errors

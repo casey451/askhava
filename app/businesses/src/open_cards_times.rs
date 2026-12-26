@@ -1,9 +1,9 @@
-//! Each person's open-cards email times (CARD-022, BIZ-037; T085, D-491, D-492).
+//! Each person's open-cards email times (CARD-022, BIZ-037).
 //!
 //! A person who gets job cards chooses up to two of 8 a.m., noon and 5 p.m. Arizona time for the
 //! open-cards email, or none ("off"); with no choice stored they get it at 5 p.m. The choice is
 //! per person, one `businesses.open_cards_time` row per team member (migration 0133), set only by
-//! that person for themselves on the portal home ([`set_open_cards_times`]) and read by T198's
+//! that person for themselves on the portal home ([`set_open_cards_times`]) and read by the
 //! composer through [`open_cards_times`]. No contact value is stored (PRIV-001).
 
 use jiff::Timestamp;
@@ -87,7 +87,7 @@ impl OpenCardsTimes {
 ///
 /// This reads the times only; it does not decide who gets the email. It answers for any ID,
 /// including a removed member or one with no seat at all ([`OpenCardsTimes::DEFAULT`]), and a
-/// removed member's row stays. The composer (T198) must first pick the recipients itself, active
+/// removed member's row stays. The composer must first pick the recipients itself, active
 /// team members only (`removed_at IS NULL`) who get job cards (BIZ-037), and only then read their
 /// times here.
 ///
@@ -110,7 +110,7 @@ pub async fn open_cards_times(
     }))
 }
 
-/// CARD-022, D-492: stores `times` for the acting person themselves, only while they are a
+/// CARD-022: stores `times` for the acting person themselves, only while they are a
 /// current member of the business they act for. A stored row says only when; whether the person
 /// still gets the email is the composer's active-team and gets-job-cards check (BIZ-037), see
 /// [`open_cards_times`].

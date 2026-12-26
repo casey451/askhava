@@ -5,7 +5,7 @@
 //! (LIC-003). It does switch off, with a system audit row, a category that is now not offered, has
 //! a ROC kind with no classes, or is gone from the file (LIC-003, LIC-004, AI-017). Switching writes the new state and an `ops` audit row in one transaction (LIC-002).
 //! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
-//! join dates (FEE-010, D-195, D-3779).
+//! join dates (FEE-010).
 
 use std::collections::HashMap;
 
@@ -107,7 +107,7 @@ async fn switch_off_unsafe(tx: &mut PgConnection, catalog: &Catalog) -> Result<(
 }
 
 /// Stores one category. A new category the file has on gets `switched_on_at = now()`; the
-/// `ON CONFLICT` update never touches `enabled` or `switched_on_at` (LIC-003, FEE-010, D-3779).
+/// `ON CONFLICT` update never touches `enabled` or `switched_on_at` (LIC-003, FEE-010).
 async fn store_category(tx: &mut PgConnection, def: &CategoryDef) -> Result<(), CatalogError> {
     let id = db(sqlx::query_scalar!(
         "INSERT INTO catalog.category \
@@ -230,7 +230,7 @@ pub(crate) async fn category(
 }
 
 /// The name of each stored category of `codes` ([`crate::api::category`]'s), by code, read in one
-/// statement; a code the catalog does not hold is absent (LIC-001, OPS-040, D-7660).
+/// statement; a code the catalog does not hold is absent (LIC-001, OPS-040).
 ///
 /// # Errors
 ///
@@ -259,7 +259,7 @@ pub(crate) async fn enabled_codes(conn: &mut PgConnection) -> Result<Vec<String>
     )
 }
 
-/// The categories now switched on, sorted, each with its job type names (LIC-003, L-2565).
+/// The categories now switched on, sorted, each with its job type names (LIC-003).
 pub(crate) async fn enabled_job_types(
     conn: &mut PgConnection,
 ) -> Result<Vec<(String, Vec<String>)>, CatalogError> {
@@ -290,7 +290,7 @@ pub(crate) async fn is_not_offered(
 }
 
 /// Switches a category on or off for the owner and logs it (LIC-002). An off-to-on switch sets
-/// `switched_on_at` to now; switching off keeps it (FEE-010, D-195, D-3779). Returns false, writing
+/// `switched_on_at` to now; switching off keeps it (FEE-010). Returns false, writing
 /// nothing, when it was already in that state. A not-offered kind (LIC-004) and a ROC category with
 /// no resolved class (LIC-003, AI-017) cannot be switched on.
 pub(crate) async fn set_enabled(
@@ -346,7 +346,7 @@ pub(crate) async fn set_enabled(
     Ok(true)
 }
 
-/// FEE-010, D-195, D-3779: the stored switch-on time (`switched_on_at`, the latest off-to-on) of
+/// FEE-010: the stored switch-on time (`switched_on_at`, the latest off-to-on) of
 /// every listed category that has one, whether it is on or off now, in code order. Unknown codes
 /// and categories never switched on give nothing. Read-only; the caller builds `JoinDates`.
 ///
@@ -383,7 +383,7 @@ pub(crate) async fn lock_enabled(
     .await)
 }
 
-/// LIC-001 (Hermes L-1419): whether any stored category of `codes` has a license kind in `kinds`.
+/// LIC-001: whether any stored category of `codes` has a license kind in `kinds`.
 pub(crate) async fn any_license_kind(
     conn: &mut PgConnection,
     codes: &[String],

@@ -1,4 +1,4 @@
-//! Sign-up capability setup (BIZ-049, BIZ-004, BIZ-007, BIZ-010, CARD-001, LIC-043; D-393, D-492).
+//! Sign-up capability setup (BIZ-049, BIZ-004, BIZ-007, BIZ-010, CARD-001, LIC-043).
 //!
 //! [`checklist_offer`] builds the job-type checklist from the license map: every job type the
 //! business's ROC classes receive (pre-ticked, LIC-043), then every no-license job type of an
@@ -9,17 +9,17 @@
 //! not one-time) before storing. The towns, the after-hours answer and the two answers matching
 //! reads, the largest job ([`LargestJob`]) and recurring work, are stored in the same transaction
 //! (`businesses.capability`, migration 0150); `quotes::capability_match` skips a card by them.
-//! The after-hours "yes" goes through `emergency_switch::set_after_hours` (T369, D-2702): it ticks
+//! The after-hours "yes" goes through `emergency_switch::set_after_hours`: it ticks
 //! only while someone covers, else it is held back ([`CapabilitySaved::after_hours_held`]).
 //!
-//! T368 (D-2701, D-3101): [`holder_offer`] and [`offer_for`] build the checklist from everything
+//! [`holder_offer`] and [`offer_for`] build the checklist from everything
 //! the business holds (ROC classes, agency licenses, pest attestation, handyman and city-list
 //! standing) through `licensing::api::eligibility_for_request`, over the stored category switch
 //! ([`stored_enabled`]), so the checklist and matching cannot disagree; [`reapply_license`] offers
 //! only stored-on categories. [`checklist_offer`] (classes only, the file's flag) is kept for the
 //! ROC-only callers and tests.
 //!
-//! T372 (D-2705, D-2730): [`save_job_types`] stores ticks later, after sign-up, against the offer
+//! [`save_job_types`] stores ticks later, after sign-up, against the offer
 //! rebuilt in its locked transaction, and it and [`save_capability`] lift a `no_covered_job_type`
 //! pause through `license_reapply::lift_no_cover`; the daily `businesses.license_reapply` task
 //! calls [`reapply_license`] for each business whose recorded ROC classes changed.
@@ -125,7 +125,7 @@ pub fn whole_dollars(cents: u64) -> String {
     }
 }
 
-/// BIZ-049, L-2713: a malformed limit must never change which cards arrive.
+/// BIZ-049: a malformed limit must never change which cards arrive.
 #[test]
 fn typed_job_limits_require_exact_money() {
     let typed = |s| LargestJob::parse("typed", s);
@@ -206,7 +206,7 @@ pub fn checklist_offer(map: &ClassMap, catalog: &Catalog, classes: &[&str]) -> V
 }
 
 /// BIZ-049, BIZ-004, BIZ-021, LIC-002, LIC-003, LIC-012, LIC-014, LIC-015, LIC-016, LIC-019,
-/// LIC-021, LIC-022, LIC-027, LIC-047 (D-2701, D-3101): the checklist for everything `parts`
+/// LIC-021, LIC-022, LIC-027, LIC-047: the checklist for everything `parts`
 /// holds (ROC classes, agency licenses, pest attestation, handyman and city-list standing), over
 /// the categories in the stored switch's `enabled` set. A job type of a licensed category (kind
 /// not `none`) is pre-ticked exactly when `licensing::api::eligibility` gives a `Card`; any job
@@ -253,7 +253,7 @@ fn holder_row(map: &ClassMap, parts: &HolderParts, def: &Trade<'_>, t: &str) -> 
     }
 }
 
-/// LIC-002, LIC-003, D-3101: the codes of the categories switched on in the stored catalog; a
+/// LIC-002, LIC-003: the codes of the categories switched on in the stored catalog; a
 /// category with no stored row is off (the rule intake's `catalog::api::is_enabled` follows).
 ///
 /// # Errors
@@ -267,7 +267,7 @@ pub async fn stored_enabled(conn: &mut PgConnection) -> Result<BTreeSet<String>,
         .collect())
 }
 
-/// BIZ-049, BIZ-004, LIC-027, D-3101: [`holder_offer`] for business `id`, its holder read once
+/// BIZ-049, BIZ-004, LIC-027: [`holder_offer`] for business `id`, its holder read once
 /// through [`holding`] (with what the caller `known`s) and the categories through
 /// [`stored_enabled`]; what the served sign-up and the portal show.
 ///
@@ -357,7 +357,7 @@ pub struct CapabilityAnswers {
 pub struct CapabilitySaved {
     /// The stored ticks ([`kept_ticks`]).
     pub ticks: Vec<JobTypeChoice>,
-    /// BIZ-007, D-2702: the after-hours "yes" was held back, not ticked, since nobody covers yet;
+    /// BIZ-007: the after-hours "yes" was held back, not ticked, since nobody covers yet;
     /// the page links the owner to the emergency-switch page to turn on "Emergency emails at any
     /// hour" and answer the test email.
     pub after_hours_held: bool,
@@ -379,10 +379,10 @@ pub fn kept_ticks(offer: &[TradeOffer], answers: &CapabilityAnswers) -> Vec<JobT
 /// BIZ-049, BIZ-004, BIZ-007, BIZ-010, LIC-043: stores the step's answers for business `id` in
 /// one transaction with their audit rows: the ticks ([`kept_ticks`]) allowed only from the offer
 /// rebuilt under the business lock as in [`save_job_types`] (with what the caller `known`s; never
-/// the one the page showed, D-7645), the towns, the after-hours answer through `set_after_hours`
+/// the one the page showed), the towns, the after-hours answer through `set_after_hours`
 /// at `now` with [`EMERGENCY_YES_LIFE`] (a "yes" ticks only while `covered`, else it is held back
-/// and the tick left as stored, T369), then the largest job and recurring answer. Last, a
-/// `no_covered_job_type` pause is lifted as in [`save_job_types`] (D-2730).
+/// and the tick left as stored), then the largest job and recurring answer. Last, a
+/// `no_covered_job_type` pause is lifted as in [`save_job_types`].
 ///
 /// # Errors
 ///
@@ -430,7 +430,7 @@ pub async fn save_capability(
     })
 }
 
-/// BIZ-049, BIZ-050, LIC-043, D-2596, D-2711, D-2730: stores business `id`'s job-type ticks
+/// BIZ-049, BIZ-050, LIC-043: stores business `id`'s job-type ticks
 /// after sign-up, in one transaction: locks the business row, rebuilds the offer from
 /// [`holding`] (with what the caller `known`s) and the stored category switch, stores `ticks`
 /// only when that offer allows every one (never the caller's offer), then lifts a
@@ -459,7 +459,7 @@ pub async fn save_job_types(
     Ok(status)
 }
 
-/// Locks business `id`'s row for the transaction (BIZ-009, D-2596).
+/// Locks business `id`'s row for the transaction (BIZ-009).
 async fn lock(tx: &mut PgConnection, id: Uuid) -> Result<(), BusinessesError> {
     let lock = sqlx::query!(
         "SELECT id FROM businesses.business WHERE id = $1 FOR UPDATE",
@@ -475,7 +475,7 @@ fn choices(offer: &[TradeOffer]) -> BTreeSet<JobTypeChoice> {
     rows.map(|r| r.choice.clone()).collect()
 }
 
-/// D-2730: the offer rebuilt server-side from what business `id` holds and the stored switch,
+/// The offer rebuilt server-side from what business `id` holds and the stored switch,
 /// with the holder it was built from.
 async fn rebuilt(
     tx: &mut PgConnection,
@@ -488,7 +488,7 @@ async fn rebuilt(
     Ok((holder_offer(map, catalog, &parts, &enabled), parts))
 }
 
-/// BIZ-007, D-2702: the after-hours answer through the switch rule; true when a "yes" was held
+/// BIZ-007: the after-hours answer through the switch rule; true when a "yes" was held
 /// back because nobody covers at `now`.
 async fn store_after_hours(
     tx: &mut PgConnection,
@@ -569,11 +569,11 @@ pub struct Reapplied {
     pub removed: Vec<JobTypeChoice>,
     /// Job types of a switched-on category only the new classes cover, offered, never ticked.
     pub offered: Vec<JobTypeChoice>,
-    /// The removal left no job type ticked, so the business was paused (D-393).
+    /// The removal left no job type ticked, so the business was paused.
     pub paused: bool,
 }
 
-/// BIZ-050, LIC-043, D-2595: the pure part of [`reapply_license`]: of `ticks`, the job types the
+/// BIZ-050, LIC-043: the pure part of [`reapply_license`]: of `ticks`, the job types the
 /// `old` classes covered that the `new` classes no longer cover (removed; a no-license or
 /// agency-licensed job type, which no class covers, is never removed here), and the job types of
 /// a switched-on category the `new` classes cover that the `old` did not and that are not ticked
@@ -590,7 +590,7 @@ pub fn license_change(
 }
 
 /// [`license_change`] with the switched-on test `on` (the file's flag, or the stored switch in
-/// [`reapply_license`], LIC-002, D-3101).
+/// [`reapply_license`], LIC-002).
 fn change_in(
     map: &ClassMap,
     on: impl Fn(&str) -> bool,
@@ -612,16 +612,16 @@ fn change_in(
     }
 }
 
-/// BIZ-050, LIC-043, D-393: re-applies the license map to business `id` when the daily list of
+/// BIZ-050, LIC-043: re-applies the license map to business `id` when the daily list of
 /// `list` (its date) moves its classes from `old` to `new`, in one transaction: locks the business
 /// row, removes the [`license_change`] job types with an audit row, pauses the business through
 /// `pause_for_rule` (`NoCoveredJobType`) when a removal leaves nothing ticked and it was taking
 /// cards, and queues one [`LICENSE_CHANGE_KIND`] email when anything was removed or offered (one
-/// per business, class change and list date, D-2596). Nothing is ever ticked here. Only categories
-/// of `catalog` switched on in the stored catalog are offered (LIC-002, D-3101). OPS-006, D-4052:
+/// per business, class change and list date). Nothing is ever ticked here. Only categories
+/// of `catalog` switched on in the stored catalog are offered (LIC-002). OPS-006:
 /// a removal from an active business reports the towns and trades it served before and serves
 /// now through `service::report_edit`, before any pause, so a trade it dropped is counted at once.
-/// Class losses apply once per business and list. Retries still check for new offers (L-2723).
+/// Class losses apply once per business and list. Retries still check for new offers.
 ///
 /// # Errors
 ///
@@ -674,7 +674,7 @@ pub async fn reapply_license(
     Ok(change)
 }
 
-/// BIZ-050, L-2723: a retry must never remove a tick saved after a later list restored a class.
+/// BIZ-050: a retry must never remove a tick saved after a later list restored a class.
 /// Claim even a loss with no current ticks under the business lock, in the same transaction as
 /// any removals, pause and notice. A retry may still offer a newly enabled category (LIC-002).
 /// Each ROC list has a unique date, so the business and date identify this application even if
@@ -699,7 +699,7 @@ async fn claim_class_loss(
         .map_err(|_| BusinessesError::Audit)
 }
 
-/// D-393, BIZ-050: pauses an active (or self-paused) business for `NoCoveredJobType`; one in any
+/// BIZ-050: pauses an active (or self-paused) business for `NoCoveredJobType`; one in any
 /// other status (pending, already paused by a rule) is left as it is. True when it was paused.
 async fn pause_bare(
     tx: &mut PgConnection,
@@ -721,7 +721,7 @@ fn class_norm(class: &str) -> String {
     words.join(" ").to_ascii_uppercase()
 }
 
-/// BIZ-050, R13, D-2596: the email's dedupe key: the business, the list date and a SHA256
+/// BIZ-050, R13: the email's dedupe key: the business, the list date and a SHA256
 /// digest of the normalised, sorted old and new classes, so a retry at any later time queues
 /// nothing new.
 fn notice_key(id: Uuid, list: Date, (old, new): (&[&str], &[&str])) -> String {

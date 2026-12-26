@@ -1,4 +1,4 @@
-//! The monthly missed-cards account email's rule (BIZ-044, BIZ-025; T198, D-331, D-406, D-1994).
+//! The monthly missed-cards account email's rule (BIZ-044, BIZ-025).
 //!
 //! On the first day of each month (Arizona time, [`first_of_month`]) a business that got at least
 //! [`MissedSettings::min_cards`] job cards the month before and saw at least
@@ -45,7 +45,7 @@ pub fn first_of_month(now: Timestamp) -> bool {
     arizona_time(now).day() == 1
 }
 
-/// BIZ-044, D-331: whether the business gets the email for `month`: switched on, at least
+/// BIZ-044: whether the business gets the email for `month`: switched on, at least
 /// `min_cards` cards, and at least `share_percent` of them ended without a quote (6 and 3 does,
 /// 6 and 2 does not, 2 and 2 does not).
 #[must_use]

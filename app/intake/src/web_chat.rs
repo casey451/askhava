@@ -1,47 +1,47 @@
-//! The web-chat conversation (T103; INT-001, INT-020, INT-043, INT-047, CON-025, AI-021, SEC-014,
-//! PRIV-001, PRIV-008; D-132, D-419, D-470, D-963, D-1951, D-3144, D-3189, D-4044).
+//! The web-chat conversation (INT-001, INT-020, INT-043, INT-047, CON-025, AI-021, SEC-014,
+//! PRIV-001, PRIV-008).
 //!
-//! T489's site pages call these through `intake::api`. [`start_chat`] keeps a session by the
-//! SHA256 digest of its key and its INT-047 source (an active registered `g` code, else `web`;
-//! D-6342), and records no consent. Before the code is checked, [`chat_message`] only screens: a 911-list match answers
-//! the INT-004 text for the chat to show (also with the texting number suspended, D-492), a
+//! The site pages call these through `intake::api`. [`start_chat`] keeps a session by the
+//! SHA256 digest of its key and its INT-047 source (an active registered `g` code, else `web`),
+//! and records no consent. Before the code is checked, [`chat_message`] only screens: a 911-list match answers
+//! the INT-004 text for the chat to show (also with the texting number suspended), a
 //! business-intent message `business_signup_reply` (shown, never texted, CON-025); nothing is
 //! queued and no AI or adapter is called (AI-021). [`send_code`] puts the typed number in the vault
 //! (`privacy::api`, which gives the contact ID) and sends only the Verify code through the
-//! [`CodeStep`] trait T489's composition implements over `adapters` (D-3144, D-963).
+//! [`CodeStep`] trait the composition implements over `adapters`.
 //! [`check_code`] calls [`CodeStep::check`] only when the number's blind index is the session's
 //! own contact. After verification, only a new request spends SEC-014 admission. Each browser
 //! opens or joins a web request (the first message ID and source stay with that request),
 //! records the presented consent (channel `web_chat`, this session) and audits it as shown.
-//! No consent text is queued (D-5848). Verified messages use the page sink under the request
+//! No consent text is queued. Verified messages use the page sink under the request
 //! lock; a carrier consent record transfers the request away from browser dispatch. Once the
 //! session's request closes, its next message sends it back to before the code, so a new request
-//! opens only through [`check_code`] (D-4056). A number on the suppression list gets
-//! [`ChatError::OptedOut`] and no code (CON-013, D-4056). The page's consent text is the text the
-//! switch sends (D-4057). No number is logged, stored outside the vault or put in an error.
+//! opens only through [`check_code`]. A number on the suppression list gets
+//! [`ChatError::OptedOut`] and no code (CON-013). The page's consent text is the text the
+//! switch sends. No number is logged, stored outside the vault or put in an error.
 //!
-//! T645 (INT-038, CON-008, CON-010, CON-022, CON-035, TXT-002, TXT-041, D-4292, D-4473): after
+//! INT-038, CON-008, CON-010, CON-022, CON-035, TXT-002, TXT-041: after
 //! the code an opt-out word or phrase lists the session's number by its stored blind-index digests
 //! (`privacy::api::phone_digests`, `messaging::api::suppress_indexed`, channel `web_chat`) and
 //! shows CON-009's words; nothing else runs. INT-038's stop runs on the pre-code screen (after the
 //! 911 check) and inside page dispatch (under 13 the current session is detached in the stop transaction). The first message's language code is kept on the session and
 //! decides the consent text's language, and TXT-041's line, in [`check_code`].
 //!
-//! T649 (INT-027, PRIV-005, PRIV-008, AI-003, AI-020, D-4294): [`chat_raw_message`], the
+//! INT-027, PRIV-005, PRIV-008, AI-003, AI-020: [`chat_raw_message`], the
 //! composition's entry, also holds the raw words, the vault and the LIST's names; while her
 //! name-and-address question is open the turn goes to the page address handler, so her answer
 //! lands on her vault contact and never in the kept description. [`chat_contact`] gives the
 //! composition the verified session's contact for its vault-name scrub, and [`chat_opt_out`] is
-//! the turn after a vault read that failed (D-2088).
+//! the turn after a vault read that failed.
 //!
-//! T975 (SEC-055, D-2348, D-6342, D-6930, D-7071): the session holds one code challenge at a time
+//! SEC-055: the session holds one code challenge at a time
 //! (purpose, contact, generation, first successful send, ten-minute expiry, Verify SID, used
 //! time; `wrong_tries` is its reserved-try count). [`send_code`] claims it before Verify and a
 //! successful send completes only its own generation; [`check_code`] reserves one of five tries
 //! on the exact live challenge before Verify, then revalidates and uses it once in the opening
 //! transaction. No row lock is held across Verify.
 //!
-//! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`] runs first on every route `POST`.
+//! SEC-014, SEC-040, SEC-042: [`admit_chat`] runs first on every route `POST`.
 //! A new key's first message creates the session bound to the digest of the guard's
 //! cookie-derived token and counts it per trusted IP; every later `POST` must come from that
 //! browser within the binding's life, and unverified messages spend [`PRE_CODE_TURNS`].
@@ -90,13 +90,13 @@ use code_limits::{admit_send, number_has_tries};
 /// Code tries one challenge may reserve; past it [`check_code`] calls nothing (CON-025, SEC-055).
 pub const MAX_CODE_TRIES: i32 = 5;
 
-/// SEC-055, D-2348: a challenge lives ten minutes from its first successful send.
+/// SEC-055: a challenge lives ten minutes from its first successful send.
 const CODE_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 
-/// The page's two calls to Twilio Verify, implemented by T489's composition over
-/// `adapters::api::VerifyAdapter` (D-3144, D-4044); a full number is never logged.
+/// The page's two calls to Twilio Verify, implemented by the composition over
+/// `adapters::api::VerifyAdapter`; a full number is never logged.
 pub trait CodeStep: Sync {
-    /// CON-025, D-5989: read the live homeowner number before Verify or opening a request.
+    /// CON-025: read the live homeowner number before Verify or opening a request.
     /// Legacy callers without texting configuration remain on the web path.
     fn live_number(
         &self,
@@ -111,7 +111,7 @@ pub trait CodeStep: Sync {
         number: &SecretString,
         key: &str,
     ) -> impl Future<Output = Result<(), ChatError>> + Send;
-    /// SEC-055, D-6930: [`CodeStep::send`], answering the Verify SID when the step has one
+    /// SEC-055: [`CodeStep::send`], answering the Verify SID when the step has one
     /// ([`send_code`] stores it on the challenge); by default `send` and no SID.
     fn send_sid(
         &self,
@@ -120,7 +120,7 @@ pub trait CodeStep: Sync {
     ) -> impl Future<Output = Result<Option<String>, ChatError>> + Send {
         async move { self.send(number, key).await.map(|()| None) }
     }
-    /// SEC-014, D-7638: counts one code send and answers whether it may go: first with no contact,
+    /// SEC-014: counts one code send and answers whether it may go: first with no contact,
     /// for the client's address alone, then for her `contact`. No default, so none is uncounted.
     fn admit_send(
         &self,
@@ -155,7 +155,7 @@ pub enum ChatError {
     #[error("the code step failed")]
     CodeStep,
     /// The number is on the suppression list: no code goes and nothing opens until it texts
-    /// START (CON-013, CON-015, D-4056).
+    /// START (CON-013, CON-015).
     #[error("the number has opted out of texts")]
     OptedOut,
     /// CON-025: the homeowner must now text the public number instead of using Verify.
@@ -164,7 +164,7 @@ pub enum ChatError {
     /// The new-request, code-send or code-try limit could not be checked.
     #[error("a web-chat limit could not be checked")]
     Limit,
-    /// SEC-014, D-7638: a code-send limit is full, so no code went.
+    /// SEC-014: a code-send limit is full, so no code went.
     #[error("a code-send limit is full")]
     SendLimit,
     /// As [`ChatError::SendLimit`], while the code this chat was last sent still works.
@@ -188,19 +188,19 @@ pub struct ChatIn<'a> {
 pub enum ChatAnswer {
     /// A text for the chat to show (`template`, rendered): before the code, with nothing queued;
     /// at any time, an opt-out's CON-009 confirmation (on screen, never texted, CON-035); and
-    /// after the code, a page-only reply (D-5848).
+    /// after the code, a page-only reply.
     Shown(&'static str, String),
     /// Before the code, nothing to show: the page asks for her mobile number.
     AskNumber,
-    /// CON-025, D-5848: after the code, the page dispatch's replies for the page, never a
-    /// homeowner outbox row; the site shows each reply's body in the chat with no notice
-    /// (D-6673). Also an age-stopped session's INT-004 words then INT-038's line (D-6716; a
+    /// CON-025: after the code, the page dispatch's replies for the page, never a
+    /// homeowner outbox row; the site shows each reply's body in the chat with no notice.
+    /// Also an age-stopped session's INT-004 words then INT-038's line (a
     /// detached marker's replies carry the nil request ID).
     Page(Vec<PageReply>),
 }
 
 /// The raw words of one chat message, the vault its name-and-address answer goes to and the
-/// public names a LIST reads (INT-027, TXT-031, D-4294); held only while
+/// public names a LIST reads (INT-027, TXT-031); held only while
 /// [`chat_raw_message`] runs. No `Debug`: it holds the raw text.
 pub type ChatRaw<'a> = (RawReply<'a>, &'a [(Uuid, String)]);
 
@@ -213,7 +213,7 @@ pub enum Checked {
     Wrong,
     /// [`MAX_CODE_TRIES`] used up by this chat, or by every chat on the number: nothing called.
     TooManyTries,
-    /// SEC-014's new-request limit is full: nothing opened (D-1951).
+    /// SEC-014's new-request limit is full: nothing opened.
     Refused,
     /// INT-038, CON-009 or an existing SMS request: a page-only notice; no request opened.
     Stopped(&'static str, String),
@@ -242,11 +242,11 @@ struct Session {
     /// SEC-055: the current challenge's generation; every completion is fenced on it.
     generation: i32,
     conversation: Option<Uuid>,
-    /// The first message's language code (`en` or `es`), never its words (PRIV-008, D-4292).
+    /// The first message's language code (`en` or `es`), never its words (PRIV-008).
     language: Option<String>,
 }
 
-/// CON-025, CON-026, D-4044, D-4057: the consent text the request page shows above the chat box,
+/// CON-025, CON-026: the consent text the request page shows above the chat box,
 /// the wording presented and recorded by [`check_code`] for the same `settings`: the template
 /// [`consent_template`] picks, in `language` while Spanish conversations are on and in English
 /// while they are off (a Spanish page then shows the English text that is presented).
@@ -270,7 +270,7 @@ pub fn web_chat_consent_text(
     .map_err(|_| IntakeError::Template)
 }
 
-/// INT-047, BIZ-053, D-457, D-6342: the source to record for the link's `g` code: the stored
+/// INT-047, BIZ-053: the source to record for the link's `g` code: the stored
 /// code when it is an active code in `businesses`' registry, else `web` (missing, unknown,
 /// retired, reserved or contact-shaped); the raw value is never stored or logged.
 ///
@@ -316,7 +316,7 @@ fn digest(key: &SecretString) -> Vec<u8> {
     Sha256::digest(key.expose_secret().as_bytes()).to_vec()
 }
 
-/// D-6342: what one web-chat `POST` is to [`admit_chat`].
+/// What one web-chat `POST` is to [`admit_chat`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatPost {
     /// A chat message under its page-sent ID: it may start a session bound to this browser and
@@ -329,7 +329,7 @@ pub enum ChatPost {
     Step,
 }
 
-/// SEC-040, SEC-042, D-6342: the browser behind one `POST`, as `server`'s guard vouched for it.
+/// SEC-040, SEC-042: the browser behind one `POST`, as `server`'s guard vouched for it.
 /// No `Debug`, so the proof cannot reach a log.
 #[derive(Clone, Copy)]
 pub struct ChatBrowser<'a> {
@@ -341,7 +341,7 @@ pub struct ChatBrowser<'a> {
     pub live: bool,
 }
 
-/// D-6342: what [`admit_chat`] lets one `POST` do; every answer but `Go` ran nothing else.
+/// What [`admit_chat`] lets one `POST` do; every answer but `Go` ran nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChatAdmit {
     /// The post goes on.
@@ -358,12 +358,12 @@ pub enum ChatAdmit {
     Refused,
 }
 
-/// Unverified bindings end this long after the first admitted `POST` (D-6342).
+/// Unverified bindings end this long after the first admitted `POST`.
 const UNVERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(1);
-/// Verified bindings end this long after verification (D-6342).
+/// Verified bindings end this long after verification.
 const VERIFIED_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
-/// SEC-014, SEC-040, SEC-042, D-6342: admit one web-chat `POST` before any read, scrub, code,
+/// SEC-014, SEC-040, SEC-042: admit one web-chat `POST` before any read, scrub, code,
 /// opt-out, vault or dispatch step. A message whose key is new creates the session bound to the
 /// SHA256 digest of `browser.proof` and counts it in [`WEB_CHATS_PER_IP`] in the same transaction
 /// (refused: the row is removed, the count and alert stay); any other `POST` must match the
@@ -420,7 +420,7 @@ async fn admit_in(
     bound(tx, key, proof, (post, now)).await
 }
 
-/// SEC-014, SEC-040, D-6342: count the session just created in [`WEB_CHATS_PER_IP`]; refused (or
+/// SEC-014, SEC-040: count the session just created in [`WEB_CHATS_PER_IP`]; refused (or
 /// no trusted IP in live) removes it again.
 async fn new_session(
     tx: &mut PgConnection,
@@ -444,7 +444,7 @@ async fn new_session(
     Ok(ChatAdmit::Busy)
 }
 
-/// SEC-042, D-6342: the existing session of `key`, locked, only when `proof` is its browser and
+/// SEC-042: the existing session of `key`, locked, only when `proof` is its browser and
 /// its binding is live; an unverified message then spends one pre-code turn.
 async fn bound(
     tx: &mut PgConnection,
@@ -522,7 +522,7 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
     })
 }
 
-/// INT-002, INT-020, INT-038, CON-008, CON-010, CON-025, CON-035, AI-021, PRIV-008, D-4292: one
+/// INT-002, INT-020, INT-038, CON-008, CON-010, CON-025, CON-035, AI-021, PRIV-008: one
 /// chat message. Before the code it is screened only ([`ChatAnswer::Shown`] or
 /// [`ChatAnswer::AskNumber`]) and its language code kept. After it, an opt-out word or phrase
 /// lists the session's number at once ([`ChatAnswer::Shown`] with CON-009's words, nothing texted,
@@ -542,7 +542,7 @@ pub async fn chat_message(
     chat_turn(db, (secret, key), (msg, None), settings).await
 }
 
-/// INT-027, PRIV-001, PRIV-005, D-4294, D-5387: [`chat_message`] with her raw words, the vault
+/// INT-027, PRIV-001, PRIV-005: [`chat_message`] with her raw words, the vault
 /// and the LIST's public names. After the code, while her name-and-address question is open
 /// the raw address handler in page dispatch stores the answer only on her vault contact. The
 /// opt-out check stays first and INT-038 is handled by the page sink. Otherwise exactly
@@ -560,7 +560,7 @@ pub async fn chat_raw_message(
     chat_turn(db, (secret, key), (msg, Some(raw)), settings).await
 }
 
-/// The one body of [`chat_message`] and [`chat_raw_message`]. CON-008, CON-010, INT-038, D-6716:
+/// The one body of [`chat_message`] and [`chat_raw_message`]. CON-008, CON-010, INT-038:
 /// a session still holding a contact and request (a 13 to 17 stop keeps them) opts out first, so
 /// the age bar never blocks an opt-out; then an age-stopped session gets [`stopped_answer`].
 async fn chat_turn(
@@ -662,7 +662,7 @@ async fn dispatch_verified(
     })
 }
 
-/// INT-038, INT-002, INT-004, D-385, D-6716: a stopped session's answer in its kept language,
+/// INT-038, INT-002, INT-004: a stopped session's answer in its kept language,
 /// retaining neither the age nor the message: the age line, after INT-004's safety words when
 /// `words` hit the 911 list (emergency first, as [`screen`]).
 fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
@@ -690,7 +690,7 @@ fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAn
     ]))
 }
 
-/// INT-038, PRIV-007, D-6717: the turn of an age-stopped session. A later under-13 statement on a
+/// INT-038, PRIV-007: the turn of an age-stopped session. A later under-13 statement on a
 /// session a 13 to 17 stop left attached to her contact first makes the row the detached marker
 /// ([`bar_for_stop`]) and purges sender-wide ([`crate::age_purge::purge_sender`]), homeowner row
 /// locked before the session row (the existing lock order); then [`stopped_answer`].
@@ -719,7 +719,7 @@ async fn stopped_turn(
 
 /// Locks the homeowner row of `contact` (the first lock of every turn that changes her rows) and
 /// returns its ID; `None` when she has none. "Delete my data" takes it too, so no turn in flight
-/// stores her words after the delete looked for them (PRIV-011, L-3052).
+/// stores her words after the delete looked for them (PRIV-011).
 ///
 /// # Errors
 ///
@@ -776,7 +776,7 @@ async fn pre_code_turn(
 }
 
 /// Whether `request` is still `contact`'s open request, read in the turn's transaction with its
-/// conversation row locked (`SELECT ... FOR UPDATE`, D-5848), so it cannot close under the turn.
+/// conversation row locked (`SELECT ... FOR UPDATE`), so it cannot close under the turn.
 async fn still_open(
     tx: &mut PgConnection,
     contact: Uuid,
@@ -792,7 +792,7 @@ async fn still_open(
     )
 }
 
-/// D-2088, CON-008, D-4294: the turn of a message whose vault read failed (a value that will not
+/// CON-008: the turn of a message whose vault read failed (a value that will not
 /// open, a contact not found): after the code an opt-out word or phrase still lists the
 /// session's number ([`ChatAnswer::Shown`] with CON-009's words); anything else is `None` and
 /// stops before the text path and the AI, keeping nothing.
@@ -817,7 +817,7 @@ pub async fn chat_opt_out(
         .map(Some)
 }
 
-/// AI-003, AI-020, D-4294: the vault contact of the session of `key` once its code was checked
+/// AI-003, AI-020: the vault contact of the session of `key` once its code was checked
 /// (a request opened), whose vault name and stated names the composition scrubs the chat's words
 /// with; `None` before the code or for no session.
 ///
@@ -838,7 +838,7 @@ pub async fn chat_contact(
 }
 
 /// The chat message as the text path's inbound text from `contact`: opt-out and HELP are false,
-/// since T645's opt-out check ran first (D-4292, D-4294).
+/// since the opt-out check ran first.
 fn text_in<'a>(contact: Uuid, msg: &ChatIn<'a>) -> TextIn<'a> {
     let inbound = Inbound {
         words: msg.words,
@@ -919,7 +919,7 @@ pub async fn lock_chat_page(
     Ok(Some((s.id, request, contact)))
 }
 
-/// INT-038, PRIV-007, PRIV-008, D-6047, D-6716: keep only a detached marker (the flag and the
+/// INT-038, PRIV-007, PRIV-008: keep only a detached marker (the flag and the
 /// first message's language code, neither words nor age), before sender-wide purge.
 pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     sqlx::query!(
@@ -947,7 +947,7 @@ pub(crate) async fn mark_age_stopped(tx: &mut PgConnection, id: Uuid) -> Result<
     .map_err(|_| IntakeError::Database)
 }
 
-/// INT-038, PRIV-007, D-6047, D-6683: bars a verified page session for its age stop before the
+/// INT-038, PRIV-007: bars a verified page session for its age stop before the
 /// stop runs, in the caller's transaction: under 13 the row becomes the detached marker
 /// ([`forget_session`]) so `age_purge::purge_sender` deletes only her other sessions; 13 to 17
 /// keeps the row and sets the flag ([`mark_age_stopped`]).
@@ -962,7 +962,7 @@ pub(crate) async fn bar_for_stop(
     }
 }
 
-/// CON-008, CON-010, CON-022, CON-035, D-4418, D-4473: an opt-out typed after the code lists the
+/// CON-008, CON-010, CON-022, CON-035: an opt-out typed after the code lists the
 /// session contact's number by its stored blind-index digests (no vault, no plaintext read, no
 /// contact row lock) with channel `web_chat` at `now`, and answers CON-009's words on screen,
 /// never by text; no job or request changes (JOB-020). A contact with no digest lists nothing.
@@ -1023,7 +1023,7 @@ fn rendered(
         .map_err(|_| IntakeError::Template)
 }
 
-/// SEC-014, INT-047, CON-005, D-1951, D-4056: the session's request has closed, so the session
+/// SEC-014, INT-047, CON-005: the session's request has closed, so the session
 /// goes back to before the code (no contact, no code, no tries, no request, `message` its first
 /// message, its language code kept): a new request opens only through [`check_code`], under the
 /// new-request limit, with the session's source and a `web_chat` consent record, never through
@@ -1044,7 +1044,7 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
     .map_err(|_| IntakeError::Database)
 }
 
-/// The pre-code screen (INT-002, INT-004, INT-020, INT-038, CON-008, CON-010, D-4292): the stem
+/// The pre-code screen (INT-002, INT-004, INT-020, INT-038, CON-008, CON-010): the stem
 /// match first, then an opt-out (CON-009's words, nothing listed: no number yet), a stated age
 /// under 18 (INT-038's reply), then the phrase list; only a message with none asks the number.
 /// Live callers interpret `AskNumber` as the public texting instruction, without writes.
@@ -1074,7 +1074,7 @@ pub fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError
     Ok(ChatAnswer::AskNumber)
 }
 
-/// PRIV-008, TXT-002, D-4292: the session's first message ID and its language code (never its
+/// PRIV-008, TXT-002: the session's first message ID and its language code (never its
 /// words), both kept from the first message on.
 async fn first_message(
     db: &mut PgConnection,
@@ -1097,8 +1097,8 @@ async fn first_message(
 /// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
 /// by its blind index) and gets only the Verify code; the session keeps the contact ID alone. A
 /// verified session sends nothing more. The challenge is claimed before Verify ([`claim_send`])
-/// and only a successful send of that generation makes it checkable ([`sent`]). L-0107, D-7402:
-/// the number is read once ([`UsPhone`]); its `+1` and ten digits find or store the contact and
+/// and only a successful send of that generation makes it checkable ([`sent`]).
+/// The number is read once ([`UsPhone`]); its `+1` and ten digits find or store the contact and
 /// are the number the code step texts.
 ///
 /// # Errors
@@ -1120,8 +1120,8 @@ pub async fn send_code<C: CodeStep>(
 }
 
 /// As [`send_code`], for a request handler: the steps before Verify take a connection from `pool`
-/// and give it back, and recording the send takes another, so none is held while Verify sends
-/// (D-2349, D-3041; L-2461).
+/// and give it back, and recording the send takes
+/// another, so none is held while Verify sends.
 ///
 /// # Errors
 ///
@@ -1145,7 +1145,7 @@ pub async fn send_code_pooled<C: CodeStep>(
 }
 
 /// [`send_code`]'s database steps before Verify, on one connection the caller gives back before
-/// the send (D-2349, D-3041; L-2461): the session, contact and generation claimed, her number and
+/// the send: the session, contact and generation claimed, her number and
 /// the send's idempotency label; `None` when nothing is to be sent.
 async fn claim_for_send<C: CodeStep>(
     db: &mut PgConnection,
@@ -1185,10 +1185,10 @@ async fn claim_for_send<C: CodeStep>(
     Ok(Some(((s.id, generation, contact), number, idempotency)))
 }
 
-/// SEC-055, D-6342: claims the session's challenge for `contact` before Verify is called, in a
+/// SEC-055: claims the session's challenge for `contact` before Verify is called, in a
 /// short transaction (no lock held across the network). A live challenge (same contact, sent,
 /// unused, unexpired at `now`) keeps its generation, expiry and tries; anything else opens a new
-/// generation with no send and no proof. D-7178: while the replaced challenge is unused and its
+/// generation with no send and no proof. While the replaced challenge is unused and its
 /// ten minutes run (or nothing was ever sent), the new generation keeps its tries and that expiry
 /// as the fence, so switching numbers buys no guess; after expiry or use they reset. `None` once
 /// verified or age-stopped.
@@ -1237,9 +1237,9 @@ async fn claim_send(
     Ok(Some(generation))
 }
 
-/// SEC-055, D-6930, D-7071: a successful send completes only its own generation (fenced on
+/// SEC-055: a successful send completes only its own generation (fenced on
 /// generation, contact, unused, not verified, not age-stopped): the first sets `code_sent_at` to
-/// `now` and the expiry ten minutes on (replacing a carried fence, D-7178); a live resend keeps
+/// `now` and the expiry ten minutes on (replacing a carried fence); a live resend keeps
 /// both. `false` for a stale completion.
 async fn sent(
     db: &mut PgConnection,
@@ -1269,7 +1269,7 @@ async fn sent(
     .map_err(|_| IntakeError::Database)
 }
 
-/// L-0107: the number the code step is given, the same `+1` and ten digits the vault indexes.
+/// The number the code step is given, the same `+1` and ten digits the vault indexes.
 fn verify_to(number: &UsPhone) -> SecretString {
     SecretString::from(number.e164().to_owned())
 }
@@ -1293,7 +1293,7 @@ async fn contact_of(
         return Ok(id);
     }
     match store_typed_contact(db, vault, number).await {
-        // Another first message from this number stored it since the lookup (D-1751, L-1933).
+        // Another first message from this number stored it since the lookup.
         Err(VaultError::PhoneTaken) => find_by_phone(db, vault, number.e164())
             .await
             .map_err(vault_err)?
@@ -1302,7 +1302,7 @@ async fn contact_of(
     }
 }
 
-/// CON-025, TXT-038, SEC-014, D-1951, D-4044: checks the typed `code` for `number`. A missing
+/// CON-025, TXT-038, SEC-014: checks the typed `code` for `number`. A missing
 /// code, a session with no code sent, or a number whose blind index is not the session's contact
 /// is a wrong try with nothing called; the right code opens the request ([`open_verified`]).
 ///
@@ -1361,7 +1361,7 @@ async fn check_code_inner<C: CodeStep>(
     finish_check(db, parts, key, (s, answer), (said, replay_page), at).await
 }
 
-/// D-2349, D-3041, L-2461: as [`check_code_replay`], but with no connection held
+/// As [`check_code_replay`], but with no connection held
 /// during Verify. The attempt stays spent even if the handler is cancelled.
 ///
 /// # Errors
@@ -1417,7 +1417,7 @@ async fn finish_check<C: CodeStep>(
     open_checked(db, (vault, code), key, s, (said, replay_page), (chat, now)).await
 }
 
-/// D-6036: only the still-current, verified challenge may open and replay the page.
+/// Only the still-current, verified challenge may open and replay the page.
 async fn open_checked<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
@@ -1433,7 +1433,7 @@ async fn open_checked<C: CodeStep>(
         Err(done) => return rolled_back(tx, done).await,
     };
     require_web(&mut tx, code).await?;
-    // D-6036: an attaching browser must not replay forged age or opt-out words.
+    // An attaching browser must not replay forged age or opt-out words.
     let attaching = replay_page && attaches(&mut tx, &s).await?;
     if replay_page
         && !attaching
@@ -1464,7 +1464,7 @@ async fn open_checked<C: CodeStep>(
     }
 }
 
-/// D-6091: ends the opening transaction (and its row locks) at once when the relock refuses.
+/// Ends the opening transaction (and its row locks) at once when the relock refuses.
 async fn rolled_back(
     tx: sqlx::Transaction<'_, sqlx::Postgres>,
     done: Checked,
@@ -1473,7 +1473,7 @@ async fn rolled_back(
     Ok((done, Vec::new()))
 }
 
-/// D-6036: the precheck saw her open request but the open made a fresh one (it closed in
+/// The precheck saw her open request but the open made a fresh one (it closed in
 /// between), so the fresh open is rolled back and the replayed stop runs on its own.
 async fn stop_alone(
     db: &mut PgConnection,
@@ -1487,7 +1487,7 @@ async fn stop_alone(
     Ok((stopped.ok_or(IntakeError::Database)?, Vec::new()))
 }
 
-/// The capped raw `said` (at most 20 lines of at most 2,000 characters each, INT-038, D-6091);
+/// The capped raw `said` (at most 20 lines of at most 2,000 characters each, INT-038);
 /// anything longer counts as no description, so the page asks for it again.
 fn capped(said: Option<&SecretString>) -> &str {
     let raw = said.map_or("", |value| value.expose_secret());
@@ -1495,7 +1495,7 @@ fn capped(said: Option<&SecretString>) -> &str {
     if fits { raw } else { "" }
 }
 
-/// D-6091, SEC-055: locks the session row so two code POSTs at once serialise, then rereads it; a
+/// SEC-055: locks the session row so two code POSTs at once serialise, then rereads it; a
 /// changed contact, unsent code, other generation or used or expired challenge is `Wrong` and an
 /// already verified session returns at once (no replay).
 async fn relock(
@@ -1538,7 +1538,7 @@ async fn live(tx: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool
     .map_err(|_| IntakeError::Database)
 }
 
-/// D-6036: whether `open_verified` would attach this session to the contact's open request. The
+/// Whether `open_verified` would attach this session to the contact's open request. The
 /// homeowner row is locked first (as `models::lock_homeowner` and `homeowner_for` lock it), so no
 /// other session or text can open or close her request between this check and the open.
 async fn attaches(tx: &mut PgConnection, s: &Session) -> Result<bool, ChatError> {
@@ -1547,7 +1547,7 @@ async fn attaches(tx: &mut PgConnection, s: &Session) -> Result<bool, ChatError>
     Ok(models::open_conversation(tx, contact).await?.is_some())
 }
 
-/// D-6091: the replay on a fresh open, inside the opening transaction (the caller commits a page
+/// The replay on a fresh open, inside the opening transaction (the caller commits a page
 /// result and rolls back on a scrubbed-words age stop); anything but `Verified` replays nothing.
 async fn replay_fresh(
     tx: &mut PgConnection,
@@ -1576,7 +1576,7 @@ async fn replay_fresh(
     Ok(result)
 }
 
-/// INT-038, CON-009, D-6036: a stop in the replayed raw `said`: a stated age under 18 shows INT-038's
+/// INT-038, CON-009: a stop in the replayed raw `said`: a stated age under 18 shows INT-038's
 /// words (an under-13 stop forgets the session); an opt-out lists her number as `opt_out` does.
 async fn replay_stop(
     tx: &mut PgConnection,
@@ -1598,7 +1598,7 @@ async fn replay_stop(
     Ok(None)
 }
 
-/// INT-038, D-6047: INT-038's words for the page and the persisted session bar.
+/// INT-038: INT-038's words for the page and the persisted session bar.
 async fn under_age(
     db: &mut PgConnection,
     s: &Session,
@@ -1671,7 +1671,7 @@ async fn reserve_check<C: CodeStep>(
     Ok(Ok((s, verify_to(&number))))
 }
 
-/// CON-025, L-0107: `number` read once ([`UsPhone`]) when its blind index is the session's
+/// CON-025: `number` read once ([`UsPhone`]) when its blind index is the session's
 /// `contact`, else `None` (a number that is not a US one included); Verify checks that reading.
 async fn same_contact(
     db: &mut PgConnection,
@@ -1689,7 +1689,7 @@ async fn same_contact(
     }
 }
 
-/// SEC-055, D-2348: reserves one of [`MAX_CODE_TRIES`] on the session's exact challenge (its
+/// SEC-055: reserves one of [`MAX_CODE_TRIES`] on the session's exact challenge (its
 /// generation and contact, sent, unused, unexpired at `now`) before Verify is called; the try
 /// stays spent whatever Verify answers, an error or a right final code included.
 async fn reserve(db: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool, IntakeError> {
@@ -1719,7 +1719,7 @@ fn refused(current: &Session) -> Checked {
     }
 }
 
-/// CON-025, D-5989: a live or unreadable switch is never permission to use web Verify.
+/// CON-025: a live or unreadable switch is never permission to use web Verify.
 async fn require_web<C: CodeStep>(db: &mut PgConnection, code: &C) -> Result<(), ChatError> {
     if code.live_number(db).await?.is_some() {
         return Err(ChatError::TextingLive);
@@ -1727,7 +1727,7 @@ async fn require_web<C: CodeStep>(db: &mut PgConnection, code: &C) -> Result<(),
     Ok(())
 }
 
-/// CON-013, CON-015, D-4056: whether `contact`'s number is on the suppression list.
+/// CON-013, CON-015: whether `contact`'s number is on the suppression list.
 async fn opted_out(
     db: &mut PgConnection,
     vault: &Vault,
@@ -1764,7 +1764,7 @@ enum Opening {
     Refused,
 }
 
-/// SEC-014, D-1951, L-1936: only charge a new request. The caller already locked
+/// SEC-014: only charge a new request. The caller already locked
 /// any existing homeowner. Two first sessions may both have seen no homeowner,
 /// so discard provisional admission if the other session opened the request.
 /// Keep refusal counters and alerts when there really is no request to join.
@@ -1803,9 +1803,9 @@ async fn try_open(
     Ok(Opening::Existing)
 }
 
-/// CON-025, D-5989: admit, open or attach, and record presented web consent atomically.
+/// CON-025: admit, open or attach, and record presented web consent atomically.
 /// Attaching to an SMS request is refused; no consent text and no TXT-041 line is queued (the
-/// line shows on the page once per request through `replay_fresh`, TXT-011, D-6673).
+/// line shows on the page once per request through `replay_fresh`, TXT-011).
 async fn open_verified(
     tx: &mut PgConnection,
     s: &Session,
@@ -1912,7 +1912,7 @@ pub async fn chat_existing_text(
     Ok((language, existing_text_line(language)?))
 }
 
-/// INT-047, D-6342: record the request's source, re-resolved when the request opens (a code
+/// INT-047: record the request's source, re-resolved when the request opens (a code
 /// retired since the chat started becomes `web`); later web-session attachments keep it.
 async fn set_source(tx: &mut PgConnection, id: Uuid, source: &str) -> Result<(), IntakeError> {
     sqlx::query!(
@@ -1926,7 +1926,7 @@ async fn set_source(tx: &mut PgConnection, id: Uuid, source: &str) -> Result<(),
     .map_err(|_| IntakeError::Database)
 }
 
-/// CON-005, D-5989: one genuine consent presentation per verified session and conversation.
+/// CON-005: one genuine consent presentation per verified session and conversation.
 async fn record(
     tx: &mut PgConnection,
     (homeowner, id, s): (Uuid, Uuid, &Session),
@@ -1997,7 +1997,7 @@ pub enum ChatStep {
     Then(Step),
 }
 
-/// INT-043, D-446: the web-chat column of the "Intake order" table for `path` (the path it's on).
+/// INT-043: the web-chat column of the "Intake order" table for `path` (the path it's on).
 #[must_use]
 pub fn web_chat_order(path: Path, emergency: bool) -> Vec<ChatStep> {
     let page = [
@@ -2020,7 +2020,7 @@ pub fn web_chat_order(path: Path, emergency: bool) -> Vec<ChatStep> {
 
 #[cfg(test)]
 mod admission_tests {
-    //! T976 (SEC-014, SEC-040, SEC-042, D-6342): [`admit_chat`]'s binding life, browser match,
+    //! SEC-014, SEC-040, SEC-042: [`admit_chat`]'s binding life, browser match,
     //! per-IP clock hour, shared missing-IP bucket, live refusal and pre-code turns. Fake data.
     use super::*;
     use sqlx::PgPool;

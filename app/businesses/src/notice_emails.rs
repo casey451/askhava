@@ -1,5 +1,5 @@
-//! The business account event emails (SEC-024, BIZ-033, BIZ-040, BIZ-042, BIZ-007, BIZ-050;
-//! T329, D-2287, D-2706, D-3112, D-3687).
+//! The business account event emails (SEC-024,
+//! BIZ-033, BIZ-040, BIZ-042, BIZ-007, BIZ-050).
 //!
 //! [`run_notice_email`] handles every kind in [`NOTICE_KINDS`]: it reads only the payload fields
 //! that kind needs (any other field is ignored), picks the people
@@ -9,19 +9,19 @@
 //! repeated task stores and sends each email once. Recipients: `backup_changed`, `sample_card` and
 //! `sample_pick` go to the payload's `to` mailboxes;
 //! `notice_address_changed` to the `old` address (SEC-024); `notice_address_returned` to the
-//! owner's main and backup addresses that may still get notices, never the returned one (BIZ-040,
-//! D-3682); `phone_linked`, `after_hours_off`, `license_change` and `license_unknown` (LIC-008,
-//! T655, stored under `license_change`'s template, D-5184) to the owner's account address
+//! owner's main and backup addresses that may still get notices, never the returned one (BIZ-040);
+//! `phone_linked`, `after_hours_off`, `license_change` and `license_unknown` (LIC-008,
+//! stored under `license_change`'s template) to the owner's account address
 //! while it may get notices, else the owner's other addresses that may (`phone_linked` only while
-//! its member is on the team and the phone still waits with that number, JOB-006, D-7657);
+//! its member is on the team and the phone still waits with that number, JOB-006);
 //! `emergency_test` to a member's
-//! main address only while it may get notices, with no fallback (BIZ-040, BIZ-055, D-4052 B30).
+//! main address only while it may get notices, with no fallback (BIZ-040, BIZ-055).
 //! With no address left nothing is sent. The rows are stored in one transaction rolled back when
 //! none is new, so a repeat keeps no second Approve link. Every recipient's address, and
 //! `notice_address_returned`'s gone address, is read through [`NoticeParts::address`] on the bare
-//! connection before that transaction opens (a vault read refuses inside one, D-752, D-4293).
+//! connection before that transaction opens (a vault read refuses inside one).
 //! [`NoticeParts`] supplies contact reads, language, links and old-mailbox retention.
-//! Only the composition may call `privacy` and `portals` (D-3112). No contacts or links are logged.
+//! Only the composition may call `privacy` and `portals`. No contacts or links are logged.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -113,7 +113,7 @@ pub trait NoticeParts: Send + Sync + 'static {
     }
 }
 
-/// SEC-024, D-3687: the change notice to the old address, in English or Spanish.
+/// SEC-024: the change notice to the old address, in English or Spanish.
 #[must_use]
 pub fn address_changed_words(spanish: bool) -> [String; 2] {
     if spanish {
@@ -134,7 +134,7 @@ pub fn address_changed_words(spanish: bool) -> [String; 2] {
     ]
 }
 
-/// BIZ-007, D-3687: the owner's email when after-hours emergency requests stop: `suspended`
+/// BIZ-007: the owner's email when after-hours emergency requests stop: `suspended`
 /// (unopened night EMERGENCY emails), or the tick removed because nobody who can confirm has a
 /// tested "Emergency emails at any hour". Both end with `retest`, the page that sends the test.
 #[must_use]
@@ -177,7 +177,7 @@ pub fn after_hours_off_words(spanish: bool, suspended: bool, retest: &str) -> [S
     [format!("{b}: {subject}"), format!("{body} {retest}")]
 }
 
-/// BIZ-040, D-3687: the email to the owner's other addresses when `address` is returned: the
+/// BIZ-040: the email to the owner's other addresses when `address` is returned: the
 /// portal banner's sentence ([`returned_line`] in English) and the account link.
 #[must_use]
 pub fn returned_words(spanish: bool, address: &str) -> [String; 2] {
@@ -206,7 +206,7 @@ pub fn returned_words(spanish: bool, address: &str) -> [String; 2] {
     ]
 }
 
-/// BIZ-033, BIZ-018, CALL-012, D-3687, D-7657 (L-2868): the owner's email after team member
+/// BIZ-033, BIZ-018, CALL-012: the owner's email after team member
 /// `member` linked a phone to `business` or changed its number, each `None` when not known. It
 /// names no digit of the number (PRIV-002); the Approve link `approve` is the only action.
 #[must_use]
@@ -264,7 +264,7 @@ fn ids(task: &Claimed, field: &str) -> Result<Vec<Uuid>, HandlerError> {
 
 /// SEC-024, BIZ-040, BIZ-033, BIZ-042, BIZ-007, BIZ-050, SEC-018: send once per recipient.
 /// Try every address before returning the first error so a failed main never prevents a
-/// backup delivery (D-7412, L-2839). Wait for the latest provider hold (D-7418).
+/// backup delivery. Wait for the latest provider hold.
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, a missing
@@ -293,16 +293,16 @@ pub async fn run_notice_email<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     first_failure.map(|()| ran)
 }
 
-/// A mailbox and its address, read before the transaction (D-4293).
+/// A mailbox and its address, read before the transaction.
 type OnFile = [(Uuid, SecretString)];
 
-/// How the email names the linking member and the business (`phone_linked` only, D-7657).
+/// How the email names the linking member and the business (`phone_linked` only).
 struct Named {
     member: Option<String>,
     business: Option<String>,
 }
 
-/// D-752, D-4293, D-4587: the address of each mailbox `task`'s email goes to, and `returned`'s
+/// The address of each mailbox `task`'s email goes to, and `returned`'s
 /// gone one, read on the bare connection `db` before [`store`] opens its transaction, and only
 /// after [`ready`] found the email can go; `None` (no address read) when it cannot. A mailbox with
 /// no address is left out, so [`queue`] or [`returned_plan`] then refuses it.
@@ -333,7 +333,7 @@ async fn addresses<E, P: NoticeParts>(
     Ok(Some((found, named)))
 }
 
-/// SEC-024, BIZ-033, D-4587: the checks that can stop `task`'s email, run before any address is
+/// SEC-024, BIZ-033: the checks that can stop `task`'s email, run before any address is
 /// read: the payload is whole and, for `phone_linked`, the phone is still [`waiting`]. False when
 /// nothing is to be sent.
 async fn ready<E, P: NoticeParts>(
@@ -365,8 +365,8 @@ fn on_file(addresses: &OnFile, mailbox: Uuid) -> Option<SecretString> {
 }
 
 /// SEC-018, BIZ-033: plans `task`'s email and stores one row per recipient in one transaction on
-/// the task's own connection `db` (the addresses were read before it, D-4293), so a task never
-/// holds one connection while it waits for another (L-2829); returns each row with its address.
+/// the task's own connection `db` (the addresses were read before it), so a task never
+/// holds one connection while it waits for another; returns each row with its address.
 /// When every row was already stored (a retry or repeat), the transaction is rolled back, so
 /// whatever the words needed (the Approve link) is not kept.
 async fn store<E, P: NoticeParts>(
@@ -507,7 +507,7 @@ fn after_hours<P: NoticeParts>(
     }
 }
 
-/// BIZ-040, D-3682: the returned-address email goes to the owner's main address (while it may
+/// BIZ-040: the returned-address email goes to the owner's main address (while it may
 /// get notices) and the owner's verified backup, never to the returned (gone) mailbox.
 async fn returned(
     db: &mut PgConnection,
@@ -542,7 +542,7 @@ fn returned_plan(
     }))
 }
 
-/// BIZ-040, BIZ-055, D-4052 B30: the mailboxes `kind` may go to. `emergency_test` keeps the
+/// BIZ-040, BIZ-055: the mailboxes `kind` may go to. `emergency_test` keeps the
 /// member's main address only while it may get notices (no fallback: a backup does not get it,
 /// BIZ-043); `after_hours_off`, `phone_linked` and `license_change` go to the owner's main address
 /// while it may get notices, else to the rest of [`owner_reachable`]; every other kind keeps `to`.
@@ -577,7 +577,7 @@ async fn reachable(
     }
 }
 
-/// BIZ-040, BIZ-055, D-3682: the owner's addresses an account email may reach: the main one
+/// BIZ-040, BIZ-055: the owner's addresses an account email may reach: the main one
 /// while it may get notices and the verified backup, never a returned mailbox; empty when none is
 /// left (the returned-address banner and the weekly digest still tell the owner).
 async fn owner_reachable(
@@ -625,7 +625,7 @@ async fn owner_addresses(
         .collect())
 }
 
-/// BIZ-033, JOB-006, D-3640, D-7657: whether the phone `task` names still waits, with the number
+/// BIZ-033, JOB-006: whether the phone `task` names still waits, with the number
 /// it was queued for, and its linking member is still on the team. Not when it was approved,
 /// declined or dropped with its member, nor when its number changed since: that one has its own
 /// task, so an email held up for long never arrives stale.
@@ -653,8 +653,8 @@ async fn waiting(
     Ok(current && team.iter().any(|m| m.id == member))
 }
 
-/// BIZ-033, D-7657: how the owner's email names the member who linked the phone and the business;
-/// read once the email is certain to go (D-4587).
+/// BIZ-033: how the owner's email names the member who linked the phone and the business;
+/// read once the email is certain to go.
 async fn named<E, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
@@ -690,7 +690,7 @@ async fn linked<E, P: NoticeParts>(
     Ok(Some(phone_linked_words(spanish, names, link)))
 }
 
-/// BIZ-050, D-2596: the license-change words from the payload's job type pairs, reason and pause.
+/// BIZ-050: the license-change words from the payload's job type pairs, reason and pause.
 fn license(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
     let pairs = |field: &str| -> Result<Vec<JobTypeChoice>, HandlerError> {
         let list = task.payload[field].as_array().ok_or(MALFORMED)?;
@@ -714,7 +714,7 @@ fn license(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
     Ok(license_change_words(spanish, &change, &dropped))
 }
 
-/// LIC-008, D-4310: the license-unknown words from the payload's `since` and `pause_at` (Unix
+/// LIC-008: the license-unknown words from the payload's `since` and `pause_at` (Unix
 /// seconds) and `paused`.
 fn unknown(task: &Claimed, spanish: bool) -> Result<[String; 2], HandlerError> {
     let at = |field: &str| -> Result<Timestamp, HandlerError> {
@@ -745,7 +745,7 @@ const MESES: [&str; 12] = [
     "diciembre",
 ];
 
-/// LIC-008, BIZ-018, D-4310: the owner's email for [`LICENSE_UNKNOWN_KIND`] as `[subject, body]`,
+/// LIC-008, BIZ-018: the owner's email for [`LICENSE_UNKNOWN_KIND`] as `[subject, body]`,
 /// in Spanish when `spanish`: the ROC license could not be checked on the state list since the
 /// Arizona day of `since` because the list did not load, which says nothing about the license;
 /// job cards pause at `pause_at` (Arizona time) until it can be, or are paused already when
@@ -832,10 +832,10 @@ async fn queue<E, P: NoticeParts>(
 }
 
 /// Sends stored email `row` to `to`; [`Ran::Done`] once the provider took it now or earlier
-/// (SEC-018), or once the row is closed unsent for good (D-7412): refused now (`send_email` dropped
-/// it with its alert, D-4327), or found closed on a retry ([`EmailError::RecipientKind`] on a
+/// (SEC-018), or once the row is closed unsent for good: refused now (`send_email` dropped
+/// it with its alert), or found closed on a retry ([`EmailError::RecipientKind`] on a
 /// business row means it was dropped or expired before). [`Ran::WaitUntil`] while the provider
-/// holds it (D-7418, L-2837).
+/// holds it.
 async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
     db: &mut PgConnection,
     mailer: &AccountMailer<E, P>,
@@ -854,7 +854,7 @@ async fn send<E: EmailAdapter + Send + Sync, P: NoticeParts>(
 
 #[cfg(test)]
 mod tests {
-    //! L-2836: a license-change task naming a class of the wrong type is refused, never sent short.
+    //! A license-change task naming a class of the wrong type is refused, never sent short.
 
     use laftly_core::api::Claimed;
     use serde_json::{Value, json};

@@ -1,5 +1,5 @@
 //! The served "Can't take it" page and button (PICK-050, SEC-019, SEC-026, SEC-009, SEC-034,
-//! SEC-042, SEC-048, A11Y-007; T472, D-3750, D-3883).
+//! SEC-042, SEC-048, A11Y-007).
 //!
 //! [`routes`] (or [`routes_at`] on a given clock) serves `GET` and `POST` [`CANT_TAKE_ROUTE`], the address the Confirm page and the
 //! pick notice link to (`picks::api::cant_take_link`); `build_router` merges it beside the
@@ -13,7 +13,7 @@
 //! Every other case (another business's pick, a cards-only member, a pick no longer waiting, an
 //! unknown or malformed ID) is the one not-found answer with an `authz_denied` event, and its
 //! `POST` changes nothing (SEC-019, SEC-048). Every response is `no-store` (SEC-034). The page
-//! links `/static/portals/forms.css` (T301, D-3700) for its contrast (A11Y-007).
+//! links `/static/portals/forms.css` for its contrast (A11Y-007).
 
 use std::sync::Arc;
 
@@ -38,7 +38,7 @@ use laftly_portals::api::{
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
-/// PICK-050, D-3024: the "Can't take it" page and button of one pick.
+/// PICK-050: the "Can't take it" page and button of one pick.
 pub const CANT_TAKE_ROUTE: &str = "/b/picks/{pick}/cant-take";
 
 /// The route's state.
@@ -61,7 +61,7 @@ pub fn routes(pool: PgPool) -> Router {
     routes_at(pool, Arc::new(SystemClock))
 }
 
-/// [`routes`] timed by `clock` (D-5836, D-6837): the router's clock, so a press after the test
+/// [`routes`] timed by `clock`: the router's clock, so a press after the test
 /// clock moved forward never ends a pick before it was made.
 pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));

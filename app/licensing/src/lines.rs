@@ -207,7 +207,7 @@ fn since_line(facts: &LicenseFacts, since: &str, agency: &str) -> Option<CardLin
 /// city-license line, then the business-reported insurance (LIC-038, LIC-032, WORD-006).
 ///
 /// The city line says "since <year>" only when the city list gave a date. Insurance is shown
-/// as the business reported it and is never required; with no answer there is no line (D-061).
+/// as the business reported it and is never required; with no answer there is no line.
 /// The handyman line is LIC-024's English words in both languages: the spec fixes no Spanish.
 ///
 /// # Errors

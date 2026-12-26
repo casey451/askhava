@@ -1,12 +1,12 @@
-//! The public face of `laftly-adapters`: everything other crates may call (D-481).
+//! The public face of `laftly-adapters`: everything other crates may call.
 //!
 //! The Twilio settings and fixed masked pool (CALL-017), the derived
 //! idempotency key (SEC-018), and the texting, voice and Verify traits with
 //! their one HTTP client each (SEC-032); the payments, AI (stand-in only,
 //! AI-009), email (with suppression removal, BIZ-056), letters, license-source
-//! and storage adapters (with `StorageDelete` and `SmsBodyDelete`, D-1841), the sent-log listing for the replay (`SmsSentLog`, D-3155); the guarded fetch of untrusted URLs (SEC-041); and the inbound webhook
+//! and storage adapters (with `StorageDelete` and `SmsBodyDelete`), the sent-log listing for the replay (`SmsSentLog`); the guarded fetch of untrusted URLs (SEC-041); and the inbound webhook
 //! signature and Stripe source-address checks (SEC-016, SEC-039, SEC-049); the Stripe card
-//! detach a leaving business's saved cards go through (BIZ-051, T734).
+//! detach a leaving business's saved cards go through (BIZ-051).
 
 pub use crate::ai::{AiAdapter, AiEndpoint, AiEndpointConfig, AiMode, ClaudeAi, StandInAi};
 pub use crate::base::{

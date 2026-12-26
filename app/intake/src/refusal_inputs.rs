@@ -1,6 +1,6 @@
-//! T776 (D-5081, finding F20): the pure reading of a homeowner's kept words that feeds
+//! The pure reading of a homeowner's kept words that feeds
 //! `routing::route`'s refusals. LIC-017: whether a moving request names a move that does not stay
-//! in Arizona, from folded phrase lists (as `routing`'s property-management list is, D-1011),
+//! in Arizona, from folded phrase lists (as `routing`'s property-management list is),
 //! English and Spanish; a match is handed to `route` as `move_states` with one side not Arizona,
 //! so `routing::move_refused` decides. LIC-018's property-management reading stays in `routing`
 //! (`asks_property_management`); `order_dispatch` passes both inputs at the trade step (INT-016,

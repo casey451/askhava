@@ -1,5 +1,5 @@
 //! The queued-email drain's business addresses (BIZ-019, BIZ-043, BIZ-051, SEC-024, PRIV-003,
-//! PRIV-004, PRIV-016; T470, D-3750, D-4196, D-4670 to D-4673).
+//! PRIV-004, PRIV-016).
 //!
 //! [`NoticeAddresses`] is the `messaging::api::BusinessAddresses` the composition hands to
 //! `messaging.email_due`. A row queued to `messaging::api::OWNER_INBOX` (the OPS-041 coverage
@@ -9,9 +9,9 @@
 //! stops all notices) and its mailbox is still one of that business's: a current member's main
 //! address or a member's verified, not-removed backup (BIZ-043; a removed member gets nothing,
 //! SEC-024); the one exception is SEC-024's `business_address_changed` email to the old address,
-//! which no member has any more: it goes while a named business has not left (D-4671). A row
+//! which no member has any more: it goes while a named business has not left. A row
 //! naming no such business is `Gone`, and the drain drops it unsent, since it holds
-//! that person's sign-in link. A row whose template [`purpose_of`] maps (C05, D-6225) goes only
+//! that person's sign-in link. A row whose template [`purpose_of`] maps goes only
 //! while its mailbox fits that purpose now, through `businesses::api::notice_addresses`: the
 //! owner, a member whose roles fit it, or that member's verified backup (BIZ-037, BIZ-043), so a
 //! pick or money email queued before a member lost "Confirm and billing" is dropped, and an
@@ -45,7 +45,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 const FAILED: HandlerError = HandlerError("the notice address could not be read");
-/// SEC-024, D-4671: the email telling a member's old address its notice address changed. It goes
+/// SEC-024: the email telling a member's old address its notice address changed. It goes
 /// to a mailbox no member has any more and holds no sign-in link, so the drain sends it while its
 /// business has not left, without the current-mailbox check.
 const ADDRESS_CHANGED_EMAIL: &str = "business_address_changed";
@@ -110,7 +110,7 @@ impl NoticeAddresses {
 }
 
 impl BusinessAddresses for NoticeAddresses {
-    /// BIZ-051, SEC-024, BIZ-043, D-4196: the owner inbox for its rows, else the mailbox's
+    /// BIZ-051, SEC-024, BIZ-043: the owner inbox for its rows, else the mailbox's
     /// address while it is one of a named business's that has not left (for the address-changed
     /// email, the old one, while a named business has not left), else `Gone`.
     async fn address(
@@ -177,7 +177,7 @@ async fn fits(
     Ok(to.contains(&mailbox))
 }
 
-/// SEC-024, BIZ-043, D-4673: whether `mailbox` is a current member's main address or a current
+/// SEC-024, BIZ-043: whether `mailbox` is a current member's main address or a current
 /// member's verified backup for any purpose a backup gets (an unmapped template's check).
 async fn member_or_backup(
     db: &mut PgConnection,
@@ -210,7 +210,7 @@ async fn open_businesses(
 /// The businesses a row names: each subject ID that is a business (a business notice names its
 /// own first) or, when none is, the business of each subject ID that is a pick (a receipt names
 /// only its pick, FEE-031). A failed read of either is an error, so the drain backs the row off;
-/// only an ID that is neither is skipped (D-7412, L-0098).
+/// only an ID that is neither is skipped.
 async fn named_businesses(
     db: &mut PgConnection,
     subjects: &[Uuid],

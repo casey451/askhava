@@ -1,20 +1,20 @@
-//! The hourly dead-letter check (T327, D-2285, T366, D-2640; OPS-004, JOB-006, IC-27).
+//! The hourly dead-letter check (OPS-004, JOB-006, IC-27).
 //!
 //! `core` fails a task whose kind has no registered handler with `NO_HANDLER` and dead-letters it
 //! after its attempts; `core` may not call `ops`, so it raises nothing. This worker task does,
 //! once an hour: in the test and live environments it reads each kind with such a dead letter
 //! (`core::api::dead_without_handler`) and raises one High [`ALERT`] per kind unless that kind's
 //! alert is still open (`ops::api::raise_alert_once`: the check and the raise under one advisory
-//! lock, so two checks at once raise one alert, D-2852). In dev and ci it raises nothing, so a
+//! lock, so two checks at once raise one alert). In dev and ci it raises nothing, so a
 //! local queue of stand-in tasks never alerts.
 //!
 //! Both alert paths use a code name as the subject kind and log label. For malformed names
-//! they use `core.invalid_task_kind` (L-1497). The ID still derives from the original task kind
+//! they use `core.invalid_task_kind`. The ID still derives from the original task kind
 //! ([`kind_id`]), so distinct kinds remain distinct. Only the label and count go on the
 //! no-handler alert's error log line. Each run first queues the next hour's run under the hour's
 //! dedupe key, so a restart, a repeat or the worker's start-up seed ([`seed`]) never doubles it.
 //!
-//! Every other dead letter alerts too (T366, D-2640; a job timer, text or check-in that ran out of
+//! Every other dead letter alerts too (a job timer, text or check-in that ran out of
 //! attempts): each run takes up to [`BATCH`] pending groups by kind and UTC day of
 //! death (`core::api::take_dead_day`, which leaves `NO_HANDLER` ones to the alert above) and
 //! raises one High [`DEAD_ALERT`] per kind and day, subject the kind with [`day_id`]. The once is a
@@ -42,9 +42,9 @@ use sqlx::{Connection, PgConnection, PgPool};
 pub const CHECK_KIND: &str = "ops.no_handler_check";
 /// The High alert raised once per kind with a `NO_HANDLER` dead letter (OPS-004).
 pub const ALERT: &str = "core.task_no_handler";
-/// The High alert raised once per kind and day with any other dead letter (OPS-004, T366).
+/// The High alert raised once per kind and day with any other dead letter (OPS-004).
 pub const DEAD_ALERT: &str = "core.task_dead_letter";
-/// The audit action that marks a kind and day as alerted, so it alerts once (T366).
+/// The audit action that marks a kind and day as alerted, so it alerts once.
 pub const DEAD_ALERTED: &str = "ops.dead_letter_alerted";
 /// Bound the number of kind/day transactions in one hourly check.
 const BATCH: usize = 64;
@@ -53,7 +53,7 @@ const EVERY: SignedDuration = SignedDuration::from_hours(1);
 /// The handler's failure when the queue or the alert table cannot be reached.
 const DB_FAILED: HandlerError = HandlerError("the no-handler check could not reach the database");
 
-/// OPS-004, D-2285: registers [`CHECK_KIND`]; `environment` decides whether it raises (test and
+/// OPS-004: registers [`CHECK_KIND`]; `environment` decides whether it raises (test and
 /// live only) and `clock` when the next run is due.
 pub fn register(registry: &mut Registry, environment: Environment, clock: Arc<dyn Clock>) {
     registry.register(CHECK_KIND, move |pool, _task| {
@@ -87,7 +87,7 @@ pub async fn seed(db: &mut PgConnection, now: Timestamp) -> Result<(), TaskError
     enqueue_if_idle(db, &hourly_task(now)).await
 }
 
-/// L-1500: recover a missing chain without waiting for another hour. A dead
+/// Recover a missing chain without waiting for another hour. A dead
 /// check keeps its hour key, so each recovery minute gets a separate key.
 /// The same per-kind lock as [`seed`] protects adjacent minutes and restarts.
 ///
@@ -100,7 +100,7 @@ pub async fn ensure_schedule(db: &mut PgConnection, now: Timestamp) -> Result<()
     enqueue_if_idle(db, &task).await
 }
 
-/// OPS-004, JOB-006, D-2285: queues the next hour's run, then, in test and live, raises one High
+/// OPS-004, JOB-006: queues the next hour's run, then, in test and live, raises one High
 /// [`ALERT`] per kind with a `NO_HANDLER` dead letter whose alert is not open.
 ///
 /// # Errors
@@ -152,7 +152,7 @@ pub async fn run_check(
         .and(dials.map_err(|_| DB_FAILED))
 }
 
-/// OPS-004, D-2640: persist the High alert and audit in the same transaction
+/// OPS-004: persist the High alert and audit in the same transaction
 /// that consumes this kind and day. A prior mark survives alert resolution.
 async fn alert_dead_day(
     db: &mut PgConnection,

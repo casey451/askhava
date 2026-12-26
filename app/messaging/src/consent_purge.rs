@@ -1,4 +1,4 @@
-//! The `messaging` half of the CON-022 five-year purge (CON-022, CON-036; D-2208, D-3155, D-3753).
+//! The `messaging` half of the CON-022 five-year purge (CON-022, CON-036).
 //!
 //! CON-022 keeps a number's consent and opt-out records and its message logs 5 years after the last
 //! message to that number. A number's last message is the later of its newest
@@ -9,13 +9,13 @@
 //! deletes their old opt-out events through `messaging.purge_expired_optout_events` (migration
 //! 0195: `SECURITY DEFINER`, since the table is append-only for the app role; it keeps an event a
 //! suppression row references and the number's newest one); [`delete_message_log`] deletes their
-//! outbox and inbox rows. The caller (the daily `intake.consent_sweep`, T563) runs, per number in
+//! outbox and inbox rows. The caller (the daily `intake.consent_sweep`) runs, per number in
 //! one transaction, the opt-out purge and its `intake` purge before the message-log delete (the
 //! guards read those rows) and writes the `ops` audit rows from the IDs returned. Only opaque IDs
 //! and blind-index digests pass through here (PRIV-002).
 //!
 //! A number's newest consent or opt-out event counts too, alone when it has no message at all
-//! (D-7672, migration 0269): [`quiet_optout_digests`] lists the opt-out half of the numbers with no
+//! (migration 0269): [`quiet_optout_digests`] lists the opt-out half of the numbers with no
 //! message, by digest, and [`without_messages`] keeps the contacts with none; `intake` holds the
 //! consent half and decides with both (`intake.consent_number_due`) before it calls
 //! [`purge_optout_events`]. An event kept under a dropped index key version is the number's when a
@@ -64,7 +64,7 @@ pub async fn due_numbers(db: &mut PgConnection, limit: i64) -> Result<Vec<Uuid>,
 
 /// Up to `limit` homeowner-phone digests, with their index version, whose newest opt-out or START
 /// event, logged or filed under them, is strictly older than 1,827 days, except one whose every event
-/// a suppression row keeps for good (CON-022, CON-036, D-7672). They rotate one batch per UTC day, as [`due_numbers`] does.
+/// a suppression row keeps for good (CON-022, CON-036). They rotate one batch per UTC day, as [`due_numbers`] does.
 ///
 /// # Errors
 ///
@@ -103,7 +103,7 @@ pub async fn quiet_optout_digests(
         .collect()
 }
 
-/// Those of `contacts` with no message in either direction, in ID order (CON-022, D-7672).
+/// Those of `contacts` with no message in either direction, in ID order (CON-022).
 ///
 /// # Errors
 ///
@@ -163,10 +163,10 @@ pub async fn try_lock_message_log(
 /// Deletes the opt-out events of `contact`'s number (found by `digests`, its homeowner-phone
 /// blind-index digests under every key version, from `privacy::api`; also one filed under them or that
 /// a listing of theirs points to) that are past CON-022's
-/// 5 years, only when its last message is too, or, with no message, its newest event (D-7672; the
+/// 5 years, only when its last message is too, or, with no message, its newest event (the
 /// caller has checked its newest consent record first), and returns their IDs. An event a
 /// `messaging.suppression` row references and the number's newest event are always kept, so the
-/// opt-out stays honored (CON-022, CON-035, CON-036, D-3753).
+/// opt-out stays honored (CON-022, CON-035, CON-036).
 ///
 /// # Errors
 ///
@@ -190,7 +190,7 @@ pub async fn purge_optout_events(
 /// Deletes `contact`'s message log once its last message is past CON-022's 5 years: its outbox
 /// rows (with their retry, portal-notice and delivery-event rows) and its inbound texts' inbox and
 /// `inbox_contact` rows, each itself strictly older than 1,827 days on the database clock. A HELP
-/// is its inbox row and its reply's outbox row, so it goes here too (D-3155). Nothing goes while
+/// is its inbox row and its reply's outbox row, so it goes here too. Nothing goes while
 /// the number has a newer message or the log is busy. Runs in a savepoint of the caller's transaction.
 ///
 /// # Errors

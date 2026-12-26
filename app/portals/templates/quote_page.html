@@ -1,29 +1,29 @@
 {% extends "base.html" %}
-{#- The homeowner's quote page (T052; PICK-008 to PICK-012, PICK-015, WORD-005, A11Y-033, CON-003, CON-028,
-    D-491 to D-493). Every eligible quote in arrival order, numbered, no sort or filter control, no
-    rating, review or hire count and no summary element while AI quote summaries are off (D-190,
-    D-373). No name, phone or address is ever passed in (PICK-010). The status region is empty at
+{#- The homeowner's quote page (PICK-008 to PICK-012, PICK-015, WORD-005, A11Y-033, CON-003, CON-028).
+    Every eligible quote in arrival order, numbered, no sort or filter control, no
+    rating, review or hire count and no summary element while AI quote summaries are off.
+    No name, phone or address is ever passed in (PICK-010). The status region is empty at
     first render; quote_page.ts writes one line per batch into it (A11Y-033). Every available card
     carries the PICK-041 "check it yourself" line (TD-PICK-18). The Pick form posts to this same
     address (the pick step is T055's). A withdrawn quote keeps its number with "Withdrawn by the
     business" and no wording or Pick button; an edited one shows "Updated <time>" and carries the
-    edit time in data-updated, so quote_page.ts swaps it (PICK-051, T384). While the job's pick is
+    edit time in data-updated, so quote_page.ts swaps it (PICK-051). While the job's pick is
     paid or free, the quote she accepted shows above the list with the contact card, no reward
-    (PICK-042, PICK-054, T388). A tiers quote's Pick form offers one radio per package, none
+    (PICK-042, PICK-054). A tiers quote's Pick form offers one radio per package, none
     preselected, with the error after no package or a stale one: "Error: " in the title and a
-    focused summary first in main linking to the first package (PICK-053, A11Y-030, D-3629). A
+    focused summary first in main linking to the first package (PICK-053, A11Y-030). A
     quote with stored facts shows its card's lines in place of the plain lines: name, license
     lines, Google and Yelp as plain links (no stars, counts or excerpts), the "check it yourself"
     line, PICK-040 facts and the business's words; lang="es" on a Spanish card (PICK-041,
-    BIZ-052, A11Y-004, T393). While the job is not final a close button posts its CSRF token to
-    /q/<token>/close, its own path (JOB-019, SEC-042, T308); its answer says the request is closed.
-    T608 (WEB-027, WEB-029, PICK-009, A11Y-033, D-4246, D-4252): the V6 head (its ruled list holds
+    BIZ-052, A11Y-004). While the job is not final a close button posts its CSRF token to
+    /q/<token>/close, its own path (JOB-019, SEC-042); its answer says the request is closed.
+    WEB-027, WEB-029, PICK-009, A11Y-033: the V6 head (its ruled list holds
     the cost, ranking, order and WORD-002 lines) and paper cards: the number above a rule, the card
     lines as ruled rows, "In their words" on a band panel, the external-link mark (CSS, `out` on a
     link line's `<li>` only), withdrawn and unavailable cards in ink-soft. Each first-render card
     carries `rise`, except after a failed pick or a close; quote_page.ts drops it from every card
     it imports. Words, ids, roles, forms and data attributes are unchanged.
-    T729 (TXT-018, A11Y-030, D-4727, D-5340, D-5442): while the job is live, a "Quote updates"
+    TXT-018, A11Y-030: while the job is live, a "Quote updates"
     section after the list offers updates by email instead or by text and email (each a button
     posting to /q/<token>/updates); either asks the address with a labelled field; a malformed one
     puts "Error: " in the title, a focused summary first in main linking the field, aria-invalid

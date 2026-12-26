@@ -1,5 +1,5 @@
 //! The "Emergency emails at any hour" switch page with its test emergency email (BIZ-007,
-//! BIZ-037, BIZ-042; T150, D-346, D-362, D-492).
+//! BIZ-037, BIZ-042).
 //!
 //! [`emergency_switch_page`] renders `templates/emergency_test_email.html` for one signed-in
 //! person: the switch, and once it is on [`DND_LINE`], the "Send a test emergency email" button and,
@@ -7,13 +7,13 @@
 //! Android (Do Not Disturb exceptions) steps from `docs/copy/mail-app-steps.md` with their help
 //! pages. Turning off the last switch that keeps the after-hours tick shows [`OFF_WARNING`] first.
 //! [`post_step`] is the page's POST (switch on or off, send the test, the Yes/No answer), for the
-//! caller's own person only. The route [`EMERGENCY_SWITCH_ROUTE`] is not served yet (T306).
+//! caller's own person only. The route [`EMERGENCY_SWITCH_ROUTE`] is not served yet.
 //!
-//! T369 (BIZ-007, D-2702, D-2010 (c)): for the owner or a "Confirm and billing" member the page
+//! BIZ-007: for the owner or a "Confirm and billing" member the page
 //! also shows the after-hours box ([`AfterHoursBox`]) with [`AFTER_HOURS_LINE`];
 //! [`SwitchStep::AfterHours`] calls `set_after_hours`, and a `NoCover` refusal shows the person's
 //! own steps still missing; a suspended business sees [`SUSPENDED_LINE`] instead of the "taking"
-//! line (D-3239). [`held_back_link`] is the link a held-back sign-up answer shows.
+//! line. [`held_back_link`] is the link a held-back sign-up answer shows.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -30,12 +30,12 @@ use crate::email_check::{MailApp, Step, StepList, steps};
 pub const EMERGENCY_SWITCH_ROUTE: &str = "/b/emergency-emails";
 /// BIZ-037: the switch's name.
 pub const SWITCH_LABEL: &str = "Emergency emails at any hour";
-/// BIZ-042, D-362: the line above the test button.
+/// BIZ-042: the line above the test button.
 pub const DND_LINE: &str =
     "Turn on Do Not Disturb or Sleep the way your phone is at night, then send the test.";
 /// BIZ-042: the test button.
 pub const TEST_BUTTON: &str = "Send a test emergency email";
-/// BIZ-042, D-362: the question after the test.
+/// BIZ-042: the question after the test.
 pub const ALERT_QUESTION: &str = "Did your phone alert you with Do Not Disturb or Sleep on?";
 /// BIZ-007: the warning before the last switch keeping the after-hours tick goes off.
 pub const OFF_WARNING: &str = "You're the last person here getting emergency emails at night. \
@@ -51,26 +51,26 @@ pub fn after_hours_line() -> String {
     )
 }
 
-/// BIZ-007, D-2702: where a held-back sign-up after-hours answer links, with its link words.
+/// BIZ-007: where a held-back sign-up after-hours answer links, with its link words.
 #[must_use]
 pub fn held_back_link(after_hours_held: bool) -> Option<(&'static str, &'static str)> {
     after_hours_held.then_some((EMERGENCY_SWITCH_ROUTE, SWITCH_LABEL))
 }
 
 /// BIZ-007: the after-hours box as the page shows it to the owner or a "Confirm and billing"
-/// member (T369).
+/// member.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AfterHoursBox {
     /// The business is ticked for after-hours emergencies.
     pub ticked: bool,
     /// A tick was just refused (`NoCover`): the page lists the person's steps still missing.
     pub refused: bool,
-    /// After-hours is suspended until a new Yes (INT-033, D-3237): the page shows
-    /// [`SUSPENDED_LINE`], never that the business is taking jobs at night (D-3239).
+    /// After-hours is suspended until a new Yes (INT-033): the page shows
+    /// [`SUSPENDED_LINE`], never that the business is taking jobs at night.
     pub suspended: bool,
 }
 
-/// BIZ-007, INT-033, D-3239: the after-hours box's line while the business is suspended.
+/// BIZ-007, INT-033: the after-hours box's line while the business is suspended.
 pub const SUSPENDED_LINE: &str = "Emergency jobs at night are paused for your business. They \
      start again once someone who can confirm sends a test emergency email and answers Yes.";
 
@@ -238,7 +238,7 @@ pub async fn post_step(
         .map_err(|_| SwitchError::Database)
 }
 
-/// BIZ-007, D-2702: the after-hours step for the owner or a "Confirm and billing" member; true
+/// BIZ-007: the after-hours step for the owner or a "Confirm and billing" member; true
 /// when the tick was refused because nobody covers.
 async fn tick(
     conn: &mut PgConnection,

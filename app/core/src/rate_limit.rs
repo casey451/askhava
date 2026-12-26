@@ -1,9 +1,9 @@
-//! Rate-limit counters and the client IP they are keyed on (SEC-014, SEC-015, SEC-040, D-480, D-492).
+//! Rate-limit counters and the client IP they are keyed on (SEC-014, SEC-015, SEC-040).
 //!
 //! [`hit`] raises one `core.rate_limit` counter per bucket and fixed window with a single atomic
 //! `INSERT … ON CONFLICT … DO UPDATE … RETURNING`, so concurrent requests on any number of web
 //! processes count exactly (SEC-040); [`hit_on`] runs the same upsert on the caller's connection,
-//! so the count commits or rolls back with the caller's transaction (D-2206). A bucket is a scope
+//! so the count commits or rolls back with the caller's transaction. A bucket is a scope
 //! plus an IP ([`ip_bucket`]) or a blind-index hash a module computes; never a plaintext phone or
 //! email (postgres brain P12).
 //!
@@ -17,7 +17,7 @@
 //! A bucket name can hold a client address, so rows are not kept: the daily [`PRUNE_KIND`] task
 //! ([`run_prune_at`]) deletes windows that started more than [`LONGEST_WINDOW`] plus a day ago,
 //! [`PRUNE_BATCH`] rows per statement ([`prune_batch`]), and queues the next day's run first
-//! (SEC-014, SEC-040, D-2306). No index serves it: a table pruned daily holds a few days of rows.
+//! (SEC-014, SEC-040). No index serves it: a table pruned daily holds a few days of rows.
 
 use std::net::{IpAddr, Ipv6Addr};
 
@@ -29,12 +29,12 @@ use thiserror::Error;
 
 use crate::tasks::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 
-/// The daily task that deletes old rate-limit windows (SEC-014, SEC-040, D-2306).
+/// The daily task that deletes old rate-limit windows (SEC-014, SEC-040).
 pub const PRUNE_KIND: &str = "core.rate_limit_prune";
-/// The most rows one prune statement deletes (D-2306).
+/// The most rows one prune statement deletes.
 pub const PRUNE_BATCH: i64 = 5_000;
 /// The longest window any caller counts in today: `intake`'s Arizona day (`intake::limits`). A
-/// caller with a longer window raises this first, or the daily prune deletes live counts (D-2306).
+/// caller with a longer window raises this first, or the daily prune deletes live counts.
 pub const LONGEST_WINDOW: SignedDuration = SignedDuration::from_hours(24);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 
@@ -44,8 +44,8 @@ const PROXIED_HOSTS: &str = "LAFTLY_PROXIED_HOSTS";
 pub const DEFAULT_CLIENT_IP_HEADER: &str = "x-real-ip";
 /// Cloudflare's header with the visitor's IP, honoured only as [`ClientIpPolicy`] allows.
 pub const CF_CONNECTING_IP: &str = "cf-connecting-ip";
-/// Headers a client can write itself, so none may be the edge header (SEC-040; Hermes L-1363,
-/// L-1365): the forwarding headers, and [`CF_CONNECTING_IP`], which [`ClientIpPolicy::client_ip`]
+/// Headers a client can write itself, so none may be the edge header (SEC-040):
+/// the forwarding headers, and [`CF_CONNECTING_IP`], which [`ClientIpPolicy::client_ip`]
 /// reads only on a proxied hostname from Cloudflare's ranges.
 const CLIENT_WRITTEN: [&str; 6] = [
     "x-forwarded-for",
@@ -193,7 +193,7 @@ impl ClientIpPolicy {
 }
 
 /// The address header `name` holds; an IPv4 address written as IPv6 is its IPv4 address, so the
-/// range check sees it (SEC-040, Hermes L-1375).
+/// range check sees it (SEC-040).
 fn header_ip(headers: &HeaderMap, name: &HeaderName) -> Option<IpAddr> {
     let ip: IpAddr = headers.get(name)?.to_str().ok()?.trim().parse().ok()?;
     Some(ip.to_canonical())
@@ -262,8 +262,8 @@ pub async fn hit(
 }
 
 /// [`hit`] on the caller's connection, so the count joins the caller's transaction: a rolled-back
-/// transaction counts nothing, and the counter row stays locked until it ends (SEC-014, SEC-040,
-/// D-2206, D-3083). Hold no network call between this and the commit.
+/// transaction counts nothing, and the counter row stays locked until it ends (SEC-014, SEC-040).
+/// Hold no network call between this and the commit.
 ///
 /// # Errors
 ///
@@ -309,8 +309,8 @@ pub async fn prune(pool: &PgPool, before: Timestamp) -> Result<u64, RateLimitErr
 }
 
 /// Deletes at most `most` counters whose window started before `before`, in one short statement
-/// on its own (no transaction held across batches), and returns how many (SEC-014, SEC-040,
-/// D-2306).
+/// on its own (no transaction held across batches),
+/// and returns how many (SEC-014, SEC-040).
 ///
 /// # Errors
 ///
@@ -334,14 +334,14 @@ pub async fn prune_batch(
 
 /// The cut-off of the daily prune at `now`: windows that started before it are deleted. It is
 /// [`LONGEST_WINDOW`] plus one day back, so no window still counting is ever touched (an Arizona
-/// day's row starts at a UTC midnight and counts until 31 hours later; SEC-014, D-2306).
+/// day's row starts at a UTC midnight and counts until 31 hours later; SEC-014).
 #[must_use]
 pub fn prune_cutoff(now: Timestamp) -> Timestamp {
     now - LONGEST_WINDOW - DAY
 }
 
 /// Queues [`PRUNE_KIND`] for the day after `now`, once per day (dedupe key by day number,
-/// SEC-014, SEC-040, D-2306).
+/// SEC-014, SEC-040).
 ///
 /// # Errors
 ///
@@ -355,7 +355,7 @@ pub async fn schedule_prune(db: &mut PgConnection, now: Timestamp) -> Result<(),
     Ok(())
 }
 
-/// SEC-014, SEC-040, D-2306: the [`PRUNE_KIND`] handler at `now` (the worker's clock): queues the
+/// SEC-014, SEC-040: the [`PRUNE_KIND`] handler at `now` (the worker's clock): queues the
 /// next day's run first, so a run that fails for good still leaves it, then deletes every window
 /// older than [`prune_cutoff`] in batches of [`PRUNE_BATCH`] until a batch comes back short. Safe
 /// to run twice: a repeat finds nothing left to delete.
@@ -367,7 +367,7 @@ pub async fn run_prune_at(pool: PgPool, task: Claimed, now: Timestamp) -> Result
     run_prune_on(pool, task, (now, now)).await
 }
 
-/// SEC-014, SEC-040, D-2306, D-5836: [`run_prune_at`] with the next run scheduled from
+/// SEC-014, SEC-040: [`run_prune_at`] with the next run scheduled from
 /// `schedule_now` (the worker's clock, so the daily dedupe chain stays on it) and the
 /// [`prune_cutoff`] from `cutoff_now` (the clock's `real_now()`, the time windows are counted at).
 ///

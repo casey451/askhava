@@ -1,5 +1,5 @@
-//! The Stripe card detach a leaving business's saved cards go through (BIZ-051; T734, D-4727,
-//! D-5670).
+//! The Stripe card detach a leaving business's
+//! saved cards go through (BIZ-051).
 //!
 //! [`StripeCardDetach`] sends `POST /v1/payment_methods/{pm}/detach` with the same client the
 //! payments adapter builds (the configured base URL, the secret key as `Authorization: Bearer`,

@@ -1,5 +1,5 @@
 //! The retention purge's start: each closed job's close date handed to `privacy` as `core.task`
-//! events (PRIV-007 to PRIV-009, D-013, D-491).
+//! events (PRIV-007 to PRIV-009).
 //!
 //! `privacy` may not read `jobs`, so this file queues one [`PURGE_DUE_KIND`] task per stage, due
 //! at the close plus 30 days (photos), 180 days (contact details) and 1,096 days (scrubbed job
@@ -8,10 +8,10 @@
 //! final status. A daily sweep ([`SWEEP_KIND`]) queues them for every job in a final status, with
 //! no look-back limit, so a worker outage of any length is caught on the next sweep; each task's
 //! dedupe key is its job and stage and `core.task` keeps the key, so a job is queued once however
-//! often it is swept (D-1799). The sweep reads final jobs in pages of [`SWEEP_PAGE`] and hands on
+//! often it is swept. The sweep reads final jobs in pages of [`SWEEP_PAGE`] and hands on
 //! only those with a stage whose key `core.task` does not hold yet (`core::api::keys_not_queued`),
 //! and each run queues the next day's sweep before it reads anything, at the worker's clock, so a
-//! run that fails for good never ends the chain (D-2641).
+//! run that fails for good never ends the chain.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -26,11 +26,11 @@ use crate::status::JobStatus;
 pub const PURGE_DUE_KIND: &str = "jobs.purge_due";
 /// The daily sweep that queues [`PURGE_DUE_KIND`] for newly closed jobs.
 pub const SWEEP_KIND: &str = "jobs.purge_sweep";
-/// The stages and their days after close (PRIV-009, PRIV-007, PRIV-008; D-013); three years is
-/// 1,096 days so a leap year never makes it short (D-1801).
+/// The stages and their days after close (PRIV-009, PRIV-007, PRIV-008); three years is
+/// 1,096 days so a leap year never makes it short.
 pub const PURGE_STAGES: [(&str, i64); 3] =
     [("photos", 30), ("contact", 180), ("text", 3 * 365 + 1)];
-/// How many final jobs one page of the sweep reads (D-2641).
+/// How many final jobs one page of the sweep reads.
 pub const SWEEP_PAGE: i64 = 500;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 
@@ -58,7 +58,7 @@ fn stage_key(job: Uuid, stage: &str) -> String {
     format!("{PURGE_DUE_KIND}:{job}:{stage}")
 }
 
-/// PRIV-007 to PRIV-009, D-2641: one page of jobs that reached a final status at or before `now`,
+/// PRIV-007 to PRIV-009: one page of jobs that reached a final status at or before `now`,
 /// with IDs after `after` in ID order, at most [`SWEEP_PAGE`]: each job's ID and close, and whether
 /// any of its stages is not queued yet. The last ID read is the next page's `after`.
 ///
@@ -102,7 +102,7 @@ pub async fn final_jobs_page(
         .collect())
 }
 
-/// PRIV-007, D-2641: the final jobs closed at or before `now` with a purge stage not yet queued,
+/// PRIV-007: the final jobs closed at or before `now` with a purge stage not yet queued,
 /// read page by page ([`final_jobs_page`]); a job whose three stages are queued is left out.
 ///
 /// # Errors
@@ -127,7 +127,7 @@ pub async fn unqueued_finals(
 }
 
 /// PRIV-007: queues the purge stages of every job that reached a final status at or before `now`,
-/// however long ago, reading only jobs with a stage not yet queued ([`unqueued_finals`], D-2641);
+/// however long ago, reading only jobs with a stage not yet queued ([`unqueued_finals`]);
 /// returns how many stage tasks were new.
 ///
 /// # Errors
@@ -161,7 +161,7 @@ pub async fn run_sweep(pool: PgPool, task: Claimed) -> Result<(), HandlerError> 
     run_sweep_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007 to PRIV-009, D-2641: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues
+/// PRIV-007 to PRIV-009: the [`SWEEP_KIND`] handler at `now` (the worker's clock): queues
 /// the next day's sweep first, so a run that fails for good still leaves it, then
 /// [`sweep_closed`].
 ///

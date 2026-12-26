@@ -1,5 +1,5 @@
-//! The owner help page and its screened reply box (OPS-036, TD-OPS-23, SEC-005, D-3883, D-3890,
-//! D-4726). `GET` [`OWNER_HELP_ROUTE`] lists the open help requests with their reply-by times
+//! The owner help page and its screened reply box (OPS-036, TD-OPS-23, SEC-005).
+//! `GET` [`OWNER_HELP_ROUTE`] lists the open help requests with their reply-by times
 //! and, for `?request=<id>`, that request's kept messages; `POST` [`OWNER_HELP_REPLY_ROUTE`]
 //! sends the owner's typed reply and `POST` [`OWNER_HELP_CLOSE_ROUTE`] closes or reopens the
 //! request (IDs in the form body, never the path). Every route reads `owner_principal` first.
@@ -48,12 +48,12 @@ pub const OWNER_HELP_ROUTE: &str = "/owner/help";
 pub const OWNER_HELP_REPLY_ROUTE: &str = "/owner/help/reply";
 /// The close and reopen post.
 pub const OWNER_HELP_CLOSE_ROUTE: &str = "/owner/help/close";
-/// The outbox `template_id` of an owner reply, outside the registry (D-3883).
+/// The outbox `template_id` of an owner reply, outside the registry.
 pub const OWNER_REPLY_TEMPLATE: &str = "owner_reply";
 /// OPS-036: the longest reply the owner may type, in characters.
 pub const OWNER_REPLY_MAX: usize = 300;
 
-/// Why a reply was not sent (OPS-036, D-4726); each stores and queues nothing.
+/// Why a reply was not sent (OPS-036); each stores and queues nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplyRefusal {
     /// Nothing typed.
@@ -146,7 +146,7 @@ pub fn reply_body(language: Language, text: &str) -> String {
     }
 }
 
-/// The language of her newest kept message on `one`; English when none is kept (D-4726).
+/// The language of her newest kept message on `one`; English when none is kept.
 async fn language_of(
     db: &mut PgConnection,
     proof: Option<&OwnerSessionProof>,
@@ -160,7 +160,7 @@ async fn language_of(
     Ok(newest.map_or(Language::En, |k| wanted_language(&k.words, None)))
 }
 
-/// PRIV-006: the kept words of `one`'s messages by `body_ref`, read once for all of them (L-0499)
+/// PRIV-006: the kept words of `one`'s messages by `body_ref`, read once for all of them
 /// and only under the owner's proof; none without one (a router built with no session mint), and
 /// a message the 30-day cut took is absent.
 async fn kept_words(
@@ -180,7 +180,7 @@ async fn kept_words(
     kept.map_err(|_| ReplyRefusal::Failed)
 }
 
-/// OPS-036, D-4726: sends `typed` on `request` in one transaction: the screen, the homeowner
+/// OPS-036: sends `typed` on `request` in one transaction: the screen, the homeowner
 /// and `may_text` checks, the scrubbed words kept under `press` (the `body_ref`; a repeat
 /// press returns false), `add_owner_reply`, then queue under quiet hours and return true.
 ///
@@ -314,7 +314,7 @@ impl FromRef<Help> for WebSecurity {
     }
 }
 
-/// The page's query: the one request to show (D-3890, SEC-010).
+/// The page's query: the one request to show (SEC-010).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HelpQuery {
@@ -465,7 +465,7 @@ async fn show(
     page((&mut db, proof.as_ref()), &jar, request, (None, "")).await
 }
 
-/// `POST` [`OWNER_HELP_REPLY_ROUTE`] (OPS-036, D-4726): [`send_owner_reply`], then the page.
+/// `POST` [`OWNER_HELP_REPLY_ROUTE`] (OPS-036): [`send_owner_reply`], then the page.
 async fn reply(
     State(help): State<Help>,
     jar: CookieJar,
@@ -483,7 +483,7 @@ async fn reply(
         }
         _ => Err(ReplyRefusal::Unknown),
     };
-    // L-0500: the press identifies a submission, not its text. Keep any unsent edits.
+    // The press identifies a submission, not its text. Keep any unsent edits.
     let saved = "Reply saved. It goes out by text between 8 a.m. and 8 p.m.";
     let reused = "This form was already used. Check the conversation before sending another reply.";
     let (notice, typed) = match sent {
@@ -533,7 +533,7 @@ async fn close(
 
 #[cfg(test)]
 mod tests {
-    //! SEC-010, D-5410: the help reply and close forms refuse a field `help_request.html` does not post.
+    //! SEC-010: the help reply and close forms refuse a field `help_request.html` does not post.
 
     use super::*;
 

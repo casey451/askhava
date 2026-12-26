@@ -1,14 +1,14 @@
-//! The business's "Why was I charged?" page for one charge (FEE-031, FEE-053, D-225, D-491).
+//! The business's "Why was I charged?" page for one charge (FEE-031, FEE-053).
 //!
 //! [`why_charged_page`] renders `templates/why_charged.html` from [`WhyCharged`]: the charge as
 //! `payments::api::receipt_for` read it (job, fee, tier), the charge description "Laftly
 //! introduction service, job <n>", the quote the business sent, how the fee basis was set (the
-//! [`Basis`] `payments` fixed at the pick, FEE-005, checked against the tier charged, D-1561) and
+//! [`Basis`] `payments` fixed at the pick, FEE-005, checked against the tier charged) and
 //! the refund rules. Every receipt email links it at [`WHY_CHARGED_ROUTE`], served by `server`'s
-//! `business_portal` behind the business sign-in (T562). Nothing stores the basis, so the route
-//! derives it from the accepted quote (D-3890); when the derived tier differs from the fee fixed
+//! `business_portal` behind the business sign-in. Nothing stores the basis, so the route
+//! derives it from the accepted quote; when the derived tier differs from the fee fixed
 //! at the pick, [`why_charged_page_without_basis`] renders the page with no basis line rather
-//! than a guessed one (D-4603).
+//! than a guessed one.
 
 use askama::Template;
 use laftly_payments::api::{ChargeReceipt, IntentText, Tier};
@@ -32,7 +32,7 @@ pub struct WhyCharged {
 }
 
 /// How `payments` set the fee basis at the pick, as the route passes it (FEE-003, FEE-004,
-/// FEE-044, D-1561).
+/// FEE-044).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Basis {
     /// The price is set on site, so the category's usual visit fee was used (FEE-004).
@@ -64,7 +64,7 @@ const fn tier_words(tier: Tier) -> (&'static str, &'static str) {
     }
 }
 
-/// FEE-031, FEE-039, D-1561, WORD-001: how the basis was set, and its tier range checked against the tier
+/// FEE-031, FEE-039, WORD-001: how the basis was set, and its tier range checked against the tier
 /// charged: when they differ (a recurring cap, FEE-039, or a flat fee, FEE-007) the page says the
 /// fee for this kind of job is set at the charged tier's fee instead of claiming the basis set it.
 pub(crate) fn basis_line(charged: Option<Tier>, basis: Basis) -> String {
@@ -101,7 +101,7 @@ pub(crate) fn basis_line(charged: Option<Tier>, basis: Basis) -> String {
     }
 }
 
-/// FEE-031, FEE-053, D-225: the page for `facts`; see the module docs.
+/// FEE-031, FEE-053: the page for `facts`; see the module docs.
 ///
 /// # Errors
 /// The template's render error, or a job number too long for the charge description.
@@ -109,7 +109,7 @@ pub fn why_charged_page(facts: &WhyCharged) -> Result<String, askama::Error> {
     render(facts, Some(basis_line(facts.receipt.tier, facts.basis)))
 }
 
-/// FEE-031, D-3890, D-4603: the page for `facts` with no basis line, for a charge whose basis
+/// FEE-031: the page for `facts` with no basis line, for a charge whose basis
 /// derived from the accepted quote gives another tier than the fee fixed at the pick; `basis` is
 /// not shown. Every other line is [`why_charged_page`]'s.
 ///

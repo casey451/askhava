@@ -1,23 +1,23 @@
 //! The homeowner's update address, from her quote page or the web chat (TXT-018, INT-050,
-//! PICK-029, PRIV-001, PRIV-002, PRIV-007, CON-035; T729, T877, D-4727, D-5340, D-5442, D-5995,
-//! D-5997).
+//! PICK-029, PRIV-001, PRIV-002, PRIV-007,
+//! CON-035).
 //!
 //! An address she types on her quote page or at the web chat's update choice (INT-050) lives in
 //! `privacy.update_email` (migrations 0215, 0220), one row per contact, its `source` naming where
 //! it came from (`quote_page` or `web_chat`), never in `privacy.contact.email`: the pick-code email
 //! (`picks::api::ConversationEmail`), the release and every other contact read open only
-//! `privacy.contact`, so no code path can send a code to it (PICK-029, D-477). The address is
+//! `privacy.contact`, so no code path can send a code to it (PICK-029). The address is
 //! sealed under `VAULT_KEY` with associated data naming this table, her contact and the row
-//! (`Vault::seal_address`, D-7662), so a ciphertext moved to another row or table, or a row pointed
+//! (`Vault::seal_address`), so a ciphertext moved to another row or table, or a row pointed
 //! at another contact, fails to open (PRIV-002).
 //!
 //! [`store_update_address`] and [`store_web_chat_address`] share one store: each replaces any
 //! earlier address, whatever its source, taking its own source, a new row ID and a fresh confirm
 //! salt, and clears `confirmed_at` and `bounced_at`, so a confirm link (`core::api::link_token`,
-//! `LinkKind::Action`, over the row ID and that salt, D-5340) or a late bounce
+//! `LinkKind::Action`, over the row ID and that salt) or a late bounce
 //! ([`mark_update_bounced`], keyed by row) for the earlier address never touches the new one.
 //! [`update_status`] reads no plaintext; [`read_update_address`] opens it for `messaging`'s update
-//! email (T730) only under the `(Messaging, Send)` grant's `Email` field, audited as
+//! email only under the `(Messaging, Send)` grant's `Email` field, audited as
 //! `vault_read.messaging.send`. The contact purge deletes the row ([`forget_update_address`]).
 
 use jiff::Timestamp;
@@ -34,9 +34,9 @@ use crate::vault::{AddressTable, Vault, count_read, db_err, ensure_bare, refuse}
 
 /// The audit action of a stored update address (TXT-018).
 pub const UPDATE_EMAIL_STORED: &str = "update_email_stored";
-/// The audit action of a confirmed update address (TXT-018, D-5340).
+/// The audit action of a confirmed update address (TXT-018).
 pub const UPDATE_EMAIL_CONFIRMED: &str = "update_email_confirmed";
-/// The audit action of a hard bounce of the update address (TXT-018, D-5442).
+/// The audit action of a hard bounce of the update address (TXT-018).
 pub const UPDATE_EMAIL_BOUNCED: &str = "update_email_bounced";
 /// The audit subject kind of an update address row.
 const SUBJECT: &str = "privacy.update_email";
@@ -46,7 +46,7 @@ const SUBJECT: &str = "privacy.update_email";
 pub struct UpdateAddress(SecretString);
 
 impl UpdateAddress {
-    /// TXT-018, D-4727: `typed` as sign-up's address check reads it (`bare_address`: trimmed,
+    /// TXT-018: `typed` as sign-up's address check reads it (`bare_address`: trimmed,
     /// lower-cased, one `@`, no space, control character, `,`, `;`, `<` or `>`, at most
     /// `MAX_ADDRESS_LEN` octets), and only with a name before one `@` and a dotted domain
     /// with no empty part after it, so "pat@" is refused; `None` for anything else.
@@ -63,7 +63,7 @@ impl UpdateAddress {
 }
 
 /// Her update address's state, with no plaintext: the row, the confirm link's salt (with the row
-/// ID, the parts of its `LinkKind::Action` token, D-5340) and whether it is confirmed or bounced.
+/// ID, the parts of its `LinkKind::Action` token) and whether it is confirmed or bounced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UpdateStatus {
     /// The address row's ID; a new address gets a new one.
@@ -72,11 +72,11 @@ pub struct UpdateStatus {
     pub salt: LinkSalt,
     /// Her one tap on the first email's link confirmed it (TXT-018).
     pub confirmed: bool,
-    /// A hard bounce marked it (D-5442).
+    /// A hard bounce marked it.
     pub bounced: bool,
 }
 
-/// Her update address opened for the update email (T730), with its state. No `Debug`.
+/// Her update address opened for the update email, with its state. No `Debug`.
 pub struct UpdateEmail {
     /// The state and the confirm token's parts.
     pub status: UpdateStatus,
@@ -84,7 +84,7 @@ pub struct UpdateEmail {
     pub address: SecretString,
 }
 
-/// TXT-018, PICK-029, PRIV-001, D-5340: seals `address` as contact `contact`'s update address
+/// TXT-018, PICK-029, PRIV-001: seals `address` as contact `contact`'s update address
 /// from the quote page at `now`, replacing any earlier one (new row ID, new confirm salt,
 /// `confirmed_at` and `bounced_at` cleared), with one audit row naming her and the `email` field;
 /// returns the row ID. A savepoint inside the caller's transaction, so the channel change commits
@@ -103,7 +103,7 @@ pub async fn store_update_address(
     store(db, vault, (contact, Source::QuotePage), address, now).await
 }
 
-/// TXT-018, INT-050, PRIV-001, D-5995, D-5997: seals `address`, typed at the web chat's update
+/// TXT-018, INT-050, PRIV-001: seals `address`, typed at the web chat's update
 /// choice, as contact `contact`'s update address with the source `web_chat` at `now`, exactly as
 /// [`store_update_address`] does (one row per contact replacing any earlier one, whatever its
 /// source; one audit row; a savepoint in the caller's transaction); returns the row ID.
@@ -120,7 +120,7 @@ pub async fn store_web_chat_address(
     store(db, vault, (contact, Source::WebChat), address, now).await
 }
 
-/// TXT-018, SEC-037, D-7605: whether storing `address` now would replace a different update
+/// TXT-018, SEC-037: whether storing `address` now would replace a different update
 /// address of `contact`; `false` for a first entry or the same address again. The caller holds
 /// her homeowner lock (`intake::api::lock_homeowner_of`), so of two posts at once the second
 /// compares with what the first stored. The old address is compared here and never leaves; one this vault
@@ -148,7 +148,7 @@ pub async fn replaces_update_address(
     }))
 }
 
-/// PICK-018, SEC-037, D-7605: whether `store_shared_email` of `email` would replace a different
+/// PICK-018, SEC-037: whether `store_shared_email` of `email` would replace a different
 /// address in `contact`'s vault `email` field; `false` when it is empty or the same in any letter
 /// case. The caller holds her homeowner lock. The old address is compared here and never leaves;
 /// one this vault can't open counts as different.
@@ -176,9 +176,9 @@ pub async fn replaces_shared_email(
 /// Where an update address was typed: the value of `privacy.update_email.source` (migration 0220).
 #[derive(Clone, Copy)]
 enum Source {
-    /// Her quote page (T729).
+    /// Her quote page.
     QuotePage,
-    /// The web chat's update choice (INT-050, T877).
+    /// The web chat's update choice (INT-050).
     WebChat,
 }
 
@@ -192,7 +192,7 @@ impl Source {
     }
 }
 
-/// TXT-018, PRIV-001, D-5997: the shared seal, replace and audit of both stores; a replacement
+/// TXT-018, PRIV-001: the shared seal, replace and audit of both stores; a replacement
 /// sets `source = EXCLUDED.source`, so it takes the new source in either direction.
 async fn store(
     db: &mut PgConnection,
@@ -265,7 +265,7 @@ pub async fn update_status(
         .transpose()
 }
 
-/// TXT-018, D-5340: sets address row `row`'s `confirmed_at` to `now` once; `false` (nothing
+/// TXT-018: sets address row `row`'s `confirmed_at` to `now` once; `false` (nothing
 /// changed) for a row already confirmed or replaced. The caller checks the confirm token first.
 ///
 /// # Errors
@@ -298,9 +298,9 @@ pub async fn confirm_update_address(
     Ok(true)
 }
 
-/// TXT-018, D-5442: marks address row `row` bounced at `now`, keyed by the row the bounced email
+/// TXT-018: marks address row `row` bounced at `now`, keyed by the row the bounced email
 /// went to, so a late bounce for a replaced address never marks the new one; `false` when the
-/// row is gone or already marked. T730's hard-bounce path calls it beside setting the channel
+/// row is gone or already marked. The hard-bounce path calls it beside setting the channel
 /// back to text.
 ///
 /// # Errors
@@ -329,9 +329,9 @@ pub async fn mark_update_bounced(
 }
 
 /// TXT-018, PRIV-003, PRIV-004: opens contact `contact`'s update address for the update email
-/// (T730) under the `(Messaging, Send)` grant's `Email` field: one audit row naming the grant's
+/// under the `(Messaging, Send)` grant's `Email` field: one audit row naming the grant's
 /// action and the `email` field, the read counted for SEC-047, committed before the plaintext
-/// leaves; refused on a connection inside a transaction (D-753). `None` when she gave none.
+/// leaves; refused on a connection inside a transaction. `None` when she gave none.
 ///
 /// # Errors
 /// [`VaultError::InTransaction`], [`VaultError::UnregisteredPurpose`], [`VaultError::Sealed`],
@@ -369,7 +369,7 @@ pub async fn read_update_address(
     Ok(Some(UpdateEmail { status, address }))
 }
 
-/// PRIV-007, D-4727: deletes contact `contact`'s update address, in the caller's transaction (the
+/// PRIV-007: deletes contact `contact`'s update address, in the caller's transaction (the
 /// contact purge's); how many rows went.
 ///
 /// # Errors

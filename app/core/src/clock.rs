@@ -1,4 +1,4 @@
-//! The injectable clock, Arizona time and the business clock (JOB-007, D-003, D-004).
+//! The injectable clock, Arizona time and the business clock (JOB-007).
 //!
 //! Instants are stored as UTC `timestamptz`; all zone logic lives here
 //! (postgres-operations P7). Arizona keeps no daylight saving, so Arizona time
@@ -12,9 +12,9 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::{SignedDuration, Timestamp, Zoned};
 use thiserror::Error;
 
-/// Hour (Arizona time) the business clock opens, every day of the week (JOB-007, D-004).
+/// Hour (Arizona time) the business clock opens, every day of the week (JOB-007).
 pub const BUSINESS_OPEN_HOUR: i8 = 8;
-/// Hour (Arizona time) the business clock closes, every day of the week (JOB-007, D-004).
+/// Hour (Arizona time) the business clock closes, every day of the week (JOB-007).
 pub const BUSINESS_CLOSE_HOUR: i8 = 20;
 
 const ARIZONA_OFFSET_HOURS: i8 = -7;
@@ -36,7 +36,7 @@ pub trait Clock: Send + Sync {
     /// The current instant.
     fn now(&self) -> Timestamp;
 
-    /// The current real instant, which no test-control advance moves (D-5836). Signature
+    /// The current real instant, which no test-control advance moves. Signature
     /// freshness, rate limits, security events and sessions read this; business time (timers,
     /// deadlines, stored dates) reads [`Clock::now`]. Equal to `now()` for every clock except the
     /// test-control offset clock, so production is unchanged (SEC-035).
@@ -100,7 +100,7 @@ pub fn arizona_time(at: Timestamp) -> Zoned {
     at.to_zoned(arizona())
 }
 
-/// An IANA zone by name, for a recipient's local time (D-003, D-025).
+/// An IANA zone by name, for a recipient's local time.
 ///
 /// # Errors
 ///
@@ -109,13 +109,13 @@ pub fn zone(name: &str) -> Result<TimeZone, ClockError> {
     TimeZone::get(name).map_err(|_| ClockError::UnknownZone)
 }
 
-/// The instant as wall-clock time in `zone`, which `messaging` uses for quiet hours (D-003).
+/// The instant as wall-clock time in `zone`, which `messaging` uses for quiet hours.
 #[must_use]
 pub fn local_time(at: Timestamp, zone: &TimeZone) -> Zoned {
     at.to_zoned(zone.clone())
 }
 
-/// Whether `at` falls in 8:00 a.m. to 8:00 p.m. Arizona time (JOB-007, D-004);
+/// Whether `at` falls in 8:00 a.m. to 8:00 p.m. Arizona time (JOB-007);
 /// 8:00 p.m. itself is closed.
 #[must_use]
 pub fn is_business_hours(at: Timestamp) -> bool {
@@ -123,7 +123,7 @@ pub fn is_business_hours(at: Timestamp) -> bool {
     (OPEN..CLOSE).contains(&second_of_day)
 }
 
-/// The instant `minutes` business minutes after `start` (JOB-007, D-004): only
+/// The instant `minutes` business minutes after `start` (JOB-007): only
 /// time between 8:00 a.m. and 8:00 p.m. Arizona time counts, and a start
 /// outside those hours counts from the next opening. A timer can end at
 /// exactly 8:00 p.m.

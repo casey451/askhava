@@ -1,5 +1,5 @@
 //! The hourly open-cards email run, `picks.open_cards_email` (CARD-022, BIZ-037, BIZ-038,
-//! OPS-038; T684, D-1993, D-4361, D-5017).
+//! OPS-038).
 //!
 //! The worker seeds one run at start ([`schedule_open_cards`], one per clock hour by dedupe key)
 //! and each run queues the next hour's first. A run in the hour of 8 a.m., noon or 5 p.m. Arizona
@@ -141,7 +141,7 @@ pub async fn run_open_cards_email<L: OpenCardsLinks>(
     Ok(())
 }
 
-/// CARD-022, D-345: `business`'s picks waiting for Confirm at `now`, earliest end first.
+/// CARD-022: `business`'s picks waiting for Confirm at `now`, earliest end first.
 async fn waiting_picks(
     db: &mut PgConnection,
     business: Uuid,
@@ -170,7 +170,7 @@ async fn waiting_picks(
 /// says so: only people who get job cards, the picks only for people who get picks, never while
 /// the business is paused (a status that receives no cards, or away) or busy. A business ID with
 /// no business row (a card's `business_id` has no foreign key) is skipped after one log line
-/// naming only the ID, so one stray card never stops the other businesses' emails (D-6850).
+/// naming only the ID, so one stray card never stops the other businesses' emails.
 async fn email_business<L: OpenCardsLinks>(
     db: &mut PgConnection,
     parts: &OpenCardsParts<L>,

@@ -1,13 +1,13 @@
 //! [`IntentStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-014, FEE-016,
-//! FEE-036, FEE-047, D-1424, D-1754).
+//! FEE-036, FEE-047).
 //!
 //! `create_intent` posts the pick's PaymentIntent with `confirm=false` and returns its `pi_…`;
-//! `customer_intents` reads the customer's intents from Stripe's paged list (D-7671);
+//! `customer_intents` reads the customer's intents from Stripe's paged list;
 //! `confirm_intent` confirms it on-session under one attempt's key and returns the intent as
 //! Stripe left it. Stripe's 402 decline stays an `AdapterError::Vendor { status: 402 }`, which
 //! `confirm_and_pay` reads as a decline; nothing here retries (FEE-016). The client secret the
 //! adapter returns is dropped here: `IntentStripe` answers only the IDs and the status, and the
-//! Confirm route (T261) reads the secret from the adapter for a bank approval (D-1482).
+//! Confirm route reads the secret from the adapter for a bank approval.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{
@@ -55,7 +55,7 @@ impl IntentStripe for StripePayments {
 #[cfg(test)]
 mod tests {
     //! TD-FEE-44 from Rust: `impl IntentStripe for StripePayments` against
-    //! `python3 -m stand_ins.server --port 0` (fake data only, D-1754).
+    //! `python3 -m stand_ins.server --port 0` (fake data only).
 
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
@@ -95,7 +95,7 @@ mod tests {
     }
 
     /// Spawns `command`, wraps the child at once, and reads the first stdout line under `within`.
-    /// A timeout, EOF or malformed line kills and reaps the child; the panic names the stage (L-0662).
+    /// A timeout, EOF or malformed line kills and reaps the child; the panic names the stage.
     fn start_stand_in(mut command: Command, within: Duration) -> StandIn {
         let mut child = command
             .stdout(Stdio::piped())
@@ -208,7 +208,7 @@ mod tests {
         assert_eq!(refused, Err(AdapterError::InvalidId));
     }
 
-    /// TD-FEE-44 (FEE-047, D-7671): the customer's list names the intent, its pick and its fee.
+    /// TD-FEE-44 (FEE-047): the customer's list names the intent, its pick and its fee.
     #[tokio::test]
     async fn td_fee_44_the_intent_is_found_in_the_customers_list() {
         let server = stand_in();
@@ -298,7 +298,7 @@ mod tests {
         }
     }
 
-    /// How long each step of [`approve`]'s request may take (L-0663).
+    /// How long each step of [`approve`]'s request may take.
     const APPROVAL_LIMIT: Duration = Duration::from_secs(5);
 
     /// The bank's answer through the stand-in-only route (the browser's step in real Stripe),
@@ -341,7 +341,7 @@ mod tests {
         Ok(line)
     }
 
-    /// TD-FEE-44 (L-0663): a stand-in that takes the approval and never answers fails the test
+    /// TD-FEE-44: a stand-in that takes the approval and never answers fails the test
     /// within the limit, naming the step, instead of hanging the suite.
     #[test]
     fn td_fee_44_a_silent_approval_fails_bounded() {
@@ -422,7 +422,7 @@ mod tests {
         (panic_text(payload), elapsed, wait_pid(pid_file))
     }
 
-    /// TD-FEE-44 (L-0662): a live child that never prints a listening line fails within the
+    /// TD-FEE-44: a live child that never prints a listening line fails within the
     /// deadline, and the child is killed and reaped.
     #[test]
     fn td_fee_44_silent_stand_in_start_fails_bounded() {
@@ -435,7 +435,7 @@ mod tests {
         assert!(!pid_alive(pid), "silent child {pid} still running");
     }
 
-    /// TD-FEE-44 (L-0662): a child that prints a line other than the listening line fails at
+    /// TD-FEE-44: a child that prints a line other than the listening line fails at
     /// parse, and the child is killed and reaped.
     #[test]
     fn td_fee_44_malformed_stand_in_start_fails_bounded() {
@@ -451,7 +451,7 @@ mod tests {
         assert!(!pid_alive(pid), "malformed child {pid} still running");
     }
 
-    /// TD-FEE-44 (L-0662): ordinary startup still discovers the port the stand-in bound.
+    /// TD-FEE-44: ordinary startup still discovers the port the stand-in bound.
     #[test]
     fn td_fee_44_stand_in_discovers_its_bound_port() {
         let server = stand_in();

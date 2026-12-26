@@ -7,7 +7,7 @@
 //! alert each); `picks.terms_line` each queued text that ends with the Terms line (PICK-016).
 //! T063 adds locking a waiting pick and expiring it at the Confirm window's end (PICK-019).
 //! T069 adds `picks.release` and `picks.address_wait` (PICK-022, INT-029). T253 binds each release
-//! to its contact ID and email choice and reads that binding back for the released view (D-1739).
+//! to its contact ID and email choice and reads that binding back for the released view.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -112,7 +112,7 @@ pub(crate) async fn end_pick(
     Ok(done.rows_affected() == 1)
 }
 
-/// Records a queued text ending with the Terms line for `job` (PICK-016, D-492).
+/// Records a queued text ending with the Terms line for `job` (PICK-016).
 pub(crate) async fn insert_terms_line(
     tx: &mut PgConnection,
     (job, outbox): (Uuid, Uuid),
@@ -155,7 +155,7 @@ pub(crate) async fn lock_contact(tx: &mut PgConnection, contact: Uuid) -> Result
 }
 
 /// Serializes one browser's final Picks on one job, so a double click finds the first press's rows
-/// (PICK-047, PICK-049; L-3104).
+/// (PICK-047, PICK-049).
 pub(crate) async fn lock_final_pick(
     tx: &mut PgConnection,
     job: Uuid,
@@ -222,7 +222,7 @@ pub(crate) async fn send_counts(
     })
 }
 
-/// Records one code attempt, binding an email destination by digest (PICK-029, D-6325).
+/// Records one code attempt, binding an email destination by digest (PICK-029).
 /// `tries` are the wrong tries the last live code hands on (`rules::tries_carried`).
 pub(crate) async fn insert_code(
     tx: &mut PgConnection,
@@ -343,7 +343,7 @@ pub(crate) struct ReleaseTarget {
 }
 
 /// Pick `id` for a release: job, business, ended, whether its status is `want` and whether it
-/// was released (PICK-022, D-1564).
+/// was released (PICK-022).
 pub(crate) async fn release_target(
     db_conn: &mut PgConnection,
     id: Uuid,
@@ -369,8 +369,8 @@ pub(crate) async fn release_target(
 }
 
 /// Records pick `id`'s one release, bound to the contact the proof named and her PICK-018 email
-/// choice (an ID and a flag, never a value, PRIV-002, D-1739); false when another call already did
-/// (PICK-022, D-365).
+/// choice (an ID and a flag, never a value, PRIV-002); false when another call already did
+/// (PICK-022).
 pub(crate) async fn insert_release(
     tx: &mut PgConnection,
     (id, job, business): (Uuid, Uuid, Uuid),
@@ -394,7 +394,7 @@ pub(crate) async fn insert_release(
     Ok(done.rows_affected() == 1)
 }
 
-/// What [`release_binding`] reads of a released pick for the released view (D-1739).
+/// What [`release_binding`] reads of a released pick for the released view.
 pub(crate) struct ReleaseBinding {
     /// The picked business.
     pub business: Uuid,
@@ -407,7 +407,7 @@ pub(crate) struct ReleaseBinding {
 }
 
 /// Pick `id`'s release binding, or `None` when the pick has no `picks.release` row; `shown` are
-/// the status codes the view may show from (PICK-022, D-1739). Reads nothing in the vault.
+/// the status codes the view may show from (PICK-022). Reads nothing in the vault.
 pub(crate) async fn release_binding(
     db_conn: &mut PgConnection,
     id: Uuid,
@@ -430,7 +430,7 @@ pub(crate) async fn release_binding(
 }
 
 /// Records an emergency acceptance that came before the address, once per pick; false when one
-/// was recorded before (INT-029, TD-INT-34, D-1564).
+/// was recorded before (INT-029, TD-INT-34).
 pub(crate) async fn insert_address_wait(
     tx: &mut PgConnection,
     (id, job): (Uuid, Uuid),

@@ -1,16 +1,16 @@
-//! The 5-minute in-process health check and its alert (T624, D-4280; OPS-004, OPS-023, D-220).
+//! The 5-minute in-process health check and its alert (OPS-004, OPS-023).
 //!
-//! OPS-004 alerts Casey when "the 5-minute health check fails twice". This worker task runs, once
-//! per 5-minute slot (the epoch second divided by [`SLOT_SECS`]), the check `/healthz` runs
+//! OPS-004 alerts the owner when "the 5-minute health check fails twice". This worker task runs,
+//! once per 5-minute slot (the epoch second divided by [`SLOT_SECS`]), the check `/healthz` runs
 //! (`healthz::check`: the database round trip and the worker-down test; an unreachable web process
 //! is UptimeRobot's alone, OPS-007). Each run checks first, writing nothing, then in one
 //! transaction queues the next slot's run carrying this check's result in its payload
-//! (`{"health_failed": bool, "slot": <slot>}`, D-4463) and, in test and live only, raises or
+//! (`{"health_failed": bool, "slot": <slot>}`) and, in test and live only, raises or
 //! clears the alert: a failure after a failure raises one High [`HEALTH_ALERT`] through
 //! `ops::api::raise_kind_once`, a pass acknowledges an open one through
 //! `ops::api::acknowledge_cleared` (OPS-023). Before attempting persistence, the worker saves
 //! a failed observation in the separate object store. A retry or replacement reads the same
-//! task's observation so that recovery cannot turn the second failure into a pass (L-0064).
+//! task's observation so that recovery cannot turn the second failure into a pass.
 //! In dev and ci each run still checks and queues the next slot but raises
 //! nothing, as `no_handler_alert` does.
 //!
@@ -19,7 +19,7 @@
 //! predecessor flag. The next slot is 1 plus the larger of the run's
 //! own slot and the slot holding `now` ([`next_slot`]), so an application clock behind the
 //! database clock never repeats the run's own key and ends the chain. A dead-lettered run stops the
-//! chain until the next start-up seeds it again; T366's dead-letter alert reports that.
+//! chain until the next start-up seeds it again; the dead-letter alert reports that.
 
 use std::sync::Arc;
 
@@ -42,7 +42,7 @@ const DB_FAILED: HandlerError = HandlerError("the health check could not reach t
 /// The handler's failure when a run's payload is not the one [`schedule`] and [`run_check`] write.
 const BAD_PAYLOAD: HandlerError = HandlerError("the health check run has a malformed payload");
 
-/// One queued run: its own slot and whether the check before it failed (D-4463).
+/// One queued run: its own slot and whether the check before it failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HealthRun {
     /// The 5-minute slot this run is due in, the one its dedupe key names.
@@ -68,14 +68,14 @@ pub fn slot_of(at: Timestamp) -> i64 {
     at.as_second().div_euclid(SLOT_SECS)
 }
 
-/// D-4280: the slot after a run of `own` slot that ran at `now`: 1 plus the larger of the two, so
+/// The slot after a run of `own` slot that ran at `now`: 1 plus the larger of the two, so
 /// a clock behind the run's due time still moves the chain on.
 #[must_use]
 pub fn next_slot(own: i64, now: Timestamp) -> i64 {
     own.max(slot_of(now)).saturating_add(1)
 }
 
-/// OPS-004, D-4280: registers [`CHECK_KIND`]; `environment` decides whether it raises (test and
+/// OPS-004: registers [`CHECK_KIND`]; `environment` decides whether it raises (test and
 /// live only). The worker stream supplies the clock and independent observation store.
 pub fn register(
     registry: &mut Registry,
@@ -89,7 +89,7 @@ pub fn register(
     });
 }
 
-/// JOB-006, D-4280, L-0065: keep any live run, including a lease or a delayed retry.
+/// JOB-006: keep any live run, including a lease or a delayed retry.
 /// Only a new chain starts with no predecessor. After exhaustion carry forward the
 /// previous result and skip the slot whose key is still held by the dead task.
 ///
@@ -144,7 +144,7 @@ pub async fn run_payload(
     run_check(pool, environment, limits, run, now).await
 }
 
-/// OPS-004, OPS-023, D-220, D-4280: checks the database and the worker at `now`, then in one
+/// OPS-004, OPS-023: checks the database and the worker at `now`, then in one
 /// transaction queues the next slot's run with this result and, in test and live, raises one High
 /// [`HEALTH_ALERT`] on a second failure in a row or acknowledges an open one on a pass.
 ///
@@ -210,7 +210,7 @@ async fn alert(
     Ok(())
 }
 
-/// OPS-004, L-0064: preserve a failed observation before another database
+/// OPS-004: preserve a failed observation before another database
 /// checkout can block. Replay it under the original task ID, even after a
 /// dead-letter restart. The successor gets a fresh ID and probes normally.
 async fn run_observed(

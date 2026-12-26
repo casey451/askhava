@@ -1,5 +1,5 @@
-//! Resend settings, parsed once at startup (SEC-001, SEC-002, SEC-025, SEC-032, SEC-036; T469,
-//! D-3750).
+//! Resend settings, parsed once at startup
+//! (SEC-001, SEC-002, SEC-025, SEC-032, SEC-036).
 //!
 //! Shaped as [`crate::api::TwilioConfig`]. `LAFTLY_ADAPTER_MODE_RESEND` picks `stand_in` or
 //! `live` only: Resend has no sandbox and any valid key sends real email, so there is no
@@ -7,7 +7,7 @@
 //! (SEC-002). `LAFTLY_RESEND_BASE_URL` defaults to the stand-in in `stand_in` mode and to
 //! `https://api.resend.com` in `live`, and passes `check_base_url`, so a stand-in or local URL
 //! stops a live start (SEC-032); in `stand_in` mode it must be on this machine, in any spelling, so
-//! no other mode reaches the real Resend (D-7650). `LAFTLY_RESEND_API_KEY` is a `SecretString`, never logged,
+//! no other mode reaches the real Resend. `LAFTLY_RESEND_API_KEY` is a `SecretString`, never logged,
 //! echoed or stored (SEC-001); the sending domain is `settings.account(Vendor::Resend)`, already on
 //! its allow-list (SEC-036). Every error names the key, never the value.
 

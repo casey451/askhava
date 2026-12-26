@@ -1,11 +1,11 @@
 {% extends "site_layout.html" %}
-{#- The business data page, /business-data, and in Spanish when `es`, /es/business-data (T221;
-    TERMS-021, OPS-037, AI-018, D-3844, D-3878). The retention days stay the bracketed placeholder
+{#- The business data page, /business-data, and in Spanish when `es`, /es/business-data
+    (TERMS-021, OPS-037, AI-018). The retention days stay the bracketed placeholder
     of docs/legal/privacy-policy.md section 8 until the owner fills both before publishing;
     tests/docs/test_legal_pages.py keeps the two equal. AI-018's switched-off sentence shows while
     `ai_on` is false. The Spanish text is a draft for native-speaker review (TERMS-018); each Spanish
     passage carries its own lang (A11Y-004). The keep and who-sees lists sit on paper cards as ruled
-    rows (T610, D-4246). -#}
+    rows. -#}
 {% block lang %}{% if es %}es{% else %}en{% endif %}{% endblock %}
 {% block title %}{% if es %}Datos de negocios{% else %}Business data{% endif %}{% endblock %}
 {% block content %}

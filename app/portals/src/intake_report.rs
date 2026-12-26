@@ -1,16 +1,16 @@
-//! The monthly intake accuracy report on the owner portal (OPS-040; T434, D-395, D-492, D-493,
-//! D-3155, D-3753, D-3890).
+//! The monthly intake accuracy report
+//! on the owner portal (OPS-040).
 //!
 //! [`intake_report_page`] renders `templates/intake_report.html` for one Arizona calendar month:
 //! the cards that got no quote and the quotes that said the business needed more information
 //! (confirm-on-site ticked or the diagnostic-visit format; a withdrawn quote counts in neither
-//! list, D-3155), both from `quotes::api::intake_report_ids`, grouped by the job's category and
+//! list), both from `quotes::api::intake_report_ids`, grouped by the job's category and
 //! question set (the latest `jobs.job_facts` row through `jobs::api::report_facts`, the name
 //! through `catalog::api::category_names`, the set's version recorded at intake), and
-//! the latest stored golden-set run (T156, `intake::api::latest_golden_result`) against the target the
-//! serving route passes in (`Settings::golden_target_percent`, default 90, D-493). IDs and counts
+//! the latest stored golden-set run (`intake::api::latest_golden_result`) against the target the
+//! serving route passes in (`Settings::golden_target_percent`, default 90). IDs and counts
 //! only; no name, contact or note is read. A GET: reads only, writes nothing. The month comes as a
-//! `?month=YYYY-MM` query value on the fixed [`OWNER_INTAKE_REPORT_ROUTE`] (D-3890).
+//! `?month=YYYY-MM` query value on the fixed [`OWNER_INTAKE_REPORT_ROUTE`].
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,7 +27,7 @@ use sqlx::types::Uuid;
 
 use crate::owner_portal::OwnerToolError;
 
-/// The report's path (OPS-040); `server` serves it (T305, D-2128), the month as a query value.
+/// The report's path (OPS-040); `server` serves it, the month as a query value.
 pub const OWNER_INTAKE_REPORT_ROUTE: &str = "/owner/intake-report";
 
 /// One category and question set's line of the report (OPS-040).
@@ -38,7 +38,7 @@ struct Group {
     more_info: usize,
 }
 
-/// The latest golden-set run as the page words it (OPS-040, D-493).
+/// The latest golden-set run as the page words it (OPS-040).
 struct Golden {
     share: i32,
     right: i32,
@@ -69,7 +69,7 @@ fn window(first: Date) -> Result<(Timestamp, Timestamp), OwnerToolError> {
     Ok((start(first).map_err(db)?, start(next).map_err(db)?))
 }
 
-/// The latest run `r` worded against `target` percent (OPS-040, D-493).
+/// The latest run `r` worded against `target` percent (OPS-040).
 fn golden(r: &GoldenResultRow, target: u32) -> Golden {
     Golden {
         share: r.share_percent(),
@@ -127,7 +127,7 @@ async fn rows(
     Ok(out)
 }
 
-/// OPS-040, D-3155, D-493: the report page of the month starting on `first`, as of `now`, the
+/// OPS-040: the report page of the month starting on `first`, as of `now`, the
 /// golden-set share shown against `target_percent`.
 ///
 /// # Errors

@@ -1,14 +1,14 @@
 //! The Confirm press's eligibility re-check and its job move (JOB-013, JOB-014, PICK-019,
-//! PICK-020, PICK-044, FEE-020, OPS-024; D-056, D-4349, D-4897, D-5017; T664).
+//! PICK-020, PICK-044, FEE-020, OPS-024).
 //!
 //! [`recheck`] is PICK-020 at Confirm, called by `confirm_pay`'s `pressed` after the fee terms
 //! passed and before the terms row, any $0 decision or any charge. It reads the stored results
-//! only (D-056, no live lookup): the business's stored account status, and for a job whose
+//! only (no live lookup): the business's stored account status, and for a job whose
 //! category needs an ROC class the latest stored check of `licensing::api::bound_roc_number`
 //! through `picks::api::check_at_confirm`. A job with no facts row, an unreadable license kind,
 //! or an ROC category with no stored check is a license refusal; a category needing no ROC class
-//! skips both ROC reads (D-4897). No end or bond date is stored anywhere, so both are
-//! `None` (D-5017). On the press that leaves Awaiting confirm the deadline is
+//! skips both ROC reads. No end or bond date is stored anywhere, so both are
+//! `None`. On the press that leaves Awaiting confirm the deadline is
 //! `picks::api::confirm_deadline` (none: the window has not started, so nothing expires), and a
 //! refusal closes the pick's idle PaymentIntent and ends the pick through
 //! `picks::api::refuse_confirm` (her backup or back to Quotes ready, with her PICK-047 or
@@ -22,7 +22,7 @@
 //! path, and on the paid path only when a charge will be attempted (a `pm_…` card, charges not
 //! paused, OPS-024, and a Stripe customer), so the business keeps its Confirm window (PICK-019)
 //! until then. A job that left both statuses rolls the press back, so a free first win recorded
-//! in it is not used, and the pick ends in a new transaction (D-5002).
+//! in it is not used, and the pick ends in a new transaction.
 
 use jiff::Timestamp;
 use laftly_businesses::api::business;
@@ -56,7 +56,7 @@ pub(crate) struct Pressed {
     pub now: Timestamp,
 }
 
-/// Why [`press_move`] moved nothing and the press goes no further (D-4349).
+/// Why [`press_move`] moved nothing and the press goes no further.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stop {
     /// A paid press carried no `pm_…` card (FEE-014).
@@ -69,7 +69,7 @@ pub(crate) enum Stop {
     Ended,
 }
 
-/// D-4897 (1): whether `job`'s category needs an ROC class, from its facts row and the catalog's
+/// Whether `job`'s category needs an ROC class, from its facts row and the catalog's
 /// license kind; `None` for a job with no facts row (no category has the empty code), an unknown
 /// category or an unreadable kind.
 async fn needs_roc(tx: &mut PgConnection, job: Uuid) -> Result<Option<bool>, ()> {
@@ -80,7 +80,7 @@ async fn needs_roc(tx: &mut PgConnection, job: Uuid) -> Result<Option<bool>, ()>
     Ok(kind.map(|k| matches!(k, LicenseKind::Roc | LicenseKind::RocAndStateAgency)))
 }
 
-/// PICK-020, D-056, D-4897, D-5017: check the deadline and stored account
+/// PICK-020: check the deadline and stored account
 /// first. Missing facts or an unknown license kind cause a license refusal.
 /// Only an ROC category needs the bound number and stored freshness check
 /// through `check_at_confirm`. An absent number has no check and fails that
@@ -109,7 +109,7 @@ async fn verdict(
     checked.map_err(|_| ())
 }
 
-/// PICK-020, JOB-013, JOB-014, FEE-020, D-4349: refusal commits [`ChargeOutcome::MovedOn`]
+/// PICK-020, JOB-013, JOB-014, FEE-020: refusal commits [`ChargeOutcome::MovedOn`]
 /// unless an attempt can still succeed, which returns [`ChargeOutcome::Pending`] unchanged.
 ///
 /// # Errors
@@ -146,7 +146,7 @@ pub(crate) async fn recheck(mut tx: Tx, p: Pressed) -> Result<Result<Tx, ChargeO
     Ok(Err(ChargeOutcome::MovedOn))
 }
 
-/// D-4349, OPS-024: why a paid press (`paid`: its card and whether its business has a Stripe
+/// OPS-024: why a paid press (`paid`: its card and whether its business has a Stripe
 /// customer) will attempt no charge now; `None` for a $0 press or one that will.
 async fn paid_stop(tx: &mut PgConnection, paid: Option<(&str, bool)>) -> Result<Option<Stop>, ()> {
     let Some((card, customer)) = paid else {
@@ -161,13 +161,13 @@ async fn paid_stop(tx: &mut PgConnection, paid: Option<(&str, bool)>) -> Result<
     Ok((!customer).then_some(Stop::NoCustomer))
 }
 
-/// JOB-013, JOB-014, PICK-019, FEE-020, OPS-024, D-4349: the press's move to Payment pending,
+/// JOB-013, JOB-014, PICK-019, FEE-020, OPS-024: the press's move to Payment pending,
 /// after the $0 decision (`paid` none) or the charge decision, ending `tx`. A paid press that
 /// will attempt no charge commits and moves nothing ([`Stop::NoCard`], [`Stop::Paused`],
 /// [`Stop::NoCustomer`]). Otherwise `picks::api::confirm_move` runs and the press commits
 /// (`None`: go on to the release or the charge), a job already in Payment pending (a retry)
 /// included; a job that left both statuses rolls the press back and ends the pick through
-/// `picks::api::end_pending` as `payment_failed` in a new transaction ([`Stop::Ended`], D-5002).
+/// `picks::api::end_pending` as `payment_failed` in a new transaction ([`Stop::Ended`]).
 ///
 /// # Errors
 /// `()` when a read, the move or the ending fails.

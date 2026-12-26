@@ -1,10 +1,10 @@
-//! The crowded-trade flag's quote inputs (OPS-027; D-464, D-4280, D-4311), read-only.
+//! The crowded-trade flag's quote inputs (OPS-027), read-only.
 //!
 //! The caller passes one trade's job IDs (`jobs_carded_in` in `scorecard_inputs.rs`, keyed on the
 //! first sent card's `quotes.shown_card.category`) and a calendar month as `[from, to)`; the
 //! month's jobs are those whose first card was sent in it. Each counts its confirmed quotes
 //! received before `to` (an unconfirmed quote is never shown, so it is not a quote she got), and a
-//! carded job with none counts 0 (D-4311). Counts only; no contact field (PRIV-028).
+//! carded job with none counts 0. Counts only; no contact field (PRIV-028).
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -22,11 +22,11 @@ pub struct MonthQuotes {
     /// The median confirmed quotes per job, in tenths (D-331's rule: the mean of the two middle
     /// values for an even count, rounded down).
     pub median_tenths: u32,
-    /// The confirmed quotes on those jobs, for T524's quotes per win.
+    /// The confirmed quotes on those jobs, for the quotes per win.
     pub confirmed_quotes: i64,
 }
 
-/// OPS-027, D-464, D-4311: the [`MonthQuotes`] of `jobs` whose first card was sent in
+/// OPS-027: the [`MonthQuotes`] of `jobs` whose first card was sent in
 /// `[from, to)`, counting confirmed quotes received before `to`; `None` with no such job.
 ///
 /// # Errors

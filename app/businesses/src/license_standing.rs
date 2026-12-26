@@ -1,5 +1,5 @@
-//! The unknown-license clock: warn, pause and resume on the ROC list (T655, D-4310, D-941;
-//! LIC-008, CARD-015, OPS-030, BIZ-018, D-199).
+//! The unknown-license clock: warn, pause and resume on the ROC list
+//! (LIC-008, CARD-015, OPS-030, BIZ-018).
 //!
 //! [`STANDING_KIND`] is one task chain: [`schedule_standing`] queues a run [`LAG`] after the next
 //! slot of the daily list grid (the run hour and each LIC-039 retry slot, `licensing`'s
@@ -9,7 +9,7 @@
 //! First, every active business whose latest ROC check is Active and not after the list's failure
 //! start, once the clock reaches that start, stands where [`standing_at`] says: the pause moment
 //! is the check's `checked_at + pause_after`, the instant the card pool stops its ROC cards
-//! (`latest_check_allows_card`, T654), and the warning moment is the earlier of
+//! (`latest_check_allows_card`), and the warning moment is the earlier of
 //! `failure start + warn_after` and the pause moment. From the warning moment one
 //! [`LICENSE_UNKNOWN_KIND`] email is queued per spell (keyed by the business and the failure
 //! start) with a [`WARNED_ACTION`] audit row; from the pause moment the business is paused for
@@ -23,7 +23,7 @@
 //! pest report holds it; three complaints in the window keep it paused for `complaints`, and a
 //! pause that began as the owner's own returns to `self` (`lift_no_cover`'s order). This is also
 //! the way out of `lift_no_cover`'s `license` hold. Every pause and resume is a system-actor
-//! status audit row, which the weekly digest counts (OPS-030, D-3882).
+//! status audit row, which the weekly digest counts (OPS-030).
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
@@ -98,7 +98,7 @@ pub async fn run_standing(
     applied.map_err(|_| FAILED)
 }
 
-/// LIC-007, L-1988: retry one failed active check against the latest stored ROC list. Read
+/// LIC-007: retry one failed active check against the latest stored ROC list. Read
 /// the current status and bound number under the same check lock as the regular sweep.
 /// Like a paused recheck this is database-only and skips a check already recorded today.
 ///
@@ -123,8 +123,8 @@ pub async fn run_active_check(
     tx.commit().await.map_err(|_| FAILED)
 }
 
-/// LIC-008, D-4310: warns or pauses every active business whose ROC status is unknown at `now`
-/// (`licensing::api::unknown_since` narrows the list, so a healthy list visits none; Hermes L-2799),
+/// LIC-008: warns or pauses every active business whose ROC status is unknown at `now`
+/// (`licensing::api::unknown_since` narrows the list, so a healthy list visits none),
 /// then checks and resumes every business paused for `license` (the module doc has the rules).
 ///
 /// # Errors
@@ -148,7 +148,7 @@ pub async fn apply_standing(
     first.map_or(Ok(()), Err)
 }
 
-/// LIC-008, D-4310, D-199: where an unknown ROC status stands at `now`, with the failure start
+/// LIC-008: where an unknown ROC status stands at `now`, with the failure start
 /// and the pause moment; `None` unless `check` is Active, not after the list's failure start, and
 /// `now` has reached that start. The pause moment is `checked_at + pause_after` (never more than
 /// `pause_after` after the status became unknown); the warning moment is the earlier of
@@ -192,7 +192,7 @@ async fn in_status(
 
 /// LIC-008: warns or pauses active business `id` by [`standing_at`], in one transaction. A
 /// business that moved on meanwhile is left as it is, with nothing queued: its status is read again
-/// under the business lock (Hermes L-2801).
+/// under the business lock.
 async fn stand(
     conn: &mut PgConnection,
     id: Uuid,
@@ -259,10 +259,10 @@ async fn notify(
     logged.map(|_| ()).map_err(|_| BusinessesError::Audit)
 }
 
-/// LIC-008, D-4310: records the daily check of `license`-paused business `id` against the latest
+/// LIC-008: records the daily check of `license`-paused business `id` against the latest
 /// list, then lifts the pause with no review when its latest check is Active and later than the
 /// pause and no pest report holds it (LIC-047): paused for `complaints` when that rule holds
-/// (BIZ-012), back to its own pause when it began as one (D-969), otherwise resumed.
+/// (BIZ-012), back to its own pause when it began as one, otherwise resumed.
 async fn lift(
     conn: &mut PgConnection,
     id: Uuid,
@@ -293,7 +293,7 @@ async fn lift(
 }
 
 /// LIC-008: `id`'s ROC standing read under `licensing`'s check lock, so no check recorded after
-/// this read lands before the caller's transaction commits (Hermes L-2800).
+/// this read lands before the caller's transaction commits.
 async fn standing_locked(
     tx: &mut PgConnection,
     id: Uuid,
@@ -318,7 +318,7 @@ async fn license_paused_at(
     Ok(db(row.fetch_optional(&mut *tx).await)?.map(|at| at.to_jiff()))
 }
 
-/// D-969, D-970, D-5185: the `license` pause lies over the owner's own pause: the business's
+/// The `license` pause lies over the owner's own pause: the business's
 /// latest status or pause-reason audit row is a `pause_reason` field change (a rule's reason put
 /// over another) and no system-actor status row paused it within [`SKEW`] of `paused_at`, so the
 /// pause it began as was not a rule's (a `no_covered_job_type` pause from active that
@@ -368,7 +368,7 @@ async fn set_reason(
     logged.map(|_| ()).map_err(|_| BusinessesError::Audit)
 }
 
-/// LIC-008, L-2797: flush the failed account's rollback before continuing.
+/// LIC-008: flush the failed account's rollback before continuing.
 /// A broken connection stops the scan. An isolated failure asks the worker
 /// to retry after all other warnings and resumptions have had their turn.
 async fn remember_failure(

@@ -1,10 +1,10 @@
-//! The inbox check after sign-up and the sample pick step (BIZ-042; T149, D-328, D-352, D-380,
-//! D-462).
+//! The inbox check after sign-up and
+//! the sample pick step (BIZ-042).
 //!
 //! Once a person's address is verified, [`send_sample_card`] queues one [`SAMPLE_CARD_KIND`]
 //! task (IDs only, no job) whose sender renders [`sample_card_words`] (fake words, from
 //! `core::api::brand()`) and sends it through `messaging` from the same sender name and address as
-//! every business notice (SEC-025, D-1987); a resend is the same call. [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?";
+//! every business notice (SEC-025); a resend is the same call. [`record_inbox_answer`] keeps the answer to "Did it arrive in your inbox?";
 //! [`record_ok_reply`] marks an OK reply to the sample, shown as "Reply received", never a
 //! command and never a help request. The sample pick step is offered the first time an owner or
 //! "Confirm and billing" person opens a real job card ([`offer_sample_pick`], never during
@@ -36,7 +36,7 @@ fn short(spanish: bool) -> &'static str {
     }
 }
 
-/// BIZ-042, D-1987: the sample card email's subject and body: "<brand>: Sample job card (not a
+/// BIZ-042: the sample card email's subject and body: "<brand>: Sample job card (not a
 /// real job)", made-up words only, in English or the Spanish draft.
 #[must_use]
 pub fn sample_card_words(spanish: bool) -> [String; 2] {
@@ -57,7 +57,7 @@ pub fn sample_card_words(spanish: bool) -> [String; 2] {
     ]
 }
 
-/// BIZ-042, D-1987: the sample pick email's subject and body: "<brand>: Sample pick (not a real
+/// BIZ-042: the sample pick email's subject and body: "<brand>: Sample pick (not a real
 /// job). Confirm by <time>." with `time` as the sender writes it (Arizona time).
 #[must_use]
 pub fn sample_pick_words(time: &str, spanish: bool) -> [String; 2] {
@@ -77,7 +77,7 @@ pub fn sample_pick_words(time: &str, spanish: bool) -> [String; 2] {
             .to_owned(),
     ]
 }
-/// How long a Yes to "Did your phone alert you?" lasts before the re-test (BIZ-042, D-380).
+/// How long a Yes to "Did your phone alert you?" lasts before the re-test (BIZ-042).
 pub const PICK_ALERT_YES_LIFE: SignedDuration = SignedDuration::from_hours(90 * 24);
 /// The sample pick's "Confirm by" time in business minutes (8 a.m. to 8 p.m. Arizona time,
 /// `core::api::add_business_minutes`): 4 business hours, as a real pick (PICK-019).
@@ -185,7 +185,7 @@ pub async fn send_sample_card(
 }
 
 /// BIZ-042: stores `by`'s answer to "Did it arrive in your inbox?" while `by` is a current member
-/// of its business; any other pair writes nothing (D-4052 B31).
+/// of its business; any other pair writes nothing.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -208,9 +208,9 @@ pub async fn record_inbox_answer(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-042, BIZ-038, D-352: an email reply of OK to `by`'s sample card. It only records the time
+/// BIZ-042, BIZ-038: an email reply of OK to `by`'s sample card. It only records the time
 /// ("Reply received"); it runs no command and opens no help request. Only for a current member
-/// of `by.business` (D-4052 B31).
+/// of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -254,7 +254,7 @@ pub async fn email_check(
     )
 }
 
-/// BIZ-042, D-462: true exactly once per person, the first time an owner or "Confirm and billing"
+/// BIZ-042: true exactly once per person, the first time an owner or "Confirm and billing"
 /// member opens a real job card; never for a "Cards and quotes"-only member.
 ///
 /// # Errors
@@ -292,7 +292,7 @@ pub async fn send_sample_pick(
 }
 
 /// BIZ-042: stores the answer to "Did your phone alert you?"; a No clears an earlier Yes so the
-/// steps show again. Only for a current member of `by.business` (D-4052 B31).
+/// steps show again. Only for a current member of `by.business`.
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -315,7 +315,7 @@ pub async fn record_pick_alert(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// BIZ-042, D-380: for every current person who still gets picks (the owner or a "Confirm and
+/// BIZ-042: for every current person who still gets picks (the owner or a "Confirm and
 /// billing" member) whose Yes is older than `life` (a setting, default [`PICK_ALERT_YES_LIFE`]),
 /// clears the Yes and queues the sample pick again as the re-test email.
 /// Returns the total queued. Each batch commits its tasks and clears its answers
@@ -341,7 +341,7 @@ pub async fn queue_pick_retests(
     }
 }
 
-/// L-2760: release the member locks after at most 64 retests.
+/// Release the member locks after at most 64 retests.
 async fn queue_retest_batch(
     conn: &mut PgConnection,
     before: Timestamp,

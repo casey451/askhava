@@ -1,8 +1,8 @@
-//! Whether the AI-008 switch lets the AI run now, for the pages that describe it (AI-018, T221,
-//! D-3144, D-3878).
+//! Whether the AI-008 switch lets the AI run
+//! now, for the pages that describe it (AI-018).
 //!
-//! `site` may not call `ai` (`kit/layers.json`), so the data pages, and later the help page (T201)
-//! and the web chat (T103), read the switch here: [`ai_on`] is true exactly when
+//! `site` may not call `ai` (`kit/layers.json`), so the data pages, and later the help page
+//! and the web chat, read the switch here: [`ai_on`] is true exactly when
 //! `ai::api::ai_mode` answers `AiMode::Ai` in that environment. Nothing is written.
 
 use laftly_ai::api::{AiError, AiMode, ai_mode};

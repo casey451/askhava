@@ -1,67 +1,67 @@
-//! The public face of `laftly-quotes`: everything other crates may call (D-481).
+//! The public face of `laftly-quotes`: everything other crates may call.
 //!
-//! Matching (T044): [`send_cards`] chooses every business that receives a job's card and records
+//! Matching: [`send_cards`] chooses every business that receives a job's card and records
 //! one `quotes.job_card` row each, with no cap (CARD-001 to CARD-003); [`card_holders`] reads them
 //! back; [`rules::card_for`] and [`rules::recipients`] are the pure decision (LIC-035, LIC-043).
-//! T184: [`send_job_cards`] (owner pauses and "jobs nobody else covers", CARD-004, CARD-016),
+//! [`send_job_cards`] (owner pauses and "jobs nobody else covers", CARD-004, CARD-016),
 //! [`send_late_cards`] (CARD-018) and [`coverage`] (INT-017, INT-032).
-//! T249: their `_in_reach` twins take a [`Reach`] (radius matching, CARD-024, D-1519).
-//! T045: [`build_card`] makes the anonymous [`JobCard`] (CARD-005 to CARD-009, PRIV-006) and
+//! Their `_in_reach` twins take a [`Reach`] (radius matching, CARD-024).
+//! [`build_card`] makes the anonymous [`JobCard`] (CARD-005 to CARD-009, PRIV-006) and
 //! [`final_gate`] is the CARD-008 gate it runs last.
-//! T185: the gate also removes `catalog`'s carrier-restricted phrases (CARD-010), and
+//! The gate also removes `catalog`'s carrier-restricted phrases (CARD-010), and
 //! [`JobCard::text_for`] adds the Spanish, fee-free and "Sent to <N> businesses." lines from
 //! [`CardLines`] (CARD-012, CARD-019, FEE-045).
-//! T150: [`queue_emergency_card`] sends the EMERGENCY card by email, at night at once only to
+//! [`queue_emergency_card`] sends the EMERGENCY card by email, at night at once only to
 //! people with "Emergency emails at any hour" on, the rest at 8 a.m. ([`split`], CARD-021).
-//! T046: [`parse_quote`] checks a [`QuoteForm`] into a [`Quote`] or a [`Bounce`] (PICK-002,
+//! [`parse_quote`] checks a [`QuoteForm`] into a [`Quote`] or a [`Bounce`] (PICK-002,
 //! PICK-007, FEE-043, FEE-044); [`submit_quote`] stores it inside the business's own 24 hours
 //! ([`window_open`], PICK-001); [`confirm_quote`] is the read-back's confirm (PICK-006);
-//! T247: a quote confirmed at once by [`submit_quote`], or by [`confirm_quote`] or
-//! [`confirm_quote_at`], moves an Open or No quotes yet job to Quotes ready (JOB-009, D-1517);
+//! a quote confirmed at once by [`submit_quote`], or by [`confirm_quote`] or
+//! [`confirm_quote_at`], moves an Open or No quotes yet job to Quotes ready (JOB-009);
 //! [`shown_quotes`] lists the confirmed ones the homeowner's page may show; [`run_windows_end`]
 //! is the [`WINDOWS_KIND`] handler that calls `jobs::api::all_windows_ended` (TXT-042, JOB-025);
 //! [`mark_unavailable`] is `picks`' mark on a failed pick's quote (JOB-025, PICK-051).
-//! T186: [`quote_card`] reads a shown quote's [`QuoteCard`], whose [`QuoteCard::lines`] are the
+//! [`quote_card`] reads a shown quote's [`QuoteCard`], whose [`QuoteCard::lines`] are the
 //! same for homeowner and business (PICK-005, PICK-040, PICK-041, PICK-044); [`check_summary`]
 //! and [`switch_on`] keep AI summaries off unless allowed and claim-free (PICK-003, PICK-004).
-//! T047: [`first_quote_text`], [`notice`] (the 3-hour gap), [`list_texts`], [`cards_out_text`] and
+//! [`first_quote_text`], [`notice`] (the 3-hour gap), [`list_texts`], [`cards_out_text`] and
 //! [`arizona_time`] build the homeowner's quote texts; `intake` sends them (TXT-016, TXT-017,
 //! TXT-031 to TXT-033, WORD-011).
-//! T052: [`page_quotes`] lists a job's shown quotes in arrival order, unavailable ones included,
-//! for the homeowner's quote page (PICK-008, D-1233).
-//! T070: [`quoted_prices`] reads each quote's price for `picks`' PICK-026 loss text (PICK-038).
-//! T213: [`job_page`] reads a job's business [`JobPage`] from [`PageParts`] (CARD-019, CARD-023,
-//! D-434); [`check`] and [`scan`] hold the homeowner update texts in [`UPDATE_TEXTS`] to TXT-040's
+//! [`page_quotes`] lists a job's shown quotes in arrival order, unavailable ones included,
+//! for the homeowner's quote page (PICK-008).
+//! [`quoted_prices`] reads each quote's price for `picks`' PICK-026 loss text (PICK-038).
+//! [`job_page`] reads a job's business [`JobPage`] from [`PageParts`] (CARD-019, CARD-023);
+//! [`check`] and [`scan`] hold the homeowner update texts in [`UPDATE_TEXTS`] to TXT-040's
 //! [`SHORT`] and [`LIMIT`] words a sentence, her page link and no quote details.
-//! T091: [`card_photo`] makes a [`CardPhoto`] from a cleaned photo only after the homeowner's
+//! [`card_photo`] makes a [`CardPhoto`] from a cleaned photo only after the homeowner's
 //! [`HomeownerAnswer::Confirmed`] and, when [`PhotoAiGate`] allows AI after zero retention, both
 //! [`ScreenCheck`]s through a [`PhotoScreener`] (AI-016, CARD-013, CARD-014).
-//! T193: [`open_card_jobs`] lists a business's carded jobs still waiting for quotes (BIZ-031).
-//! T148: [`record_quote_minutes`] stores the optional "minutes this quote took" (PICK-040, OPS-047).
-//! T209: [`tick_auto_confirm`], [`untick_auto_confirm`] and [`auto_confirm_of`] store and read the
+//! [`open_card_jobs`] lists a business's carded jobs still waiting for quotes (BIZ-031).
+//! [`record_quote_minutes`] stores the optional "minutes this quote took" (PICK-040, OPS-047).
+//! [`tick_auto_confirm`], [`untick_auto_confirm`] and [`auto_confirm_of`] store and read the
 //! quote's "Auto-confirm and pay if picked" tick, worded by [`auto_confirm_authorization`];
-//! [`stripe_answer_filed`] reads the owner's filed Stripe answer (PICK-048, PICK-056, D-401).
-//! T164: [`format_for`] names a job type's quote format and [`parse_price`] reads the form's
+//! [`stripe_answer_filed`] reads the owner's filed Stripe answer (PICK-048, PICK-056).
+//! [`format_for`] names a job type's quote format and [`parse_price`] reads the form's
 //! [`PriceFields`] for it, a per-visit price with its [`VisitSchedule`] (PICK-053, REC-010);
 //! [`check_note`] and [`screen_note`] send a note back with its reason (PICK-052);
 //! [`save_quote`] and [`withdraw_quote`] store a quote, an edit or a withdrawal under the job's
-//! row lock, never after a pick (PICK-051, D-2912); [`format_definition`] is the plain definition.
-//! T384: [`page_quotes`] keeps a withdrawn quote in its place, never pickable and without its
+//! row lock, never after a pick (PICK-051); [`format_definition`] is the plain definition.
+//! [`page_quotes`] keeps a withdrawn quote in its place, never pickable and without its
 //! words, with each edit's time; [`list_texts`] numbers its lines by quote-page number with a
 //! withdrawn line in place; [`shown_card`] adds "Updated <time>" ([`updated_line`]) (PICK-051).
-//! T228: [`withdraw_for_leaving`] withdraws a leaving business's open quotes (BIZ-051, PICK-051).
-//! T388: [`accepted_quote`] reads the quote a homeowner accepted as an [`AcceptedQuote`] (its page
+//! [`withdraw_for_leaving`] withdraws a leaving business's open quotes (BIZ-051, PICK-051).
+//! [`accepted_quote`] reads the quote a homeowner accepted as an [`AcceptedQuote`] (its page
 //! number, type, amount, earliest visit and the business's own words) for her accepted-quote email
-//! and quote page (PICK-042, D-3075).
-//! T411: [`keep_description`] and [`description`] store and read a job's scrubbed words;
+//! and quote page (PICK-042).
+//! [`keep_description`] and [`description`] store and read a job's scrubbed words;
 //! [`keep_card`], [`stored_card`], [`unsent_cards`], [`mark_card_sent`] and [`sent_card`] the card
 //! shown, approved and sent under its [`card_digest`] (CARD-007, CARD-023, INT-041);
 //! [`run_text_purge`] (the PRIV-008 text stage) and [`forget_requests`] ("Delete my data",
-//! PRIV-011) delete them (D-3189).
-//! T406: [`submit_quote_with_facts`] stores a quote and its PICK-040 facts in one transaction;
+//! PRIV-011) delete them.
+//! [`submit_quote_with_facts`] stores a quote and its PICK-040 facts in one transaction;
 //! [`stored_facts`] reads them back with the earliest visit for the card and [`last_facts`] gives
 //! the business's last answers on a job type for the form's pre-fill (PICK-040, PICK-051).
-//! T251: [`card_pool`] builds a job's [`CardPool`] (its `CardJob`, the businesses that may get the
+//! [`card_pool`] builds a job's [`CardPool`] (its `CardJob`, the businesses that may get the
 //! card now after the capability skips, the owner pauses) for `intake`'s card sender (CARD-001).
 
 use sqlx::types::Uuid;
@@ -152,7 +152,7 @@ pub use crate::update_texts::{
 };
 pub use crate::withdrawn_quotes::{HeldQuote, WithdrawnQuote, held_quotes, withdrawn_quotes};
 
-/// One shown quote as the homeowner's quote page lists it (PICK-008, D-1233). No homeowner or
+/// One shown quote as the homeowner's quote page lists it (PICK-008). No homeowner or
 /// business contact detail: the wording passed the PICK-007 bounce before it was stored.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageQuote {
@@ -160,7 +160,7 @@ pub struct PageQuote {
     pub business: Uuid,
     /// When the quote first arrived; an edit keeps it, so its place never moves (PICK-051).
     pub received_at: jiff::Timestamp,
-    /// It can't be picked: `picks` marked it after a failed pick (JOB-025, D-084), or the business
+    /// It can't be picked: `picks` marked it after a failed pick (JOB-025), or the business
     /// withdrew it (PICK-051); either way it keeps its place and number.
     pub unavailable: bool,
     /// The business's own words (PICK-003); empty for a withdrawn quote, whose words are never read.
@@ -188,7 +188,7 @@ impl PageQuote {
     }
 }
 
-/// PICK-008, PICK-051, D-084: `job`'s confirmed quotes in arrival order (time received, then
+/// PICK-008, PICK-051: `job`'s confirmed quotes in arrival order (time received, then
 /// business ID). Unavailable and withdrawn ones keep their place, so no number moves; a withdrawn
 /// one is always `unavailable`, and its wording is never selected (`original` is empty).
 ///
@@ -241,7 +241,7 @@ struct StoredPrice {
     withdrawn: bool,
 }
 
-/// One business's confirmed quote on a job, as [`quoted_prices`] returns it (T070, D-1572, D-1576).
+/// One business's confirmed quote on a job, as [`quoted_prices`] returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuotedPrice {
     /// The business that quoted.
@@ -295,7 +295,7 @@ impl StoredPrice {
     }
 }
 
-/// PICK-026, PICK-038 (T070, D-1572, D-1576): every business with a confirmed quote on `job`,
+/// PICK-026, PICK-038: every business with a confirmed quote on `job`,
 /// withdrawn and unavailable ones included, with its price as entered (none when the stored price
 /// does not read back) and whether it was withdrawn, in arrival order; no amount ever reaches
 /// `picks`' loss text.
@@ -329,7 +329,7 @@ pub async fn quoted_prices(
         .collect())
 }
 
-/// PICK-040, OPS-047, D-492 (T148): stores the optional "minutes this quote took" on `business`'s
+/// PICK-040, OPS-047: stores the optional "minutes this quote took" on `business`'s
 /// quote for `job`, for the pilot scorecard only (never on a quote card); `false` when there is
 /// no such quote. Call it in the submitting transaction.
 ///
@@ -353,7 +353,7 @@ pub async fn record_quote_minutes(
     Ok(done.rows_affected() == 1)
 }
 
-/// BIZ-031, CARD-018, D-462 (T193): jobs whose cards `business` can still quote
+/// BIZ-031, CARD-018: jobs whose cards `business` can still quote
 /// (Open or No quotes yet), oldest card first, for the sign-up done screen.
 ///
 /// Read card IDs once in a stable order, breaking ties by job ID.
@@ -381,7 +381,7 @@ pub async fn open_card_jobs(
     Ok(jobs)
 }
 
-/// JOB-015 (T278, D-1842): the start of `business`'s quote's earliest visit date on `job`, in
+/// JOB-015: the start of `business`'s quote's earliest visit date on `job`, in
 /// Arizona time, for the day-3 check-in, which counts from the later of the release and this
 /// date; `None` when the quote gave no date or there is no such quote.
 ///
@@ -405,7 +405,7 @@ pub async fn earliest_visit(
     Ok(day.and_then(|d| d.in_tz("America/Phoenix").ok().map(|z| z.timestamp())))
 }
 
-/// PICK-042, D-3075: the quote a homeowner accepted, as her email and quote page show it.
+/// PICK-042: the quote a homeowner accepted, as her email and quote page show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcceptedQuote {
     /// Its stable page number, assigned on first confirmation (PICK-008).
@@ -466,7 +466,7 @@ impl AcceptedQuote {
         if es { sp } else { en }
     }
 
-    /// PICK-042, WORD-011, D-358: the amount as stored, the LIST text's words (`notify::amount`;
+    /// PICK-042, WORD-011: the amount as stored, the LIST text's words (`notify::amount`;
     /// change both together), nothing converted, rounded or added.
     #[must_use]
     pub fn amount(&self, es: bool) -> String {
@@ -536,7 +536,7 @@ impl AcceptedQuote {
     }
 }
 
-/// PICK-042, PICK-008, D-3075, D-2632: the confirmed, unwithdrawn quote
+/// PICK-042, PICK-008: the confirmed, unwithdrawn quote
 /// for this job and business. Read the number, price and words together so
 /// a later confirmation or edit cannot change the meaning of the selection.
 /// Return none if the quote, its shown number or a readable price is missing.
@@ -597,7 +597,7 @@ pub mod rules {
     };
 }
 
-/// BIZ-031, L-2909: keep the eligible prefix in card order. Each write is at
+/// BIZ-031: keep the eligible prefix in card order. Each write is at
 /// or before its source, so unexamined jobs remain untouched.
 async fn retain_quotable(
     db: &mut sqlx::PgConnection,

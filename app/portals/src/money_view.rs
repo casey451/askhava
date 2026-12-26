@@ -1,12 +1,12 @@
-//! Owner money view, expense entry and monthly CSV (FEE-046, FEE-028; T434, D-410, D-444, D-492,
-//! D-3445, D-3744, D-3890).
-//! [`money_view_page`] renders `templates/money_view.html` from T210's
-//! `payments::api::owner_money_view` only: the ledger lines (T067's `MoneyView`) beside the four
+//! Owner money view, expense entry
+//! and monthly CSV (FEE-046, FEE-028).
+//! [`money_view_page`] renders `templates/money_view.html` from
+//! `payments::api::owner_money_view` only: the ledger lines (`MoneyView`) beside the four
 //! lines collected, set aside (sales tax), expenses and left, and the month's expenses. It computes
 //! no figure itself; it only words cents as dollars. [`post_expense`] parses the entry form once
 //! ([`parse_expense`]) and stores it with `payments::api::add_owner_expense`, which never writes a ledger
 //! row (FEE-028); a bad field re-renders the page with that field's error and the values kept.
-//! The route (T305) supplies the set-aside rate, CSRF token and authenticated owner.
+//! The route supplies the set-aside rate, CSRF token and authenticated owner.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -21,14 +21,14 @@ use sqlx::PgPool;
 
 use crate::owner_portal::OwnerToolError;
 
-/// The money view page's path (FEE-046); `server` serves it (T305).
+/// The money view page's path (FEE-046); `server` serves it.
 pub const OWNER_MONEY_ROUTE: &str = "/owner/money";
 /// The monthly CSV download's path (FEE-046), the month as a query value.
 pub const OWNER_MONEY_CSV_ROUTE: &str = "/owner/money/csv";
 /// The expense entry `POST`'s path (FEE-046).
 pub const OWNER_EXPENSE_ROUTE: &str = "/owner/money/expense";
 
-/// The `?month=YYYY-MM` query of the page and the CSV (FEE-046, D-3890).
+/// The `?month=YYYY-MM` query of the page and the CSV (FEE-046).
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct MonthQuery {
     /// The month asked for; the current Arizona month when absent.
@@ -254,7 +254,7 @@ pub async fn money_view_csv_file(
     money_view_csv(pool, month, basis_points).await.map_err(db)
 }
 
-/// L-0398: ungrouped digits or one to three digits followed by groups of
+/// Ungrouped digits or one to three digits followed by groups of
 /// exactly three. Validate each group before adding it to the amount.
 fn whole_dollars(whole: &str) -> Option<i64> {
     let mut groups = whole.split(',').peekable();

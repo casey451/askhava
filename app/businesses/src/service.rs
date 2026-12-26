@@ -4,15 +4,15 @@
 //! A status moves only by [`crate::status::next`] and only if still in the status it was read in
 //! (JOB-004). Audit rows hold IDs, status codes and field names only, never a value (PRIV-028).
 //! Turning on after-hours requires current emergency cover under the business lock (BIZ-007).
-//! T182 added the self-pause and self-resume and the business's own quiet times (BIZ-010, D-085,
-//! D-968, D-969).
-//! T105 reports coverage to `ops` (OPS-006, D-493): a status move into or out of active, and a
+//! T182 added the self-pause and self-resume
+//! and the business's own quiet times (BIZ-010).
+//! T105 reports coverage to `ops` (OPS-006): a status move into or out of active, and a
 //! towns or job-type edit on an active business, count the active businesses of each town and
 //! trade it touched (before and after an edit) under `ops`' one coverage lock, taken before the
 //! count, so two changes at once never report a stale count and two reports in one transaction
 //! cannot deadlock on key order ([`report_coverage`]). A license change that drops job types
-//! through `capability.rs` reports through [`report_edit`] too (T585, D-4052).
-//! T677 (CARD-018, D-4360, D-5075): a move into a status that `receives_cards` from one that does
+//! through `capability.rs` reports through [`report_edit`] too.
+//! CARD-018: a move into a status that `receives_cards` from one that does
 //! not, and, on a business that receives cards, a towns or job-type edit that adds one or a tick
 //! turned on (overflow, after hours), queue one [`BECAME_ELIGIBLE_KIND`] task in the same
 //! transaction ([`queue_eligible`]); `quotes` sends the late cards.
@@ -35,14 +35,14 @@ use crate::status::{AccountStatus, PauseReason, next, replaces_self_pause};
 
 const SUBJECT: &str = "businesses.business";
 
-/// The `core.task` kind queued when a business may newly get job cards (CARD-018, D-4360): its
+/// The `core.task` kind queued when a business may newly get job cards (CARD-018): its
 /// payload is `{"business": <id>}` only, never a homeowner detail; `quotes` handles it.
 pub const BECAME_ELIGIBLE_KIND: &str = "businesses.became_eligible";
 
-/// CARD-018, D-4360, D-5075: queues one [`BECAME_ELIGIBLE_KIND`] task for business `id` in the
+/// CARD-018: queues one [`BECAME_ELIGIBLE_KIND`] task for business `id` in the
 /// caller's transaction, one per business and minute of `now` (the dedupe key); it is due at the
 /// start of the next minute, so a later change in the same minute is committed before it runs.
-/// `quotes` calls it too, to look again once the welcome email has gone (D-5076).
+/// `quotes` calls it too, to look again once the welcome email has gone.
 ///
 /// # Errors
 ///
@@ -131,7 +131,7 @@ pub async fn create(
 
 /// Applies `event` to the business's status by the BIZ-009 rules (BIZ-003, BIZ-016), recording a
 /// pause's reason, and returns the new status. A pause on a paused business is refused here;
-/// a rule's pause goes through [`pause_for_rule`] (D-970).
+/// a rule's pause goes through [`pause_for_rule`].
 ///
 /// # Errors
 ///
@@ -202,7 +202,7 @@ pub(crate) async fn coverage_keys(
     Ok((row.towns, row.trades))
 }
 
-/// OPS-006, D-493: under `ops`' coverage lock (taken before counting), counts the active
+/// OPS-006: under `ops`' coverage lock (taken before counting), counts the active
 /// businesses of each town and trade in `keys` and reports them to `ops` at `now`.
 async fn report_coverage(
     tx: &mut PgConnection,
@@ -258,7 +258,7 @@ pub(crate) async fn report_edit(
 }
 
 /// Replaces a `self` pause reason with a rule's, only if the row still holds the `self` reason,
-/// with one audit row naming the field (BIZ-009, PRIV-028, D-970).
+/// with one audit row naming the field (BIZ-009, PRIV-028).
 async fn replace_self_pause(
     tx: &mut PgConnection,
     id: Uuid,
@@ -287,7 +287,7 @@ async fn replace_self_pause(
 }
 
 /// Locks the business row and returns its pause reason, so no other pause or resume slips in
-/// before the caller's move (BIZ-009, D-969, D-970).
+/// before the caller's move (BIZ-009).
 async fn lock_reason(
     tx: &mut PgConnection,
     id: Uuid,
@@ -303,9 +303,9 @@ async fn lock_reason(
 }
 
 /// Pauses the business for a rule's `reason` (complaints, the license, no covered job type or
-/// Casey; BIZ-009): an active business becomes paused as by [`apply`]; a business paused only by
-/// itself stays paused and the rule's reason replaces `self`, with one audit row naming the field,
-/// so a self-resume can no longer reactivate it (D-969, D-970). Every rule pause must come here,
+/// the owner; BIZ-009): an active business becomes paused as by [`apply`]; a business paused only
+/// by itself stays paused and the rule's reason replaces `self`, with one audit row naming the
+/// field, so a self-resume can no longer reactivate it. Every rule pause must come here,
 /// not through [`apply`], which refuses a pause on a paused business.
 ///
 /// # Errors
@@ -352,7 +352,7 @@ pub async fn pause_self(
 }
 
 /// The business resumes itself (BIZ-010), only from its own pause: the row is locked first, so a
-/// pause for another reason can't slip in between the check and the move (BIZ-009, D-969).
+/// pause for another reason can't slip in between the check and the move (BIZ-009).
 ///
 /// # Errors
 ///
@@ -373,7 +373,7 @@ pub async fn resume_self(
 }
 
 /// Sets or, with `None`, clears the business's own quiet times; [`OwnHours`] already holds them
-/// inside the app-wide window, and the table's check refuses anything wider (BIZ-010, D-085). A
+/// inside the app-wide window, and the table's check refuses anything wider (BIZ-010). A
 /// removed business's times are never changed (removed is final, BIZ-009).
 ///
 /// # Errors
@@ -405,7 +405,7 @@ pub async fn set_own_hours(
 }
 
 /// The business's own quiet times, `None` when it set none, for the notice senders to pass to
-/// [`crate::rules::may_notify`] (BIZ-010, D-085).
+/// [`crate::rules::may_notify`] (BIZ-010).
 ///
 /// # Errors
 ///
@@ -431,7 +431,7 @@ pub async fn own_hours(
 }
 
 /// Sets the overflow switch, the Spanish tick, the insurance answer and the after-hours tick
-/// (BIZ-005, BIZ-006, BIZ-007, BIZ-008). Insurance never changes the status (D-061).
+/// (BIZ-005, BIZ-006, BIZ-007, BIZ-008). Insurance never changes the status.
 ///
 /// # Errors
 ///

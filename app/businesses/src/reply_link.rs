@@ -1,15 +1,15 @@
-//! The staff phone a "LINK <PIN>" reply from the main phone adds (CALL-011, CALL-012, BIZ-033;
-//! D-311, D-3079, T391).
+//! The staff phone a "LINK <PIN>" reply from the
+//! main phone adds (CALL-011, CALL-012, BIZ-033).
 //!
 //! `calls::api::link_reply` calls [`is_main_phone`] to check the reply came from the business's
 //! main phone (only the owner links that one, so the reply speaks for the owner, CALL-012), then
 //! [`link_by_reply`] in its transaction: one `businesses.staff_phone` row, not the main phone,
-//! linked and approved (`approved_at = now`, D-3081) by the owner's member row so it works at once
+//! linked and approved (`approved_at = now`) by the owner's member row so it works at once
 //! with no Approve step (BIZ-033), and one `businesses.phone_linked` audit row naming the
 //! business and the line ID only. The number is never here: the caller files the blocked phone's
 //! digests in `messaging`'s sender directory under the returned line ID (PRIV-002).
 //!
-//! `calls::api::link_by_action` (the email's "Link this phone" link, T458, D-3675) calls
+//! `calls::api::link_by_action` (the email's "Link this phone" link) calls
 //! [`link_pending_phone`] for the signed-in member instead: the owner's link is as the reply's;
 //! a "Confirm and billing" member's is linked and its number set by that member with
 //! `approved_at` NULL, and the owner's `businesses.phone_linked` email is queued
@@ -50,7 +50,7 @@ pub async fn is_main_phone(
 /// Adds one staff phone (not the main one) to `business`, linked and approved by its owner at
 /// `now` (its number set then by the owner; no `number_end`, since the number is never here), and
 /// its `businesses.phone_linked` audit row, on the caller's transaction (CALL-011, CALL-012,
-/// BIZ-033, D-3079). Returns the new line ID for the sender directory.
+/// BIZ-033). Returns the new line ID for the sender directory.
 ///
 /// # Errors
 ///
@@ -104,7 +104,7 @@ pub struct PendingPhone {
     pub approved: bool,
 }
 
-/// CALL-011, CALL-012, BIZ-033, D-3675: adds one staff phone (not the main one) to
+/// CALL-011, CALL-012, BIZ-033: adds one staff phone (not the main one) to
 /// `by.business` for a signed-in person's "Link this phone" action, on the caller's transaction.
 /// The owner's is linked and approved at `now`, as [`link_by_reply`]'s; a current "Confirm and
 /// billing" member's is linked and its number set by that member, not approved, and the owner's

@@ -42,7 +42,7 @@ impl DeliveryStatus {
     }
 
     /// Whether this is a final status (delivered, undelivered or failed) that counts toward the
-    /// OPS-004 delivery rate (T105, D-3910).
+    /// OPS-004 delivery rate.
     #[must_use]
     pub const fn is_final(self) -> bool {
         match self {

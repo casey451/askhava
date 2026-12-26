@@ -1,34 +1,34 @@
-//! The served business sign-in pages (SEC-004, SEC-014, SEC-025, SEC-026, SEC-048; T280,
-//! D-1724, D-1728, D-1844, D-2206, D-3055, D-3562).
+//! The served business sign-in pages (SEC-004,
+//! SEC-014, SEC-025, SEC-026, SEC-048).
 //!
 //! [`ServedSignIn`] is `portals`' `SignIn` state with the two `.route` lines ([`SIGNIN_ROUTE`],
 //! [`SIGNIN_LINK_ROUTE`]), built only through [`ServedSignIn::new`], which takes the
-//! new-device [`DeviceCodes`], so the served link never signs a new device in on its own
-//! (D-1777). [`ServedSignIn::from_settings`] builds it in `main`: `LAFTLY_ID_SECRET` (the Verify
+//! new-device [`DeviceCodes`], so the served link never signs a new device in on its own.
+//! [`ServedSignIn::from_settings`] builds it in `main`: `LAFTLY_ID_SECRET` (the Verify
 //! idempotency key and the notice-link key) and the Twilio Verify settings are required, so the
 //! server refuses to start without them in the test and live projects; in dev and CI, with no
 //! Twilio settings, the codes go through [`NoVerify`], which sends and checks nothing, so a new
-//! device can never sign in there (fail closed, D-3216). `build_router` merges it through
+//! device can never sign in there (fail closed). `build_router` merges it through
 //! `RouterParts::with_sign_in`.
 //!
 //! [`SignInMailer`] is the composition's `SignInMail`: an address is looked up only through the
 //! vault's blind index (`privacy::api::mailboxes_of`) and `businesses::api::businesses_of_mailbox`,
 //! which leaves out a business that left, so a mailbox shared with a staying business still finds
-//! that one only (BIZ-051, C06, T931); the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
-//! on the bare connection (D-3262) and the link goes through `messaging`'s [`SignInLinkSender`],
+//! that one only (BIZ-051); the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
+//! on the bare connection and the link goes through `messaging`'s [`SignInLinkSender`],
 //! never logged and never stored (SEC-026). The sender is built from `crate::email_provider`'s
-//! one Resend client and shared daily limit (T469, SEC-025, OPS-038, D-3750); with no vault or no
+//! one Resend client and shared daily limit (SEC-025, OPS-038); with no vault or no
 //! provider (dev and CI without the Resend key or postal line) it finds no one, so nobody learns
 //! whether an address is on file.
 //! [`MemberCodeAddress`] sends a member's code to that member's own first texting line
 //! (`businesses::api::sign_in_lines`, `read_staff_phone`), else to that member's own address
 //! (`read_business_mailbox`), both under `SignInCode`, and to no one for a removed member.
 //!
-//! The limits come first (D-1951, D-2206): a layer notes the client address (SEC-040) and
+//! The limits come first: a layer notes the client address (SEC-040) and
 //! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on`, which
 //! counts its IP once and then each business found, and the code try `admit_code_try_on` for the
 //! member's business, each before any email or Verify call and each on the connection the step
-//! already holds, so no step waits on a second (D-3041, L-0049). A refusal finds no one (the same "check your
+//! already holds, so no step waits on a second. A refusal finds no one (the same "check your
 //! email" screen) or fails the code step as any failure does, and calls nothing.
 
 use std::io;
@@ -68,7 +68,7 @@ use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 const FORM_LIMIT: usize = 16 * 1024;
 
 tokio::task_local! {
-    /// The request's client address and whether it is a code try, for the limits (D-2206).
+    /// The request's client address and whether it is a code try, for the limits.
     static CLIENT: Client;
 }
 
@@ -81,12 +81,12 @@ struct Client {
 /// The composition's mail side, as the routes' state names it.
 type Mail<E> = SignInMailer<E>;
 
-/// The served sign-in routes, always with the new-device code (SEC-004, D-1777, D-1844).
+/// The served sign-in routes, always with the new-device code (SEC-004).
 pub struct ServedSignIn(Router);
 
 impl ServedSignIn {
     /// The two sign-in routes over `pool`, emailing through `mail`, asking every new device for
-    /// a code through `codes`, and checking notice links with `notice` (D-1761).
+    /// a code through `codes`, and checking notice links with `notice`.
     #[must_use]
     pub fn new<E>(pool: PgPool, mail: SignInMailer<E>, codes: DeviceCodes, notice: IdSecret) -> Self
     where
@@ -104,7 +104,7 @@ impl ServedSignIn {
     }
 
     /// The part `main` passes to `build_router`: `LAFTLY_ID_SECRET`, the Verify client, the
-    /// vault and the email provider from `pairs` (D-3055, D-3216; SEC-025, D-3750).
+    /// vault and the email provider from `pairs` (SEC-025).
     ///
     /// # Errors
     ///
@@ -162,8 +162,8 @@ async fn note_client(request: Request, next: Next) -> Response {
 }
 
 /// Whether a form body has a `code` field with a value, decoded as the handler's `Form` decodes
-/// it, so a percent-encoded field name (`cod%65=`) still counts as a code try (SEC-014,
-/// D-2206, D-3220). A body `Form` refuses never reaches the handler's code step.
+/// it, so a percent-encoded field name (`cod%65=`) still counts as a code try (SEC-014).
+/// A body `Form` refuses never reaches the handler's code step.
 async fn has_code(headers: &HeaderMap, body: &Bytes) -> bool {
     let mut request = Request::new(Body::from(body.clone()));
     *request.method_mut() = Method::POST;
@@ -178,13 +178,13 @@ async fn has_code(headers: &HeaderMap, body: &Bytes) -> bool {
         .any(|(name, value)| name == "code" && !value.trim().is_empty())
 }
 
-/// Whether `admitted` let the request through; an error refuses (D-1951).
+/// Whether `admitted` let the request through; an error refuses.
 fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
 
 /// A Verify stand-in for dev and CI with no Twilio settings: every send and check fails, so no
-/// new device signs in (D-3216).
+/// new device signs in.
 pub struct NoVerify;
 
 impl VerifyAdapter for NoVerify {
@@ -202,7 +202,7 @@ impl VerifyAdapter for NoVerify {
     }
 }
 
-/// The composition's `SignInMail` (SEC-004, SEC-014, SEC-025, D-1724, D-3262).
+/// The composition's `SignInMail` (SEC-004, SEC-014, SEC-025).
 pub struct SignInMailer<E> {
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
@@ -225,10 +225,10 @@ impl<E> SignInMailer<E> {
         }
     }
 
-    /// SEC-014, D-2206, D-3041: one link request from the noted client, counted once for its IP
+    /// SEC-014: one link request from the noted client, counted once for its IP
     /// whatever `found` holds (SEC-004) and then for each business in it, on the request's own
-    /// connection `db` so the request never holds one connection while it waits for another
-    /// (L-0049); `false` on any refusal or error.
+    /// connection `db` so the request never holds one connection while it waits for another;
+    /// `false` on any refusal or error.
     async fn admitted(&self, db: &mut PgConnection, found: &[SignInAddress]) -> bool {
         let Ok(ip) = CLIENT.try_with(|c| c.ip) else {
             return false;
@@ -306,8 +306,8 @@ impl<E: laftly_adapters::api::EmailAdapter + Send + Sync + 'static> SignInMail f
     }
 }
 
-/// The composition's `CodeAddress`: the member's own texting line, else own address (SEC-004,
-/// D-3562).
+/// The composition's `CodeAddress`: the member's
+/// own texting line, else own address (SEC-004).
 pub struct MemberCodeAddress {
     clock: Arc<dyn Clock>,
     vault: Option<Arc<Vault>>,
@@ -321,7 +321,7 @@ impl MemberCodeAddress {
         Self { clock, vault }
     }
 
-    /// SEC-004, SEC-020, D-2206, D-3562: where `member`'s code goes, after `admit_code_try_on` for a
+    /// SEC-004, SEC-020: where `member`'s code goes, after `admit_code_try_on` for a
     /// code try; an error (no code) for a removed member, a refusal or no vault.
     async fn find(&self, db: &mut PgConnection, member: Uuid) -> Result<CodeTo, PortalsError> {
         let lines = sign_in_lines(db, member).await;

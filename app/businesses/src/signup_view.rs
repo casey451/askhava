@@ -1,15 +1,15 @@
-//! The read-only view of a sign-up's identity progress for the served sign-up steps (T485,
-//! D-3779; BIZ-002, BIZ-016, BIZ-040).
+//! The read-only view of a sign-up's identity progress for the served sign-up steps
+//! (BIZ-002, BIZ-016, BIZ-040).
 //!
 //! [`signup_progress`] answers [`SignupProgress`]: the stored identity step, whether the identity
 //! code was completed and whether the sign-up's own mailbox (`businesses.signup.mailbox_id`, the
 //! `mailbox_check` row with no member) is verified. `server` calls it before each identity and
-//! email step so it calls `check_code` only once a step exists (D-3641). It writes nothing, takes
+//! email step so it calls `check_code` only once a step exists. It writes nothing, takes
 //! no lock, uses no code try and calls no Verify; it carries no contact, mailbox ID, record value,
 //! flag or count (PRIV-016).
 //!
-//! [`same_pending_signup`] tells `server` that a form posted again is a sign-up already stored
-//! (L-3318, D-7581). It only reads.
+//! [`same_pending_signup`] tells `server` that a form posted again is a sign-up already stored.
+//! It only reads.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -82,7 +82,7 @@ fn step_of(code: &str) -> Result<Step, BusinessesError> {
         .ok_or(BusinessesError::Database)
 }
 
-/// BIZ-016 (L-3451): whether the sign-up's match passed or a flag is set. False after a form whose
+/// BIZ-016: whether the sign-up's match passed or a flag is set. False after a form whose
 /// record could not be read (or a license check that did not pass), so the next step records the
 /// match again. It says nothing else of either (PRIV-016).
 ///
@@ -106,11 +106,11 @@ fn plain(text: Option<&str>) -> Option<String> {
     text.map(str::to_lowercase)
 }
 
-/// L-3318, D-7581, D-7642 (BIZ-001, BIZ-016, BIZ-052, D-1725): whether `form` with `names` and
+/// BIZ-001, BIZ-016, BIZ-052: whether `form` with `names` and
 /// checked `links` is the sign-up `business` already is: still `Pending` or in review, with the same mailbox,
 /// trades, names and links, and a linked phone only when `texts` were chosen (the caller checks it
 /// is the same phone). Anything that differs is another sign-up, so no typed change is dropped. A
-/// failed read is an error, never "no" (D-7412). The caller must first prove the browser made
+/// failed read is an error, never "no". The caller must first prove the browser made
 /// `business`'s sign-up (SEC-019).
 ///
 /// # Errors

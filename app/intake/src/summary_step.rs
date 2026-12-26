@@ -1,14 +1,14 @@
 //! The homeowner's card approval step: she sees the job card before it goes out (INT-041,
-//! CARD-007; D-395, D-419, D-434, D-460, D-1274 to D-1277).
+//! CARD-007).
 //!
 //! After matching and the card gate (`quotes::api::build_card`), [`show_card`] texts her the card
 //! itself when the whole text fits in [`MAX_CARD_SEGMENTS`], else the link text to her page, and
 //! queues one [`CARD_TIMER_KIND`] task that watches the text until it is sent, then waits the
 //! wait from there (default [`AUTO_SEND_AFTER`], a setting read into the text), so the wait never
-//! starts before she has the card (D-1278). An emergency job skips the step. [`answer_card`]
+//! starts before she has the card. An emergency job skips the step. [`answer_card`]
 //! reads her reply: SEND, OK, YES or ENVIAR approves the card at once; EDIT or CAMBIAR asks what
 //! to change (the caller then builds the new card and calls [`show_card`] again). With no reply
-//! the timer approves the shown card only while her request stays open (D-419, L-1921).
+//! the timer approves the shown card only while her request stays open.
 //!
 //! State is `intake_answer` rows under `card.<job>`: `shown.<digest>.<show>`, `edit`,
 //! `sent.<digest>`, the digest being 32 hex digits of the SHA256 of the card text, so no homeowner
@@ -52,11 +52,11 @@ pub const CARD_TIMER_KIND: &str = "intake.card_timer";
 pub const PAGE_CARD_TIMER_KIND: &str = "intake.page_card_timer";
 /// The event the card sender handles once a job's card is approved (INT-041, CARD-007).
 pub const CARDS_APPROVED_KIND: &str = "intake.cards_approved";
-/// INT-041's default wait before the cards go out as shown (a setting, D-460).
+/// INT-041's default wait before the cards go out as shown (a setting).
 pub const AUTO_SEND_AFTER: SignedDuration = SignedDuration::from_mins(30);
 /// The card is texted in full only when the whole text fits in this many segments (INT-041).
 pub const MAX_CARD_SEGMENTS: usize = 2;
-/// How often a card timer looks again for the card text to be sent (D-1278).
+/// How often a card timer looks again for the card text to be sent.
 pub const RECHECK_AFTER: SignedDuration = SignedDuration::from_mins(1);
 /// The audit action of a SEND, OK, YES or ENVIAR reply (the homeowner approved).
 pub const APPROVED_ACTION: &str = "intake.card_approved";
@@ -276,7 +276,7 @@ pub struct CardTimer {
 /// SEND, an EDIT or a newer show), it does nothing. A watching timer reads the text's delivery
 /// status: not yet sent (held by quiet hours, say), it looks again after [`RECHECK_AFTER`]; sent,
 /// it queues the end of the wait at `now + wait`, so she has the card for the whole wait; failed
-/// or undelivered, it stops (D-1278). A waiting timer approves the card as shown. Returns whether
+/// or undelivered, it stops. A waiting timer approves the card as shown. Returns whether
 /// it approved. Safe to run twice.
 ///
 /// # Errors
@@ -307,7 +307,7 @@ pub async fn card_timer_step(
     Ok(approved)
 }
 
-/// A watching timer's next step: look again, start the wait, or stop (D-1278).
+/// A watching timer's next step: look again, start the wait, or stop.
 async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(), IntakeError> {
     let status = delivery_status(tx, t.outbox)
         .await
@@ -333,7 +333,7 @@ pub async fn run_card_timer(pool: PgPool, task: Claimed) -> Result<(), HandlerEr
     run_card_timer_at(pool, task, SystemClock.now()).await
 }
 
-/// The [`CARD_TIMER_KIND`] handler `server` registers on the worker clock (INT-041, D-4310):
+/// The [`CARD_TIMER_KIND`] handler `server` registers on the worker clock (INT-041):
 /// [`card_timer_step`] on the payload at `now`, so a run at or after its due time sends the card.
 ///
 /// # Errors
@@ -747,7 +747,7 @@ async fn edit_page_card(
     ))
 }
 
-/// INT-041, L-1921: both timer kinds lock the homeowner and then the request before
+/// INT-041: both timer kinds lock the homeowner and then the request before
 /// reading the latest show. Closure retains card answers, so the show alone cannot
 /// authorize a new watch, a wait or an approval.
 async fn waiting_show(

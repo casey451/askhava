@@ -1,13 +1,13 @@
-//! One business's card and quote counts for the portal's "Your numbers" panel (BIZ-025; D-193,
-//! D-331; T451).
+//! One business's card and quote counts for
+//! the portal's "Your numbers" panel (BIZ-025).
 //!
 //! [`quote_numbers`] counts, for one business and one Arizona month `[from, to)` the caller gives
 //! (`to` is now): the job cards sent to it in the month; of those, the cards that ended without a
 //! quote (its own 24-hour window, [`QUOTE_WINDOW`], over by `to` with no quote of this business on
-//! the job, withdrawn or not, D-331); the quotes it sent in the month; and, for each trade (the
+//! the job, withdrawn or not); the quotes it sent in the month; and, for each trade (the
 //! sent card's category in `quotes.shown_card`) of the jobs it got a card for in the month, the
 //! typical (median) number of quotes per job over every job of that trade whose card went out in
-//! the month, in tenths ([`median_tenths`], D-331). IDs and counts only.
+//! the month, in tenths ([`median_tenths`]). IDs and counts only.
 
 use std::collections::BTreeMap;
 
@@ -24,15 +24,15 @@ use crate::models::QuotesError;
 pub struct QuoteNumbers {
     /// Job cards sent to the business in the month.
     pub cards: u32,
-    /// Of those, the cards whose window ended without a quote from it (D-331).
+    /// Of those, the cards whose window ended without a quote from it.
     pub cards_without_quote: u32,
     /// Quotes the business sent in the month.
     pub quotes: u32,
-    /// `(trade, median quotes per job in tenths)`, by trade code (D-331).
+    /// `(trade, median quotes per job in tenths)`, by trade code.
     pub typical_quotes: Vec<(String, u32)>,
 }
 
-/// D-331: the median of `counts` in tenths (the mean of the two middle values for an even count,
+/// The median of `counts` in tenths (the mean of the two middle values for an even count,
 /// rounded down); `None` for no counts.
 #[must_use]
 pub fn median_tenths(mut counts: Vec<u32>) -> Option<u32> {
@@ -49,7 +49,7 @@ pub fn median_tenths(mut counts: Vec<u32>) -> Option<u32> {
     }
 }
 
-/// BIZ-025, D-331: `business`'s cards, cards ended without a quote, quotes and the typical
+/// BIZ-025: `business`'s cards, cards ended without a quote, quotes and the typical
 /// quotes per job in each of its trades, for `[from, to)`.
 ///
 /// # Errors
@@ -88,7 +88,7 @@ pub async fn quote_numbers(
     })
 }
 
-/// D-331: per trade of `business`'s cards in `[from, to)`, the median quotes per job of that
+/// Per trade of `business`'s cards in `[from, to)`, the median quotes per job of that
 /// trade whose card went out in the window, in tenths, by trade code.
 async fn typical_quotes(
     db: &mut PgConnection,

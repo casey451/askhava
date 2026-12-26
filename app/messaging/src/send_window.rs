@@ -1,5 +1,5 @@
 //! When a non-urgent text to a homeowner may go, judged where her number may be read (QH-001,
-//! QH-003, QH-006, CON-013, CON-035; D-1196, D-1301).
+//! QH-003, QH-006, CON-013, CON-035).
 //!
 //! A module above `messaging` that queues a homeowner text holds only her vault contact ID: the
 //! vault grants the phone to `messaging` and `calls`, never to `intake` (PRIV-004). So
@@ -32,7 +32,7 @@ pub enum SendWindow {
     },
     /// The number is on the suppression list: no text at all (CON-013, CON-028, CON-035).
     OptedOut,
-    /// Not a `+1` number or its area code is not in the table: never texted (QH-003, D-139).
+    /// Not a `+1` number or its area code is not in the table: never texted (QH-003).
     NotTextable,
 }
 
@@ -65,7 +65,7 @@ pub fn window(table: &AreaCodes, phone: &str, now: Timestamp) -> Result<SendWind
 /// phone is read from the vault here (`Reader::Messaging`, `Purpose::Send`, one audited read), an
 /// opted-out number answers [`SendWindow::OptedOut`], else [`window`] (QH-001, QH-006, CON-013).
 /// The read is audited as `Send` whatever the answer: it is the send attempt's own read, and the
-/// vault has no narrower purpose for deciding whether a text may go (D-1305). Call it outside a
+/// vault has no narrower purpose for deciding whether a text may go. Call it outside a
 /// transaction: the vault refuses a read inside one.
 ///
 /// # Errors

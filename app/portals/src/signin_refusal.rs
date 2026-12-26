@@ -1,6 +1,6 @@
 //! The `auth_failed` event of a refused business sign-in link, and why the link was refused.
 //!
-//! Requirements: SEC-004, SEC-048 (D-1777, D-7646; Hermes L-0702).
+//! Requirements: SEC-004, SEC-048.
 
 use jiff::Timestamp;
 use sqlx::PgPool;
@@ -13,7 +13,7 @@ use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Reason {
     /// A check that used one of the link's `CODE_TRIES` and did not pass. Only these count toward
-    /// that cap (SEC-004, D-1777).
+    /// that cap (SEC-004).
     WrongCode,
     /// Its tries were already spent, so nothing was checked.
     TriesUsedUp,
@@ -34,7 +34,7 @@ impl Reason {
 
 /// Records one `auth_failed` event on the link route, naming the link's row ID when known (an
 /// opaque record ID, never the token) with its [`Reason`] on a log line of its own (the stored
-/// event has no field for one); `false` when that failed (SEC-048, D-1777, D-7646).
+/// event has no field for one); `false` when that failed (SEC-048).
 pub(crate) async fn auth_failed(
     pool: &PgPool,
     named: Option<(Uuid, Reason)>,

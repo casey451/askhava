@@ -1,8 +1,8 @@
-//! The card pool: everything matching needs to send one job's cards, read at send time (T251;
-//! CARD-001, CARD-002, CARD-004, CARD-016, BIZ-049, CON-020, LIC-043; D-1013, D-1014, D-1715,
-//! D-1760, D-2708, D-2712, D-2943).
+//! The card pool: everything matching needs to send one job's cards, read at send time
+//! (CARD-001, CARD-002, CARD-004,
+//! CARD-016, BIZ-049, CON-020, LIC-043).
 //!
-//! [`card_pool`] builds the [`CardJob`] (the job's own town only, D-1014; the stored candidates,
+//! [`card_pool`] builds the [`CardJob`] (the job's own town only; the stored candidates,
 //! each with its category's license rule from the stored catalog; the scrubbed description) and
 //! the business pool for it: the businesses serving the town (`businesses::api::businesses_in_towns`)
 //! whose status `receives_cards` and for which `may_get_cards` holds now, each with its towns,
@@ -12,23 +12,23 @@
 //! flag; and the owner pauses (`ops::api::is_paused`: the "all" switch and the category's trade
 //! switch). It never names another module's table.
 //!
-//! T249 (CARD-024, D-1519, D-1521): with the job's ZIP, [`card_pool`] also fills the [`Reach`]:
+//! CARD-024: with the job's ZIP, [`card_pool`] also fills the [`Reach`]:
 //! the job's centroid (`catalog::api::zip_location`) and, for every other business with a service
 //! area, whatever town it serves, its base ZIP centroid and radius, all read in one statement
-//! (`businesses::api::service_areas`, T601, D-4196); a business whose radius reaches the job
+//! (`businesses::api::service_areas`); a business whose radius reaches the job
 //! joins the pool by the same reads and skips, so a send scans `businesses.service_area` once,
 //! whatever the number of businesses with one. A job with no
 //! ZIP or no centroid, or a business with no service area or a base with no centroid, is towns only.
 //!
-//! T654 (CARD-015, LIC-008, D-4310, D-5117): a business keeps its ROC classes only while its
+//! CARD-015, LIC-008: a business keeps its ROC classes only while its
 //! latest daily check overall is Active (`licensing::api::latest_check_allows_card`).
 //! [`card_pool_at`], the card senders' entry, also needs that check under LIC-008's 72 hours old
 //! at the caller's `now`; plain [`card_pool`] (coverage counts and display names) has no clock
 //! and does not test the age. Neither reads the wall clock or the database's.
 //!
-//! T716 (D-4777, D-5333): [`pair_coverage`] counts a request's coverage from its stored (trade,
+//! [`pair_coverage`] counts a request's coverage from its stored (trade,
 //! job type) pairs, each candidate under its own trade's license rule, as INT-017 tells it, and
-//! [`pair_pool_at`] sends to the same pairs (D-5606); each pair's trade pause applies (CARD-016).
+//! [`pair_pool_at`] sends to the same pairs; each pair's trade pause applies (CARD-016).
 
 use std::collections::BTreeSet;
 
@@ -80,7 +80,7 @@ fn biz<T>(result: Result<T, BusinessesError>) -> Result<T, QuotesError> {
     result.map_err(|_| QuotesError::Business)
 }
 
-/// CARD-001, CARD-002, CARD-016, CARD-024, BIZ-049, D-2708: the pool for a job in `town` at `zip`
+/// CARD-001, CARD-002, CARD-016, CARD-024, BIZ-049: the pool for a job in `town` at `zip`
 /// (none: towns only) with the stored card's `facts`, scrubbed `text` and the homeowner's band
 /// floor (`None` when unanswered).
 ///
@@ -97,9 +97,9 @@ pub async fn card_pool(
     pool_for(conn, job, (text, band_floor_cents), any_age().into()).await
 }
 
-/// CARD-015, LIC-008, D-4310, D-5117: [`card_pool`] for a card send at the caller's `now` (the
+/// CARD-015, LIC-008: [`card_pool`] for a card send at the caller's `now` (the
 /// worker clock): a business keeps its ROC classes only when its latest daily check is Active
-/// and was made after `now` less LIC-008's 72 hours (`FailureLimits::default()`, D-5123) against
+/// and was made after `now` less LIC-008's 72 hours (`FailureLimits::default()`) against
 /// a list dated on or after that instant's Arizona day, so ROC cards stop at the check's
 /// `checked_at` plus 72 hours exactly.
 ///
@@ -115,8 +115,8 @@ pub async fn card_pool_at(
     pool_for(conn, job, (text, band_floor_cents), fresh_at(now).into()).await
 }
 
-/// CARD-018, D-5077: [`card_pool_at`] with no ZIP and no band floor for business `id` alone, so a
-/// late card reads one business, not every one in the town (L-3063).
+/// CARD-018: [`card_pool_at`] with no ZIP and no band floor for business `id` alone, so a
+/// late card reads one business, not every one in the town.
 ///
 /// # Errors
 /// As [`card_pool`].
@@ -134,7 +134,7 @@ pub(crate) async fn late_pool_at(
     pool_for(conn, ((town, None), facts), (text, None), read).await
 }
 
-/// CARD-001, CARD-016, LIC-043, D-5606: [`card_pool_at`] whose candidates are the job's stored
+/// CARD-001, CARD-016, LIC-043: [`card_pool_at`] whose candidates are the job's stored
 /// (trade, job type) `pairs`, matched as [`pair_coverage`] counts them ([`pair_jobs`]), so the
 /// send reaches exactly the businesses the coverage line counted; each pair's own trade decides
 /// its license and its owner pause (a paused electrical trade stops a handyman job's electrical
@@ -164,7 +164,7 @@ fn any_age() -> Freshness {
     }
 }
 
-/// LIC-008, D-5117: the freshness a send at `now` asks of a business's ROC check (72 hours).
+/// LIC-008: the freshness a send at `now` asks of a business's ROC check (72 hours).
 fn fresh_at(now: Timestamp) -> Freshness {
     let pause_after = FailureLimits::default().pause_after;
     let since = now.saturating_sub(pause_after).unwrap_or(now);
@@ -174,9 +174,9 @@ fn fresh_at(now: Timestamp) -> Freshness {
     }
 }
 
-/// CARD-001, LIC-043, INT-017, D-4777, D-5333: the request coverage of a job whose candidates
+/// CARD-001, LIC-043, INT-017: the request coverage of a job whose candidates
 /// are the stored (trade, job type) `pairs`, each matched under its own trade's license rule (so
-/// "breaker trips" under a handyman request needs the electrical license, D-105), counted as
+/// "breaker trips" under a handyman request needs the electrical license), counted as
 /// `service::request_coverage` counts: not covered unless the job's category opens
 /// ([`MIN_ACTIVE_BUSINESSES`]), else the in-reach count of [`card_pool`]'s pool. Pairs, not job
 /// type names, since one name can belong to two trades ("leak repair").
@@ -318,7 +318,7 @@ fn candidate_jobs(stored: &Category, job_types: &[String]) -> Result<Vec<Job>, Q
         .collect())
 }
 
-/// LIC-043, CARD-001, D-4777, D-5606: each stored (trade, job type) pair with its own trade's
+/// LIC-043, CARD-001: each stored (trade, job type) pair with its own trade's
 /// license rule, read from the stored catalog (the job's own category is `stored`, already read),
 /// with every category the pairs name (`stored` first), whose owner pauses then apply.
 async fn pair_jobs(
@@ -343,9 +343,9 @@ async fn pair_jobs(
     Ok((jobs, trades))
 }
 
-/// CARD-016, OPS-003, D-5606: the "all" switch and the trade switch of each of `trades` (scoped
+/// CARD-016, OPS-003: the "all" switch and the trade switch of each of `trades` (scoped
 /// by the stored category's record ID). No town switch is read: no town has a record ID to scope
-/// one (D-3181).
+/// one.
 async fn owner_pauses(
     conn: &mut PgConnection,
     trades: &[Category],
@@ -365,7 +365,7 @@ async fn owner_pauses(
     })
 }
 
-/// CARD-001, CARD-024, D-1519, D-4196: the businesses serving `town`, then, for a job at
+/// CARD-001, CARD-024: the businesses serving `town`, then, for a job at
 /// `job_at`, every other business with a service area whose radius reaches it, whatever town it
 /// serves, with its reach; every service area comes from one read.
 async fn reached(
@@ -420,9 +420,9 @@ async fn pooled(
 }
 
 /// One business as matching reads it, or `None` when it may not get cards now (CARD-016,
-/// CON-020, D-1715). An active business has passed its identity check; its license standing is
-/// the holder's (D-3181), except that its ROC classes are kept only when its latest daily check
-/// overall is Active and within `fresh` (CARD-015, LIC-008, LIC-007, PICK-020, D-4310): otherwise
+/// CON-020). An active business has passed its identity check; its license standing is
+/// the holder's, except that its ROC classes are kept only when its latest daily check
+/// overall is Active and within `fresh` (CARD-015, LIC-008, LIC-007, PICK-020): otherwise
 /// `classes` is empty, so an ROC category gives no card, while agency, pest, handyman and
 /// no-license standing are unchanged.
 async fn one_business(
@@ -443,10 +443,10 @@ async fn one_business(
     }))
 }
 
-/// CARD-004, D-1018: each of `holders` as matching reads it, whatever its status, consent or
+/// CARD-004: each of `holders` as matching reads it, whatever its status, consent or
 /// capability answers, since a holder's checklist keeps overflow off even while it is paused. A
 /// paused business gets no daily check, so its latest Active check counts at any age; an ID that
-/// is no business is left out (L-3073).
+/// is no business is left out.
 ///
 /// # Errors
 /// [`QuotesError::Business`] or [`QuotesError::Database`].

@@ -1,6 +1,6 @@
-//! The replay's view of the outbox (OPS-016, OPS-017; D-156, D-2764, D-3753, D-3877, D-3889).
+//! The replay's view of the outbox (OPS-016, OPS-017).
 //!
-//! T110's replay in `recovery` may read neither `messaging.outbox` nor the vault, and no recipient
+//! The replay in `recovery` may read neither `messaging.outbox` nor the vault, and no recipient
 //! number ever leaves `messaging`. [`replay_window`] gives it the sending numbers and the time span
 //! of the rows not yet `sent` (`queued`, `sending`, `unknown`, `failed`), so it can list Twilio's
 //! sent log; [`replay_match`] matches each such row to the listed messages ([`ListedText`]) inside
@@ -9,11 +9,11 @@
 //! time near the row's claim, [`NO_BODY_WINDOW`]), answering row IDs only. The sending numbers are
 //! today's setting, not the numbers of the day a text went out, so a text that fits a row but came
 //! from another number of the account, or any row while no number is set, is for a person to check,
-//! never unsent (Hermes L-2251, which amends D-4005 (3)); [`mark_replayed_sent`]
+//! never unsent (which amends D-4005 (3)); [`mark_replayed_sent`]
 //! marks one row sent with the SID found. Nothing here sends a text. These are exported through
 //! `messaging::api`, so any higher crate could call them, but their one intended caller is T110.
-//! The sending numbers are configuration, not stored, so both take the caller's [`Lines`]
-//! (D-4005).
+//! The sending numbers are configuration, not
+//! stored, so both take the caller's [`Lines`].
 
 use std::collections::HashSet;
 
@@ -28,10 +28,10 @@ use sqlx::{Connection, PgConnection};
 
 use crate::mode::Lines;
 
-/// How far Twilio's clock may run behind the database's when a row was queued (D-4005).
+/// How far Twilio's clock may run behind the database's when a row was queued.
 pub const CLOCK_SKEW: SignedDuration = SignedDuration::from_mins(5);
 /// A redacted or dropped body matches only a send from [`CLOCK_SKEW`] before the row's claim (its
-/// queue time when never claimed) to this long after it (D-4005).
+/// queue time when never claimed) to this long after it.
 pub const NO_BODY_WINDOW: SignedDuration = SignedDuration::from_mins(10);
 const UNSENT: [&str; 4] = ["queued", "sending", "unknown", "failed"];
 
@@ -109,14 +109,14 @@ pub enum ReplayMatch {
     /// Exactly one listed message is this row's: its SID.
     Matched(String),
     /// More than one could be, one could be but for its sending number, no sending number is set, or
-    /// the recipient cannot be read: listed for Casey. Nothing holds the row: a `queued` one is
+    /// the recipient cannot be read: listed for the owner. Nothing holds the row: a `queued` one is
     /// taken by the ordinary sender once the restore's pause ends, until T949 adds the hold.
     Ambiguous,
     /// No listed message is this row's, whatever number it came from.
     Unmatched,
 }
 
-/// The rows not yet `sent`: the sending numbers now set and the span to list (D-3889).
+/// The rows not yet `sent`: the sending numbers now set and the span to list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplayWindow {
     /// Laftly's configured sending numbers (no recipient); with none every row is
@@ -128,7 +128,7 @@ pub struct ReplayWindow {
     pub latest: Timestamp,
 }
 
-/// The replay helpers' one error; it carries no value (D-698).
+/// The replay helpers' one error; it carries no value.
 #[derive(Debug, thiserror::Error)]
 pub enum ReplayError {
     /// The database (or the vault's audit write) failed; nothing was changed.
@@ -152,7 +152,7 @@ fn numbers(lines: &Lines) -> Vec<String> {
         .collect()
 }
 
-/// OPS-017, D-3889: the span and sending numbers of the unsent rows; `None` when there are none.
+/// OPS-017: the span and sending numbers of the unsent rows; `None` when there are none.
 ///
 /// # Errors
 /// [`ReplayError::Database`].
@@ -177,7 +177,7 @@ pub async fn replay_window(
     }))
 }
 
-/// D-3149, D-3877: a homeowner row's recipient phone, read as the sender reads it; `None` for a
+/// A homeowner row's recipient phone, read as the sender reads it; `None` for a
 /// business row or a contact whose phone can never be read.
 async fn recipient_phone(
     conn: &mut PgConnection,
@@ -205,7 +205,7 @@ struct Unsent {
 }
 
 impl Unsent {
-    /// D-2764: whether `m` could be this row's text, whatever number it came from.
+    /// Whether `m` could be this row's text, whatever number it came from.
     fn fits(&self, m: &ListedText) -> bool {
         let to = self.phone.as_ref().map(ExposeSecret::expose_secret);
         let after = self
@@ -228,7 +228,7 @@ impl Unsent {
     }
 }
 
-/// OPS-017, D-2764, D-3889, L-2251: each unsent row's match among `listed`, every message the
+/// OPS-017: each unsent row's match among `listed`, every message the
 /// account sent, by row ID. A message whose SID an outbox row already holds matches nothing; a
 /// message that fits more than one row makes each of them ambiguous, and so is a row that only a
 /// message from a number not in `lines` fits, and every row when `lines` has no number. No number
@@ -297,7 +297,7 @@ async fn unsent_rows(conn: &mut PgConnection, vault: &Vault) -> Result<Vec<Unsen
     Ok(out)
 }
 
-/// OPS-017, D-3753, D-3877: marks outbox row `row` sent with `listed`'s SID at `sent_at`, its body
+/// OPS-017: marks outbox row `row` sent with `listed`'s SID at `sent_at`, its body
 /// cleared, under the row's lock, once, with one `ops` audit row of IDs only; it sends nothing.
 /// Only a `queued`, `sending`, `unknown` or `failed` row moves; a sent row answers
 /// [`ReplaySent::AlreadySent`]. Refused: a `blocked` or `expired` row, a SID another row holds, a

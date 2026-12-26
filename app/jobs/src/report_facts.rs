@@ -1,5 +1,5 @@
-//! Each listed job's category and job types for the monthly intake accuracy report (OPS-040;
-//! T434, D-3753, D-3890).
+//! Each listed job's category and job types for
+//! the monthly intake accuracy report (OPS-040).
 //!
 //! [`report_facts`] reads, in one statement however many jobs are listed, the latest
 //! `jobs.job_facts` row by `seq` of each job: its catalog category code and all of its candidate
@@ -50,7 +50,7 @@ pub async fn record_question_set(
     .map_err(|_| FactsError::Database)
 }
 
-/// OPS-040, D-3890: the [`ReportFacts`] of each job in `jobs` that has a facts row, by job ID.
+/// OPS-040: the [`ReportFacts`] of each job in `jobs` that has a facts row, by job ID.
 ///
 /// # Errors
 ///

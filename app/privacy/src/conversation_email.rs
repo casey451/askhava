@@ -1,28 +1,28 @@
 //! Her conversation address: the email she typed in her own text or web-chat conversation
-//! (PICK-029, INT-012, TXT-034, PRIV-001, PRIV-002, PRIV-003, PRIV-007, SEC-046; T862, D-5848,
-//! D-5972, D-5995, D-5996, D-5997, D-6292).
+//! (PICK-029, INT-012, TXT-034, PRIV-001,
+//! PRIV-002, PRIV-003, PRIV-007, SEC-046).
 //!
 //! No web-chat step asks her email, and `privacy.contact.email` holds only the address she shared
-//! at the page pick, which never gets a code (D-050). So an address she types right after INT-012's
+//! at the page pick, which never gets a code. So an address she types right after INT-012's
 //! cue ("my email is ...", "mi correo es ...") is taken where her raw words are scrubbed with her
 //! contact in hand (`read_inbound_for` calls [`capture`]); the scrubbed text is unchanged. Since
-//! this address also gets her pick code (PICK-029, D-5995), it is taken only when her whole
+//! this address also gets her pick code (PICK-029), it is taken only when her whole
 //! message is a closed allowlist: an optional greeting, the cue, the address and an optional
-//! thanks (D-6292, [`typed_address`]); any other message takes nothing. The bare address she types at the web chat's update choice (INT-050,
-//! T878) comes in through [`keep_conversation_address`] (D-5997), with the same shape check, seal,
+//! thanks ([`typed_address`]); any other message takes nothing. The bare address she types at the web chat's update choice (INT-050)
+//! comes in through [`keep_conversation_address`], with the same shape check, seal,
 //! replace and audit. It lives in `privacy.conversation_email` (migration 0218), one row per
 //! contact, sealed under `VAULT_KEY` with associated data naming the table, her contact and the row
-//! (`Vault::seal_address`, D-7662), so a ciphertext moved to another row or table, or a row pointed
+//! (`Vault::seal_address`), so a ciphertext moved to another row or table, or a row pointed
 //! at another contact, fails to open.
 //!
 //! Three reads open it, each audited (the `email` field's name only, never the value), counted for
-//! SEC-047 and committed before the plaintext leaves, on a bare connection (D-753):
+//! SEC-047 and committed before the plaintext leaves, on a bare connection:
 //! [`read_conversation_for_pick_code`] for `picks`' pick code by email under the `(Picks,
 //! PickCode)` grant, whose field list stays `[Phone]` so `privacy.contact.email` stays unreadable
 //! under it; and [`read_own_conversation_email`] for her own record under `(PortalsHomeowner,
 //! OwnRecord)`, which takes no contact ID but the proof's (SEC-046) and which T870 puts in her
 //! download; and [`read_conversation_for_send`] for `messaging`'s opted-out pick emails under
-//! `(Messaging, ConversationSend)` (PICK-030, D-6778), which audits a miss by contact ID only.
+//! `(Messaging, ConversationSend)` (PICK-030), which audits a miss by contact ID only.
 //! The contact purge deletes the row ([`forget_conversation_email`]).
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -40,10 +40,10 @@ use crate::vault::{AddressTable, Vault, count_read, db_err, ensure_bare};
 pub const CONVERSATION_EMAIL_STORED: &str = "conversation_email_stored";
 /// The audit subject kind of a conversation address row.
 const SUBJECT: &str = "privacy.conversation_email";
-/// The audit subject kind of a contact, for a send that found no conversation address (D-7277).
+/// The audit subject kind of a contact, for a send that found no conversation address.
 const CONTACT_SUBJECT: &str = "privacy.contact";
 
-/// The greetings that may open her message, folded, longest first (D-6292).
+/// The greetings that may open her message, folded, longest first.
 const GREETINGS: [&[&str]; 8] = [
     &["buenos", "dias"],
     &["buenas", "tardes"],
@@ -55,7 +55,7 @@ const GREETINGS: [&[&str]; 8] = [
     &["buenas"],
 ];
 
-/// INT-012's cues (D-5996), as folded words.
+/// INT-012's cues, as folded words.
 const CUES: [&[&str]; 4] = [
     &["my", "email", "is"],
     &["my", "email", "address", "is"],
@@ -63,10 +63,10 @@ const CUES: [&[&str]; 4] = [
     &["mi", "correo", "electronico", "es"],
 ];
 
-/// The thanks that may close her message, folded (D-6292).
+/// The thanks that may close her message, folded.
 const THANKS: [&[&str]; 3] = [&["thank", "you"], &["thanks"], &["gracias"]];
 
-/// The only separators between her message's tokens (D-6292); any other character is a token's.
+/// The only separators between her message's tokens; any other character is a token's.
 const SEPARATORS: [char; 3] = [' ', '\t', '\n'];
 
 /// The punctuation the grammar allows, which may stand alone or end the token before it.
@@ -77,14 +77,14 @@ const MARKS: [char; 4] = [',', '.', '!', ':'];
 pub struct ConversationAddress(SecretString);
 
 impl ConversationAddress {
-    /// The address, for `picks`' pick code by email (PICK-029) or her own download (T870).
+    /// The address, for `picks`' pick code by email (PICK-029) or her own download.
     #[must_use]
     pub fn into_secret(self) -> SecretString {
         self.0
     }
 }
 
-/// INT-012, PICK-029, D-5848, D-5996, D-6292: her own address in `raw`, taken only when the
+/// INT-012, PICK-029: her own address in `raw`, taken only when the
 /// whole message, trimmed of spaces, tabs and line feeds, is `[greeting][,.!]? cue [:]? address
 /// [.!]? [thanks[.!]?]`, tokens separated only by those three characters, with exactly one `@`.
 /// Greeting, cue and thanks words match lower-cased and accent-folded ([`fold`]); the address is
@@ -138,7 +138,7 @@ fn mark(pieces: &[&str], at: usize, allowed: &str) -> usize {
     at + usize::from(pieces.get(at).is_some_and(single))
 }
 
-/// Compose and fold Spanish vowels only for matching greetings, cues and thanks (L-0816).
+/// Compose and fold Spanish vowels only for matching greetings, cues and thanks.
 fn fold(word: &str) -> String {
     word.nfc()
         .flat_map(char::to_lowercase)
@@ -153,7 +153,7 @@ fn fold(word: &str) -> String {
         .collect()
 }
 
-/// `key` as an address when it has `UpdateAddress::parse`'s shape (TXT-018, D-4727); a copy, since
+/// `key` as an address when it has `UpdateAddress::parse`'s shape (TXT-018); a copy, since
 /// `UpdateAddress`'s field is private to `update_email.rs`, so keep the two in step.
 fn shaped(key: &str) -> Option<SecretString> {
     let bare = bare_address(key).ok()?;
@@ -165,7 +165,7 @@ fn shaped(key: &str) -> Option<SecretString> {
     ok.then(|| SecretString::from(bare))
 }
 
-/// INT-012, PICK-029, PRIV-001, PRIV-002, D-5848, D-5996: keeps the cued address in her message
+/// INT-012, PICK-029, PRIV-001, PRIV-002: keeps the cued address in her message
 /// `raw` as contact `contact`'s conversation address ([`typed_address`]); no clear cued address
 /// changes nothing. Runs as a savepoint inside `read_inbound_for`'s connection.
 ///
@@ -183,9 +183,9 @@ pub(crate) async fn capture(
     }
 }
 
-/// INT-050, PICK-029, PRIV-001, PRIV-002, D-5995, D-5997: keeps the bare address `typed` she
+/// INT-050, PICK-029, PRIV-001, PRIV-002: keeps the bare address `typed` she
 /// answered at the web chat's update choice as contact `contact`'s conversation address, inside
-/// the caller's transaction (T892's store, in T878's), with the same shape check, seal, replace and
+/// the caller's transaction (the store, in T878's), with the same shape check, seal, replace and
 /// audit as the cued capture. `false`, with nothing written, when `typed` is not one well-formed
 /// address; `true` when it is now her conversation address.
 ///
@@ -254,7 +254,7 @@ async fn keep(
     tx.commit().await.map_err(db_err)
 }
 
-/// PICK-029, PRIV-003, PRIV-004, D-5848: opens contact `contact`'s conversation address for
+/// PICK-029, PRIV-003, PRIV-004: opens contact `contact`'s conversation address for
 /// `picks`' pick code by email under the `(Picks, PickCode)` grant. It writes one audit row
 /// (`vault_read.picks.pick_code`, the `email` field) and counts the read, both committed before
 /// the plaintext leaves, and it refuses a connection inside a transaction. `None` when she
@@ -272,7 +272,7 @@ pub async fn read_conversation_for_pick_code(
     open(db, vault, (gate, Actor::System), contact).await
 }
 
-/// PRIV-021, SEC-046, PRIV-003, D-5972: opens the signed-in homeowner's own conversation
+/// PRIV-021, SEC-046, PRIV-003: opens the signed-in homeowner's own conversation
 /// address, for the contact the proof names and no other, under `(PortalsHomeowner,
 /// OwnRecord)`'s `Email` field. It writes one audit row naming her as the actor (the field's name
 /// only) and counts the read. `None` when she typed none. T870 puts it in her download.
@@ -293,7 +293,7 @@ pub async fn read_own_conversation_email(
     open(db, vault, (gate, Actor::Homeowner(own)), own).await
 }
 
-/// PICK-030, D-050, PRIV-003, PRIV-004, D-6778, D-7277: opens contact `contact`'s conversation
+/// PICK-030, PRIV-003, PRIV-004: opens contact `contact`'s conversation
 /// address for `messaging`'s send of an opted-out pick email under `(Messaging,
 /// ConversationSend)`'s `Email` field, at send time on a bare connection, audited and counted like
 /// [`read_conversation_for_pick_code`]. With no row it writes one IDs-only audit row (the contact
@@ -331,7 +331,7 @@ pub async fn read_conversation_for_send(
 type Gate<'a> = (Reader, Purpose, &'a [Field]);
 
 /// The shared read: the grant (always registered: every pair is in `GRANTS`), a bare
-/// connection, then open, audit, count and commit before the address leaves (PRIV-003, D-753).
+/// connection, then open, audit, count and commit before the address leaves (PRIV-003).
 async fn open(
     db: &mut PgConnection,
     vault: &Vault,
@@ -359,7 +359,7 @@ async fn open(
     Ok(Some(ConversationAddress(address)))
 }
 
-/// PRIV-007, D-5848: deletes contact `contact`'s conversation address, in the caller's
+/// PRIV-007: deletes contact `contact`'s conversation address, in the caller's
 /// transaction (the contact purge's); how many rows went.
 ///
 /// # Errors
@@ -428,7 +428,7 @@ mod tests {
         "buenas, mi correo es pat@mail.test",
     ];
 
-    /// INT-012, D-5996, D-6292: each message of the taken table gives her address.
+    /// INT-012: each message of the taken table gives her address.
     #[test]
     fn a_cued_address_is_taken() {
         for raw in TAKEN {
@@ -436,7 +436,7 @@ mod tests {
         }
     }
 
-    /// D-6292: one non-grammar word before or after a taken message refuses it.
+    /// One non-grammar word before or after a taken message refuses it.
     #[test]
     fn one_more_word_refuses() {
         for raw in TAKEN {
@@ -450,7 +450,7 @@ mod tests {
         }
     }
 
-    /// INT-012, D-5996, D-6292: an uncued, third-party, quoted, forwarded or reported address, a
+    /// INT-012: an uncued, third-party, quoted, forwarded or reported address, a
     /// bad shape, a second address in any spelling or any other character is never taken.
     #[test]
     fn no_other_address_is_taken() {

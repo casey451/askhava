@@ -1,4 +1,4 @@
-//! One business's saved cards for the portal's billing page (BIZ-015, FEE-014; D-1912; T451).
+//! One business's saved cards for the portal's billing page (BIZ-015, FEE-014).
 //!
 //! [`saved_cards`] lists the business's saved cards not removed, oldest first, as brand and last
 //! four only. The Stripe PaymentMethod ID (`pm_…`), the customer ID and every other card fact stay

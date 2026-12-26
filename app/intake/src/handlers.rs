@@ -1,37 +1,37 @@
 //! A request's timers and replies outside the question flow: the no-reply reminder and close, the
-//! LIST reply and the call-back clock (INT-019, INT-021, INT-023, TXT-031; D-095, D-419, D-492,
-//! D-493, D-1195 to D-1197).
+//! LIST reply and the call-back clock
+//! (INT-019, INT-021, INT-023, TXT-031).
 //!
 //! INT-019: every job opened in Intake gets two [`NO_REPLY_KIND`] tasks counted from its wait's
 //! start (`jobs`' `timer_from`): the reminder at 24 hours, moved to 8 a.m. Arizona when it falls in
 //! quiet hours, and the close at 72 hours. A homeowner message restarts the wait (`jobs`'
-//! `restart_timer`, D-807) and queues a fresh pair, so the old pair finds `timer_from` moved and does
+//! `restart_timer`) and queues a fresh pair, so the old pair finds `timer_from` moved and does
 //! nothing. The close moves the job to Closed early at the 72-hour mark (or finds `jobs`' own
 //! Intake timer did), closes the request once all its jobs are final, and texts the INT-019 line,
-//! held to 8 a.m. at night. Consent is the first text (D-419), so every request with a consent
+//! held to 8 a.m. at night. Consent is the first text, so every request with a consent
 //! record gets both texts; the reminder goes once per job (the outbox key over template, contact
 //! and job), a SAFE hold's once per hold of the request (its subject is the request and
-//! the hold, D-7649).
+//! the hold).
 //!
-//! T857 (CON-021, CON-007, CON-005, TXT-034, D-5848): [`queue_body`] is the one guarded sink of
+//! CON-021, CON-007, CON-005, TXT-034: [`queue_body`] is the one guarded sink of
 //! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
 //! `subject[0]` only (a request ID, or a job ID through `intake.request_job`, closed requests
-//! included; never by contact), checks the request's own vault contact (T895, D-6038), and asks
-//! T856's guard (`consent_guard::may_queue`): an `sms` request
+//! included; never by contact), checks the request's own vault contact, and asks
+//! the guard (`consent_guard::may_queue`): an `sms` request
 //! goes to the outbox, a `web_chat`-only request too under the guard's chat exemption until T801,
 //! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
 //! request's reply returned as [`PageReply`] for the page, never an outbox row.
 //!
-//! INT-021: intake never calls the AI (no `laftly-ai` dependency, D-1030), so every step already
+//! INT-021: intake never calls the AI (no `laftly-ai` dependency), so every step already
 //! runs at once on the AI-off path: keyword rules and the fixed questions, no hold, no "we have
 //! your message" text, no retry. TXT-031: [`answer_list`] answers LIST or LISTA with `quotes`' LIST
-//! lines, recording each page's PICK-016 Terms line in `picks` (D-6916). INT-023: [`queue_call_back`] raises the call-back alert to Casey with its deadline
+//! lines, recording each page's PICK-016 Terms line in `picks`. INT-023: [`queue_call_back`] raises the call-back alert to the owner with its deadline
 //! ([`call_back_due`], [`counts_urgent`]); no app path calls it yet (only
-//! `tests/integration/tests/intake_timeouts.rs`): the failed-text path (T094) and web chat (T103)
-//! will. [`answer_list`]'s caller is `replies.rs`'s `receive_reply` (T241, D-2206).
+//! `tests/integration/tests/intake_timeouts.rs`): the failed-text path and web chat
+//! will. [`answer_list`]'s caller is `replies.rs`'s `receive_reply`.
 //!
-//! OPS-036, CON-034 (T151, D-3155, D-3753, D-3881, D-4044): a HELP keyword only records its time
-//! ([`note_help`]); [`help_answered`] tells T482's `receive_reply` whether the next message follows
+//! OPS-036, CON-034: a HELP keyword only records its time
+//! ([`note_help`]); [`help_answered`] tells `receive_reply` whether the next message follows
 //! a HELP within 24 hours, and [`help_follow_up`] opens or joins her help request for a follow-up
 //! that is not a plain-word question. A business text that is not a command ([`business_help`]),
 //! a business's "Ask about a charge" event ([`run_help_request_opened`]) and a help email
@@ -76,7 +76,7 @@ use crate::service::{Queued, TextIn};
 pub const NO_REPLY_KIND: &str = "intake.no_reply";
 /// The one reminder goes this long after the homeowner's last reply (INT-019).
 pub const REMIND_AFTER: SignedDuration = SignedDuration::from_hours(24);
-/// The job closes this long after the homeowner's last reply (INT-019, D-095).
+/// The job closes this long after the homeowner's last reply (INT-019).
 pub const CLOSE_AFTER: SignedDuration = SignedDuration::from_hours(72);
 /// The 24-hour reminder.
 pub const REMINDER_TEMPLATE: &str = "intake_reminder";
@@ -130,7 +130,7 @@ pub struct Wait {
 }
 
 /// `at` when it is inside 8:00:00 to 19:59:59 Arizona time, else the next 8 a.m. Arizona (QH-001,
-/// INT-019's reminder and closing text; the area-code zone is the send path's, D-1196).
+/// INT-019's reminder and closing text; the area-code zone is the send path's).
 #[must_use]
 pub fn texting_window(at: Timestamp) -> Timestamp {
     let local = arizona_time(at);
@@ -171,7 +171,7 @@ pub(crate) async fn schedule_no_reply(
 }
 
 /// Restarts job `job`'s Intake wait at the homeowner's reply `at` and queues its new pair
-/// (INT-019, D-807); a job no longer in Intake is left alone.
+/// (INT-019); a job no longer in Intake is left alone.
 pub(crate) async fn restart_no_reply(
     db: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     (job, conversation): (Uuid, Uuid),
@@ -228,7 +228,7 @@ pub async fn run_no_reply(
 }
 
 /// The [`NO_REPLY_KIND`] handler `server` registers on the worker clock, `secret` being the
-/// `ID_SECRET` (INT-019, JOB-006, D-4310): [`no_reply_step`] on the task's payload at `now`.
+/// `ID_SECRET` (INT-019, JOB-006): [`no_reply_step`] on the task's payload at `now`.
 ///
 /// # Errors
 ///
@@ -278,7 +278,7 @@ pub async fn no_reply_step(
 }
 
 /// The reminder under the homeowner's lock, the job read again there: a reply being handled goes
-/// first, so a SAFE leaves nothing to remind her of (INT-005, D-7649).
+/// first, so a SAFE leaves nothing to remind her of (INT-005).
 async fn remind(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -382,7 +382,7 @@ async fn close_if_done(
 
 /// Queues `template` about the job to the request's homeowner, only when the consent guard lets
 /// a request text go: her own `sms` record, or T856's chat exemption for a `web_chat`-only request
-/// (CON-007, CON-021, D-419, D-5848), in the request's language while the stored "Spanish
+/// (CON-007, CON-021), in the request's language while the stored "Spanish
 /// conversations" switch is on (TXT-002, TXT-039, D-6192 TR-15: `render` keeps Spanish when off
 /// only for a `spanish_stays_on` template), so a Spanish request gets English once it is off.
 async fn tell(
@@ -414,7 +414,7 @@ async fn tell(
     queue_body(db, secret, to, &subject, &body).await.map(Some)
 }
 
-/// TXT-039, D-6192 TR-15: whether the stored "Spanish conversations" switch is on now.
+/// TXT-039: whether the stored "Spanish conversations" switch is on now.
 async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
     spanish_switch(db)
         .await
@@ -423,9 +423,9 @@ async fn spanish_on(db: &mut PgConnection) -> Result<bool, IntakeError> {
 }
 
 /// Queues `body` from `template` to the request's homeowner `recipient` about `subject`
-/// (TXT-011: the outbox key is over template, recipient and subject), only after T856's guard
-/// (CON-021, CON-007, D-5848): the request is `subject[0]`'s ([`request_of_subject`], never found
-/// by contact), its homeowner must be `recipient` (D-6038), and `consent_guard::may_queue` must
+/// (TXT-011: the outbox key is over template, recipient and subject), only after the guard
+/// (CON-021, CON-007): the request is `subject[0]`'s ([`request_of_subject`], never found
+/// by contact), its homeowner must be `recipient`, and `consent_guard::may_queue` must
 /// allow it; otherwise nothing is queued.
 ///
 /// # Errors
@@ -482,7 +482,7 @@ pub(crate) async fn queue_body_as(
     })
 }
 
-/// D-5848, CON-021: the one request a text's `subject` is about, from `subject[0]` alone: a
+/// CON-021: the one request a text's `subject` is about, from `subject[0]` alone: a
 /// request ID, or a job ID mapped to the request that opened it (`intake.request_job`, kept after
 /// a close, or the request's first job). `None` for an empty subject, any other ID (an inbox-only
 /// subject is `service`'s business reply, never this sink's) or a job two requests name, so the
@@ -509,7 +509,7 @@ pub(crate) async fn request_of_subject(
     })
 }
 
-/// One reply for the web chat page to show, never an outbox row (TXT-034, CON-005, D-5848).
+/// One reply for the web chat page to show, never an outbox row (TXT-034, CON-005).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageReply {
     /// The request it answers.
@@ -520,7 +520,7 @@ pub struct PageReply {
     pub body: String,
 }
 
-/// TXT-034, CON-005, CON-021, D-5848: the reply `body` from `template` for web dispatch to show
+/// TXT-034, CON-005, CON-021: the reply `body` from `template` for web dispatch to show
 /// on the page of request `conversation` in chat session `session`; nothing is queued. Only a
 /// web request passes: one with a `web_chat` consent record of this session and no `sms`
 /// record (after her first text the request goes on by text). Anything else shows nothing.
@@ -554,7 +554,7 @@ pub async fn page_reply(
     })
 }
 
-/// A LIST text: LIST or LISTA alone, or with one request number (TXT-031, D-239).
+/// A LIST text: LIST or LISTA alone, or with one request number (TXT-031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ListAsk {
     /// LISTA: the Spanish word.
@@ -582,9 +582,9 @@ pub fn list_ask(words: &str) -> Option<ListAsk> {
     parts.next().is_none().then_some(ListAsk { spanish, job })
 }
 
-/// Answers a LIST or LISTA text in request `conversation` (TXT-031, D-239, D-491): with one job
+/// Answers a LIST or LISTA text in request `conversation` (TXT-031): with one job
 /// holding quotes (or the one named), `quotes`' LIST texts, one queued row per page, each recorded
-/// as a sent Terms line for the job (PICK-016, D-6916); with more, the which-request text, which
+/// as a sent Terms line for the job (PICK-016); with more, the which-request text, which
 /// records nothing. `names` are the businesses' public names, which `quotes` needs and the
 /// composition supplies. Not a LIST text, or no job with quotes: nothing.
 ///
@@ -634,7 +634,7 @@ pub async fn answer_list(
     Ok(queued)
 }
 
-/// PICK-016, PICK-015, TXT-031, D-6916: records a queued LIST page, which ends with the Terms line,
+/// PICK-016, PICK-015, TXT-031: records a queued LIST page, which ends with the Terms line,
 /// for `job` in the sender's transaction, with its outbox row and `picks`' template version, so a
 /// later "<number> YES" picks at once; a body ending with no Terms line records nothing.
 async fn record_list_terms(
@@ -655,7 +655,7 @@ async fn record_list_terms(
         .map_err(|_| IntakeError::Database)
 }
 
-/// TXT-031, D-5997, D-6458: page LIST copy. A single quoted job requires the ID secret;
+/// TXT-031: page LIST copy. A single quoted job requires the ID secret;
 /// without it, refuse rather than mint a token from a session or job ID.
 /// `true` means no quoted job and the dispatcher should re-show the open question.
 pub(crate) async fn answer_list_for_page(
@@ -738,13 +738,13 @@ async fn quoted_jobs(
 }
 
 /// True when a request counts as urgent for INT-023: the job was marked emergency, "How soon?"
-/// was answered Today, or it is not answered yet and the request had a 911-list keyword (D-277).
+/// was answered Today, or it is not answered yet and the request had a 911-list keyword.
 #[must_use]
 pub fn counts_urgent(how_soon: Option<&str>, emergency_keyword: bool, emergency_job: bool) -> bool {
     emergency_job || how_soon == Some("today") || (how_soon.is_none() && emergency_keyword)
 }
 
-/// When a call-back to a homeowner reachable by neither text nor email is due (INT-023, D-226):
+/// When a call-back to a homeowner reachable by neither text nor email is due (INT-023):
 /// within [`HEAR_BACK_WITHIN`] of the request when urgent, else within `days` days (the setting,
 /// default [`CALL_BACK_DAYS`]).
 #[must_use]
@@ -756,15 +756,15 @@ pub fn call_back_due(requested_at: Timestamp, urgent: bool, days: i64) -> Timest
     }
 }
 
-/// The `ops` alert kind of a call-back due within [`HEAR_BACK_WITHIN`]: an item of Casey's OPS-032
-/// daytime push (INT-023, D-277).
+/// The `ops` alert kind of a call-back due within [`HEAR_BACK_WITHIN`]: an item of the owner's
+/// OPS-032 daytime push (INT-023).
 pub const CALL_BACK_URGENT_ALERT: &str = "intake.call_back_urgent";
-/// The `ops` alert kind of a call-back due within the setting's days (INT-023, D-226).
+/// The `ops` alert kind of a call-back due within the setting's days (INT-023).
 pub const CALL_BACK_ALERT: &str = "intake.call_back";
 /// The `intake_answer` question that records a request's call-back, choice `urgent` or `regular`.
 const CALL_BACK_QUESTION: &str = "call_back";
 
-/// A call-back alert queued for Casey (INT-023).
+/// A call-back alert queued for the owner (INT-023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallBack {
     /// Due within 24 hours ([`counts_urgent`]).
@@ -775,13 +775,13 @@ pub struct CallBack {
     pub raised: bool,
 }
 
-/// Queues the call-back alert to Casey for request `conversation`, asked at `requested_at`, whose
-/// homeowner can be reached by neither text nor email (INT-023, D-226, D-277, D-1199): urgency read
+/// Queues the call-back alert to the owner for request `conversation`, asked at `requested_at`,
+/// whose homeowner can be reached by neither text nor email (INT-023): urgency read
 /// from the request (emergency choice, "How soon?" Today, or a 911-list match before "How soon?"),
 /// one `ops` alert ([`CALL_BACK_URGENT_ALERT`] or [`CALL_BACK_ALERT`], severity normal, the
 /// request by ID only) and one `call_back` answer row, in one transaction. Safe to call twice: the
 /// homeowner row is locked and a second call raises nothing. `days` is the setting (default
-/// [`CALL_BACK_DAYS`]). The callers are the failed-text path (TD-TXT-05, T094) and web chat (T103).
+/// [`CALL_BACK_DAYS`]). The callers are the failed-text path (TD-TXT-05) and web chat.
 ///
 /// # Errors
 ///
@@ -836,7 +836,7 @@ pub async fn queue_call_back(
 }
 
 /// [`counts_urgent`] on what request `conversation` stored: its "How soon?" answer, a 911-list
-/// match (any emergency event but an INT-037 beep question) and the emergency choice (D-277).
+/// match (any emergency event but an INT-037 beep question) and the emergency choice.
 pub(crate) async fn request_urgent(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -854,15 +854,15 @@ pub(crate) async fn request_urgent(
     ))
 }
 
-/// OPS-036, D-887: a help request is due this long after it opens, or [`HEAR_BACK_WITHIN`] when
+/// OPS-036: a help request is due this long after it opens, or [`HEAR_BACK_WITHIN`] when
 /// her job is urgent or an emergency.
 pub const HELP_DUE: SignedDuration = SignedDuration::from_hours(48);
 /// The line kept and shown for a business's "Ask about a charge", whose own words are not carried
-/// (BIZ-032, D-492, D-1958).
+/// (BIZ-032).
 pub const CHARGE_QUESTION: &str = "The business tapped Ask about a charge for this job.";
 const HELP_FAILED: HandlerError = HandlerError("the help request could not be opened");
 
-/// D-3882: the facts of a job a help notification shows (OPS-036).
+/// The facts of a job a help notification shows (OPS-036).
 pub(crate) struct JobFields {
     job: Uuid,
     number: i64,
@@ -873,7 +873,7 @@ pub(crate) struct JobFields {
     list_line: Option<String>,
 }
 
-/// OPS-036, D-3882: her newest job in her open request with its status, number, trade, town,
+/// OPS-036: her newest job in her open request with its status, number, trade, town,
 /// urgency and first LIST line (no business names); `None` with no open request or job.
 pub(crate) async fn job_fields(
     db: &mut PgConnection,
@@ -938,7 +938,7 @@ struct HelpIn<'a> {
     number: String,
 }
 
-/// OPS-036, PRIV-030, D-4044: opens or joins the request in `ops`, keeps the words in
+/// OPS-036, PRIV-030: opens or joins the request in `ops`, keeps the words in
 /// `privacy.message_body` under the job or the request's own ID, and for a request notified now
 /// queues the one notification with the words through the CARD-008 gate.
 async fn open_help(
@@ -984,7 +984,7 @@ async fn open_help(
     Ok(opened)
 }
 
-/// CON-034, D-3881: records her HELP keyword at `at`; no request and no notification.
+/// CON-034: records her HELP keyword at `at`; no request and no notification.
 ///
 /// # Errors
 ///
@@ -999,8 +999,8 @@ pub async fn note_help(
         .map_err(|_| IntakeError::Alert)
 }
 
-/// CON-034, D-3753: whether her number's HELP was answered within the 24 hours before `at`
-/// (T482's `receive_reply` checks this before a follow-up).
+/// CON-034: whether her number's HELP was answered within the 24 hours before `at`
+/// (`receive_reply` checks this before a follow-up).
 ///
 /// # Errors
 ///
@@ -1015,7 +1015,7 @@ pub async fn help_answered(
         .map_err(|_| IntakeError::Alert)
 }
 
-/// OPS-036, D-3881: her follow-up after HELP that is not a plain-word question (inbox row `inbox`,
+/// OPS-036: her follow-up after HELP that is not a plain-word question (inbox row `inbox`,
 /// scrubbed `words`) opens or joins her help request, with her newest open job's fields.
 ///
 /// # Errors
@@ -1048,7 +1048,7 @@ fn business_number(business: Uuid) -> String {
     format!("B-{}", &hex[..8])
 }
 
-/// OPS-036, D-3881: a business text that is not a command ("why was I charged?", "cargo
+/// OPS-036: a business text that is not a command ("why was I charged?", "cargo
 /// incorrecto") opens or joins the business's help request at once.
 ///
 /// # Errors
@@ -1072,7 +1072,7 @@ pub async fn business_help(
     open_help(db, help, at).await
 }
 
-/// OPS-036, PRIV-026, D-3155: a help email `privacy::api::read_inbound_email` read (T133's route
+/// OPS-036, PRIV-026: a help email `privacy::api::read_inbound_email` read (the route
 /// hands it here) opens a request; a sender that failed SPF, DKIM or DMARC may only opt out, so
 /// it opens nothing (`None`).
 ///
@@ -1101,7 +1101,7 @@ pub async fn receive_help_email(
     open_help(db, help, at).await.map(Some)
 }
 
-/// BIZ-032, OPS-036, D-492: the `portals::api::HELP_REQUEST_KIND` handler: a business's "Ask
+/// BIZ-032, OPS-036: the `portals::api::HELP_REQUEST_KIND` handler: a business's "Ask
 /// about a charge" opens one help request with [`CHARGE_QUESTION`], its job's number and status,
 /// keyed by the charge so a rerun joins rather than opens a second.
 ///

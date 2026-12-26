@@ -1,9 +1,9 @@
 //! The last quote update a recipient was told about a job, when it reached her and the count it
-//! told (TXT-017, TXT-018, D-1190, D-4052, D-4064, D-5617, D-5639, D-5640).
+//! told (TXT-017, TXT-018).
 //!
 //! [`last_quote_text`] reads the newest `first_quote` or `quote_update` outbox row to a recipient
 //! whose `subject_ids` hold the job, and the newest `update.first_quote` or `update.quote_update`
-//! email row (T730's update emails) to her about it, for the quote-count update sender (T583) to
+//! email row (the update emails) to her about it, for the quote-count update sender to
 //! measure TXT-017's 3 hours from. Newer is by queue time (a text's `created_at`, an email's
 //! `queued_at`); on a tie (`Both`: one transaction queued the pair) the text wins. A text's time
 //! is its first Twilio `delivered` event, else its `sent_at`, else `created_at`; an email's its
@@ -28,7 +28,7 @@ use crate::update_emails::UPDATE_EMAIL_PREFIX;
 /// quote-count update (TXT-017).
 pub const QUOTE_TEXT_TEMPLATES: [&str; 2] = ["first_quote", "quote_update"];
 
-/// The email events that mean an update email never reached her (D-5639, D-5640).
+/// The email events that mean an update email never reached her.
 const UNTOLD_EVENTS: [&str; 3] = ["email.bounced", "email.failed", "email.suppressed"];
 
 /// The last quote update to a recipient about a job, by text or by email (TXT-017, TXT-018).
@@ -40,12 +40,12 @@ pub struct QuoteTextSent {
     pub template_id: String,
     /// Its delivery time, else its send time, else its queue time.
     pub at: Timestamp,
-    /// The quotes in when it went (`intake`'s key, D-7644): 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
+    /// The quotes in when it went (`intake`'s key): 1 for `first_quote`, else the count in its `subject_ids`; `None` for a
     /// row that carries none (the caller falls back to its own record).
     pub quoted: Option<u32>,
 }
 
-/// TXT-017, TXT-018, D-1190, D-4064, D-5639: the newest `first_quote` or `quote_update` update to
+/// TXT-017, TXT-018: the newest `first_quote` or `quote_update` update to
 /// `recipient` about `job`, text or email, that was not blocked, failed, expired, dropped,
 /// bounced or suppressed, with the time TXT-017 measures from and the count it told; none when
 /// there is no such update.
@@ -99,7 +99,7 @@ pub async fn last_quote_text(
     }))
 }
 
-/// D-5640: the count a row told: 1 for `first_quote`, else its subject entry other than `job`
+/// The count a row told: 1 for `first_quote`, else its subject entry other than `job`
 /// (and, on an email row, other than her address row T730 appends last) that is a count
 /// (`Uuid::from_u128`, 1 to `u32::MAX`); `None` when it carries none.
 fn told(template: &str, subject: &[Uuid], job: Uuid, email: bool) -> Option<u32> {
@@ -115,7 +115,7 @@ fn told(template: &str, subject: &[Uuid], job: Uuid, email: bool) -> Option<u32>
         .find_map(|id| u32::try_from(id.as_u128()).ok().filter(|n| *n > 0))
 }
 
-/// TXT-016, TXT-018, D-5639: whether an `update.first_quote` email to `recipient` about `job` was
+/// TXT-016, TXT-018: whether an `update.first_quote` email to `recipient` about `job` was
 /// dropped or bounced, failed or was suppressed, so the first quote was never told and the
 /// first-quote text is due once texting is possible.
 ///

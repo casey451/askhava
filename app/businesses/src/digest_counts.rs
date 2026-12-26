@@ -1,4 +1,4 @@
-//! The weekly digest's business counts (OPS-030, BIZ-054; D-219, D-463, D-4202; T605).
+//! The weekly digest's business counts (OPS-030, BIZ-054).
 //!
 //! [`leaving_answers`] lists the BIZ-054 answers given in a window through the crate-private
 //! reader in `leaving.rs`, the one file that reads the answers (TD-BIZ-32's text scan), so the

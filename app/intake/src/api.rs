@@ -1,30 +1,30 @@
-//! The public face of `laftly-intake`: everything other crates may call (D-481).
+//! The public face of `laftly-intake`: everything other crates may call.
 //!
 //! The first reply to a request (CON-001 to CON-004, CON-026, CON-027, CON-031): [`receive_text`]
 //! opens a request with its consent text, after the 911 text on a 911-list match, and hands every
 //! later reply to the conversation; its consent record and the gates on cards and texts (CON-005,
 //! CON-007, CON-021); the homeowner terms acceptance at a pick (TERMS-001, TERMS-016, TERMS-033);
-//! the row types of the `intake` tables (D-492, D-493); the one INT-004 911 text, sent at any hour
-//! within [`SAFETY_WITHIN`] (D-436); the 911-list screen on every message, the SAFE hold, the
+//! the row types of the `intake` tables; the one INT-004 911 text, sent at any hour
+//! within [`SAFETY_WITHIN`]; the 911-list screen on every message, the SAFE hold, the
 //! INT-037 question, "How soon?", the INT-033 night count and the emergency-or-regular choice and
 //! release (INT-002 to INT-006, INT-024 to INT-026, INT-029, INT-030, INT-033, INT-037); the
 //! keyword second opinion, the trade question and INT-032's two trades (AI-011, INT-012, INT-013,
-//! INT-015, INT-032, T042); "Which fits best?" and its reply (INT-014, CARD-001, T183); the
+//! INT-015, INT-032); "Which fits best?" and its reply (INT-014, CARD-001); the
 //! no-reply reminder and close, the LIST reply and the call-back clock (INT-019, INT-021, INT-023,
-//! TXT-031, T048); closing a job on CLOSE, the close button or a cancel-intent message, and
-//! "Close which?" (JOB-018 to JOB-023, T049); an opt-out's live jobs: no status change, the CANCEL
-//! pause and the CON-028 event (CON-012, CON-028, CON-029, JOB-020, T050); the "<number> YES" text
+//! TXT-031); closing a job on CLOSE, the close button or a cancel-intent message, and
+//! "Close which?" (JOB-018 to JOB-023); an opt-out's live jobs: no status change, the CANCEL
+//! pause and the CON-028 event (CON-012, CON-028, CON-029, JOB-020); the "<number> YES" text
 //! pick handed to `picks` with its terms acceptance, and the pause's pick withdrawal (PICK-015,
-//! PICK-016, PICK-031, T054); the question set one question at a time, routing confidence and
-//! the stored golden runs (INT-039, INT-040, CARD-007, OPS-040, T156); the card approval step:
+//! PICK-016, PICK-031); the question set one question at a time, routing confidence and
+//! the stored golden runs (INT-039, INT-040, CARD-007, OPS-040); the card approval step:
 //! the card shown by text or link, EDIT or SEND, the auto-send and the approved-card check
-//! (INT-041, CARD-007, T208); the sender of `jobs`' homeowner job texts with the two-zone send
-//! window (JOB-010 to JOB-012, TXT-042, QH-001, QH-006, QH-007, T240); the dispatcher of a reply
-//! inside an open request, [`receive_reply`] (TXT-031, INT-019, D-999, T241); the rate limits:
-//! [`admit_new_request`] and the shared [`admit`] (SEC-014, SEC-015, SEC-040, T089); the
-//! accepted-quote email after a Confirm, [`run_accepted_quote`] (PICK-042, T388); the handler of the
+//! (INT-041, CARD-007); the sender of `jobs`' homeowner job texts with the two-zone send
+//! window (JOB-010 to JOB-012, TXT-042, QH-001, QH-006, QH-007); the dispatcher of a reply
+//! inside an open request, [`receive_reply`] (TXT-031, INT-019); the rate limits:
+//! [`admit_new_request`] and the shared [`admit`] (SEC-014, SEC-015, SEC-040); the
+//! accepted-quote email after a Confirm, [`run_accepted_quote`] (PICK-042); the handler of the
 //! opt-out event, [`run_opted_out_live`]: a CANCEL's waiting picks withdrawn and the "still open"
-//! email (CON-028, CON-029, T330).
+//! email (CON-028, CON-029).
 
 pub use crate::accepted_quote::run_accepted_quote;
 pub use crate::address_wait::{
@@ -243,8 +243,8 @@ pub mod rules {
     pub use crate::safety_text::safety_language;
 }
 
-/// PRIV-011, D-3189: every request (open or closed) of the homeowner whose vault contact is
-/// `contact`, so "Delete my data" deletes the job text stored under each (T411).
+/// PRIV-011: every request (open or closed) of the homeowner whose vault contact is
+/// `contact`, so "Delete my data" deletes the job text stored under each.
 ///
 /// # Errors
 ///
@@ -263,7 +263,7 @@ pub async fn conversations_of_contact(
     .map_err(|_| IntakeError::Database)
 }
 
-/// SEC-014, TXT-031, D-2206, D-3084: the jobs of the open request of the homeowner whose vault
+/// SEC-014, TXT-031: the jobs of the open request of the homeowner whose vault
 /// contact is `contact` (its first job and every job it linked), or `None` when she has no open
 /// request. The inbound text route counts SEC-014's new-request limit only on `None`, and reads
 /// the LIST names of these jobs' quoted businesses otherwise; on the caller's connection.
@@ -281,7 +281,7 @@ pub async fn open_request_jobs(
     }
 }
 
-/// WEB-028, D-3144: `quotes::api::home_numbers` for `site`, which may not call `quotes`: the home
+/// WEB-028: `quotes::api::home_numbers` for `site`, which may not call `quotes`: the home
 /// page's numbers, or `None` below `min_jobs` requests with a card sent.
 ///
 /// # Errors
@@ -296,7 +296,7 @@ pub async fn home_numbers(
 
 #[cfg(test)]
 mod tests {
-    //! PRIV-011, PRIV-031 (TD-PRIV-15, D-1939): `jobs_of_contact` names only her own jobs. Fake
+    //! PRIV-011, PRIV-031 (TD-PRIV-15): `jobs_of_contact` names only her own jobs. Fake
     //! data only.
 
     use sqlx::types::Uuid;

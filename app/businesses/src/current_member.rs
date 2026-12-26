@@ -1,6 +1,6 @@
 //! One current member of a business, read by ID without the rest of the team.
-//! Requirements: BIZ-023, SEC-004, SEC-025.
-//! Decisions: D-7660.
+//! Requirements: BIZ-023, SEC-004,
+//! SEC-025.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

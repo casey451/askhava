@@ -1,5 +1,5 @@
 //! Contacts made from a number someone typed, and their delete after 48 hours.
-//! Requirements: PRIV-032, PRIV-001, PRIV-010. Decisions: D-7676.
+//! Requirements: PRIV-032, PRIV-001, PRIV-010.
 //!
 //! The web chat stores the contact of a typed number before its code proves the number
 //! ([`store_typed_contact`]), and marks it in `privacy.typed_contact` in the same transaction. The

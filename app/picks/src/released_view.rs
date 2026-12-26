@@ -1,6 +1,6 @@
 //! The business portal's released view: a released pick's homeowner first name, address and
 //! (when she chose email contact) email, shown again to the signed-in business, with no stored
-//! copy (PICK-022 to PICK-024, PRIV-002, PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046; D-1739).
+//! copy (PICK-022 to PICK-024, PRIV-002, PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046).
 //!
 //! The business portal asks `picks`, never `privacy` (`docs/architecture.md` section 8).
 //! [`released_view`] takes the [`BusinessSessionProof`] the business session extractor makes and
@@ -55,7 +55,7 @@ pub struct ViewFacts {
     pub seat: Seat,
 }
 
-/// The released-view rule (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043, D-1739): released,
+/// The released-view rule (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043): released,
 /// paid or free, the same business, and the owner or a "Confirm and billing" member; anything
 /// else is the one not-found answer.
 #[must_use]
@@ -77,18 +77,18 @@ pub enum ViewAnswer {
     Shown(ReleaseView),
     /// The purge or "Delete my data" cleared them; nothing was opened (PRIV-007, PRIV-011).
     Removed,
-    /// Every refusal: no such released pick for this person; nothing was read (D-1739).
+    /// Every refusal: no such released pick for this person; nothing was read.
     NotFound,
 }
 
 /// How long [`released_view`] waits for its second, authorizing connection and, inside it, for
-/// any row lock (`SET LOCAL lock_timeout`) before failing closed (D-6238).
+/// any row lock (`SET LOCAL lock_timeout`) before failing closed.
 const AUTHORIZE_WAIT: Duration = Duration::from_secs(2);
 
 /// Shows released pick `pick` again to the business person `proof` names (PICK-022 to PICK-024,
-/// PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046, D-1739); see the module docs. The vault is read
-/// on a bare pooled connection, outside any transaction (D-753), and nothing is written but the
-/// vault's own audited read rows. D-6238 (D-6194 V05): after the pre-check on that bare
+/// PRIV-003, PRIV-005, BIZ-037, BIZ-043, SEC-046); see the module docs. The vault is read
+/// on a bare pooled connection, outside any transaction, and nothing is written but the
+/// vault's own audited read rows. After the pre-check on that bare
 /// connection, a second connection (waited for at most [`AUTHORIZE_WAIT`], holding no lock while
 /// it waits) locks the pick row, then the member row, `FOR SHARE` and re-runs the rule on what it
 /// locked ([`authorize`]); the vault is read while those locks hold and they are released at the
@@ -125,7 +125,7 @@ pub async fn released_view(
     Ok(answer)
 }
 
-/// D-6238 (PICK-024, BIZ-043, PRIV-005): in transaction `tx`, bounds every lock wait by
+/// PICK-024, BIZ-043, PRIV-005: in transaction `tx`, bounds every lock wait by
 /// [`AUTHORIZE_WAIT`], share-locks pick `pick`'s row, then (through
 /// `businesses::api::lock_member_seat`) the person's member row, and answers [`viewable`]'s
 /// binding decided on the locked seat (an unknown pick has no binding). Lock order pick, payment
@@ -147,8 +147,8 @@ async fn authorize(
 }
 
 /// The release binding of `pick` when [`may_view`] lets `person` of `business` see it, else
-/// `None`; reads `picks` and `businesses::api` only, never the vault (PICK-024, BIZ-037, BIZ-043,
-/// D-1739).
+/// `None`; reads `picks` and `businesses::api` only,
+/// never the vault (PICK-024, BIZ-037, BIZ-043).
 pub(crate) async fn viewable(
     conn: &mut PgConnection,
     who: (Uuid, Uuid),
@@ -158,7 +158,7 @@ pub(crate) async fn viewable(
 }
 
 /// [`viewable`]'s rule, the seat read through `businesses::api::members`, or share-locked through
-/// `businesses::api::lock_member_seat` when `locked` (D-6238).
+/// `businesses::api::lock_member_seat` when `locked`.
 async fn decide(
     conn: &mut PgConnection,
     (person, business): (Uuid, Uuid),
@@ -200,7 +200,7 @@ async fn seat_of(
 }
 
 /// `person`'s seat in `business`, its member row share-locked until the transaction ends
-/// (`businesses::api::lock_member_seat`, D-6238).
+/// (`businesses::api::lock_member_seat`).
 async fn locked_seat(
     tx: &mut PgConnection,
     business: Uuid,

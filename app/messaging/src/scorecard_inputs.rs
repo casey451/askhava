@@ -1,4 +1,4 @@
-//! OPS-046's first-six-weeks email figures and the daily deferral check (D-490, D-3883, T531).
+//! OPS-046's first-six-weeks email figures and the daily deferral check.
 //!
 //! The window starts on the Arizona day (UTC-7, no daylight time) of the first email the provider
 //! took (`messaging.email_outbox.sent_at`, the sending subdomain's first send) and lasts
@@ -67,7 +67,7 @@ fn arizona() -> TimeZone {
     TimeZone::fixed(offset(-7))
 }
 
-/// OPS-046, D-490: the totals of every Arizona day from the first send's day up to `now`'s day,
+/// OPS-046: the totals of every Arizona day from the first send's day up to `now`'s day,
 /// at most [`WINDOW_DAYS`] days, oldest first, a quiet day with zeros; empty before any send.
 ///
 /// # Errors
@@ -117,7 +117,7 @@ pub async fn email_days(
         .collect())
 }
 
-/// OPS-046, D-490: checks the Arizona day before `now`'s and, when its deferrals exceed
+/// OPS-046: checks the Arizona day before `now`'s and, when its deferrals exceed
 /// [`DEFERRAL_LIMIT_PERCENT`] of its sends, raises one High [`DEFERRAL_ALERT`] unless one was
 /// already raised today or for that date. Returns the new alert's ID. Only window days count.
 ///
@@ -145,7 +145,7 @@ fn breach(day: Date) -> AuditEntry {
     AuditEntry::system_action(DEFERRAL_ALERT, ("messaging.email_day", id))
 }
 
-/// L-2287: take date locks oldest first, then the daily alert lock. The audit marks and
+/// Take date locks oldest first, then the daily alert lock. The audit marks and
 /// alert commit together, including when the task's completion must be retried tomorrow.
 async fn alert_for_days(
     db: &mut PgConnection,
@@ -186,7 +186,7 @@ pub async fn schedule_deferral_check(
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// OPS-046, D-3883: registers [`DEFERRAL_CHECK_KIND`] at `clock`'s now: the next day's check
+/// OPS-046: registers [`DEFERRAL_CHECK_KIND`] at `clock`'s now: the next day's check
 /// first, so a run that fails for good still leaves it, then all completed days in the window.
 pub fn register_deferral_check(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(DEFERRAL_CHECK_KIND, move |pool, _task| {

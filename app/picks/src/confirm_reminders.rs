@@ -1,5 +1,5 @@
 //! Confirm by email alone: the reminders, the window's extensions and the lapse (PICK-019,
-//! PICK-033, PICK-037, PICK-043 to PICK-046, BIZ-033, BIZ-039; D-344, D-345, D-380, D-491).
+//! PICK-033, PICK-037, PICK-043 to PICK-046, BIZ-033, BIZ-039).
 //!
 //! No call is ever placed to a business (BIZ-039): every pick notice and reminder is an email
 //! (and a text where the business chose text). [`reminders`] lists a non-emergency pick's
@@ -10,9 +10,9 @@
 //! [`extend_once`] stores a HOLD or the bounce grace once per pick
 //! (`migrations/0144_picks_confirm_reminder.sql`). [`lapse_plan`] decides the homeowner's
 //! PICK-046 text after a lapse, and [`owner_told`] whether the owner gets the BIZ-033 email.
-//! The wording is built here from the brand file, never a literal (D-1971). T157: [`lapse`] ends
-//! a lapsed pick and moves it at once to the homeowner's backup (PICK-047, D-491); with none,
-//! PICK-046's [`lapse_text`] applies. T669 (OPS-034, D-4349): a pick whose job entered Payment
+//! The wording is built here from the brand file, never a literal. [`lapse`] ends
+//! a lapsed pick and moves it at once to the homeowner's backup (PICK-047); with none,
+//! PICK-046's [`lapse_text`] applies. OPS-034: a pick whose job entered Payment
 //! pending after the pick was made (its business pressed Confirm) is never recorded `expired`:
 //! [`lapse`] ends it through `connect::end_pending` as `payment_failed` instead.
 
@@ -36,7 +36,7 @@ use crate::status::PickStatus;
 /// The most reminders one window lists, a bound on a misconfigured setting.
 const MOST_REMINDERS: u32 = 64;
 
-/// One reminder email of a pick waiting for Confirm (PICK-037, D-380).
+/// One reminder email of a pick waiting for Confirm (PICK-037).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reminder {
     /// When it goes; it is due from this second on, never before.
@@ -70,7 +70,7 @@ fn quiet(at: Timestamp) -> Timestamp {
     }
 }
 
-/// PICK-037, PICK-043, D-345, D-380: the reminders of a non-emergency window that started at
+/// PICK-037, PICK-043: the reminders of a non-emergency window that started at
 /// `start` and now ends at `due` (after any HOLD or grace), every `reminder_minutes` business
 /// minutes from `start`, strictly before `due`; the final one is last. When `hold_offered`
 /// ([`crate::confirm::hold_allowed`]), each carries the end a HOLD would give.
@@ -230,10 +230,10 @@ fn more_time(minutes: u32, language: Language) -> String {
     }
 }
 
-/// PICK-037, D-380: the reminder's subject for job `job` ending at `due`, `left` business minutes
+/// PICK-037: the reminder's subject for job `job` ending at `due`, `left` business minutes
 /// after it goes; then the Hold line while a HOLD is offered. The Hold line's length is the
 /// business minutes from `due` to `r.hold_to`, which [`reminders`] sets to `due` plus
-/// [`WindowRules::hold_minutes`], so the words follow the setting (D-1974).
+/// [`WindowRules::hold_minutes`], so the words follow the setting.
 #[must_use]
 pub fn reminder_lines(job: u32, due: Timestamp, r: Reminder, language: Language) -> Vec<String> {
     let (b, by) = (short_name(language), clock(due));
@@ -277,7 +277,7 @@ pub struct LapsePlan {
     pub others: Vec<u32>,
 }
 
-/// PICK-046, PICK-035, QH-004, D-345: the lapse at `lapsed` of `business`'s pick, with `quotes`
+/// PICK-046, PICK-035, QH-004: the lapse at `lapsed` of `business`'s pick, with `quotes`
 /// the job's pickable quotes as (number, business).
 #[must_use]
 pub fn lapse_plan(
@@ -295,11 +295,11 @@ pub fn lapse_plan(
     }
 }
 
-/// PICK-019, PICK-046, PICK-047, D-400, D-491: the lapse of pick `pick` at `at`, inside the
+/// PICK-019, PICK-046, PICK-047: the lapse of pick `pick` at `at`, inside the
 /// caller's transaction: a pick still waiting expires, then it moves at once to the backup the
 /// homeowner named if that quote is still pickable ([`Backup::Moved`]: its own pick notice and
 /// window); [`Backup::NoBackup`] means the caller sends PICK-046's [`lapse_text`]. `paused` is
-/// the job's homeowner pause (CON-029). Safe to run twice. OPS-034, FEE-021, D-4349: a pick
+/// the job's homeowner pause (CON-029). Safe to run twice. OPS-034, FEE-021: a pick
 /// whose job entered Payment pending since it was made is never `expired`: it ends through
 /// `end_pending` as `payment_failed` (its business pressed Confirm, so it is no lapse). FEE-021:
 /// an expired pick's open PaymentIntent, if one was left, ends with it.
@@ -323,7 +323,7 @@ pub async fn lapse(
     backup_choice(tx, pick, paused, (actor, at)).await
 }
 
-/// OPS-034, D-4349: the job of waiting pick `pick`, under the pick's row lock, when that job
+/// OPS-034: the job of waiting pick `pick`, under the pick's row lock, when that job
 /// entered Payment pending at or after the pick was made; `None` otherwise.
 async fn pressed_job(tx: &mut PgConnection, pick: Uuid) -> Result<Option<Uuid>, PicksError> {
     let row = sqlx::query!(
@@ -341,9 +341,9 @@ async fn pressed_job(tx: &mut PgConnection, pick: Uuid) -> Result<Option<Uuid>, 
     Ok(entered.map_err(|_| PicksError::Job)?.then_some(row.job_id))
 }
 
-/// PICK-046, PICK-016, D-420: the lapse text naming `name`, with `lines` the TXT-031 lines of the
+/// PICK-046, PICK-016: the lapse text naming `name`, with `lines` the TXT-031 lines of the
 /// other quotes (none gives the "we'll text you" text) and `link` the quote page. A text listing
-/// quotes ends with [`terms_line`] itself, one Terms line everywhere (D-6980).
+/// quotes ends with [`terms_line`] itself, one Terms line everywhere.
 #[must_use]
 pub fn lapse_text(name: &str, lines: &[String], link: &str, language: Language) -> String {
     let b = short_name(language);
@@ -366,7 +366,7 @@ pub fn lapse_text(name: &str, lines: &[String], link: &str, language: Language) 
     }
 }
 
-/// BIZ-033, D-258, D-1974: whether the owner gets the "confirmed by a member" email: only when
+/// BIZ-033: whether the owner gets the "confirmed by a member" email: only when
 /// the person who confirmed is not the owner (both opaque person IDs from `businesses`). The
 /// owner's own Confirm never tells the owner, whether or not the owner has a linked phone.
 #[must_use]
@@ -374,7 +374,7 @@ pub fn owner_told(confirmed_by: Uuid, owner: Uuid) -> bool {
     confirmed_by != owner
 }
 
-/// BIZ-033, D-1974: the owner's email line naming the job, the fee and the member who confirmed;
+/// BIZ-033: the owner's email line naming the job, the fee and the member who confirmed;
 /// a $0 fee says no fee was due instead of "paid ... $0".
 #[must_use]
 pub fn member_confirmed_line(job: u32, fee_cents: i64, member: &str, language: Language) -> String {

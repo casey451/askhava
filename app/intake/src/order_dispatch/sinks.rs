@@ -45,7 +45,7 @@ impl Templated for PageReply {
 pub(crate) trait Seam {
     type Out: Templated;
     const PAGE: bool;
-    /// The web chat session of the page sink; `None` for texts (the AI hand-off's scope, D-7308).
+    /// The web chat session of the page sink; `None` for texts (the AI hand-off's scope).
     fn page_session(&self) -> Option<Uuid>;
     async fn zip_question(
         &self,

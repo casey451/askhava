@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{#- The owner's step-up page (T303; SEC-043, A11Y-030, A11Y-031; D-3878). One form takes a fresh
+{#- The owner's step-up page (SEC-043, A11Y-030, A11Y-031). One form takes a fresh
     6-digit code from the authenticator app, or a registered passkey's answer (static/passkey.ts, as on the sign-in page); a wrong one puts "Error: " in the title and a focused
-    summary first in main, before the h1 (T657, D-4326), linked to the field. Then "Sign out" and "Sign out everywhere". No screen links
+    summary first in main, before the h1, linked to the field. Then "Sign out" and "Sign out everywhere". No screen links
     to the owner sign-in page (the door probe reads such a link as a refusal). Forms post with
     novalidate and never disable their button. -#}
 {% block title %}{% if failed || passkey_failed %}Error: {% endif %}Confirm it's you{% endblock %}

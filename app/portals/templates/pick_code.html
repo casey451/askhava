@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{#- The pick's code-and-contact step (T187; PICK-013, PICK-014, PICK-018, A11Y-010 to A11Y-013,
-    A11Y-015, A11Y-016, A11Y-032; D-1264 to D-1266). Every field has a visible label with its hint
+{#- The pick's code-and-contact step (PICK-013, PICK-014, PICK-018, A11Y-010 to A11Y-013,
+    A11Y-015, A11Y-016, A11Y-032). Every field has a visible label with its hint
     before the input; a failed submit puts "Error: " in the title and a focused summary first, each
     line a link to its field (paragraphs, so the links are spaced, A11Y-006), and every value
-    but the code stays; the code always renders empty (SEC-033, D-6870). The code field is one input, one-time-code autofill and numeric keys, paste allowed.
+    but the code stays; the code always renders empty (SEC-033). The code field is one input, one-time-code autofill and numeric keys, paste allowed.
     The code's limit is plain text, never a countdown. "Send a new code" sits in the same form,
     so her choices stay. The contact choice is a call through the masked number or an email
     she shares (the accepted-quote copy goes to that email, PICK-042); no call window is
-    asked (D-440). One line sits first when no field failed: today's "Nothing was picked" line
-    without the code keys (D-1264), or what the code step did (D-1516: sent, can't text,
+    asked. One line sits first when no field failed: today's "Nothing was picked" line
+    without the code keys, or what the code step did (D-1516: sent, can't text,
     confirmed, a cap or the cooldown); after a line saying no code can come there is no form.
     On a Spanish request each Spanish element carries lang="es" (A11Y-004); the title stays in the
     page's own language. -#}

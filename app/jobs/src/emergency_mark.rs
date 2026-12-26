@@ -1,4 +1,4 @@
-//! INT-029's emergency choice on a job already open (PICK-044, PICK-043, D-4748).
+//! INT-029's emergency choice on a job already open (PICK-044, PICK-043).
 //!
 //! A job is created with `emergency` from the first text's 911-list match; the homeowner may choose
 //! "emergency" later, at INT-006's urgent choice. [`mark_emergency`] then sets the flag false to
@@ -7,7 +7,7 @@
 //! exemptions) sees the chosen emergency. Like a guarded update it bumps `version` and
 //! `timer_version`, so a pending timer counted on the ordinary clock goes stale, and it queues the
 //! current status's timer again under the new fence, in the caller's transaction; the daily timer
-//! backstop finds that timer by the same key (T366).
+//! backstop finds that timer by the same key.
 
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -21,7 +21,7 @@ use crate::status::JobStatus;
 /// The audit subject kind of a job (PRIV-028).
 const SUBJECT: &str = "jobs.job";
 
-/// Marks job `id` an emergency at `at` (INT-029, PICK-044, PICK-043, D-4748): `emergency` goes from
+/// Marks job `id` an emergency at `at` (INT-029, PICK-044, PICK-043): `emergency` goes from
 /// false to true only, with `version` and `timer_version` bumped, one audit row and the status's
 /// timer queued again from its current start under the new fence. A final job, one already marked
 /// or none with this ID changes nothing. Returns `true` only when this call marked it. Runs in the

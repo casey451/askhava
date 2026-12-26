@@ -1,10 +1,10 @@
 //! The Verify adapter: Twilio Verify behind one trait (SEC-018, SEC-032).
 //!
 //! Sends a one-time code by text, email or, only for a homeowner's tap, a call
-//! (D-366; that rule is the caller's), and checks it. Sending acts outside and
+//! (that rule is the caller's), and checks it. Sending acts outside and
 //! takes a derived key; `check_` is a read-only prefix for the architecture
-//! test (D-596). A `To` Verify cannot take (a phone not in E.164, as typed with
-//! spaces, brackets or dashes) is refused before any request (L-0107, D-7402).
+//! test. A `To` Verify cannot take (a phone not in E.164, as typed with
+//! spaces, brackets or dashes) is refused before any request.
 
 use std::future::Future;
 
@@ -17,7 +17,7 @@ pub enum CodeChannel {
     Sms,
     /// An email.
     Email,
-    /// A voice call, only when a homeowner taps "Call me with the code instead" (D-366).
+    /// A voice call, only when a homeowner taps "Call me with the code instead".
     Call,
 }
 
@@ -37,7 +37,7 @@ struct Verification {
     valid: bool,
 }
 
-/// L-0107, D-7402: whether `to` is a `To` Verify takes for `channel` (`None` for a check, whose
+/// Whether `to` is a `To` Verify takes for `channel` (`None` for a check, whose
 /// channel is the send's): a phone in E.164 (`+`, a digit 1 to 9, then 7 to 14 digits) for a text
 /// or a call, an address with an `@` for an email. The caller reads a typed number into E.164
 /// once and uses that reading for its own lookup too; this refuses one that skipped that step.
@@ -72,7 +72,7 @@ pub trait VerifyAdapter {
     ) -> impl Future<Output = Result<bool, AdapterError>> + Send;
 }
 
-/// The one HTTP Verify client; stand-in, sandbox or live by its base URL (D-453).
+/// The one HTTP Verify client; stand-in, sandbox or live by its base URL.
 #[derive(Debug, Clone)]
 pub struct TwilioVerify {
     pub(crate) http: TwilioHttp,
@@ -119,7 +119,7 @@ impl VerifyAdapter for TwilioVerify {
 mod tests {
     use super::{CodeChannel, takes};
 
-    /// L-0107: E.164 phones for a text, call or check; typed forms never; email only by email.
+    /// E.164 phones for a text, call or check; typed forms never; email only by email.
     #[test]
     fn verify_takes_only_e164_phones_and_email_addresses() {
         let phone = [CodeChannel::Sms, CodeChannel::Call];

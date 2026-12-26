@@ -7,18 +7,18 @@
 //! eligible jobs move to `ClosedEarly` or `NotCovered`, the one reply is queued, a request nobody
 //! covers yet is logged as recruiting demand (OPS-041 reads it) and an audit row is written.
 //!
-//! T184 (D-1020): once the trade check passes, [`tell_coverage`] takes the `quotes::api::coverage`
+//! Once the trade check passes, [`tell_coverage`] takes the `quotes::api::coverage`
 //! count (as CARD-001 and CARD-004 would send the card then) and queues the INT-017 count line, the
 //! INT-032 SPLIT offer, or moves the request to Not covered when no active business in the town
 //! covers it ([`Why::NobodyCovers`], logged as recruiting demand; only the told job when another
 //! job of the request is still live). [`split_request`] opens the second trade's job on a SPLIT or
 //! DIVIDIR reply, so each trade goes out as its own request.
 //!
-//! T215 (D-3332, D-3333): every recruiting-demand row also queues one [`NOT_COVERED_KIND`] task in
+//! Every recruiting-demand row also queues one [`NOT_COVERED_KIND`] task in
 //! the same transaction, holding the trade, the town, the request number and the count of
 //! requests not covered so far this Arizona month, never a homeowner detail; `businesses`'
 //! `coverage_notice` emails it to the owner inbox (OPS-041). With pest control switched off
-//! (LIC-012, D-402), a pest request closes early with the fee-free pointer to the Department's
+//! (LIC-012), a pest request closes early with the fee-free pointer to the Department's
 //! license search ([`Why::PestSwitchedOff`], [`PEST_OFF_TEMPLATE`]), logging no demand.
 
 use jiff::Timestamp;
@@ -50,16 +50,16 @@ pub const COUNT_ONE_TEMPLATE: &str = "coverage_count_one";
 pub const SPLIT_TEMPLATE: &str = "split_offer";
 /// The reply to a request from a town outside the towns list (INT-022).
 pub const OUT_OF_AREA_TEMPLATE: &str = "out_of_area";
-/// The `core.task` kind of one not-covered request's owner-inbox email (OPS-041, D-3332).
+/// The `core.task` kind of one not-covered request's owner-inbox email (OPS-041).
 pub const NOT_COVERED_KIND: &str = "intake.not_covered";
 /// The reply when pest control is switched off: the fee-free pointer to the Department of
-/// Agriculture's license search (LIC-012, D-402).
+/// Agriculture's license search (LIC-012).
 pub const PEST_OFF_TEMPLATE: &str = "pest_switched_off";
 /// The catalog code of pest control (LIC-012).
 pub const PEST_CONTROL: &str = "pest_control";
 /// The [`PEST_OFF_TEMPLATE`] words after the brand's opening, English then draft Spanish. Fixed
 /// here, not in the template files, whose homeowner-text registry `quotes`' update-text scan
-/// lists in full (D-3333, as `zip_step`'s texts, D-3179); no link: texts carry none off-domain.
+/// lists in full (as `zip_step`'s texts); no link: texts carry none off-domain.
 const PEST_OFF_WORDS: (&str, &str) = (
     "We aren't taking pest control jobs right now. To find a licensed pest control business, \
      search online for the Arizona Department of Agriculture's license list. No charge from us. \
@@ -75,7 +75,7 @@ const MOVE_LEAVING_ARIZONA: &str = "move leaving Arizona";
 /// The categories whose requests may not ask for rent collection or leasing (LIC-018).
 const HOME_WATCH: [&str; 2] = ["home_watch", "turnover_cleaning"];
 
-/// The catalog `property management` phrases, English and Spanish, folded (LIC-018, D-485): rent
+/// The catalog `property management` phrases, English and Spanish, folded (LIC-018): rent
 /// collection, finding or screening tenants, showing the home to renters and leasing. Bare nouns
 /// such as "renters" are not here: "clean after the renters check out" is turnover cleaning.
 const PROPERTY_MANAGEMENT: [&str; 41] = [
@@ -122,7 +122,7 @@ const PROPERTY_MANAGEMENT: [&str; 41] = [
     "alquilar la casa",
 ];
 
-/// A town in the service-area list with its state (INT-022, D-382).
+/// A town in the service-area list with its state (INT-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Town<'a> {
     /// The town's name.
@@ -144,7 +144,7 @@ pub enum TownRefused {
     },
 }
 
-/// The settings check for the towns list: Arizona towns only (INT-022, D-382).
+/// The settings check for the towns list: Arizona towns only (INT-022).
 ///
 /// # Errors
 ///
@@ -163,7 +163,7 @@ fn is_arizona(state: &str) -> bool {
     state.trim().eq_ignore_ascii_case("AZ")
 }
 
-/// A move that starts or ends outside Arizona is refused (LIC-017, D-082).
+/// A move that starts or ends outside Arizona is refused (LIC-017).
 #[must_use]
 pub fn move_refused(from_state: &str, to_state: &str) -> bool {
     !(is_arizona(from_state) && is_arizona(to_state))
@@ -209,8 +209,8 @@ pub enum Why {
     PropertyManagement,
     /// No active business in the town covers the job (INT-017, from `quotes::api::coverage`).
     NobodyCovers,
-    /// Pest control is switched off (LIC-012, D-402): [`apply`] closes the request early with
-    /// the fee-free pointer to the Department's license search, not as Not covered (D-3333).
+    /// Pest control is switched off (LIC-012): [`apply`] closes the request early with
+    /// the fee-free pointer to the Department's license search, not as Not covered.
     PestSwitchedOff,
 }
 
@@ -291,7 +291,7 @@ pub async fn trade_is_open(db: &mut PgConnection, trade: &str) -> Result<bool, I
 
 /// In one transaction, closes `req` once, moves eligible jobs to Closed early or Not covered,
 /// queues the reply and writes the audit row (OPS-041). Recruiting demand includes trades nobody
-/// covers yet and excludes refused move and home watch requests (D-1008). Returns the reply, or
+/// covers yet and excludes refused move and home watch requests. Returns the reply, or
 /// `None` for [`Outcome::Continue`] and for a request that was already closed.
 ///
 /// # Errors
@@ -308,7 +308,7 @@ pub async fn apply(
     apply_with(db, &ToOutbox(secret), (req, outcome), routing).await
 }
 
-/// [`apply`] for a web chat request (TXT-034, CON-005, D-5848): the same close, demand and audit
+/// [`apply`] for a web chat request (TXT-034, CON-005): the same close, demand and audit
 /// effects in one transaction, but the reply is returned for the page of chat session `session`
 /// and nothing is queued.
 ///
@@ -335,7 +335,7 @@ pub(crate) async fn apply_with<S: Sink>(
     apply_scoped(db, sink, (req, outcome), routing, None).await
 }
 
-/// INT-017, INT-032, L-1865: a refusal, its demand record and the guarded reply
+/// INT-017, INT-032: a refusal, its demand record and the guarded reply
 /// commit together. A stale single-job decision has no effects.
 async fn apply_scoped<S: Sink>(
     db: &mut PgConnection,
@@ -371,7 +371,7 @@ async fn apply_scoped<S: Sink>(
 }
 
 /// What [`apply`] does for `outcome`: the jobs' new status, the reply and the audit action;
-/// `None` for [`Outcome::Continue`]. Pest control switched off closes early (LIC-012, D-3333).
+/// `None` for [`Outcome::Continue`]. Pest control switched off closes early (LIC-012).
 fn effect(outcome: Outcome) -> Option<(JobStatus, &'static str, &'static str)> {
     Some(match outcome {
         Outcome::Continue => return None,
@@ -397,7 +397,7 @@ fn effect(outcome: Outcome) -> Option<(JobStatus, &'static str, &'static str)> {
 /// for `job`, one job of the request: "We'll send this to the <N> <trade> businesses" (the
 /// singular for 1), the SPLIT offer, or, when nobody covers it, Not covered for that job alone
 /// ([`Why::NobodyCovers`]; the request closes only when no other job of it is
-/// still live, so a SPLIT's other trade is never touched, D-1020). A request that was already
+/// still live, so a SPLIT's other trade is never touched). A request that was already
 /// closed, or a `job` already final, gets nothing. Returns the queued reply.
 ///
 /// # Errors
@@ -424,7 +424,7 @@ pub(crate) async fn tell_linked_coverage(
     tell_coverage_with(db, &sink, (req, coverage, job), routing).await
 }
 
-/// [`tell_coverage`] for a web chat request (TXT-034, CON-005, D-5848): the count line, SPLIT
+/// [`tell_coverage`] for a web chat request (TXT-034, CON-005): the count line, SPLIT
 /// offer or Not covered reply is returned for the page of chat session `session`, nothing is
 /// queued.
 ///
@@ -465,7 +465,7 @@ async fn tell_coverage_with<S: Sink>(
         .map(Some)
 }
 
-/// INT-017, INT-032, L-1792: preserve the refusal reason for a single job, including
+/// INT-017, INT-032: preserve the refusal reason for a single job, including
 /// its status, reply and recruiting policy. Only the last live job closes the request.
 pub(crate) async fn apply_job<S: Sink>(
     db: &mut PgConnection,
@@ -541,14 +541,14 @@ pub fn is_split_reply(words: &str) -> bool {
     matches!(fold(words).as_str(), "split" | "dividir")
 }
 
-/// INT-032, D-1020: on a SPLIT or DIVIDIR reply, opens the job of the request's second trade
+/// INT-032: on a SPLIT or DIVIDIR reply, opens the job of the request's second trade
 /// (`second.trade`, with the request's own description in `second.words`) through the one
 /// job-opening path, so each trade is matched and sent as its own request; any other reply opens
 /// nothing ([`Opened::Refused`]).
 ///
 /// It trusts its caller: it does not check that a SPLIT offer was made. The conversation wiring
 /// must call it only for the reply that follows a [`tell_coverage`] `Coverage::Split` offer of the
-/// same request; a SPLIT or DIVIDIR at any other point would open a second job (D-1020).
+/// same request; a SPLIT or DIVIDIR at any other point would open a second job.
 ///
 /// # Errors
 ///
@@ -565,7 +565,7 @@ pub async fn split_request(
 }
 
 /// A request recruiting can fill is logged as demand: a trade not open, or nobody in the town
-/// covering it (INT-017, OPS-041, D-1008).
+/// covering it (INT-017, OPS-041).
 fn logs_demand(outcome: Outcome) -> bool {
     matches!(
         outcome,
@@ -573,7 +573,7 @@ fn logs_demand(outcome: Outcome) -> bool {
     )
 }
 
-/// INT-017, OPS-041, D-3332: writes the request's recruiting-demand row and, in the same
+/// INT-017, OPS-041: writes the request's recruiting-demand row and, in the same
 /// transaction, queues one [`NOT_COVERED_KIND`] task (one per request and trade) with the trade
 /// code and its label, the town code, the request number (the lowest job number of `jobs`, none
 /// when no job was opened) and how many requests were not covered this Arizona month, this one
@@ -667,7 +667,7 @@ async fn leave_intake(
         .map_err(|_| IntakeError::Job)
 }
 
-/// LIC-012, D-402, D-3333: the pest-switched-off reply in `language` (Spanish only while Spanish
+/// LIC-012: the pest-switched-off reply in `language` (Spanish only while Spanish
 /// conversations are on), opening with the brand's short name: the fee-free pointer to the
 /// Department of Agriculture's license list.
 #[must_use]
@@ -696,7 +696,7 @@ fn reply_body(
         .map_err(|_| IntakeError::Template)
 }
 
-/// One reply a step hands over (TXT-011, TXT-034, D-5848): [`ToOutbox`] queues it through the
+/// One reply a step hands over (TXT-011, TXT-034): [`ToOutbox`] queues it through the
 /// consent guard, [`ToPage`] returns it for the web chat page and queues nothing.
 pub(crate) trait Sink {
     /// What the step returns for the reply.
@@ -712,7 +712,7 @@ pub(crate) trait Sink {
     ) -> Result<Self::Out, IntakeError>;
 }
 
-/// The text path: the reply goes to the guarded outbox (CON-021, D-5848).
+/// The text path: the reply goes to the guarded outbox (CON-021).
 pub(crate) struct ToOutbox<'a>(pub(crate) &'a SecretString);
 
 impl Sink for ToOutbox<'_> {
@@ -781,7 +781,7 @@ async fn queue<S: Sink>(
     sink.deliver(db, ids, (template, &subject, body)).await
 }
 
-/// LIC-018, L-1858: tenant placement and owner requests to let a property.
+/// LIC-018: tenant placement and owner requests to let a property.
 const PLACEMENT: &[&str] = &[
     "find new tenants",
     "find a new tenant",

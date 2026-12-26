@@ -1,5 +1,5 @@
 //! The local challenge that binds every homeowner Verify code to its purpose and subject, with
-//! its try cap (SEC-055, SEC-008, PRIV-031; T346, D-2348, D-2349, pentest PT-03).
+//! its try cap (SEC-055, SEC-008, PRIV-031; pentest PT-03).
 //!
 //! One Twilio Verify service serves every purpose and a check names only the number, so Verify
 //! alone cannot tell a sign-in code from a delete code. Each send records or reuses a row of
@@ -9,7 +9,7 @@
 //! once, in the transaction of the action it confirms ([`use_challenge`]). Each step is one short
 //! committed statement on the pool, so nothing is held across a Verify call (PT-04).
 //!
-//! The two Confirm purposes (`confirm_press`, `confirm_link`; T936, D-6435) also bind the person
+//! The two Confirm purposes (`confirm_press`, `confirm_link`) also bind the person
 //! (`actor_id`, migration 0224): [`open_confirm_challenge`], [`reserve_confirm_try`] and the
 //! one-use [`ConfirmCodeProof`] a right check returns.
 

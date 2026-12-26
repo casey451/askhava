@@ -1,4 +1,4 @@
-//! Logging that cannot show personal data (PRIV-016, PRIV-017, PRIV-028; D-492).
+//! Logging that cannot show personal data (PRIV-016, PRIV-017, PRIV-028).
 //!
 //! Every event is one line of JSON with `message` and `level` at the top level
 //! (`flatten_event(true)`), the shape Railway's log viewer parses (PRIV-016).
@@ -11,7 +11,7 @@
 //! The JSON layer has its own filter, which drops sqlx's `sqlx::query` target at every level
 //! (a slow statement arrives at WARN with the full SQL text) and lets through only sqlx's
 //! slow-acquire WARN line, whose fields are numbers; the database metrics layer gets a separate
-//! filter (`db_metrics`, D-3298).
+//! filter (`db_metrics`).
 
 use std::fmt;
 use std::sync::Arc;
@@ -122,7 +122,7 @@ pub fn init(settings: &Settings) -> Result<LogGuard, LoggingError> {
 }
 
 /// The JSON layer: one line per event, `message` and `level` at the top level,
-/// the enclosing spans (request ID, route template) under `spans` (PRIV-016, D-492).
+/// the enclosing spans (request ID, route template) under `spans` (PRIV-016).
 pub fn json_layer<S, W>(writer: W) -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
@@ -137,7 +137,7 @@ where
 }
 
 /// The JSON log at `level` with its own filter, plus the database metrics layer feeding
-/// `metrics` (PRIV-016, D-3298): what `init` installs, before Sentry. A test passes its own
+/// `metrics` (PRIV-016): what `init` installs, before Sentry. A test passes its own
 /// writer and counters to see exactly what the app would log and count.
 pub fn subscriber<W>(
     level: Level,
@@ -154,7 +154,7 @@ where
 
 /// The JSON layer's filter: `level` everywhere, no `sqlx::query` event at any level (its
 /// fields hold SQL text), and from `sqlx::pool::acquire` only the slow-acquire WARN line,
-/// whose fields are the wait and the threshold in seconds (SEC-001, PRIV-016, D-3298).
+/// whose fields are the wait and the threshold in seconds (SEC-001, PRIV-016).
 #[must_use]
 pub fn json_filter(level: Level) -> Targets {
     let level = LevelFilter::from_level(level);
@@ -165,7 +165,7 @@ pub fn json_filter(level: Level) -> Targets {
 }
 
 /// The metrics layer's filter: sqlx's statement and acquire events at every level and nothing
-/// else (D-3298).
+/// else.
 #[must_use]
 pub fn metrics_filter() -> Targets {
     Targets::new()
@@ -175,7 +175,7 @@ pub fn metrics_filter() -> Targets {
 
 /// Sentry's options: default PII off, no request bodies, the scrubber on every
 /// event and breadcrumb, and every Sentry log record dropped, so no log body
-/// is ever forwarded unscrubbed (PRIV-017, D-690).
+/// is ever forwarded unscrubbed (PRIV-017).
 pub fn sentry_options(dsn: sentry::types::Dsn, environment: Environment) -> sentry::ClientOptions {
     let mut options = sentry::ClientOptions::default();
     options.dsn = Some(dsn);
@@ -191,7 +191,7 @@ pub fn sentry_options(dsn: sentry::types::Dsn, environment: Environment) -> sent
 /// The span for one HTTP request, for tower-http's `TraceLayer::make_span_with`
 /// (PRIV-016, PRIV-028): the method, the matched route template and the
 /// request ID, never the URI or query string. A canonical UUID is kept; an ID not short letters,
-/// digits and dashes, or phone-shaped (no letter or 7+ digits, D-6194 V10) logs as `invalid`.
+/// digits and dashes, or phone-shaped (no letter or 7+ digits) logs as `invalid`.
 pub fn request_span<B>(request: &Request<B>) -> tracing::Span {
     let route = request
         .extensions()
@@ -279,7 +279,7 @@ pub fn scrub_breadcrumb(mut crumb: Breadcrumb) -> Breadcrumb {
 
 /// Replaces each word with an `@` (an email) and each run of seven or more
 /// digits of any script, white space and number separators (a phone number)
-/// with [`REDACTED`] (PRIV-017, L-2638). It over-redacts long numbers such as dates on purpose; names
+/// with [`REDACTED`] (PRIV-017). It over-redacts long numbers such as dates on purpose; names
 /// and streets cannot be told apart from text, which is why they travel as
 /// [`Redacted`].
 #[must_use]
@@ -288,7 +288,7 @@ pub fn scrub_text(text: &str) -> String {
 }
 
 /// [`scrub_text`] for a person's own copy of her words: a phone number is only digits, spaces and
-/// `+-().`, so her dates ("12/24/2026") and amounts ("1200, 950, 750") stay (PRIV-031, D-7651).
+/// `+-().`, so her dates ("12/24/2026") and amounts ("1200, 950, 750") stay (PRIV-031).
 #[must_use]
 pub fn scrub_own_text(text: &str) -> String {
     masked(text, |c| c.is_ascii_digit() || "+-(). ".contains(c))
@@ -322,7 +322,7 @@ fn masked(text: &str, in_run: impl Fn(char) -> bool) -> String {
 }
 
 /// Whether `c` may stand inside a number: a digit of any script, white space, a dash or another
-/// separator, or a mark that draws nothing (L-2638, D-7425).
+/// separator, or a mark that draws nothing.
 fn in_number(c: char) -> bool {
     c.is_numeric()
         || c.is_whitespace()

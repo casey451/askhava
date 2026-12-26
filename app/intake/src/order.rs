@@ -1,24 +1,24 @@
 //! INT-043's one intake order for the four text paths, and the steps of it that write the card's
-//! facts (T162; INT-043, TXT-041, INT-041, INT-029, PRIV-008, CARD-007; D-446, D-460, D-2330,
-//! D-3189).
+//! facts (INT-043, TXT-041, INT-041,
+//! INT-029, PRIV-008, CARD-007).
 //!
 //! [`order`] is the "Intake order" table of `docs/spec/intake.md` as data: regular, urgent, 911
-//! list and night (web chat is T103's, D-491). `conversation::after_questions` reads its steps 9
-//! to 11 from here. Step 4 is T251's `zip_step` (INT-049, D-1521).
+//! list and night (web chat is T103's). `conversation::after_questions` reads its steps 9
+//! to 11 from here. Step 4 is T251's `zip_step` (INT-049).
 //!
 //! The database steps: [`keep_words`] stores each describing text's words through
 //! `quotes::api::keep_description` after scrubbing the already-scrubbed words again (it can only
-//! remove more, D-3118); [`answer_narrowing`] stores a trade answer and, in its transaction, the
-//! narrowing facts row (a refused row is logged with IDs only and changes nothing, D-2330);
+//! remove more); [`answer_narrowing`] stores a trade answer and, in its transaction, the
+//! narrowing facts row (a refused row is logged with IDs only and changes nothing);
 //! [`show_built_card`] builds the step-12 card from her stored words, stores it with `keep_card`
 //! and shows it in one transaction; [`choose_with_card`] stores the emergency path's card before
 //! `answer_choice` can release the job (INT-029); [`spanish_line`] sends TXT-041's line once;
-//! [`ask_last_question`] asks step 11, the name and address, once per request (INT-027, D-3702).
-//! [`bank_turn`] is step 8 for `order_dispatch` (T672, D-4360): `BankRun` cannot be rebuilt from
+//! [`ask_last_question`] asks step 11, the name and address, once per request (INT-027).
+//! [`bank_turn`] is step 8 for `order_dispatch`: `BankRun` cannot be rebuilt from
 //! rows, so each text replays the job's stored `bank.<question ID>` answers (`bank.<job, 32
-//! hex>.<question ID>` for a request's later job, D-5553) AI-off, keyed on the question ID,
+//! hex>.<question ID>` for a request's later job) AI-off, keyed on the question ID,
 //! hears the reply and stores its answer through [`answer_narrowing`]; [`answer_day`] stores the
-//! day after "By a certain day" (INT-030, D-4831).
+//! day after "By a certain day" (INT-030).
 //! No raw words are stored and none go into a log line.
 
 use jiff::{SignedDuration, Timestamp};
@@ -50,7 +50,7 @@ use crate::service::{Answered, Queued, TextIn, answer_choice};
 use crate::summary_step::{Preview, Shown, card_digest, show_card};
 use crate::zip_step::strip_zip;
 
-/// TXT-041's fixed Spanish line, "Por ahora seguimos en inglés" (its Spanish stays on, D-492).
+/// TXT-041's fixed Spanish line, "Por ahora seguimos en inglés" (its Spanish stays on).
 pub const SPANISH_NOT_YET_TEMPLATE: &str = "spanish_not_yet";
 
 /// A text path of INT-043's "Intake order" table.
@@ -128,7 +128,7 @@ impl Step {
     }
 }
 
-/// INT-043, D-446, D-460: the steps of `path` in the table's order. `emergency` is her Emergency
+/// INT-043: the steps of `path` in the table's order. `emergency` is her Emergency
 /// choice; it counts only where the choice is offered (urgent, 911 list, night with N above 0),
 /// and then the cards go at once and steps 8 to 11 follow them (INT-029). Step 10 applies only in
 /// a design category (`conversation::after_questions`).
@@ -170,7 +170,7 @@ pub fn order(path: Path, emergency: bool) -> Vec<Step> {
     steps
 }
 
-/// PRIV-008, INT-041, D-3189, D-3118: stores the words of inbound `message` (a text describing
+/// PRIV-008, INT-041: stores the words of inbound `message` (a text describing
 /// `job` of `request`: the opening text or an EDIT's reply) through `keep_description`, scrubbed
 /// once more. `true` when stored, `false` for a repeat.
 ///
@@ -198,13 +198,13 @@ fn scrubbed(words: &str) -> ScrubbedText {
     scrub(words, &known, &mut NameMemory::default())
 }
 
-/// INT-049, AI-002, AI-028 (D-7601): `words` scrubbed, then with any ZIP cut, in that order: the
+/// INT-049, AI-002, AI-028: `words` scrubbed, then with any ZIP cut, in that order: the
 /// scrubber finds a street by its house number and a phone by its digits, which the cut may take.
 pub(crate) fn without_zip(words: &str) -> String {
     strip_zip(scrubbed(words).as_str())
 }
 
-/// INT-029, INT-039, D-2330: stores a trade-question answer and, when it is stored, `job`'s
+/// INT-029, INT-039: stores a trade-question answer and, when it is stored, `job`'s
 /// narrowing facts row (`category` and the remaining `candidates`) in the same transaction. A
 /// row that does not narrow is refused by `jobs`, logged with the job ID only, and changes
 /// nothing; the answer stays.
@@ -226,7 +226,7 @@ pub async fn answer_narrowing(
     Ok(recorded)
 }
 
-/// D-2330: one narrowing row through `record_job_facts`; `true` when written.
+/// One narrowing row through `record_job_facts`; `true` when written.
 async fn narrow(
     tx: &mut PgConnection,
     job: Uuid,
@@ -258,7 +258,7 @@ pub struct CardIn {
     pub candidates: Vec<String>,
 }
 
-/// CARD-007, D-3189: builds the card from `quotes::api::description` and stores it with its digest
+/// CARD-007: builds the card from `quotes::api::description` and stores it with its digest
 /// and facts in the caller's transaction.
 async fn build_and_keep(
     tx: &mut PgConnection,
@@ -284,7 +284,7 @@ async fn build_and_keep(
     Ok(built)
 }
 
-/// INT-027, INT-029, INT-043, D-238, D-437, D-3702: step 11, just before step 12's
+/// INT-027, INT-029, INT-043: step 11, just before step 12's
 /// [`show_built_card`]. Asks `ask_name_address` once per request, under the homeowner lock: only
 /// in an open request with its consent record, no 911 text waiting for SAFE, this request's area
 /// check done (a property stored since it opened), and no earlier ask or answer. `None` when
@@ -338,7 +338,7 @@ async fn ask_last_with<S: Sink>(
 
 /// Whether request `conversation` reached step 11 and was never asked it: a property of its
 /// homeowner stored since the request opened (the area check, INT-049), and no
-/// `name_address_asked` or `address_contact` row (INT-027, D-3702).
+/// `name_address_asked` or `address_contact` row (INT-027).
 async fn due_to_ask(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
     sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM intake.property p WHERE p.homeowner_id = c.homeowner_id
@@ -356,7 +356,7 @@ async fn due_to_ask(db: &mut PgConnection, conversation: Uuid) -> Result<bool, I
     .map_err(|_| IntakeError::Database)
 }
 
-/// INT-041, CARD-007, D-3189: step 12. Builds and stores the card, then `show_card` shows it, in
+/// INT-041, CARD-007: step 12. Builds and stores the card, then `show_card` shows it, in
 /// one transaction, so every shown digest has a stored card. When nothing is texted (an emergency
 /// job, no consent record, a card already approved) nothing is stored.
 ///
@@ -386,7 +386,7 @@ pub async fn show_built_card(
     Ok(shown)
 }
 
-/// INT-041, D-5997: build and commit the page revision, without marking it shown or
+/// INT-041: build and commit the page revision, without marking it shown or
 /// starting a timer. The caller supplies the prepared card from the shared refusal check.
 ///
 /// # Errors
@@ -412,7 +412,7 @@ pub async fn show_built_card_for_page(
     Ok(Some(built))
 }
 
-/// INT-029, INT-006, D-3189: the reply to the emergency-or-regular question. When it is a choice,
+/// INT-029, INT-006: the reply to the emergency-or-regular question. When it is a choice,
 /// the card is built and stored first (the emergency mark only on the Emergency choice), then
 /// `answer_choice` stores it and may release the job, all in one transaction.
 ///
@@ -434,7 +434,7 @@ pub async fn choose_with_card(
     Ok(answered)
 }
 
-/// TXT-041, TXT-039, D-492: while Spanish conversations are off, the request's first message
+/// TXT-041, TXT-039: while Spanish conversations are off, the request's first message
 /// read as Spanish gets the one `spanish_not_yet` text after the first reply (whose sending opened
 /// the request); once per request (the outbox key, TXT-011). `None` for any other message.
 ///
@@ -468,7 +468,7 @@ pub async fn spanish_line(
 pub const TRADE_QUESTION_TEMPLATE: &str = "trade_question";
 /// The question holding the day after "By a certain day" (INT-030, CARD-007).
 pub(crate) const NEEDED_BY: &str = "needed_by";
-/// The weekdays read from the day answer as (stored code, phrase), English and Spanish (D-4831).
+/// The weekdays read from the day answer as (stored code, phrase), English and Spanish.
 const DAYS: [(&str, &str); 21] = [
     ("mon", "monday"),
     ("mon", "mon"),
@@ -493,7 +493,7 @@ const DAYS: [(&str, &str); 21] = [
     ("sun", "domingo"),
 ];
 
-/// INT-030, CARD-007, INT-012, D-4831: stores her reply to the day question as [`NEEDED_BY`]: a
+/// INT-030, CARD-007, INT-012: stores her reply to the day question as [`NEEDED_BY`]: a
 /// weekday's code (`wed`, the card's "Needed by Wed"), else the code `text` (her words stay in
 /// the inbox). `false` only for an empty reply: the day is then asked again.
 ///
@@ -533,7 +533,7 @@ pub(crate) enum BankTurn {
     Done,
 }
 
-/// INT-039, D-4360: walks `run` AI-off over the `stored` answers, each found by its question ID
+/// INT-039: walks `run` AI-off over the `stored` answers, each found by its question ID
 /// (never by its place, so a stored AI follow-up the replay cannot ask shifts nothing), and
 /// returns the first question with no stored answer.
 fn replay(
@@ -560,12 +560,12 @@ fn replay(
     }
 }
 
-/// INT-039, INT-029, CARD-007, D-4360: one turn of step 8 for `job` of `conversation` in
+/// INT-039, INT-029, CARD-007: one turn of step 8 for `job` of `conversation` in
 /// `category` (its set, with the remaining `candidates`; `emergency` asks only the questions
 /// marked for it, `spanish` the Spanish wording). The run is rebuilt by [`replay`]; with a `reply`
 /// the open question hears it and the answer (the option number, `not_sure` or `text`) is stored
 /// under `bank.<question ID>` (the request's first job) or `bank.<job, 32 hex>.<question ID>` (a
-/// later job, D-5553) through [`answer_narrowing`]; then the next question is returned.
+/// later job) through [`answer_narrowing`]; then the next question is returned.
 ///
 /// # Errors
 ///
@@ -628,7 +628,7 @@ fn turn(next: Next) -> BankTurn {
     }
 }
 
-/// INT-039, INT-012, CARD-007, D-5553: stores the answer `given` to bank question `id` of `job`
+/// INT-039, INT-012, CARD-007: stores the answer `given` to bank question `id` of `job`
 /// as its code (the option number, `not_sure` or `text`, never her words), under the job's
 /// [`bank_prefix`], through [`answer_narrowing`].
 async fn store_given(
@@ -658,7 +658,7 @@ async fn store_given(
 
 #[cfg(test)]
 mod tests {
-    //! D-5553 (CARD-023, INT-039): a request's later job stores and replays its trade-question
+    //! CARD-023, INT-039: a request's later job stores and replays its trade-question
     //! answers under `bank.<job, 32 hex>.<question ID>`, apart from the first job's. Fake data only.
 
     use jiff::Timestamp;
@@ -729,7 +729,7 @@ mod tests {
         assert_eq!(facts[&second].question_version, Some(i64::from(version)));
     }
 
-    /// D-5553: the second job's reply is stored under its own prefix and replayed for it only.
+    /// The second job's reply is stored under its own prefix and replayed for it only.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn a_later_job_stores_and_replays_its_own_bank_answers(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");

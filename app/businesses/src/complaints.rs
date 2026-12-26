@@ -1,5 +1,5 @@
 //! Complaints about a business and the owner's phone-link email (BIZ-011, BIZ-012, BIZ-029,
-//! BIZ-033; D-016, D-200, D-222, D-258, D-280, D-311).
+//! BIZ-033).
 //!
 //! [`record_complaint`] stores a complaint with its kind and a safety mark, never the homeowner's
 //! words or contact (PRIV-001); a safety word raises [`SAFETY_ALERT`] at once (OPS-005), the
@@ -8,10 +8,10 @@
 //! is [`ReplyFacts::text`] (BIZ-011). The business reads its
 //! complaints with [`complaints`] (kind and dates, no homeowner detail) and answers once with
 //! [`reply`] before the box closes (BIZ-029); [`run_box_closed`] then lists the complaint for
-//! Casey's digest as one [`DIGEST_ALERT`] row and [`casey_views`] shows it with the reply.
+//! the owner's digest as one [`DIGEST_ALERT`] row and [`casey_views`] shows it with the reply.
 //! [`phone_link_notice`] queues one [`PHONE_LINKED_KIND`] owner email when a member other than the
-//! owner links a phone or changes its number, one per number set (BIZ-033, D-3081); the text is
-//! T148's (D-493).
+//! owner links a phone or changes its number, one per number set (BIZ-033); the text is
+//! T148's.
 
 use std::collections::HashMap;
 
@@ -32,7 +32,7 @@ use crate::team::Acting;
 pub const REPLY_BOX: SignedDuration = SignedDuration::from_hours(5 * 24);
 /// BIZ-029: the longest reply a business may write, in characters.
 pub const REPLY_MAX: usize = 1000;
-/// BIZ-012, D-016: this many complaints within [`PAUSE_WINDOW_DAYS`] pause the business.
+/// BIZ-012: this many complaints within [`PAUSE_WINDOW_DAYS`] pause the business.
 pub const PAUSE_COUNT: i64 = 3;
 /// BIZ-012: the pause window in days; a complaint exactly this many days old still counts.
 pub const PAUSE_WINDOW_DAYS: i32 = 90;
@@ -41,7 +41,7 @@ pub const PAUSE_WINDOW_DAYS: i32 = 90;
 pub const BOX_CLOSED_KIND: &str = "businesses.complaint_box_closed";
 /// OPS-005, BIZ-012: the `ops.alert` kind listing a closed complaint in the weekly digest.
 pub const DIGEST_ALERT: &str = "businesses.complaint";
-/// OPS-005, D-222: the `ops.alert` kind of a complaint holding a safety word (the OPS-032 push).
+/// OPS-005: the `ops.alert` kind of a complaint holding a safety word (the OPS-032 push).
 pub const SAFETY_ALERT: &str = "businesses.complaint_safety";
 /// BIZ-033: the `core.task` kind that emails the owner after another member links a phone.
 pub const PHONE_LINKED_KIND: &str = "businesses.phone_linked";
@@ -49,7 +49,7 @@ pub const PHONE_LINKED_KIND: &str = "businesses.phone_linked";
 const COMPLAINT: &str = "businesses.complaint";
 const PHONE: &str = "businesses.staff_phone";
 
-/// OPS-005, D-222: the safety words, English and Spanish, folded (D-7425), matched as whole words.
+/// OPS-005: the safety words, English and Spanish, folded, matched as whole words.
 pub(crate) const SAFETY_WORDS: [&str; 34] = [
     "unsafe",
     "threat",
@@ -117,7 +117,7 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
     r.map_err(|_| ComplaintError::Database)
 }
 
-/// OPS-005, D-222, D-7425: a safety word as a whole word, read through `core`'s `fold_text`.
+/// OPS-005: a safety word as a whole word, read through `core`'s `fold_text`.
 #[must_use]
 pub fn has_safety_word(words: &str) -> bool {
     let folded = laftly_core::api::fold_text(words);
@@ -140,7 +140,7 @@ pub struct ReplyFacts<'a> {
 }
 
 impl ReplyFacts<'_> {
-    /// BIZ-011, TXT-007, D-1720: the homeowner's reply: the apology, the not-a-contractor line, the
+    /// BIZ-011, TXT-007: the homeowner's reply: the apology, the not-a-contractor line, the
     /// business's own phone, the job and the ROC link through laftly.com; Spanish when `spanish`
     /// (a draft for native review, TXT-003). At most 3 GSM-7 segments with usual values.
     #[must_use]
@@ -197,7 +197,7 @@ fn good_kind(kind: &str) -> bool {
     first && rest && kind.len() <= 32
 }
 
-/// BIZ-011, BIZ-012, OPS-005, D-016, D-222, D-280: stores the complaint with its audit row,
+/// BIZ-011, BIZ-012, OPS-005: stores the complaint with its audit row,
 /// raises [`SAFETY_ALERT`] at once for a safety word, queues [`BOX_CLOSED_KIND`] for when the
 /// reply box closes and, when it is the third or later within 90 days, pauses the business for
 /// complaints (a business not active or already paused by a rule stays as it is). One transaction.
@@ -214,7 +214,7 @@ pub async fn record_complaint(
     }
     let safety = has_safety_word(c.words);
     let mut tx = db(conn.begin().await)?;
-    // D-1719: lock before the foreign key check takes KEY SHARE. Otherwise two
+    // Lock before the foreign key check takes KEY SHARE. Otherwise two
     // inserts can each block the other's upgrade to FOR UPDATE at count time.
     // This also matches count_problem's order when called on its transaction.
     crate::models::lock_business(&mut tx, c.business)
@@ -251,9 +251,9 @@ pub async fn record_complaint(
     Ok(Recorded { id, safety, paused })
 }
 
-/// BIZ-012, D-016: pauses `business` for complaints when it has [`PAUSE_COUNT`] or more within
+/// BIZ-012: pauses `business` for complaints when it has [`PAUSE_COUNT`] or more within
 /// [`PAUSE_WINDOW_DAYS`] up to `now`; true only when this call paused it. The business row is
-/// locked before the count, so two complaints recorded at once cannot both miss the third (D-1719);
+/// locked before the count, so two complaints recorded at once cannot both miss the third;
 /// a business that moved on meanwhile stays as it is and the complaint stays recorded.
 async fn pause_on_count(
     tx: &mut PgConnection,
@@ -353,7 +353,7 @@ pub async fn complaints(
         .collect())
 }
 
-/// BIZ-029, D-200: stores `business`'s one reply to `complaint`, accepted only before the box
+/// BIZ-029: stores `business`'s one reply to `complaint`, accepted only before the box
 /// closes 5 days after the complaint (at exactly 5 days it is refused), with its audit row.
 ///
 /// # Errors
@@ -393,7 +393,7 @@ pub async fn reply(
     db(tx.commit().await)
 }
 
-/// BIZ-012, BIZ-029, OPS-005: a complaint as Casey reads it, with the business's reply.
+/// BIZ-012, BIZ-029, OPS-005: a complaint as the owner reads it, with the business's reply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaseyView {
     /// The business complained about.
@@ -412,7 +412,7 @@ pub struct CaseyView {
     pub listed_at: Option<Timestamp>,
 }
 
-/// BIZ-029, OPS-005, D-7660: each complaint of `ids` with its reply, by complaint, for the owner's
+/// BIZ-029, OPS-005: each complaint of `ids` with its reply, by complaint, for the owner's
 /// digest, read in one statement.
 ///
 /// # Errors
@@ -448,7 +448,7 @@ pub async fn casey_views(
     }
 }
 
-/// BIZ-012, OPS-005, D-222: once complaint `id`'s reply box has closed at `now`, marks it listed
+/// BIZ-012, OPS-005: once complaint `id`'s reply box has closed at `now`, marks it listed
 /// and raises one [`DIGEST_ALERT`] row for the weekly digest, in one transaction; false when it
 /// was listed before, so a repeat is safe (JOB-006).
 ///
@@ -495,7 +495,7 @@ pub async fn run_box_closed(pool: PgPool, task: Claimed) -> Result<(), HandlerEr
     run_box_closed_at(pool, task, Timestamp::now()).await
 }
 
-/// BIZ-029, D-4196: the [`BOX_CLOSED_KIND`] handler `server` registers on the worker clock:
+/// BIZ-029: the [`BOX_CLOSED_KIND`] handler `server` registers on the worker clock:
 /// [`list_closed`] at `now`; a box still open fails the attempt so it is retried, never dropped
 /// (JOB-006).
 ///
@@ -521,7 +521,7 @@ pub async fn run_box_closed_at(
     }
 }
 
-/// BIZ-033, D-258, D-311, D-3081: after `by` linked phone `line` or changed its number, queues one
+/// BIZ-033: after `by` linked phone `line` or changed its number, queues one
 /// [`PHONE_LINKED_KIND`] email to the owner, with its audit row, when `by` is not the owner; true
 /// when queued. The task is keyed by the phone and its `number_set_at` (in the payload too), so
 /// each number the owner is asked to approve gets its own email and a repeat of the same one none.

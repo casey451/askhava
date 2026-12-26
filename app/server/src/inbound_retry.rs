@@ -1,15 +1,15 @@
 //! The bounded retry of an inbound text a module error stopped (TXT-012, TXT-020, CON-008,
-//! CON-018, QH-001; D-801, D-2307, D-3135 to D-3139, D-3172, D-3173; T336).
+//! CON-018, QH-001).
 //!
-//! The route (`inbound_text`) answers such a text 200, raises T325's alert and queues one
+//! The route (`inbound_text`) answers such a text 200, raises the alert and queues one
 //! `messaging.inbound_retry` task (`inbound_text::RETRY_KIND`) whose payload is the inbox row ID,
-//! the webhook's `OptOutType` code and a picture text's media SIDs (D-3172, L-0147). [`run_retry`] reads the row's MessageSid, reads
+//! the webhook's `OptOutType` code and a picture text's media SIDs. [`run_retry`] reads the row's MessageSid, reads
 //! the body back from Twilio's copy (`SmsBodyRead::fetch_message_body`, outside any transaction)
 //! and runs `inbound_text::rerun`, the route's steps after the inbox insert, in one transaction.
-//! The body is held only in memory, as a `SecretString`, and is never stored or logged (D-801).
+//! The body is held only in memory, as a `SecretString`, and is never stored or logged.
 //! A retry that ran every step writes one [`HANDLED`] audit row about its inbox row. Like the
 //! route, each run reads the stored safety-call and Spanish-conversations switches for its message
-//! (`inbound_text::rerun`; CON-031, TXT-039; D-3889, T480), so a change made after the text
+//! (`inbound_text::rerun`; CON-031, TXT-039), so a change made after the text
 //! arrived is honoured.
 //!
 //! Rules: (a) opt-out and HELP always run (CON-008, CON-018); (b) when a newer inbox row from the
@@ -17,11 +17,11 @@
 //! only (a) and closes; only processed newer rows are checked, by their `From` alone
 //! (`fetch_message_from`, the body never parsed); more than [`NEWER_LIMIT`] newer rows count as
 //! processed, and a failed read of one runs (a), commits and fails the claim so `core` tries the
-//! rest again (D-3173); (c) outside 8 a.m. to 8 p.m. in both Arizona and her area-code time
+//! rest again; (c) outside 8 a.m. to 8 p.m. in both Arizona and her area-code time
 //! (QH-001) it runs only (a) now (an emergency text runs every step, its INT-004 911 text being an
 //! any-hour text, QH-004) and queues the rest once for the next open instant, so nothing but the
 //! any-hour texts goes out at night. A message Twilio no longer has (redacted on day 31 or by
-//! `Delete my data`, or unknown; a photo-only MMS also reads as no words, D-3173) closes the task
+//! `Delete my data`, or unknown; a photo-only MMS also reads as no words) closes the task
 //! with no error. A module error queues the next try (30 minutes, then 2 hours); the third adds
 //! nothing, and T325's alert stays open. A listed sender's error is not retried. A database error
 //! or a failed read of its own message fails the claim, which `core` retries.
@@ -45,19 +45,19 @@ use crate::inbound_text::{
     Ctx, FAILED_ALERT, Fields, RETRY_KIND, Reach, Rerun, queue_held, queue_next_try, rerun,
 };
 
-/// How many newer inbox rows rule (b) checks, newest first; more count as processed (D-3173).
+/// How many newer inbox rows rule (b) checks, newest first; more count as processed.
 const NEWER_LIMIT: usize = 50;
 /// [`NEWER_LIMIT`] plus one, the rows read to see whether there are more.
 const NEWER_READ: i64 = 51;
 /// The audit action a retry that ran every step writes once about its inbox row, so rule (b)
-/// counts the row as processed although T325's alert stays open (D-3172).
+/// counts the row as processed although the alert stays open.
 pub const HANDLED: &str = "messaging.inbound_retry_done";
 const INBOX: &str = "messaging.inbox";
 const DB_FAILED: HandlerError = HandlerError("inbound retry database call failed");
 const VENDOR_FAILED: HandlerError = HandlerError("inbound retry message read failed");
 const BAD_PAYLOAD: HandlerError = HandlerError("inbound retry task payload has no inbox row ID");
 
-/// What rule (b) found among the newer inbox rows (D-2307, D-3173).
+/// What rule (b) found among the newer inbox rows.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Newer {
     /// No processed newer row is hers.
@@ -77,13 +77,13 @@ pub struct RetryKeys {
     pub vault: Vault,
     /// The owner settings `intake` reads; both switches in it are replaced per message by the
     /// stored ones (`calls::api::safety_switch` and `messaging::api::spanish_switch`), read by
-    /// `inbound_text::rerun` as the route reads them (CON-031, TXT-039; D-3753, D-3889, T480).
+    /// `inbound_text::rerun` as the route reads them (CON-031, TXT-039).
     pub intake: IntakeSettings,
-    /// The worker's clock (D-863).
+    /// The worker's clock.
     pub clock: Arc<dyn Clock>,
 }
 
-/// D-2307: registers `messaging.inbound_retry` over the Twilio reader `reader` and `keys`
+/// Registers `messaging.inbound_retry` over the Twilio reader `reader` and `keys`
 /// (`worker_registry`, under the Twilio settings).
 pub fn register<R>(registry: &mut Registry, reader: Arc<R>, keys: Arc<RetryKeys>)
 where
@@ -95,8 +95,8 @@ where
     });
 }
 
-/// TXT-012, TXT-020, CON-008, CON-018, QH-001, D-801, D-2307: one try of the retry of the task's
-/// inbox row (see the module comment), its time read after the newer-row reads (Hermes L-0139).
+/// TXT-012, TXT-020, CON-008, CON-018, QH-001: one try of the retry of the task's
+/// inbox row (see the module comment), its time read after the newer-row reads.
 /// Safe to run twice: each step is keyed per inbox row or MessageSid; the next try and held run once.
 ///
 /// # Errors
@@ -158,7 +158,7 @@ pub async fn run_retry<R: SmsBodyRead + Sync>(
     Ok(())
 }
 
-/// The task's inbox row ID, `OptOutType` and media SIDs (L-0147, CON-030, D-3172).
+/// The task's inbox row ID, `OptOutType` and media SIDs (CON-030).
 fn payload(task: &Claimed) -> Result<(Uuid, ProviderKeyword, Vec<String>), HandlerError> {
     let inbox = task.payload["inbox"]
         .as_str()
@@ -187,7 +187,7 @@ struct Run {
     media: Vec<String>,
 }
 
-/// What follows a run (D-2307, D-3172): a database error fails the claim (the transaction rolls
+/// What follows a run: a database error fails the claim (the transaction rolls
 /// back); a module error is logged with the step and variant name only and queues the next try
 /// unless the sender is listed; a run its night reach stopped queues the rest once for `held`; a
 /// run that went as far as it could, not stale, writes the [`HANDLED`] mark once.
@@ -217,7 +217,7 @@ async fn settle(db: &mut PgConnection, outcome: Rerun, run: &Run) -> Result<(), 
     }
 }
 
-/// D-3172: the one [`HANDLED`] audit row about inbox row `inbox` (record IDs and code names
+/// The one [`HANDLED`] audit row about inbox row `inbox` (record IDs and code names
 /// only, PRIV-028).
 async fn mark_handled(db: &mut PgConnection, inbox: Uuid) -> Result<(), HandlerError> {
     let entry = AuditEntry {
@@ -233,7 +233,7 @@ async fn mark_handled(db: &mut PgConnection, inbox: Uuid) -> Result<(), HandlerE
         .map_err(|_| DB_FAILED)
 }
 
-/// D-2307, D-3173, L-0142: read the processed set under the same sender
+/// Read the processed set under the same sender
 /// lock as live delivery. Release the transaction before looking up any From,
 /// then take the lock again and check for new rows and newly handled retries.
 /// Only the final transaction survives through rerun and its HANDLED mark.
@@ -292,7 +292,7 @@ async fn admit<R: SmsBodyRead + Sync>(
 }
 
 /// Whether inbox row `id` was processed: its T325 alert is not open, or a retry marked it
-/// [`HANDLED`] (D-3172).
+/// [`HANDLED`].
 async fn processed(db: &mut PgConnection, id: Uuid) -> Result<bool, HandlerError> {
     let failed = alert_open(db, FAILED_ALERT, (INBOX, id))
         .await

@@ -1,4 +1,4 @@
-//! `GET /healthz`, the uptime monitor's probe (OPS-007, TD-OPS-02, D-3144, D-4044).
+//! `GET /healthz`, the uptime monitor's probe (OPS-007, TD-OPS-02).
 //!
 //! [`check`] judges the database (`liveness`'s schema-less `SELECT 1`) and the worker (from
 //! `core::api::queue_health`: the worker is down only when a task has waited, due with no lease,
@@ -6,10 +6,10 @@
 //! no worker has served yet answer 200 (`app/server/tests/door_matrix.rs`). The route answers 200
 //! or 503 with a `no-store` JSON body naming the two states and the age in seconds of the newest
 //! lease or finish; it shows no secret, contact detail or setting value. [`web_health`] gives
-//! T476's health page the process's start time and the same state as one plain value.
-//! `check` holds no HTTP type, so T518's worker task can call it in process. A queue read that
+//! the health page the process's start time and the same state as one plain value.
+//! `check` holds no HTTP type, so the worker task can call it in process. A queue read that
 //! fails or times out after the round trip passed answers 503 with the database up and the
-//! worker unknown (T778, D-5081 F36), never as the database being down.
+//! worker unknown (D-5081 F36), never as the database being down.
 
 use std::io;
 use std::sync::OnceLock;
@@ -24,7 +24,7 @@ use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{QueueHealth, queue_health};
 use sqlx::PgPool;
 
-/// The setting for how long due work may wait before the worker counts as down (D-3144).
+/// The setting for how long due work may wait before the worker counts as down.
 pub const WORKER_DOWN_KEY: &str = "LAFTLY_WORKER_DOWN_SECS";
 const DEFAULT_WORKER_DOWN_SECS: i64 = 600;
 /// The longest the probe waits on the queue read, so the monitor gets an answer.
@@ -33,7 +33,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 static LIMITS: OnceLock<HealthLimits> = OnceLock::new();
 static STARTED: OnceLock<Timestamp> = OnceLock::new();
 
-/// The probe's thresholds (OPS-007, D-3144).
+/// The probe's thresholds (OPS-007).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HealthLimits {
     worker_down: SignedDuration,
@@ -48,7 +48,7 @@ impl Default for HealthLimits {
 }
 
 impl HealthLimits {
-    /// Reads `LAFTLY_WORKER_DOWN_SECS` (60 to 86,400; unset is 600) from `pairs` (D-3144).
+    /// Reads `LAFTLY_WORKER_DOWN_SECS` (60 to 86,400; unset is 600) from `pairs`.
     ///
     /// # Errors
     /// A bad value, naming the key, never the value.
@@ -92,7 +92,7 @@ impl HealthState {
     }
 }
 
-/// The web process's health for T476's page: its start time and [`HealthState`].
+/// The web process's health for the page: its start time and [`HealthState`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WebHealth {
     /// When this process built its router.
@@ -101,7 +101,7 @@ pub struct WebHealth {
     pub state: HealthState,
 }
 
-/// OPS-007, D-4044, D-5081: the database and worker check at `now`, with no HTTP type. A failed
+/// OPS-007: the database and worker check at `now`, with no HTTP type. A failed
 /// or timed-out queue read after a good round trip leaves the database up and the worker unknown.
 pub(crate) async fn check(pool: &PgPool, now: Timestamp, limits: &HealthLimits) -> HealthState {
     let unknown = |database_up| HealthState {
@@ -119,7 +119,7 @@ pub(crate) async fn check(pool: &PgPool, now: Timestamp, limits: &HealthLimits) 
     }
 }
 
-/// D-3144: the worker is down only when the oldest waiting task fell due more than the limit ago.
+/// The worker is down only when the oldest waiting task fell due more than the limit ago.
 pub(crate) fn judge(queue: QueueHealth, now: Timestamp, limits: &HealthLimits) -> HealthState {
     let age = |at: Timestamp| now.duration_since(at);
     HealthState {
@@ -132,7 +132,7 @@ pub(crate) fn judge(queue: QueueHealth, now: Timestamp, limits: &HealthLimits) -
     }
 }
 
-/// T476: this process's start time and the probe's state now (OPS-007, D-3753).
+/// This process's start time and the probe's state now (OPS-007).
 pub async fn web_health(pool: &PgPool) -> WebHealth {
     let now = Timestamp::now();
     WebHealth {

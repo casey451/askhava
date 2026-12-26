@@ -1,12 +1,12 @@
-//! The carrier-restricted content list (CARD-010, AI-021; D-485, D-492, D-813).
+//! The carrier-restricted content list (CARD-010, AI-021).
 //!
 //! The CTIA SHAFT categories (sex, hate, alcohol, firearms, tobacco) plus cannabis and other
-//! drugs, in English and Spanish. `quotes` (T185) removes every phrase on it from a description
+//! drugs, in English and Spanish. `quotes` removes every phrase on it from a description
 //! before it goes on a job card (CARD-010), and `ai` refuses any AI-written text holding one
 //! (AI-021). Matching is on whole words, case-insensitive, so "Essex" or "gunk" never match, and
-//! a hit names the list entry, never the text around it (D-485). Words that are also everyday
+//! a hit names the list entry, never the text around it. Words that are also everyday
 //! trade words ("weed" in a yard, "joint" in a pipe, "nail gun", "pistola de calor", a "wine"
-//! fridge, "crack" in a wall) are left off on purpose (D-813).
+//! fridge, "crack" in a wall) are left off on purpose.
 
 /// Every phrase on the list, lower-case, one or more whole words (CARD-010).
 pub const RESTRICTED_WORDS: &[&str] = &[
@@ -90,7 +90,7 @@ pub const RESTRICTED_WORDS: &[&str] = &[
 
 /// Whether the words on either side of `gap` can belong to one phrase: "white power" and
 /// "white-power", never "white. Power" or "white, power", where a sentence or clause ends
-/// (CARD-010, AI-021, D-7641, L-2954).
+/// (CARD-010, AI-021).
 #[must_use]
 pub fn same_phrase(gap: &str) -> bool {
     let ends = |c: char| ".,;:!?\u{a1}\u{bf}\u{2026}()[]\"\u{201c}\u{201d}\u{ab}\u{bb}".contains(c);

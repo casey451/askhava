@@ -1,4 +1,4 @@
-//! Webhook refusals as security events (SEC-048, SEC-016, D-2207, T319).
+//! Webhook refusals as security events (SEC-048, SEC-016).
 //!
 //! [`layer`] goes on the Stripe, Twilio text (inbound and status), Twilio voice and Twilio
 //! call-callback (`voice_status`: status and safety key) routers only, as a route layer. On those
@@ -8,7 +8,7 @@
 //! `webhook_signature_failed` event with the route template and request ID and no actor, through
 //! `portals::api::record_refusal`, under the same per-minute cap (`admit_security_event`) the
 //! portals' refusals use, checked before the pool is touched, and stored even when the sender
-//! hangs up first (L-0170). The refusal's own log line
+//! hangs up first. The refusal's own log line
 //! (vendor and reason) stays the handler's; the 403 is unchanged.
 
 use std::sync::Arc;

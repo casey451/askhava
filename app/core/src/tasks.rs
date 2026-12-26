@@ -1,4 +1,4 @@
-//! The database task queue: every timer and event a worker runs (JOB-006, D-090, D-491).
+//! The database task queue: every timer and event a worker runs (JOB-006).
 //!
 //! A task is a `core.task` row: a kind, an IDs-only payload, when it is due and a unique dedupe
 //! key. A module enqueues it with [`enqueue`] in the same transaction as the state change that
@@ -9,17 +9,17 @@
 //! changes nothing. A failed task backs off ([`backoff`]) and is dead-lettered after
 //! `max_attempts`; a handler that answers [`Ran::WaitUntil`] (what it needs is held until then, such
 //! as an email the provider holds to its daily reset) is put back to run at that instant with its
-//! attempt given back ([`wait`]), so a known wait never uses up its attempts (D-7418); a lease that expires on the last attempt is dead-lettered by [`reap_expired`],
+//! attempt given back ([`wait`]), so a known wait never uses up its attempts; a lease that expires on the last attempt is dead-lettered by [`reap_expired`],
 //! which the claim loop runs on every poll that claimed fewer tasks than it asked for and at least
-//! once a [`REAP_EVERY`] on the injected clock whatever was claimed, a full worker included (T778,
-//! D-5081 F35, D-5526), so a busy queue never hides such a task.
-//! Every "now" comes from the injected clock and each lease end is computed here in Rust (D-491).
+//! once a [`REAP_EVERY`] on the injected clock whatever was claimed, a full worker included
+//! (D-5081 F35), so a busy queue never hides such a task.
+//! Every "now" comes from the injected clock and each lease end is computed here in Rust.
 //! [`Registry`] maps a kind to its handler; `app/server/src/registry.rs` builds it in
 //! `register_handlers()`; [`Worker::run`] is the claim loop, which `app/server/src/bin/worker.rs`
-//! starts with that registry and the shutdown signal (D-710). Every handler
+//! starts with that registry and the shutdown signal. Every handler
 //! first re-checks the current status and does nothing if the job has moved on (JOB-006), so a
 //! second run is harmless. [`Worker::run_watched`] stamps a [`ClaimTick`] on each pass of the
-//! loop, which `server`'s liveness watch reads to tell a hung loop (OPS-049, D-3881).
+//! loop, which `server`'s liveness watch reads to tell a hung loop (OPS-049).
 
 use std::collections::HashMap;
 use std::fmt;
@@ -38,7 +38,7 @@ use tokio::task::JoinSet;
 
 use crate::clock::Clock;
 
-/// `last_error` of a task whose kind has no registered handler (D-491).
+/// `last_error` of a task whose kind has no registered handler.
 pub const NO_HANDLER: &str = "no handler registered for this kind";
 /// `last_error` of a task whose handler ran past [`Lease::timeout`].
 pub const TIMED_OUT: &str = "the handler ran past its timeout";
@@ -66,7 +66,7 @@ fn db_error(_: sqlx::Error) -> TaskError {
     TaskError::Db
 }
 
-/// A handler's failure: a fixed sentence, so no personal detail can reach `last_error` (D-491).
+/// A handler's failure: a fixed sentence, so no personal detail can reach `last_error`.
 #[derive(Debug, Clone, Copy, Error, PartialEq, Eq)]
 #[error("{0}")]
 pub struct HandlerError(pub &'static str);
@@ -151,7 +151,7 @@ impl Lease {
     };
 }
 
-/// What a handler's run asks of the queue (JOB-006, D-7418). A handler that returns `()` is
+/// What a handler's run asks of the queue (JOB-006). A handler that returns `()` is
 /// [`Ran::Done`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ran {
@@ -188,7 +188,7 @@ pub enum Outcome {
     /// The handler succeeded and the task is done.
     Done,
     /// The handler waits on something held; the task runs again at this instant, its attempt
-    /// given back (D-7418).
+    /// given back.
     Waiting(Timestamp),
     /// The handler failed; the task runs again at this instant.
     Retry(Timestamp),
@@ -261,7 +261,7 @@ pub async fn enqueue_if_idle(db: &mut PgConnection, task: &NewTask) -> Result<()
 }
 
 /// Claims up to `limit` due tasks for `owner` with `FOR UPDATE SKIP LOCKED`, so two workers never
-/// take one task; a task whose lease ran out is claimable again (JOB-006, D-491).
+/// take one task; a task whose lease ran out is claimable again (JOB-006).
 ///
 /// # Errors
 ///
@@ -292,7 +292,7 @@ pub async fn claim(
 }
 
 /// Marks a claimed task done if `owner` still holds this claim; `false` means the lease was lost
-/// and another worker owns the task now (fencing, D-491).
+/// and another worker owns the task now (fencing).
 ///
 /// # Errors
 ///
@@ -317,7 +317,7 @@ pub async fn finish(
     Ok(row.is_some())
 }
 
-/// Extends a held lease to `until`; `false` means the lease was lost (D-491).
+/// Extends a held lease to `until`; `false` means the lease was lost.
 ///
 /// # Errors
 ///
@@ -343,7 +343,7 @@ pub async fn renew(
 }
 
 /// Records a failed run: the lease is cleared and the task runs again after [`backoff`], or, on
-/// its last attempt, is dead-lettered. `error` is a fixed sentence (D-491).
+/// its last attempt, is dead-lettered. `error` is a fixed sentence.
 ///
 /// # Errors
 ///
@@ -381,7 +381,7 @@ pub async fn fail(
 
 /// Puts a claimed task that answered [`Ran::WaitUntil`] back to run at `until` (at least
 /// [`backoff`]'s first wait after `now`, so a wait already over never spins), clearing the lease and
-/// giving back the attempt this claim took, so a known wait never dead-letters it (D-7418). Fenced
+/// giving back the attempt this claim took, so a known wait never dead-letters it. Fenced
 /// like [`fail`].
 ///
 /// # Errors
@@ -453,7 +453,7 @@ pub async fn reap_expired(pool: &PgPool, now: Timestamp) -> Result<u64, TaskErro
 pub type HandlerFuture = Pin<Box<dyn Future<Output = Result<Ran, HandlerError>> + Send>>;
 type Handler = Arc<dyn Fn(PgPool, Claimed) -> HandlerFuture + Send + Sync>;
 
-/// Which handler runs each task kind; built once by `register_handlers()` (D-481, D-491).
+/// Which handler runs each task kind; built once by `register_handlers()`.
 #[derive(Clone, Default)]
 pub struct Registry {
     handlers: HashMap<&'static str, Handler>,
@@ -474,7 +474,7 @@ impl Registry {
 
     /// Registers the handler for `kind`, replacing any earlier one. The handler must re-check the
     /// current status first and do nothing if things moved on (JOB-006). It answers `()` when
-    /// done, or a [`Ran`] when it may wait (D-7418).
+    /// done, or a [`Ran`] when it may wait.
     pub fn register<F, Fut, R>(&mut self, kind: &'static str, handler: F)
     where
         F: Fn(PgPool, Claimed) -> Fut + Send + Sync + 'static,
@@ -489,7 +489,7 @@ impl Registry {
     }
 
     /// Runs one claimed task to the end: its handler under the lease (renewed at half-life) and
-    /// the timeout, then the fenced [`finish`], [`wait`] or [`fail`] (JOB-006, D-491, D-7418).
+    /// the timeout, then the fenced [`finish`], [`wait`] or [`fail`] (JOB-006).
     ///
     /// # Errors
     ///
@@ -528,7 +528,7 @@ impl Registry {
     }
 }
 
-/// JOB-006, D-7585: a handler stopped with its lease leaves a trace; its work may be half done.
+/// JOB-006: a handler stopped with its lease leaves a trace; its work may be half done.
 fn log_lost_lease(error: &TaskError, task: i64, kind: &str) {
     if *error == TaskError::LeaseLost {
         tracing::warn!(task, kind, "task lease lost");
@@ -557,7 +557,7 @@ async fn claim_expiry(
     .ok_or(TaskError::LeaseLost)
 }
 
-/// JOB-006, L-2662: cap both work and a stalled renewal at the last confirmed
+/// JOB-006: cap both work and a stalled renewal at the last confirmed
 /// deadline. Check the injected clock before each poll as it may jump forward.
 struct LeaseEnd {
     until: Timestamp,
@@ -648,7 +648,7 @@ const POLL_MAX: Duration = Duration::from_secs(5);
 pub const REAP_EVERY: SignedDuration = SignedDuration::from_mins(1);
 
 /// One worker process: its pool, the handlers from `register_handlers()`, the clock and its lease
-/// owner ID. `app/server/src/bin/worker.rs` builds it and calls [`Worker::run`] (D-491).
+/// owner ID. `app/server/src/bin/worker.rs` builds it and calls [`Worker::run`].
 #[derive(Clone)]
 pub struct Worker {
     /// The app-role pool every claim and handler uses.
@@ -689,7 +689,7 @@ impl Worker {
     }
 
     /// [`Worker::run`], stamping `tick` once per pass of the claim loop, so a watcher can tell a
-    /// loop that stopped turning (OPS-049, TD-OPS-24, D-3881).
+    /// loop that stopped turning (OPS-049, TD-OPS-24).
     ///
     /// # Errors
     ///
@@ -733,7 +733,7 @@ impl Worker {
                 (idle * 2).min(POLL_MAX)
             };
             let full = running.len() >= WORKER_CONCURRENCY;
-            // A full worker still wakes every POLL_MAX, so it reaps once a minute (D-5526).
+            // A full worker still wakes every POLL_MAX, so it reaps once a minute.
             let nap = if full { POLL_MAX } else { wait };
             tokio::select! {
                 () = &mut shutdown => return running,
@@ -745,7 +745,7 @@ impl Worker {
 
     /// Claims up to `free` due tasks (none when `free` is 0) and spawns a run for each; reaps
     /// leases that expired on a last attempt when it claimed fewer than `free` or [`REAP_EVERY`]
-    /// has passed since `last_reap` (OPS-004, D-5081, D-5526). Returns how many runs started. A
+    /// has passed since `last_reap` (OPS-004). Returns how many runs started. A
     /// database error is logged once with a fixed sentence (rust brain R5) and counts as an empty
     /// queue.
     async fn spawn_due(
@@ -789,7 +789,7 @@ impl Worker {
     }
 }
 
-/// How many passes the claim loop has made (OPS-049, D-3881): [`Worker::run_watched`] stamps it,
+/// How many passes the claim loop has made (OPS-049): [`Worker::run_watched`] stamps it,
 /// a liveness watch reads it; a count that stops rising means the loop is stuck.
 #[derive(Debug, Default)]
 pub struct ClaimTick(AtomicU64);

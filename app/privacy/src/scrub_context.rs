@@ -1,5 +1,5 @@
 //! The contact-aware inbound read: a homeowner's text scrubbed with her vault name and every name
-//! she stated in an earlier text (AI-003, AI-020, PRIV-001 to PRIV-003; D-1752, T257).
+//! she stated in an earlier text (AI-003, AI-020, PRIV-001 to PRIV-003).
 //!
 //! [`read_inbound_for`] opens her vault name under the existing `(Messaging, Inbound)` grant
 //! (audited and counted for SEC-047 once per text) and her sealed stated names
@@ -27,11 +27,11 @@ fn db_err(_: sqlx::Error) -> VaultError {
     VaultError::Database
 }
 
-/// Reads homeowner `contact`'s inbound text `raw` (AI-003, AI-020, PRIV-003, PRIV-026, D-1752):
+/// Reads homeowner `contact`'s inbound text `raw` (AI-003, AI-020, PRIV-003, PRIV-026):
 /// the flags from the raw text, and the text scrubbed with her vault name and her stated names;
 /// a name this text newly states is sealed into `privacy.stated_name`. The vault read is audited
 /// as `vault_read.messaging.inbound` and counted once for SEC-047; on a connection inside a
-/// transaction those rows, new names and her cued address (PICK-029, D-5848) commit or roll back.
+/// transaction those rows, new names and her cued address (PICK-029) commit or roll back.
 ///
 /// # Errors
 ///
@@ -73,7 +73,7 @@ pub async fn read_inbound_for(
     Ok(read)
 }
 
-/// Every stated name of `contact`, opened (AI-020, D-1752).
+/// Every stated name of `contact`, opened (AI-020).
 async fn stated_names(
     db: &mut PgConnection,
     vault: &Vault,
@@ -117,7 +117,7 @@ fn newly_stated(raw: &str, common: &CommonWords, memory: &mut NameMemory) -> BTr
         .collect()
 }
 
-/// Seals stated name `word` of `contact` once: a repeat of its digest adds nothing (D-1752).
+/// Seals stated name `word` of `contact` once: a repeat of its digest adds nothing.
 async fn store(
     db: &mut PgConnection,
     vault: &Vault,
@@ -141,7 +141,7 @@ async fn store(
     Ok(())
 }
 
-/// TD-CON-32 (D-2621, D-3278): a stated-name row sealed before the never-a-name rule that holds an
+/// TD-CON-32: a stated-name row sealed before the never-a-name rule that holds an
 /// opt-out word is ignored, so her later opt-out keeps its words. Here, not under `tests/`, because
 /// only this module may seal a stated name. Every name and phone is fictional.
 #[cfg(test)]

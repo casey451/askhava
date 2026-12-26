@@ -1,5 +1,5 @@
-//! Listing Twilio's sent log for the replay after a restore (OPS-015, OPS-017; D-2764, D-3155,
-//! D-3889).
+//! Listing Twilio's sent log for the replay
+//! after a restore (OPS-015, OPS-017).
 //!
 //! Twilio stores no custom key on a message, and its Messages list filters only by `To`, `From`
 //! and `DateSent` (whole UTC days), so the replay never asks for the app's derived key: it lists
@@ -8,7 +8,7 @@
 //! those whose send time falls inside it. The account's log holds texts it received too; their `To`
 //! is one of its own numbers, so none is taken for a text to a person. The recipient and body come back as secrets; only `messaging` compares them
 //! with its outbox rows (`messaging::api::replay_match`). A separate trait over [`SmsAdapter`],
-//! so no existing texting fake changes (D-1753). A read, so it takes no idempotency key (D-596).
+//! so no existing texting fake changes. A read, so it takes no idempotency key.
 
 use std::future::Future;
 
@@ -41,7 +41,7 @@ pub struct SentMessage {
     pub sent_at: Timestamp,
 }
 
-/// Listing the texts already sent (OPS-017, D-2764, D-3155).
+/// Listing the texts already sent (OPS-017).
 pub trait SmsSentLog: SmsAdapter {
     /// Every message sent from `from`, or from any number with `None` (L-2251: a number may have
     /// changed since), with a send time from `window.0` through `window.1`, all pages; a message
@@ -131,7 +131,7 @@ fn day(at: Timestamp) -> String {
     at.strftime("%Y-%m-%d").to_string()
 }
 
-/// SEC-032, OPS-017 (D-3155): `next_page_uri` is followed only under this account's root, every
+/// SEC-032, OPS-017: `next_page_uri` is followed only under this account's root, every
 /// page is read, and the chain stops at [`SENT_LOG_MAX_PAGES`]. A local fake Twilio serves the
 /// pages. Fake numbers only.
 #[cfg(test)]
@@ -250,7 +250,7 @@ mod tests {
         }
     }
 
-    /// SEC-032, L-0976: a dot segment in any spelling the HTTP client reads (encoded, mixed, single)
+    /// SEC-032: a dot segment in any spelling the HTTP client reads (encoded, mixed, single)
     /// and any other escape in the path is refused; an escape in the query still pages.
     #[test]
     fn page_url_refuses_an_encoded_climb_out_of_the_account() {
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(sids, [format!("SM{:032}", 1), format!("SM{:032}", 2)]);
         let asked = asked.lock().expect("asked").clone();
         assert_eq!(asked.len(), 2);
-        // L-0969: the first page asks for this number and these days.
+        // The first page asks for this number and these days.
         for part in [
             "From=%2B1",
             "DateSent%3E=2026-11-19",
@@ -305,7 +305,7 @@ mod tests {
         );
     }
 
-    /// OPS-017, L-2251: with no number the whole account's log is asked for, and a message Twilio
+    /// OPS-017: with no number the whole account's log is asked for, and a message Twilio
     /// names no sender for is listed with an empty one, not refused.
     #[tokio::test]
     async fn without_a_number_every_sender_is_listed() {

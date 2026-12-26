@@ -1,5 +1,5 @@
 //! One quote format per category or job type, and the quote form's price fields (PICK-053,
-//! REC-010; D-441, D-2333, D-1407).
+//! REC-010).
 //!
 //! [`format_for`] reads a job type's format from the stored catalog (`job_type_formats`, else the
 //! category's `quote_format`), so every quote for a job type uses the same one. [`parse_price`]
@@ -7,7 +7,7 @@
 //! visit-fee field, and a per-visit recurring price needs its [`VisitSchedule`] (one of the five
 //! frequencies `payments::rules::Period` converts) or "Other: enter the monthly amount", which
 //! makes it a monthly price. [`visit_schedule_of`] reads the stored schedule (migration 0157);
-//! `edit_withdraw::save_quote` stores it with the quote. No fee code here (D-491).
+//! `edit_withdraw::save_quote` stores it with the quote. No fee code here.
 
 use laftly_catalog::api::Category;
 use sqlx::PgConnection;
@@ -31,7 +31,7 @@ pub fn format_for(category: &Category, job_type: &str) -> Option<Format> {
     Format::from_code(&category.quote_format)
 }
 
-/// REC-010, D-2333: how often a per-visit price's visits come; the five frequencies
+/// REC-010: how often a per-visit price's visits come; the five frequencies
 /// `payments::rules::Period` converts to a monthly amount.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VisitSchedule {
@@ -88,10 +88,10 @@ impl VisitSchedule {
     }
 }
 
-/// The schedule choice that turns a per-visit price into a monthly one (D-1407).
+/// The schedule choice that turns a per-visit price into a monthly one.
 pub const OTHER_SCHEDULE: &str = "other";
 
-/// The most characters a package name may hold (PICK-053, D-7641, L-2988).
+/// The most characters a package name may hold (PICK-053).
 pub const PACKAGE_NAME_LIMIT: usize = 100;
 
 /// The price fields as the quote form posts them; empty when left blank. `Debug` leaves out
@@ -135,10 +135,10 @@ pub enum PriceProblem {
     Range(RangeEnd),
     /// A recurring price has no period.
     Per,
-    /// A per-visit price has no visit schedule (REC-010, D-2333).
+    /// A per-visit price has no visit schedule (REC-010).
     Schedule,
     /// No package has both a name and a price, or one has only one of them or a price that is
-    /// not an amount: the first such package (1 to 3) and the part at fault (D-4326).
+    /// not an amount: the first such package (1 to 3) and the part at fault.
     Tiers {
         /// The package's number on the form, 1 to 3.
         package: u8,
@@ -149,7 +149,7 @@ pub enum PriceProblem {
     Setup,
 }
 
-/// The end of a range the form points at (A11Y-030, D-4326).
+/// The end of a range the form points at (A11Y-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RangeEnd {
     /// The low is not an amount.
@@ -158,7 +158,7 @@ pub enum RangeEnd {
     High,
 }
 
-/// The part of a package the form points at (A11Y-030, D-4326).
+/// The part of a package the form points at (A11Y-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackagePart {
     /// The package has a price but no name, or no package was filled in.
@@ -177,7 +177,7 @@ const TIER_FIELDS: [[&str; 2]; 3] = [
 ];
 
 impl PriceProblem {
-    /// A11Y-030, D-4326: the form element the message points at; a package problem names the
+    /// A11Y-030: the form element the message points at; a package problem names the
     /// first faulty package's name or price, a range problem the bad end.
     #[must_use]
     pub const fn field(self) -> &'static str {
@@ -224,7 +224,7 @@ impl PriceProblem {
     }
 }
 
-/// L-2946, A11Y-030: use the same dollar grammar as the largest-job limit.
+/// A11Y-030: use the same dollar grammar as the largest-job limit.
 /// Keep the field that failed so the form can point at the original input.
 fn dollars(text: &str, problem: PriceProblem) -> Result<u64, PriceProblem> {
     laftly_core::api::parse_dollar_cents(text).ok_or(problem)
@@ -239,9 +239,9 @@ fn range(fields: &PriceFields) -> Result<Price, PriceProblem> {
     })
 }
 
-/// PICK-053, REC-010, D-2333: the price `fields` give for a job in `format`, with the visit
+/// PICK-053, REC-010: the price `fields` give for a job in `format`, with the visit
 /// schedule of a per-visit price. A range job reads only low and high (no visit fee); "Other"
-/// makes the amount a monthly price with no schedule (D-1407).
+/// makes the amount a monthly price with no schedule.
 /// Commas may separate thousands in the whole amount, as in `$1,234.56`.
 /// A fraction requires a decimal point and exactly two digits.
 ///
@@ -299,8 +299,8 @@ fn monthly(
     Ok((price, schedule))
 }
 
-/// A11Y-030, D-4326: the packages with a name and a price; a half-filled one names its missing or
-/// unreadable part, a name over [`PACKAGE_NAME_LIMIT`] its name (L-2988), and none at all names
+/// A11Y-030: the packages with a name and a price; a half-filled one names its missing or
+/// unreadable part, a name over [`PACKAGE_NAME_LIMIT`] its name, and none at all names
 /// package 1's name.
 fn tiers(fields: &PriceFields) -> Result<Vec<(String, u64)>, PriceProblem> {
     let mut out = Vec::new();
@@ -342,8 +342,8 @@ pub(crate) async fn store_schedule(
     Ok(())
 }
 
-/// REC-010, D-2333: the stored visit schedule of `business`'s quote on `job`, for the pick's
-/// pricing (T341); none for no quote or a price that is not per visit.
+/// REC-010: the stored visit schedule of `business`'s quote on `job`, for the pick's
+/// pricing; none for no quote or a price that is not per visit.
 ///
 /// # Errors
 ///

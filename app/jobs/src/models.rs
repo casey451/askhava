@@ -36,9 +36,9 @@ pub struct JobRow {
     pub emergency: bool,
     /// When the job entered its status.
     pub status_at: Timestamp,
-    /// The instant the status's wait counts from: the entry, or a later restart (D-807).
+    /// The instant the status's wait counts from: the entry, or a later restart.
     pub timer_from: Timestamp,
-    /// Bumped on every restart of the wait; a timer for another timer version is stale (D-807).
+    /// Bumped on every restart of the wait; a timer for another timer version is stale.
     pub timer_version: i32,
 }
 
@@ -118,7 +118,7 @@ pub(crate) async fn load_all(
 
 /// Moves job `id` to `to` only if it is still in `from` (and at the timer's `(version,
 /// timer_version)`, when given), restarting its wait at `at`; none when it moved on (JOB-004,
-/// JOB-006, D-807).
+/// JOB-006).
 pub(crate) async fn guarded_move(
     db: &mut PgConnection,
     id: Uuid,
@@ -146,7 +146,7 @@ pub(crate) async fn guarded_move(
 }
 
 /// Restarts job `id`'s wait in `status` to count from `from`, only if it is still in `status` and
-/// `from` is not before the current start; returns the new fence, none otherwise (D-807).
+/// `from` is not before the current start; returns the new fence, none otherwise.
 pub(crate) async fn restart_wait(
     db: &mut PgConnection,
     id: Uuid,

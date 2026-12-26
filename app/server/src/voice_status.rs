@@ -1,5 +1,5 @@
 //! Twilio's callbacks about the calls the app places: their progress and the safety call's key
-//! press (CALL-022, OPS-028, CON-035, SEC-016; D-2762, D-2771, D-3231).
+//! press (CALL-022, OPS-028, CON-035, SEC-016).
 //!
 //! [`routes`] adds two POST routes. A delivery is taken only when its `X-Twilio-Signature` passed
 //! `adapters::api::verify_webhook` over `LAFTLY_PUBLIC_BASE_URL` plus the path and query; any
@@ -8,7 +8,7 @@
 //!
 //! - [`STATUS_PATH`]: every status and answering-machine-detection callback. A safety call's
 //!   query is `calls::api::SafetyCall::query`; `calls::api::safety_call_status` decides the call
-//!   once, by the detection result or a final no-answer, and acknowledges Casey's alert when a
+//!   once, by the detection result or a final no-answer, and acknowledges the owner's alert when a
 //!   person answered. Even nondeciding progress can confirm placement. Evidence, placement
 //!   audit and answer commit independently. A failed step returns 500 and retries are safe.
 //!   Owner-bridge callbacks (`bridge=<alert>`) change nothing. Success returns 200.
@@ -16,11 +16,11 @@
 //!   once per call ("9" lists her number, CON-035) and the answer is hang-up TwiML. When that step
 //!   fails, `calls::api::queue_safety_key_retry` queues it (still hang-up TwiML). Twilio retries no
 //!   voice action on a non-2xx answer (it speaks an error or fetches the fallback URL; the stand-in
-//!   models no `Gather` or `Redirect`, D-2763), so when the queue fails too the answer is 200 with
+//!   models no `Gather` or `Redirect`), so when the queue fails too the answer is 200 with
 //!   a short `<Pause>` and a POST `<Redirect>` back here carrying `Digits` and `attempt` in the
 //!   query (the redirect posts no `Digits` field); both are stripped before
 //!   `SafetyCall::from_query`. After [`KEY_ATTEMPTS`] redirects it says [`STOP_LINE`], hangs up and
-//!   raises `calls::api::SAFETY_KEY_LOST_ALERT` if it can (D-4051, D-4088). Only single
+//!   raises `calls::api::SAFETY_KEY_LOST_ALERT` if it can. Only single
 //!   keypad keys can be retried. Other failed input goes straight to the spoken fallback.
 //!
 //! No phone, key or body is logged; a failure logs the error variant only (PRIV-016).
@@ -48,7 +48,7 @@ pub const STATUS_PATH: &str = "/webhooks/twilio/voice/status";
 pub const KEY_PATH: &str = "/webhooks/twilio/voice/safety-key";
 /// The most redirects back to [`KEY_PATH`] after the key step and its queue both failed.
 pub const KEY_ATTEMPTS: u32 = 3;
-/// Said after the last redirect, before the hang-up (D-4051).
+/// Said after the last redirect, before the hang-up.
 pub const STOP_LINE: &str = "To stop texts, reply STOP to any message from us.";
 
 /// The two routes over the shared Twilio webhook state, for `build_router` to merge (SEC-016).
@@ -59,7 +59,7 @@ pub fn routes(h: Arc<Webhooks>) -> Router {
         .with_state(h)
 }
 
-/// OPS-028, D-2771: one status or detection callback.
+/// OPS-028: one status or detection callback.
 async fn status(
     State(h): State<Arc<Webhooks>>,
     uri: Uri,
@@ -87,7 +87,7 @@ async fn status(
     }
 }
 
-/// CALL-022, CON-035, D-2771, D-4051: the safety call's key press; hang-up TwiML once the key was
+/// CALL-022, CON-035: the safety call's key press; hang-up TwiML once the key was
 /// taken or queued, else a bounded redirect back here, then the STOP line.
 async fn key(State(h): State<Arc<Webhooks>>, uri: Uri, head: HeaderMap, body: Bytes) -> Response {
     let hook = match verified(&h, &uri, &head, &body) {
@@ -129,7 +129,7 @@ async fn key(State(h): State<Arc<Webhooks>>, uri: Uri, head: HeaderMap, body: By
     ))
 }
 
-/// CON-035, D-4051: takes the key once, or queues it when the step fails; false when neither held.
+/// CON-035: takes the key once, or queues it when the step fails; false when neither held.
 async fn take_key(h: &Webhooks, call: &SafetyCall, digits: &str) -> bool {
     let now = h.clock.now();
     let Ok(mut db) = h.pool.acquire().await else {

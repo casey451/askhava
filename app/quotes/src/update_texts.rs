@@ -1,6 +1,6 @@
 //! The TXT-040 check on the homeowner's update texts after intake: short sentences, the link to
 //! her private quote page (PICK-010), and no quote details outside the LIST reply (TXT-031) and
-//! the lapsed-pick text (PICK-046) (WORD-024, D-438, D-477, D-478, D-482).
+//! the lapsed-pick text (PICK-046) (WORD-024).
 //!
 //! [`UPDATE_TEXTS`] names every homeowner update template after intake that tells her about her
 //! quotes, with its [`Shape`], and the other texts after intake whose wording other requirements
@@ -22,19 +22,19 @@ use crate::models::QuotesError;
 
 /// The most words in a sentence no requirement fixes (WORD-024, TXT-040).
 pub const SHORT: usize = 15;
-/// The most words in any sentence (WORD-029's 20-word limit, D-482).
+/// The most words in any sentence (WORD-029's 20-word limit).
 pub const LIMIT: usize = 20;
 /// The placeholders an update text may fill: the request number, the counts and her page link.
 /// Anything else (an amount, a business, a date) is a quote detail (TXT-040).
 const PLAIN_VALUES: [&str; 4] = ["job", "quoted", "count", "link"];
-/// Her private quote page's address on the brand's domain (PICK-010, `/q/{token}`, D-1932); a
+/// Her private quote page's address on the brand's domain (PICK-010, `/q/{token}`); a
 /// rendered text links here, never only to the Terms or help pages.
 fn page_link() -> String {
     format!("https://{}/q/", brand().domain())
 }
 
-/// `text` after its `<short_name>:` opening, English or Spanish, from the brand file (WORD-008,
-/// D-1932); the opening is not part of a sentence's count. A text without one is returned whole.
+/// `text` after its `<short_name>:` opening, English or Spanish, from the brand file (WORD-008);
+/// the opening is not part of a sentence's count. A text without one is returned whole.
 fn without_opening(text: &str) -> &str {
     [brand().short_name(), brand().es().short_name()]
         .iter()
@@ -57,8 +57,8 @@ pub enum Shape {
     /// A homeowner text after intake that is not a quote update, whose wording another
     /// requirement fixes (TXT-032, JOB-010, JOB-011, PICK-015; the check-ins and their MORE list,
     /// JOB-015; the feedback request, JOB-017; JOB-027's close text and 72-hour question):
-    /// [`LIMIT`] words a sentence only, no link required and no quote-detail check (D-1291, D-1293,
-    /// D-1842).
+    /// [`LIMIT`] words a sentence only, no
+    /// link required and no quote-detail check.
     Capped,
 }
 
@@ -77,8 +77,8 @@ impl Shape {
 }
 
 /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
-/// the other texts after intake held to the 20-word limit only (D-1293, D-1842); the
-/// who's-calling texts are `Capped`: TXT-027 fixes their words (T318, TD-TXT-29).
+/// the other texts after intake held to the 20-word limit only; the
+/// who's-calling texts are `Capped`: TXT-027 fixes their words (TD-TXT-29).
 pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
     ("first_quote", Shape::Fixed),
     ("quote_update", Shape::Update),
@@ -111,7 +111,7 @@ pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
     ("whos_calling_email", Shape::Capped),
 ];
 
-/// The homeowner templates outside TXT-040's scan, each for a reason (D-1293): the consent,
+/// The homeowner templates outside TXT-040's scan, each for a reason: the consent,
 /// opt-out, HELP and safety texts (fixed carrier or safety wording),
 /// the intake questions and replies before her request goes out (TXT-040 covers texts after
 /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts

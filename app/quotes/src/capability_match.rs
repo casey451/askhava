@@ -1,4 +1,4 @@
-//! The capability skips of CARD-001 left to T155 (BIZ-049, CARD-001; D-393, D-492). Pure
+//! The capability skips of CARD-001 left to T155 (BIZ-049, CARD-001). Pure
 //! functions, no database.
 //!
 //! A business is skipped when its largest-job answer is below a size or budget band the homeowner

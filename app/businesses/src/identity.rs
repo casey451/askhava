@@ -1,5 +1,5 @@
-//! The identity chain and automatic activation (BIZ-002, BIZ-003, BIZ-016, BIZ-020; D-059, D-145,
-//! D-281, D-313, D-366).
+//! The identity chain and automatic activation
+//! (BIZ-002, BIZ-003, BIZ-016, BIZ-020).
 //!
 //! Every code goes to a contact from a public record (the state record, or the city license list
 //! for a no-license business), never one the business typed: [`RecordContacts`] holds only what
@@ -7,10 +7,10 @@
 //! gets texts, then a Verify email to the record email, then a mailed letter, and never a voice
 //! call; with no usable record contact the sign-up waits in needs review. [`settle`] activates
 //! only when the code and the license or city-list match pass with no flag; the letter path is
-//! not a flag by itself (D-281). Activation also waits while the sign-up email has an
-//! unverified [`crate::email_verification`] check (BIZ-040, T196).
+//! not a flag by itself. Activation also waits while the sign-up email has an
+//! unverified [`crate::email_verification`] check (BIZ-040).
 //!
-//! The identity episode (D-1712, D-1756): each step stores a keyed digest of the destination it
+//! The identity episode: each step stores a keyed digest of the destination it
 //! last went to; a send to a changed destination raises `identity_attempt`, which joins the
 //! Verify idempotency key and the letter code and resets the wrong-code count, so an identical
 //! retry keeps its key and a new record phone, email or address gets a new one.
@@ -35,15 +35,15 @@ use crate::status::AccountStatus;
 const SEND_ACTION: &str = "businesses.identity_code";
 /// The keyed action the identity letter's six-digit code is derived under.
 const LETTER_ACTION: &str = "businesses.identity_letter";
-/// The keyed action of a step's destination digest (D-1756).
+/// The keyed action of a step's destination digest.
 const DEST_ACTION: &str = "businesses.identity_dest";
-/// Wrong identity codes allowed per episode before every check fails (D-1703, D-1756).
+/// Wrong identity codes allowed per episode before every check fails.
 pub const IDENTITY_CODE_TRIES: i32 = 5;
 
-/// The record contacts read from the public record (BIZ-002, D-059); never typed by the business.
+/// The record contacts read from the public record (BIZ-002); never typed by the business.
 #[derive(Debug, Default)]
 pub struct RecordContacts {
-    /// The record phone, only when it can get texts (a landline is left out, D-366).
+    /// The record phone, only when it can get texts (a landline is left out).
     pub texting_phone: Option<SecretString>,
     /// The record email.
     pub email: Option<SecretString>,
@@ -80,7 +80,7 @@ impl Step {
     }
 }
 
-/// What sends a sign-up to needs review (BIZ-016); the letter path is not one (D-281).
+/// What sends a sign-up to needs review (BIZ-016); the letter path is not one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flag {
     /// The record does not match what the business entered.
@@ -89,7 +89,7 @@ pub enum Flag {
     NameMismatch,
     /// A fraud signal.
     FraudSignal,
-    /// No record contact can get a code (BIZ-002, D-059).
+    /// No record contact can get a code (BIZ-002).
     NoRecordContact,
 }
 
@@ -128,7 +128,7 @@ pub fn letter_code(secret: &SecretString, business: Uuid) -> String {
     episode_letter_code(secret, business, 0)
 }
 
-/// The letter code of identity episode `attempt` (BIZ-002, D-1756): a new record address gets a
+/// The letter code of identity episode `attempt` (BIZ-002): a new record address gets a
 /// new code; episode 0 is [`letter_code`].
 #[must_use]
 pub fn episode_letter_code(secret: &SecretString, business: Uuid, attempt: i32) -> String {
@@ -158,12 +158,12 @@ pub async fn send_code(
     send_code_seen(db, keys, business, seen, now).await
 }
 
-/// BIZ-002, D-1756: sends the next code of the chain after the step already tried and records the
+/// BIZ-002: sends the next code of the chain after the step already tried and records the
 /// step, unless a newer send recorded one first (that stored step is then returned). A letter step
 /// is recorded for the Lob mailing, which prints [`episode_letter_code`]. With no record contact
 /// at all the sign-up is flagged `NoRecordContact`; after the last step nothing more is sent. The
 /// Verify key carries the episode, raised only when this step's destination changed. Only a
-/// waiting sign-up gets a code (D-1703).
+/// waiting sign-up gets a code.
 /// # Errors
 /// [`SignupError::Verify`] when Verify refuses; [`BusinessesError::Refused`] (in
 /// [`SignupError::Businesses`]) for any other status; [`SignupError::Businesses`] otherwise.
@@ -183,7 +183,7 @@ pub async fn send_code_seen(
 }
 
 /// As [`send_code_seen`], taking a connection from `pool` for the steps before the send and
-/// another for recording it, so none is held while Verify sends (D-2349, D-3041; L-0054).
+/// another for recording it, so none is held while Verify sends.
 ///
 /// # Errors
 /// As [`send_code_seen`]; a connection that cannot be taken is [`SignupError::Businesses`].
@@ -307,7 +307,7 @@ fn dest_key(secret: &SecretString, id: &str, step: Step, to: &SecretString) -> S
         .to_owned()
 }
 
-/// D-1756: stores the step's destination digest and returns the episode, raised (and the
+/// Stores the step's destination digest and returns the episode, raised (and the
 /// wrong-code count reset) only when the step last went to a different destination. One guarded
 /// `UPDATE`, so two concurrent sends to one destination raise it once.
 async fn episode(
@@ -339,7 +339,7 @@ async fn episode(
 /// and step are unchanged since the check began, marks the code done and settles the status.
 /// Returns whether it was taken. Only a waiting sign-up is checked; the letter code is compared in
 /// constant time. After [`IDENTITY_CODE_TRIES`] wrong codes in one episode every check is false
-/// until a send to a new destination starts the next episode (D-1703, D-1756).
+/// until a send to a new destination starts the next episode.
 ///
 /// # Errors
 /// [`SignupError::Verify`] when Verify fails; [`BusinessesError::Refused`] (in
@@ -360,7 +360,7 @@ pub async fn check_code(
 }
 
 /// As [`check_code`], taking a connection from `pool` for the steps before the check and another
-/// for recording it, so none is held while Verify checks (D-2349; L-3184).
+/// for recording it, so none is held while Verify checks.
 ///
 /// # Errors
 /// As [`check_code`]; a connection that cannot be taken is [`SignupError::Businesses`].
@@ -389,7 +389,7 @@ struct Checking {
 
 impl Checking {
     /// The steps before the check: the sign-up still waiting and a try taken; `None` with no try
-    /// left (D-1703).
+    /// left.
     async fn begin(db: &mut PgConnection, business: Uuid) -> Result<Option<Self>, SignupError> {
         waiting(db, business).await?;
         let step = models::signup_state(db, business).await?.step;
@@ -432,7 +432,7 @@ impl Checking {
     }
 }
 
-/// D-1703, D-1756: takes one of the episode's [`IDENTITY_CODE_TRIES`] in one guarded `UPDATE`
+/// Takes one of the episode's [`IDENTITY_CODE_TRIES`] in one guarded `UPDATE`
 /// before the code is checked, so parallel guesses cannot pass the cap; a right code gives it back.
 /// Returns the episode, or `None` when no try is left.
 async fn take_try(db: &mut PgConnection, business: Uuid) -> Result<Option<i32>, BusinessesError> {
@@ -447,7 +447,7 @@ async fn take_try(db: &mut PgConnection, business: Uuid) -> Result<Option<i32>, 
         .map_err(|_| BusinessesError::Database)
 }
 
-/// D-1703: refuses a code send or check unless the sign-up is still waiting.
+/// Refuses a code send or check unless the sign-up is still waiting.
 async fn waiting(db: &mut PgConnection, business: Uuid) -> Result<(), SignupError> {
     if models::read(db, business)
         .await?
@@ -490,7 +490,7 @@ pub async fn record_match(
 /// BIZ-003, BIZ-016, BIZ-040, CON-020: moves a pending sign-up by its checks (active with the code
 /// and the match and no flag, needs review on a flag) and stamps when it began waiting (BIZ-020).
 /// While the sign-up email's check is unverified nothing activates; a flag still moves it to
-/// review. An activation queues the welcome ([`request_welcome`]) in the same transaction (T268).
+/// review. An activation queues the welcome ([`request_welcome`]) in the same transaction.
 ///
 /// # Errors
 /// [`SignupError::Businesses`].
@@ -524,7 +524,7 @@ pub async fn settle(
     Ok(status)
 }
 
-/// CON-020, D-1715: queues the welcome when `business` is now active (once; a repeat or another
+/// CON-020: queues the welcome when `business` is now active (once; a repeat or another
 /// status queues nothing), in the caller's transaction.
 async fn welcome(tx: &mut PgConnection, business: Uuid, now: Timestamp) -> Result<(), SignupError> {
     request_welcome(tx, business, now).await.map_err(|e| {
@@ -537,8 +537,8 @@ async fn welcome(tx: &mut PgConnection, business: Uuid, now: Timestamp) -> Resul
     Ok(())
 }
 
-/// BIZ-003, CON-020: Casey approves a needs-review sign-up; it activates only with the code and
-/// the match, and the activation queues the welcome in the same transaction (T268).
+/// BIZ-003, CON-020: the owner approves a needs-review sign-up; it activates only with the code and
+/// the match, and the activation queues the welcome in the same transaction.
 ///
 /// The sign-up email must be verified first (BIZ-040).
 ///

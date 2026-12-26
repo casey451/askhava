@@ -1,8 +1,8 @@
 //! The served homeowner portal: sign-in by phone and texted code, her home page and the texts-off
-//! switch (SEC-008, SEC-014, SEC-034, SEC-042, SEC-046, SEC-048, PRIV-021, CON-035; T307, D-2128,
-//! D-3877, D-3967, D-4025).
+//! switch (SEC-008, SEC-014, SEC-034, SEC-042,
+//! SEC-046, SEC-048, PRIV-021, CON-035).
 //!
-//! [`routes`] serves `portals`' homeowner portal (T087): `GET` [`HOMEOWNER_SIGNIN_ROUTE`] (the
+//! [`routes`] serves `portals`' homeowner portal: `GET` [`HOMEOWNER_SIGNIN_ROUTE`] (the
 //! phone form, with a pre-session cookie for its CSRF token), `POST` [`HOMEOWNER_SIGNIN_ROUTE`]
 //! (send a code), `POST` [`HOMEOWNER_CODE_ROUTE`] (check it and start her 30-day session), `GET`
 //! [`HOMEOWNER_HOME_ROUTE`] (her own record, `HomeFacts::read` with her session's proof) and `POST`
@@ -19,35 +19,35 @@
 //! wrong-code page, never a 5xx. `server` names no vault read: her number never leaves `portals`
 //! except into the rendered page.
 //!
-//! The data routes (T561, D-3967, D-3877; PRIV-031, PRIV-011): `GET` [`DOWNLOAD_ROUTE`] answers
+//! The data routes (PRIV-031, PRIV-011): `GET` [`DOWNLOAD_ROUTE`] answers
 //! her "Download my data" file (`download_file` over [`held_file`]: her requests and consent
 //! records through `intake::api`, her shown and withdrawn quotes through `quotes::api` with each
 //! business's public name, the words `messaging` still holds for her through `held_words`, and
 //! `portals`' `more_held_items`: job descriptions, intake answers, feedback, and opt-out, START and
-//! HELP records; T820, D-5399). `POST`
+//! HELP records). `POST`
 //! [`DATA_REQUEST_ROUTE`] opens a copy or delete request and texts its code, `POST`
 //! [`DATA_RESEND_ROUTE`] texts it again (never to a number listed since), and `POST`
 //! [`DATA_CODE_ROUTE`] acts only on her open request with the right code: a copy answers the same file, a delete the PRIV-011 sentence. Each
 //! send passes `admit_code_send` (the IP, then her contact) and each check `admit_code_try`
 //! first; a refused or impossible send answers [`not_sent`] and sends nothing.
 //!
-//! The data-request link (T804, D-5281, D-5332, D-5339, D-5340; PRIV-031, SEC-014, SEC-026,
+//! The data-request link (PRIV-031, SEC-014, SEC-026,
 //! SEC-037): for a number on the suppression list [`data_request`] and
 //! [`data_resend`] send no code; after the same send limits [`link_request`] has `portals` email a 15-minute single-use link to her confirmed
 //! update address (the footer postal line is `RouterParts::with_data_link_postal`'s), or answers
 //! [`email_help`] when she has none. `GET` [`DATA_LINK_ROUTE`] (under `/help`, no session) shows
 //! the confirm page or the one generic page, always a 200, changing nothing; its `POST`, after the
 //! cross-site and pre-session CSRF checks, acts once and uses the link up; a copy answers only the
-//! sign-in link, never data. The help form is unchanged (D-5339).
+//! sign-in link, never data. The help form is unchanged.
 //!
-//! The photo routes (T674, D-4360, D-5082; INT-044, PRIV-014, PRIV-015, PRIV-025, PRIV-028,
+//! The photo routes (INT-044, PRIV-014, PRIV-015, PRIV-025, PRIV-028,
 //! CARD-013, SEC-019, A11Y-027): `GET` `PHOTO_UPLOAD_ROUTE` shows `portals`' upload page for her
 //! own request (`{job}` is the job number; a request that is not hers, or no number, is the one
 //! bare 404) and changes nothing. Its `POST` reads the CSRF token from either body first
 //! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::prepare_upload` (format
 //! and size checks, metadata stripped, re-encoded here, no outside AI) and shown through a
 //! short-lived link by `upload_screen`; a form-encoded body is her answer about the photo her
-//! preview showed, named by its `photo_id` (D-6246), while it still waits unconfirmed
+//! preview showed, named by its `photo_id`, while it still waits unconfirmed
 //! (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row, `answer=remove` deletes
 //! the photo); a stale or repeated press changes nothing and one without `photo_id` is a 400. The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
 //! so a file just over the limit still gets the page's own error. A post with neither is the
@@ -170,7 +170,7 @@ impl VerifyAdapter for HomeownerVerify {
 }
 
 /// The Verify part `main` passes to `RouterParts::with_homeowner_verify`: the Twilio Verify
-/// client from `pairs`; `None` in dev and CI without Twilio settings (SEC-008, D-3877).
+/// client from `pairs`; `None` in dev and CI without Twilio settings (SEC-008).
 ///
 /// # Errors
 ///
@@ -213,11 +213,11 @@ impl FromRef<Portal> for WebSecurity {
 #[derive(Clone, Copy)]
 struct ClientIp(IpAddr);
 
-/// The path of a data request's "Text me the code again" form (T561, D-3877 (1), D-2348).
+/// The path of a data request's "Text me the code again" form.
 pub const DATA_RESEND_ROUTE: &str = "/h/my-data/resend";
 
 /// The portal and data routes over `pool`, with the webhooks' vault and ID secret, `verify` and
-/// the data-request link email's footer `postal` line (T804).
+/// the data-request link email's footer `postal` line.
 pub fn routes(
     pool: PgPool,
     hooks: Option<&Arc<Webhooks>>,
@@ -335,7 +335,7 @@ impl CsrfField for SignInForm {
     }
 }
 
-/// Whether `admitted` let the request through; an error refuses (D-1951).
+/// Whether `admitted` let the request through; an error refuses.
 fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
@@ -352,9 +352,9 @@ async fn on_file(state: &Portal, phone: &UsPhone) -> Result<Option<Uuid>, ()> {
         .map_err(lookup_failed)
 }
 
-/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014; L-0103): after the per-IP and
+/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and
 /// per-number send limits, one code to a number on file; every admitted or refused number gets the
-/// same code page. A failed lookup refuses the send (L-0103). L-0107, D-7402: the typed number is
+/// same code page. A failed lookup refuses the send. The typed number is
 /// read once ([`UsPhone`]); that `+1` and ten digits find the contact Verify texts.
 async fn send(
     State(state): State<Portal>,
@@ -383,7 +383,7 @@ async fn send(
     code_page(&jar, &form.phone, false)
 }
 
-/// TD-PICK-36, D-1954, D-4013: sends the sign-in code off the request, so the code page never
+/// TD-PICK-36: sends the sign-in code off the request, so the code page never
 /// waits on the challenge write or Verify and its timing does not show whether a number is on
 /// file; a failure is logged once, without the number.
 async fn send_later(
@@ -399,10 +399,10 @@ async fn send_later(
 }
 
 /// `POST` [`HOMEOWNER_CODE_ROUTE`] (SEC-008, SEC-014, SEC-020): after the per-IP try limit, checks
-/// the code; a right one starts her 30-day session and goes to her home (303). L-0107, D-7402:
+/// the code; a right one starts her 30-day session and goes to her home (303).
 /// Verify checks the same [`UsPhone`] that finds her contact; a number that is not a US one is a
 /// wrong try. Every answer but a sign-in comes no sooner than 1 second after the request
-/// ([`hold_back`]), so its time does not show whether the number is on file (SEC-008, Hermes L-0106).
+/// ([`hold_back`]), so its time does not show whether the number is on file (SEC-008).
 async fn check(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -529,7 +529,7 @@ async fn texts_off(
 }
 
 /// CON-035: the confirmation alone, for texts turned off when her home could not be read after it:
-/// the stored switch is never shown as failed (Hermes L-0110).
+/// the stored switch is never shown as failed.
 fn texts_are_off() -> Response {
     let off = laftly_portals::api::TEXTS_OFF_LINE;
     let line = format!("{off} <a href=\"{HOMEOWNER_HOME_ROUTE}\">Go back to your page</a>.");
@@ -576,7 +576,7 @@ fn item(contact: Uuid, section: Section, at: Timestamp, words: String) -> HeldIt
 }
 
 /// PRIV-031: her requests (`intake::api::conversations_of_contact`) and each one's consent
-/// records, both read once for all of them (`consent_records_of`, L-0111).
+/// records, both read once for all of them (`consent_records_of`).
 async fn request_items(
     db: &mut PgConnection,
     contact: Uuid,
@@ -613,7 +613,7 @@ async fn request_items(
     Ok(items)
 }
 
-/// PRIV-031, D-5399, D-5526: the confirmed quotes still held on her jobs.
+/// PRIV-031: the confirmed quotes still held on her jobs.
 /// The download includes withdrawn quotes marked as such. The public page
 /// still hides their words. Never use these records for a quote page.
 async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldItem>, &'static str> {
@@ -630,7 +630,7 @@ async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIte
     ids.dedup();
     let names = public_names(db, &ids).await.map_err(|_| "business names")?;
 
-    // L-0262: use the stored amount, never parse it back out of the words.
+    // Use the stored amount, never parse it back out of the words.
     // The name and wording still pass through the full contact mask.
     // A price-shaped digit run in a message might also be a phone number.
     let items = held.into_iter().map(|quote| {
@@ -773,7 +773,7 @@ fn request_screen(
     shown(jar, &screen, status)
 }
 
-/// SEC-014, D-1951: whether the per-IP and per-contact send limits admit one more code or link
+/// SEC-014: whether the per-IP and per-contact send limits admit one more code or link
 /// to her; an error refuses.
 async fn send_admitted(state: &Portal, ip: IpAddr, her: &OnFile) -> bool {
     let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
@@ -781,7 +781,7 @@ async fn send_admitted(state: &Portal, ip: IpAddr, her: &OnFile) -> bool {
     passed(admit_code_send(&state.pool, (ip, Some(her.contact())), at).await)
 }
 
-/// SEC-014, D-1951: the Verify parts when the send limits admit one more code to her; `None`
+/// SEC-014: the Verify parts when the send limits admit one more code to her; `None`
 /// (send nothing) when refused or not set up.
 async fn admitted_send(
     state: &Portal,
@@ -793,7 +793,7 @@ async fn admitted_send(
     parts.filter(|_| admitted)
 }
 
-/// `POST` [`DATA_REQUEST_ROUTE`] (PRIV-031, SEC-014, D-5339): opens her copy or delete request
+/// `POST` [`DATA_REQUEST_ROUTE`] (PRIV-031, SEC-014): opens her copy or delete request
 /// and texts its code after the send limits; the code step follows. A number on the suppression
 /// list gets no code: [`link_request`] emails the confirm link instead.
 async fn data_request(
@@ -825,7 +825,7 @@ async fn data_request(
     }
 }
 
-/// `POST` [`DATA_RESEND_ROUTE`] (PRIV-031, SEC-014, D-2348): texts her open request's code again
+/// `POST` [`DATA_RESEND_ROUTE`] (PRIV-031, SEC-014): texts her open request's code again
 /// after the send limits. A number on the suppression list by now gets no code: [`link_resend`]
 /// answers as her first request would (CON-035).
 async fn data_resend(
@@ -915,7 +915,7 @@ async fn listed(state: &Portal, her: &OnFile) -> Result<bool, Box<Response>> {
     listed.map_err(|_| Box::new(failed("suppression check")))
 }
 
-/// PRIV-031, SEC-014, TXT-018, D-5339: a listed number's request: after the same send limits as
+/// PRIV-031, SEC-014, TXT-018: a listed number's request: after the same send limits as
 /// a code, emails the single-use confirm link to her confirmed update address and sends no code;
 /// with no confirmed address she is told to email help@ from her own address (OPS-036).
 async fn link_request(state: &Portal, ip: IpAddr, her: &OnFile, kind: DataRequestKind) -> Response {
@@ -953,7 +953,7 @@ fn link_not_sent() -> Response {
     note(StatusCode::TOO_MANY_REQUESTS, words, &line)
 }
 
-/// PRIV-031, D-5339: the answer once her confirm link is emailed (or an earlier one is still live).
+/// PRIV-031: the answer once her confirm link is emailed (or an earlier one is still live).
 fn link_sent() -> Response {
     let line = format!(
         "Texts are off for your number, so we emailed you a link instead. It went to the email \
@@ -967,7 +967,7 @@ fn link_sent() -> Response {
     )
 }
 
-/// PRIV-031, OPS-036, D-5339: the answer when she has no confirmed update email: email help@
+/// PRIV-031, OPS-036: the answer when she has no confirmed update email: email help@
 /// from her own address, which opens a help request.
 fn email_help() -> Response {
     let help = laftly_messaging::api::reply_to();
@@ -992,7 +992,7 @@ fn link_shown(jar: &CookieJar, screen: LinkScreen, status: StatusCode) -> Respon
     }
 }
 
-/// `GET` [`DATA_LINK_ROUTE`] (PRIV-031, SEC-026, SEC-042, D-5332): with a pre-session cookie for
+/// `GET` [`DATA_LINK_ROUTE`] (PRIV-031, SEC-026, SEC-042): with a pre-session cookie for
 /// the CSRF token, the confirm page of a live link, else the one generic page; always a 200 and
 /// it changes nothing (a mail scanner may open it).
 async fn data_link(
@@ -1017,7 +1017,7 @@ async fn data_link(
     (jar, shown).into_response()
 }
 
-/// `POST` [`DATA_LINK_ROUTE`] (PRIV-031, PRIV-011, SEC-026, SEC-009, D-5340): after the
+/// `POST` [`DATA_LINK_ROUTE`] (PRIV-031, PRIV-011, SEC-026, SEC-009): after the
 /// cross-site and CSRF checks, acts on the link's request once and uses the link up; a copy
 /// answers the sign-in link and no data, a delete the PRIV-011 sentence, a repeat the same; a
 /// dead link the generic page as a 404.
@@ -1052,7 +1052,7 @@ pub const PHOTO_LINK_ROUTE: &str = "/photos/{token}";
 const FORM_SLACK: usize = 64 * 1024;
 const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
-/// The photo routes' keys (T674; PRIV-014, PRIV-023): the seal under `VAULT_KEY`, the photo
+/// The photo routes' keys (PRIV-014, PRIV-023): the seal under `VAULT_KEY`, the photo
 /// storage and the `ID_SECRET` for storage keys and link tokens. No `Debug`: nothing prints.
 pub struct PhotoParts {
     seal: PhotoSeal,
@@ -1120,7 +1120,7 @@ fn not_found() -> Response {
     StatusCode::NOT_FOUND.into_response()
 }
 
-/// INT-044, CARD-013 (D-5082): the answer to any photo post once her card was shown: a 409
+/// INT-044, CARD-013: the answer to any photo post once her card was shown: a 409
 /// linking to her page; nothing changed, since a shown card keeps its photo IDs.
 fn card_out() -> Response {
     let line = format!(
@@ -1132,7 +1132,7 @@ fn card_out() -> Response {
 }
 
 /// SEC-019, SEC-046: the job whose number is `number` when a request of the signed-in homeowner
-/// opened it (`photo_job_is_hers`, D-5083); the signed-out answer with no session, else [`not_found`].
+/// opened it (`photo_job_is_hers`); the signed-out answer with no session, else [`not_found`].
 async fn her_job(state: &Portal, jar: &CookieJar, number: &str) -> Result<Uuid, Box<Response>> {
     let her = her(state, jar).await?;
     let Ok(number) = number.parse::<i64>() else {
@@ -1184,7 +1184,7 @@ async fn photos_page(
 }
 
 /// One photo post, from either body: the CSRF token, her answer (`yes` or `remove`), the ID of
-/// the photo her preview showed (`photo_id`, D-6246) and the uploaded file; `over` when the file
+/// the photo her preview showed (`photo_id`) and the uploaded file; `over` when the file
 /// ran past the body limit.
 #[derive(Default, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1207,11 +1207,11 @@ impl CsrfField for PhotoPost {
     }
 }
 
-/// The parts `photo_upload.html`'s multipart form posts (SEC-010, D-5410).
+/// The parts `photo_upload.html`'s multipart form posts (SEC-010).
 const UPLOAD_PARTS: [&str; 2] = ["csrf", "photo"];
 
 /// The fields of a multipart upload, and whether every part was one the served form posts, each
-/// once (SEC-010, D-5410). A file past the body limit is `over`, never kept; an unknown or
+/// once (SEC-010). A file past the body limit is `over`, never kept; an unknown or
 /// repeated part is read past, never kept, so the caller still checks the CSRF token first.
 async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     let mut post = PhotoPost::default();
@@ -1240,7 +1240,7 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
 /// body goes through `CsrfForm`; a multipart body's token is checked the same way, and a wrong
 /// one is refused by `CsrfForm` itself over the same request with an empty token, so either
 /// refusal is the one 403 and one `csrf_rejected` event naming the route template. Only after a
-/// right token, a multipart post with an unknown or repeated part is a bare 400 (SEC-010, D-5410).
+/// right token, a multipart post with an unknown or repeated part is a bare 400 (SEC-010).
 async fn csrf_checked(state: &Portal, request: Request) -> Result<PhotoPost, Box<Response>> {
     let kind = request.headers().get(CONTENT_TYPE);
     let kind = kind.and_then(|v| v.to_str().ok()).unwrap_or_default();
@@ -1293,7 +1293,7 @@ async fn taken(
     }
 }
 
-/// INT-044, CARD-013, D-6246: release the checkout before decoding. An answer
+/// INT-044, CARD-013: release the checkout before decoding. An answer
 /// acts only on its named waiting photo under her lock. Invalid answers yield no screen.
 async fn acted(
     state: &Portal,
@@ -1422,7 +1422,7 @@ fn lookup_failed<E: std::fmt::Display>(error: E) {
     tracing::warn!(%error, "homeowner sign-in lookup failed");
 }
 
-/// SEC-046, L-0114: her session's proof and own contact, else the signed-out answer.
+/// SEC-046: her session's proof and own contact, else the signed-out answer.
 async fn download_session(
     state: &Portal,
     jar: &CookieJar,
@@ -1445,7 +1445,7 @@ async fn download_session(
     }
 }
 
-/// PRIV-031, L-0114: her "Download my data" file; without hooks it still reads her non-vault
+/// PRIV-031: her "Download my data" file; without hooks it still reads her non-vault
 /// records, from her session's own contact, and skips only the vault conversation-email item.
 async fn download_answer(state: &Portal, jar: &CookieJar) -> Result<Response, Box<Response>> {
     let (proof, contact) = download_session(state, jar).await?;
@@ -1507,7 +1507,7 @@ fn json_file(file: String) -> Response {
 
 #[cfg(test)]
 mod tests {
-    //! SEC-010, D-5410: the photo post refuses a field or part `photo_upload.html` does not post.
+    //! SEC-010: the photo post refuses a field or part `photo_upload.html` does not post.
 
     use super::*;
     use crate::owner_tools::tests::{check, parses};
@@ -1537,7 +1537,7 @@ mod tests {
         upload_fields(parts).await
     }
 
-    /// SEC-010: the form-encoded answer form takes `csrf`, `answer` and `photo_id` (D-6246) and
+    /// SEC-010: the form-encoded answer form takes `csrf`, `answer` and `photo_id` and
     /// refuses an unknown name, the multipart-only `photo` included.
     #[test]
     fn the_answer_form_refuses_an_unknown_field() {
@@ -1565,7 +1565,7 @@ mod tests {
         assert_eq!(post.csrf, "fake");
     }
 
-    /// L-0126: a file over the limit is `over`; a body that breaks off inside the file is refused as
+    /// A file over the limit is `over`; a body that breaks off inside the file is refused as
     /// broken, not as too big, and the token before it is still read for the CSRF check.
     #[tokio::test]
     async fn a_broken_upload_is_not_called_too_big() {

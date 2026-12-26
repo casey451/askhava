@@ -1,4 +1,4 @@
-//! The Confirm page's business-terms record (TERMS-033, TD-TERMS-11; T232, D-493, D-3055).
+//! The Confirm page's business-terms record (TERMS-033, TD-TERMS-11).
 //!
 //! A business accepts the business terms twice over its life: at sign-up
 //! (`signup::accept_terms`, channel `business_signup`) and on every Confirm press (here, channel
@@ -37,7 +37,7 @@ pub fn confirm_assent_line(version: impl std::fmt::Display) -> String {
     format!("You're agreeing to business terms version {version}.")
 }
 
-/// TERMS-033, TD-TERMS-11, D-493: stores `person`'s acceptance of `terms` for `pick` of
+/// TERMS-033, TD-TERMS-11: stores `person`'s acceptance of `terms` for `pick` of
 /// `business`, channel `confirm_page`, at `now`, on `conn` (the caller's transaction). True when
 /// a row was stored; false when this pick already has one (a second press stores nothing).
 ///

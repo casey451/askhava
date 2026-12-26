@@ -1,9 +1,9 @@
-//! The owner flags' pick inputs (OPS-027, OPS-034, PICK-019; D-284, D-464, D-4280, D-4311),
+//! The owner flags' pick inputs (OPS-027, OPS-034, PICK-019),
 //! read-only, from `picks.pick` only.
 //!
 //! Every window is half-open on the pick's `picked_at` (`from` counted, `to` not), as BIZ-025's
 //! lapsed-pick count. [`lapsed_businesses`] lists the businesses with `min` or more lapsed
-//! (`expired`) picks; [`wins`] counts the paid or free picks on given jobs, for T524's quotes per
+//! (`expired`) picks; [`wins`] counts the paid or free picks on given jobs, for the quotes per
 //! win; [`picked_jobs`] says which given jobs have any pick row at all, for `intake`'s repeat
 //! requests. Business and job IDs and counts only; no contact field (PRIV-028).
 
@@ -15,7 +15,7 @@ use sqlx::types::Uuid;
 use crate::models::PicksError;
 use crate::status::PickStatus;
 
-/// OPS-034, PICK-019, D-284: each business with `min` or more picks made in `[from, to)` that
+/// OPS-034, PICK-019: each business with `min` or more picks made in `[from, to)` that
 /// lapsed (`expired`), with its count, by business ID.
 ///
 /// # Errors
@@ -41,7 +41,7 @@ pub async fn lapsed_businesses(
     Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }
 
-/// OPS-027, D-464: the wins on `jobs`: their picks made in `[from, to)` now `paid` or `free`.
+/// OPS-027: the wins on `jobs`: their picks made in `[from, to)` now `paid` or `free`.
 ///
 /// # Errors
 ///
@@ -65,7 +65,7 @@ pub async fn wins(
     .map_err(|_| PicksError::Database)
 }
 
-/// OPS-034, D-284: the IDs of `jobs` with any `picks.pick` row, whatever its status or time, in
+/// OPS-034: the IDs of `jobs` with any `picks.pick` row, whatever its status or time, in
 /// ID order.
 ///
 /// # Errors

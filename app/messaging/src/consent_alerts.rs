@@ -1,5 +1,5 @@
 //! Consent records kept, never exported, and each Arizona week's opt-out rate by audience with its
-//! alert (CON-022 to CON-024, TD-CON-09; D-3880, D-3881, D-4082, T107).
+//! alert (CON-022 to CON-024, TD-CON-09).
 //!
 //! CON-022, CON-023: the consent records (`intake`'s consent rows, the wording versions),
 //! `messaging.optout_event` (append-only for the app role, 0044) and the outbound message log
@@ -9,18 +9,18 @@
 //!
 //! CON-024: a week is an Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 ([`Week`]).
 //! The texted count is the distinct `recipient_id` of outbox rows sent in the week, by
-//! `recipient_kind` (D-3881). The opt-out count is the distinct `(index_version, digest)` of
+//! `recipient_kind`. The opt-out count is the distinct `(index_version, digest)` of
 //! `opt_out` events in the week that newly listed the number: no earlier `opt_out` for it unless a
 //! `start` came between, so a repeat STOP from a listed number is never counted and STOP, START,
-//! STOP counts again (D-4082). An opt-out is a business's when its inbox row has the
+//! STOP counts again. An opt-out is a business's when its inbox row has the
 //! `businesses.phone_stopped` audit row (read through `ops::api::audited`), else a homeowner's.
-//! Known limits (D-4082): a business opt-out by 21610, email or the portal counts as a homeowner's,
+//! Known limits: a business opt-out by 21610, email or the portal counts as a homeowner's,
 //! and a repeat STOP across an index-key rotation counts once more; both can only raise a rate.
 //! The weekly [`OPTOUT_RATE_CHECK_KIND`] task, queued for each week's start, queues the next one
 //! first, then checks the week named by its key, even on a late run. [`HOMEOWNER_ALERT_PERCENT`]
 //! of texted homeowners or [`BUSINESS_ALERT_PERCENT`] of texted businesses raises one Normal
 //! alert per audience and week
-//! through `ops::api::raise_alert_once` (Normal never pushes, OPS-029). T108's dashboard and
+//! through `ops::api::raise_alert_once` (Normal never pushes, OPS-029). The dashboard and
 //! T524's digest read [`weekly_optout_rates`].
 
 use std::collections::HashSet;
@@ -68,14 +68,14 @@ const DAY: SignedDuration = SignedDuration::from_hours(24);
 const WEEK: SignedDuration = SignedDuration::from_hours(24 * 7);
 const DB_FAILED: HandlerError = HandlerError("opt-out rate check database call failed");
 
-/// One Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 (CON-024, D-4082).
+/// One Arizona week, Monday 00:00 to the next Monday 00:00 at UTC-7 (CON-024).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Week {
     start: Timestamp,
 }
 
 impl Week {
-    /// CON-024, D-4082: the Arizona week holding `at`.
+    /// CON-024: the Arizona week holding `at`.
     #[must_use]
     pub fn containing(at: Timestamp) -> Self {
         let local = arizona_time(at);
@@ -177,7 +177,7 @@ pub struct OptOutRates {
     pub businesses: WeekRate,
 }
 
-/// CON-024, D-3881, D-4082: `week`'s texted and newly-opted-out counts by audience.
+/// CON-024: `week`'s texted and newly-opted-out counts by audience.
 ///
 /// # Errors
 ///
@@ -214,7 +214,7 @@ pub async fn weekly_optout_rates(
     })
 }
 
-/// D-4082: the distinct numbers `week`'s `opt_out` events newly listed, as (homeowners,
+/// The distinct numbers `week`'s `opt_out` events newly listed, as (homeowners,
 /// businesses); a business's carries the `businesses.phone_stopped` mark on its inbox row.
 async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), OutboxError> {
     let rows = sqlx::query!(
@@ -250,7 +250,7 @@ async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), Ou
     Ok((count(&homeowners), count(&businesses)))
 }
 
-/// D-4082: an opt-out is a business's when its inbox row has the `phone_stopped` audit row.
+/// An opt-out is a business's when its inbox row has the `phone_stopped` audit row.
 async fn is_business(db: &mut PgConnection, inbox: Option<Uuid>) -> Result<bool, OutboxError> {
     let Some(inbox) = inbox else {
         return Ok(false);
@@ -323,7 +323,7 @@ fn scheduled_monday(key: Option<&str>, now: Timestamp) -> Result<Timestamp, Hand
     Ok(end)
 }
 
-/// CON-024, D-3881: queue the following Monday before checking the scheduled
+/// CON-024: queue the following Monday before checking the scheduled
 /// week. Past Mondays are immediately due, one week per task. A startup seed
 /// or a retry of the same interval shares that Monday's existing dedupe key.
 pub fn register_optout_rate_check(registry: &mut Registry, clock: Arc<dyn Clock>) {

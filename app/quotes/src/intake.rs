@@ -1,10 +1,10 @@
 //! Taking in a business's quote: the 24-hour window, the checks a quote passes and the stored
-//! record (PICK-001, PICK-002, PICK-007, FEE-043, FEE-044; D-1048 to D-1051), and the first
-//! confirmed quote's move of the job to Quotes ready (JOB-009, JOB-011, TXT-016, D-1517).
+//! record (PICK-001, PICK-002, PICK-007, FEE-043, FEE-044), and the first
+//! confirmed quote's move of the job to Quotes ready (JOB-009, JOB-011, TXT-016).
 //!
 //! [`parse_quote`] is pure: it turns the form's [`QuoteForm`] into a checked [`Quote`] or a
-//! [`Bounce`] for the business. It never computes a fee: the fee preview is `payments`' (T148,
-//! D-491). [`submit_quote`] checks the business's own window and the job's status, stores the
+//! [`Bounce`] for the business. It never computes a fee: the fee preview is `payments`'.
+//! [`submit_quote`] checks the business's own window and the job's status, stores the
 //! quote and schedules the every-window-ended check (`crate::handlers`).
 
 use jiff::civil::Date;
@@ -28,7 +28,7 @@ async fn first_quote(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Result
         .map_err(|_| QuotesError::Job)
 }
 
-/// PICK-008, D-2632: takes the job's row lock (`jobs::api::lock_for_quote_change`) before a quote
+/// PICK-008: takes the job's row lock (`jobs::api::lock_for_quote_change`) before a quote
 /// is shown, so two quotes confirmed at once never read the same highest shown number.
 async fn lock_job(
     db: &mut PgConnection,
@@ -42,8 +42,8 @@ async fn lock_job(
 /// How long each business may quote after its own card was sent, every day of the week (PICK-001).
 pub const QUOTE_WINDOW: SignedDuration = SignedDuration::from_hours(24);
 
-/// PICK-001, D-042: true while a card sent at `sent_at` still takes a quote at `now`; the window
-/// shuts at exactly 24 hours (TD-PICK-01, D-101).
+/// PICK-001: true while a card sent at `sent_at` still takes a quote at `now`; the window
+/// shuts at exactly 24 hours (TD-PICK-01).
 #[must_use]
 pub fn window_open(sent_at: Timestamp, now: Timestamp) -> bool {
     now < sent_at.saturating_add(QUOTE_WINDOW).unwrap_or(sent_at)
@@ -91,7 +91,7 @@ impl Format {
     }
 }
 
-/// The period of a recurring price (D-399).
+/// The period of a recurring price.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Period {
     /// Per visit.
@@ -120,7 +120,7 @@ impl Period {
     }
 }
 
-/// Part of the day of the earliest visit (PICK-040, D-283).
+/// Part of the day of the earliest visit (PICK-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DayPart {
     /// Morning.
@@ -235,7 +235,7 @@ pub struct QuoteForm {
     pub notes: String,
     /// The business's original wording, kept as written (PICK-003).
     pub original: String,
-    /// Whether the AI read the price from a text (PICK-006, D-149).
+    /// Whether the AI read the price from a text (PICK-006).
     pub ai_read: bool,
     /// The earliest visit: a date and a part of the day (PICK-040).
     pub earliest_visit: Option<(Date, DayPart)>,
@@ -287,7 +287,7 @@ pub enum Bounce {
 
 impl Bounce {
     /// The line the business reads on the quote form; the contact line names the brand's display
-    /// name (WORD-001, D-1932).
+    /// name (WORD-001).
     #[must_use]
     pub fn message(self) -> String {
         let line = match self {
@@ -388,15 +388,15 @@ pub fn parse_quote(form: QuoteForm, rules: &QuoteRules) -> Result<Quote, Bounce>
 /// holds a carrier-restricted phrase (CARD-010); one gate decides both, so cards and quotes agree.
 /// The gate reads line by line, so each check runs twice: on the text as written and on the
 /// whole field with every whitespace run (line feed, carriage return, tab, no-break space)
-/// folded to one space, and either view bounces (D-2334): "555\n123\n4567" is a phone number.
-/// Both read through `core`'s `unify_text`, so "٥٥٥", "＠" and "。" are "555", "@" and "." (D-7425).
+/// folded to one space, and either view bounces: "555\n123\n4567" is a phone number.
+/// Both read through `core`'s `unify_text`, so "٥٥٥", "＠" and "。" are "555", "@" and ".".
 pub(crate) fn text_bounce(text: &str) -> Result<(), Bounce> {
     let text = laftly_core::api::unify_text(text);
     view_bounce(&text)?;
     view_bounce(&folded(&text))
 }
 
-/// PICK-007, D-2334, D-3019, D-3021, D-3022: `text` with every whitespace run folded to one
+/// PICK-007: `text` with every whitespace run folded to one
 /// space, with two exceptions. A run that splits a domain goes ([`joins`]), so "example\n.com"
 /// and "example.\ncom" read as the domain they are. A line break inside a list of numbers stays
 /// a line break unless the list holds a phone-shaped run ([`kept_breaks`]), so "Sizes\n24\n36"
@@ -417,7 +417,7 @@ fn folded(text: &str) -> String {
     out
 }
 
-/// D-3019: each whitespace-free piece of `text`, with whether a line break comes before it.
+/// Each whitespace-free piece of `text`, with whether a line break comes before it.
 fn pieces(text: &str) -> Vec<(&str, bool)> {
     let mut out = Vec::new();
     let mut broke = false;
@@ -431,14 +431,14 @@ fn pieces(text: &str) -> Vec<(&str, bool)> {
     out
 }
 
-/// A piece of a number run: its digit count, or a number word (D-3022).
+/// A piece of a number run: its digit count, or a number word.
 #[derive(Clone, Copy)]
 pub(crate) enum Count {
     Digits(usize),
     Word,
 }
 
-/// D-3022: a piece of only digits (the letter O counts, as in the card gate) and price or phone
+/// A piece of only digits (the letter O counts, as in the card gate) and price or phone
 /// punctuation counts its digits; a word the card gate reads as a number word (three in a row
 /// are cut) is a `Word`; anything else ends a run.
 fn count(piece: &str) -> Option<Count> {
@@ -454,12 +454,12 @@ fn count(piece: &str) -> Option<Count> {
         .then_some(Count::Word)
 }
 
-/// PICK-007, D-3022: for each piece, whether the line break before it is kept in the folded
+/// PICK-007: for each piece, whether the line break before it is kept in the folded
 /// view: only a break between two pieces of one number run, and only when the run is not
 /// phone-shaped ([`phone_shaped`]).
 fn kept_breaks(pieces: &[(&str, bool)]) -> Vec<bool> {
     let keys: Vec<String> = pieces.iter().map(|&(p, _)| key(p)).collect();
-    // A Spanish teen or ten counts the digits the gate gives it (D-7653).
+    // A Spanish teen or ten counts the digits the gate gives it.
     let spelled = |i: usize| match spanish_pair(&keys, i) {
         Some((0, digits)) => Some(Count::Digits(digits)),
         _ => None,
@@ -485,7 +485,7 @@ fn kept_breaks(pieces: &[(&str, bool)]) -> Vec<bool> {
     keep
 }
 
-/// PICK-007, D-3022: a run is phone-shaped when it holds 3 or more number words, or any
+/// PICK-007: a run is phone-shaped when it holds 3 or more number words, or any
 /// unbroken stretch of it adds up to 7, 10 or 11 digits (a local, a 10-digit or a 1 + 10-digit
 /// number; a number word counts as one digit). "24 36 48 60" (8) and "$450 $300 $120" (9) are
 /// not; a 3/3/4 split (10) and "$1200 $450" (7) are: privacy wins over a list.
@@ -498,7 +498,7 @@ pub(crate) fn phone_shaped(run: &[Count]) -> bool {
         return true;
     }
     (0..run.len()).any(|a| {
-        // No stretch past 11 digits can match, so each start reads a few pieces only (L-2989).
+        // No stretch past 11 digits can match, so each start reads a few pieces only.
         let sums = run[a..].iter().scan(0, |sum, c| {
             *sum += weight(c);
             Some(*sum)
@@ -530,7 +530,7 @@ fn view_bounce(text: &str) -> Result<(), Bounce> {
 
 /// PICK-053, FEE-043: the stored format, which must be the job's. An hourly quote with hours is
 /// a range, taken in a `range` or `diagnostic_visit` job; without hours it is a site visit in a
-/// `diagnostic_visit` job and goes back for hours in any other (D-1050).
+/// `diagnostic_visit` job and goes back for hours in any other.
 fn format_of(price: &Price, job: Format) -> Result<Format, Bounce> {
     let given = match price {
         Price::Hourly { hours: None, .. } if job == Format::DiagnosticVisit => job,
@@ -601,26 +601,26 @@ pub enum Submitted {
     NoCard,
     /// Its 24 hours have ended (PICK-001).
     WindowClosed,
-    /// The job takes no quote now (D-043), or this business has left (BIZ-051).
+    /// The job takes no quote now, or this business has left (BIZ-051).
     NotTaking,
     /// The business already quoted and the job has had a pick, so its quote can't be edited
-    /// (PICK-051); a first quote from another business is still taken (D-043).
+    /// (PICK-051); a first quote from another business is still taken.
     EditClosed,
 }
 
-/// PICK-001, PICK-002, D-042, D-043: stores `quote` from `business` on `job` at `now` when its own
+/// PICK-001, PICK-002: stores `quote` from `business` on `job` at `now` when its own
 /// card's 24 hours are still open and the job takes quotes (an edit only before any pick,
 /// PICK-051), confirmed unless the AI read it
-/// (PICK-006, D-149), and schedules the every-window-ended check (TXT-042, JOB-025). One
+/// (PICK-006), and schedules the every-window-ended check (TXT-042, JOB-025). One
 /// transaction. M02, FEE-005, D-6227: every quote, AI-read or not, takes the job's row lock
 /// before it reads the status and the edit facts, so a pick, Confirm or final move committed
 /// while it waits is seen: a late edit gets `EditClosed`, a late first quote `NotTaking`.
-/// A quote confirmed at once then calls `jobs::api::first_quote` (before the quote row,
-/// D-1051): an Open or No quotes yet job moves to Quotes
+/// A quote confirmed at once then calls `jobs::api::first_quote` (before the quote row):
+/// an Open or No quotes yet job moves to Quotes
 /// ready with the one first-quote text, rolled back with the quote on any error; in any other
-/// status nothing moves (JOB-009, JOB-011, TXT-016, D-1517). A confirmed quote gets its shown
-/// number, kept from then on, in the upsert (PICK-008, D-2632); one
-/// newly shown on a job already Quotes ready queues the count-update event (TXT-017, D-4052).
+/// status nothing moves (JOB-009, JOB-011, TXT-016). A confirmed quote gets its shown
+/// number, kept from then on, in the upsert (PICK-008); one
+/// newly shown on a job already Quotes ready queues the count-update event (TXT-017).
 ///
 /// # Errors
 ///
@@ -662,11 +662,11 @@ pub async fn submit_quote(
     Ok(Submitted::Saved)
 }
 
-/// PICK-006, D-149: the business confirmed its AI-read quote on the read-back screen (T148), so
+/// PICK-006: the business confirmed its AI-read quote on the read-back screen, so
 /// the homeowner may now see it. Moved on when there is no such quote, it is withdrawn, or the
-/// job no longer takes quotes (`JobStatus::takes_quotes`, D-043, D-1049). Confirmed at the system
+/// job no longer takes quotes (`JobStatus::takes_quotes`). Confirmed at the system
 /// clock's now ([`confirm_quote_at`] takes the instant), it is a first quote: an Open or No quotes yet job moves to Quotes ready with the first-quote text
-/// in this transaction (JOB-009, JOB-011, TXT-016, D-1517).
+/// in this transaction (JOB-009, JOB-011, TXT-016).
 ///
 /// # Errors
 ///
@@ -680,9 +680,9 @@ pub async fn confirm_quote(
 }
 
 /// [`confirm_quote`] at `now`, the instant a first quote's move and Quotes ready's 3-day wait
-/// count from (JOB-009, JOB-011, JOB-012, TXT-016, PICK-006, D-1517). The job's status is read
-/// under its row lock, and a quote shown for the first time gets its shown number (PICK-008,
-/// D-2632). PICK-001, D-4052: moved on, storing nothing, once the business's card's 24 hours have
+/// count from (JOB-009, JOB-011, JOB-012, TXT-016, PICK-006). The job's status is read
+/// under its row lock, and a quote shown for the first time gets its shown number (PICK-008).
+/// PICK-001: moved on, storing nothing, once the business's card's 24 hours have
 /// ended or when it holds no card on the job. TXT-017: a quote newly shown on a Quotes ready job
 /// queues the count-update event in this transaction (`crate::count_update`).
 ///
@@ -713,7 +713,7 @@ pub async fn confirm_quote_at(
     Ok(done)
 }
 
-/// JOB-025, D-1051: `picks` marks the quote of a failed pick unavailable at `at`; it is no longer
+/// JOB-025: `picks` marks the quote of a failed pick unavailable at `at`; it is no longer
 /// choosable at the every-window-ended check, and no quote on the job can be edited after it
 /// (PICK-051). Moved on when there is no such quote or it is already marked.
 ///
@@ -738,7 +738,7 @@ pub async fn shown_quotes(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>,
     models::shown_quotes(db, job).await
 }
 
-/// BIZ-051, L-2922: a departure waiting for this transaction will see the
+/// BIZ-051: a departure waiting for this transaction will see the
 /// quote when enumerating jobs. If departure wins, no upsert can follow it.
 pub(crate) async fn lock_submission(
     tx: &mut PgConnection,

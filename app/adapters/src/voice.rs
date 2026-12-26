@@ -2,12 +2,12 @@
 //!
 //! It opens a call with a masked pool number as caller ID and ends it. It has
 //! no method that buys, provisions or releases a number: the pool is the fixed
-//! list from settings (CALL-017, D-160), and the adapter takes a
+//! list from settings (CALL-017), and the adapter takes a
 //! [`PoolNumber`], which only that list can produce. Never Twilio Proxy
 //! (CALL-021).
 //!
-//! Every call it opens carries a [`CallPlan`] (CALL-022, OPS-028, SEC-016; D-2762, D-2771,
-//! D-3112): the call's script sent inline as Twilio's `Twiml` parameter (at most
+//! Every call it opens carries a [`CallPlan`] (CALL-022, OPS-028, SEC-016):
+//! the call's script sent inline as Twilio's `Twiml` parameter (at most
 //! [`MAX_TWIML`] characters; never a `Url`, so a script holding a number never sits in a URL),
 //! a `StatusCallback` URL with its `StatusCallbackEvent` list, and, when who answered matters,
 //! answering-machine detection (`MachineDetection=DetectMessageEnd`, `AsyncAmd=true`,
@@ -40,7 +40,7 @@ pub const MAX_TWIML: usize = 4_000;
 /// The call progress events every call asks Twilio to post (`StatusCallbackEvent`).
 pub const CALL_EVENTS: [&str; 4] = ["initiated", "ringing", "answered", "completed"];
 
-/// What Twilio runs on a call and where it posts the call's progress (CALL-022, OPS-028, D-2762).
+/// What Twilio runs on a call and where it posts the call's progress (CALL-022, OPS-028).
 /// The fields are private: [`CallPlan::new`] checks the script's length and the callback URL. Its
 /// `Debug` shows neither the script (it can hold a number) nor the URL.
 #[derive(Clone)]
@@ -74,7 +74,7 @@ impl CallPlan {
     }
 
     /// The same plan asking for Twilio's asynchronous answering-machine detection, its result
-    /// posted to the status callback URL (OPS-028, D-2771).
+    /// posted to the status callback URL (OPS-028).
     #[must_use]
     pub fn detecting_machine(self) -> Self {
         Self {
@@ -101,7 +101,7 @@ impl CallPlan {
         self.detect_machine
     }
 
-    /// The create request's form after `To` and `From` (D-2762, D-2771).
+    /// The create request's form after `To` and `From`.
     fn form(&self) -> Vec<(&'static str, &str)> {
         let mut form = vec![
             ("Twiml", self.twiml.expose_secret()),
@@ -130,11 +130,11 @@ impl fmt::Debug for CallPlan {
 }
 
 /// Placing and ending calls (SEC-018: each takes its derived key). Twilio does not deduplicate on the
-/// key (D-703): `open_call` made again after [`AdapterError::OutcomeUnknown`] is a second real call,
-/// so the caller counts its dials before it retries (L-2562, D-7650).
+/// key: `open_call` made again after [`AdapterError::OutcomeUnknown`] is a second real call,
+/// so the caller counts its dials before it retries.
 pub trait VoiceAdapter {
     /// Dials `to` with the pool number `caller_id` shown (CALL-017), running `plan`'s script and
-    /// posting its progress to `plan`'s callback (D-2762, D-3112).
+    /// posting its progress to `plan`'s callback.
     fn open_call(
         &self,
         idempotency: &IdempotencyKey,
@@ -151,7 +151,7 @@ pub trait VoiceAdapter {
     ) -> impl Future<Output = Result<CallState, AdapterError>> + Send;
 }
 
-/// The one HTTP voice client; stand-in, sandbox or live by its base URL (D-453).
+/// The one HTTP voice client; stand-in, sandbox or live by its base URL.
 #[derive(Debug, Clone)]
 pub struct TwilioVoice {
     pub(crate) http: TwilioHttp,

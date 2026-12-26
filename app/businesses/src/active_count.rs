@@ -1,5 +1,5 @@
-//! The active businesses of one catalog category, category-wide (T679; LIC-046, OPS-006,
-//! INT-017; D-4360).
+//! The active businesses of one catalog category, category-wide (LIC-046, OPS-006,
+//! INT-017).
 //!
 //! [`active_in_category`] counts the businesses whose status is `active` and that tick at least
 //! one job type in the category, whatever towns they serve; a paused, removed, waitlisted or
@@ -8,7 +8,7 @@
 //! The query is `report_coverage`'s trade count (`service.rs`), without the coverage lock.
 //!
 //! [`waitlist_counts`] counts the waitlisted businesses of many categories in one statement, for
-//! the public business page (WEB-020, D-7652).
+//! the public business page (WEB-020).
 
 use std::collections::BTreeMap;
 
@@ -16,7 +16,7 @@ use sqlx::PgConnection;
 
 use crate::models::BusinessesError;
 
-/// LIC-046, OPS-006, D-4360: the active businesses with a ticked job type in `category`, in any
+/// LIC-046, OPS-006: the active businesses with a ticked job type in `category`, in any
 /// town; paused and removed businesses are not counted.
 ///
 /// # Errors
@@ -38,7 +38,7 @@ pub async fn active_in_category(
     Ok(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// WEB-020, D-4044, D-7652: for each of `categories`, the waitlisted businesses that chose it at
+/// WEB-020: for each of `categories`, the waitlisted businesses that chose it at
 /// sign-up, as `trade_count` counts one; a category nobody chose is left out. One statement however
 /// many categories.
 ///

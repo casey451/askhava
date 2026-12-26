@@ -4,7 +4,7 @@
 //! for fetching a URL a person or vendor supplied (SEC-018, SEC-032, SEC-041).
 //!
 //! There is one client per vendor and no fake code path: stand-in, sandbox and
-//! live differ only by the base URLs and credentials (D-453).
+//! live differ only by the base URLs and credentials.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::Arc;
@@ -88,14 +88,14 @@ pub enum AdapterError {
     #[error("adapter setting refused")]
     BadConfig,
     /// A write-once object of that name already holds different bytes, so
-    /// the write was refused rather than ignored (SEC-018, D-728).
+    /// the write was refused rather than ignored (SEC-018).
     #[error("stored object already holds other bytes")]
     ObjectExists,
 }
 
 /// Builds the texting, voice and Verify clients from one checked config; the
 /// mode in it decided the base URLs, so this is the only place a client is
-/// chosen and there is no separate fake (D-453, SEC-032).
+/// chosen and there is no separate fake (SEC-032).
 ///
 /// # Errors
 ///
@@ -204,7 +204,7 @@ impl TwilioHttp {
 
     /// DELETEs `url` with Basic auth and `idempotency` in `Idempotency-Key` (SEC-018, SEC-032):
     /// `Ok` on 204 and on 404, the resource already gone, so a retried delete is safe; any other
-    /// answer is `Vendor` with Twilio's error code (INT-044, D-5251).
+    /// answer is `Vendor` with Twilio's error code (INT-044).
     pub(crate) async fn delete(
         &self,
         url: &str,
@@ -222,7 +222,7 @@ impl TwilioHttp {
         Err(vendor_error(status, &bytes))
     }
 
-    /// GETs `url` with `query` added, under Basic auth: a read, so no key (D-596, D-3155). The
+    /// GETs `url` with `query` added, under Basic auth: a read, so no key. The
     /// answer is parsed into `T` and never logged (SEC-032).
     pub(crate) async fn get_json<T: DeserializeOwned>(
         &self,
@@ -240,13 +240,13 @@ impl TwilioHttp {
         twilio_answer(exchange(request).await?)
     }
 
-    /// INT-044, SEC-041 (T915): whether the stand-in media read may run: a build with
+    /// INT-044, SEC-041: whether the stand-in media read may run: a build with
     /// `core::test_control`, a Dev or Ci environment and the stand-in at a literal loopback base.
     pub(crate) fn stand_in_fetch_allowed(&self) -> bool {
         stand_in_fetch_gate(TEST_CONTROL_COMPILED, self.environment, &self.api_base)
     }
 
-    /// SEC-041 (T915): GETs one picture's bytes from this account's root with Basic auth through
+    /// SEC-041: GETs one picture's bytes from this account's root with Basic auth through
     /// the no-redirect, no-proxy client, read up to `policy`'s cap within its timeout. The caller
     /// checked both SIDs; the host of the media URL Twilio sent is never contacted.
     pub(crate) async fn get_media(
@@ -272,7 +272,7 @@ impl TwilioHttp {
     /// A list's `next_page_uri` as a URL on the same host: it must be a path under this
     /// account's root with no `..`, `\`, `#`, `@` or whitespace, no percent escape in the path,
     /// and the client's own parser must read exactly that path on that host, so no spelling of a
-    /// dot segment leaves the root with the credentials; else `Decode` (SEC-032, D-7650).
+    /// dot segment leaves the root with the credentials; else `Decode` (SEC-032).
     pub(crate) fn page_url(&self, uri: &str) -> Result<String, AdapterError> {
         let root = format!("/2010-04-01/Accounts/{}/", self.account_sid);
         let unsafe_char = |c: char| c.is_whitespace() || matches!(c, '\\' | '#' | '@');
@@ -295,7 +295,7 @@ impl TwilioHttp {
     }
 }
 
-/// SEC-041 (T915): the stand-in media gate, all of: `compiled` (`core::test_control` built in),
+/// SEC-041: the stand-in media gate, all of: `compiled` (`core::test_control` built in),
 /// Dev or Ci, and `base` exactly `http://127.0.0.1[:port]/twilio` in canonical form, with no
 /// credentials, query or fragment, so no other host, encoding or path can pass.
 fn stand_in_fetch_gate(compiled: bool, environment: Environment, base: &str) -> bool {
@@ -670,7 +670,7 @@ fn fetch_error(error: &reqwest::Error) -> FetchError {
 /// the whole IETF protocol block 2001::/23 (benchmark, ORCHID and Teredo sit
 /// in it) and documentation 2001:db8::/32 and 3fff::/20, so site-local,
 /// discard, unique-local and every range assigned later in those blocks are
-/// refused by default (SEC-041, D-727, D-7650).
+/// refused by default (SEC-041).
 #[must_use]
 pub fn is_public_address(ip: IpAddr) -> bool {
     match ip {
@@ -748,7 +748,7 @@ impl VendorHttp {
     }
 }
 
-/// SEC-041 (T915): the stand-in media gate needs every part; Test and Live, a missing build
+/// SEC-041: the stand-in media gate needs every part; Test and Live, a missing build
 /// feature and any base but the literal loopback `/twilio` root shut it.
 #[cfg(test)]
 mod tests {

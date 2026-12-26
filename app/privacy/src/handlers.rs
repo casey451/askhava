@@ -1,4 +1,4 @@
-//! The retention purge's `core.task` handlers (PRIV-007 to PRIV-009, D-013, D-491).
+//! The retention purge's `core.task` handlers (PRIV-007 to PRIV-009).
 //!
 //! `jobs` queues one task per [`PurgeStage`] at the job's close date plus the stage's age, with the
 //! payload `{"job", "stage"}`; the composition (`app/server/src/registry_purges.rs`) runs `businesses`' and
@@ -23,7 +23,7 @@ use crate::purge::{is_held, place_hold, purge_photos_at, release_hold};
 /// The contact stage's own re-check: an hour after it first comes due, then daily while held.
 pub const RECHECK_KIND: &str = "privacy.purge_recheck";
 /// The purge `privacy` hands to the modules that keep the job's rows (`intake`): payload
-/// `{"job", "stage"}` with stage `contact` or `text` (D-491).
+/// `{"job", "stage"}` with stage `contact` or `text`.
 pub const PURGE_KIND: &str = "privacy.purge";
 const FIRST_WAIT: SignedDuration = SignedDuration::from_hours(1);
 const HELD_WAIT: SignedDuration = SignedDuration::from_hours(24);
@@ -31,7 +31,7 @@ const BAD_PAYLOAD: HandlerError = HandlerError("purge task payload is not a job 
 const DB_FAILED: HandlerError = HandlerError("purge database call failed");
 const RECHECK_TIME: HandlerError = HandlerError("purge recheck time is out of range");
 
-/// The job and stage a purge task names (D-491).
+/// The job and stage a purge task names.
 ///
 /// # Errors
 /// A fixed [`HandlerError`] when either is missing or malformed.
@@ -51,7 +51,7 @@ pub async fn run_purge_due(pool: PgPool, task: Claimed) -> Result<(), HandlerErr
     run_purge_due_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007 to PRIV-009, D-2641: the purge-due handler at `now` (the worker's clock), for `jobs`'
+/// PRIV-007 to PRIV-009: the purge-due handler at `now` (the worker's clock), for `jobs`'
 /// stage tasks and [`RECHECK_KIND`]; safe to run twice (each enqueue carries a dedupe key, each
 /// delete finds nothing the second time).
 ///
@@ -84,7 +84,7 @@ pub async fn run_purge_due_at(
     .map_err(|_| DB_FAILED)
 }
 
-/// PRIV-007, D-1799: [`run_purge_due`] after the composition's complaint step, which reports how
+/// PRIV-007: [`run_purge_due`] after the composition's complaint step, which reports how
 /// many hold events it just queued. A contact re-check that queued any does not decide yet: those
 /// events are not applied, so it comes back in an hour (a complaint state queues its event once,
 /// so this ends). Any other task goes on to [`run_purge_due`].
@@ -99,7 +99,7 @@ pub async fn run_purge_due_after(
     run_purge_due_after_at(pool, task, (events_queued, Timestamp::now())).await
 }
 
-/// PRIV-007, D-1799, D-2641: [`run_purge_due_after`] at `now` (the worker's clock).
+/// PRIV-007: [`run_purge_due_after`] at `now` (the worker's clock).
 ///
 /// # Errors
 /// As [`run_purge_due_at`].
@@ -118,7 +118,7 @@ pub async fn run_purge_due_after_at(
     recheck(&mut conn, job, at, &round).await
 }
 
-/// Adds a recheck wait with checked arithmetic (L-0828); an unrepresentable deadline is a fixed
+/// Adds a recheck wait with checked arithmetic; an unrepresentable deadline is a fixed
 /// error without any input values.
 fn recheck_at(now: Timestamp, wait: SignedDuration) -> Result<Timestamp, HandlerError> {
     now.checked_add(wait).map_err(|_| RECHECK_TIME)
@@ -150,7 +150,7 @@ async fn hand_on(
     Ok(())
 }
 
-/// PRIV-007, D-491: applies `businesses`' complaint hold event, payload `{"complaint", "job",
+/// PRIV-007: applies `businesses`' complaint hold event, payload `{"complaint", "job",
 /// "open"}`: an open complaint places its hold, a closed one releases it.
 ///
 /// # Errors
@@ -159,7 +159,7 @@ pub async fn run_complaint_hold(pool: PgPool, task: Claimed) -> Result<(), Handl
     run_complaint_hold_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, D-2641: [`run_complaint_hold`] at `now` (the worker's clock).
+/// PRIV-007: [`run_complaint_hold`] at `now` (the worker's clock).
 ///
 /// # Errors
 /// A fixed [`HandlerError`] for a bad payload or a database failure.

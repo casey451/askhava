@@ -1,5 +1,5 @@
 //! What `portals` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, SEC-008, SEC-055. Decisions: D-7676.
+//! Requirements: PRIV-032, SEC-008, SEC-055.
 //!
 //! A sign-in with a checked code also ends the contact's mark as a typed number at once
 //! ([`crate::homeowner_portal::finish_sign_in`]), since the rows read here are deleted in time.

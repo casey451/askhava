@@ -1,23 +1,23 @@
 //! The stored texting mode of each audience's line and the paused-emergency follow-up (TXT-021 to
-//! TXT-024, TXT-035, INT-004; D-144, D-297, D-303, D-1804, D-1807, D-1843, D-2185 to D-2187).
+//! TXT-024, TXT-035, INT-004).
 //!
 //! `messaging.mode_state` (migration `0169_messaging_mode_state.sql`) is append-only: each change
 //! inserts a whole row for one audience and the line is its latest row; with none the homeowner
 //! line is on and the business line off (TXT-035). [`load_lines`] builds `mode::Lines` from it with
-//! the configured numbers the caller passes. T108's owner portal calls [`switch_on`],
+//! the configured numbers the caller passes. The owner portal calls [`switch_on`],
 //! [`switch_off`], [`record_suspension`], [`record_restore`] and [`set_launch_channel`]: the provider
-//! announces a suspension by email and console, never by webhook, so Casey records it (automatic
-//! detection from send refusals is not built, D-2185). Each change takes the table's advisory lock,
-//! writes nothing when it changes nothing, and writes its `ops.audit_log` row in the same
+//! announces a suspension by email and console, never by webhook, so the owner records it
+//! (automatic detection from send refusals is not built). Each change takes the table's advisory
+//! lock, writes nothing when it changes nothing, and writes its `ops.audit_log` row in the same
 //! transaction.
 //!
 //! An emergency message while the homeowner line is paused asks [`queue_paused_safety`] for a
 //! [`PAUSED_SAFETY_KIND`] task, because the vault refuses a read inside the inbound delivery's
 //! transaction (PRIV-003). [`run_paused_safety`] then reads her email on a bare connection and
-//! queues the INT-004 text by email when one is on file, else puts her on Casey's call list as a
-//! High [`CALL_BACK_ALERT`] on her contact ID (TXT-023, TXT-024, PRIV-006), once per inbox message.
-//! The worker registers it with [`SafetySender::call_list_only`] until a footer postal setting
-//! exists (D-2186).
+//! queues the INT-004 text by email when one is on file, else puts her on the owner's call list as
+//! a High [`CALL_BACK_ALERT`] on her contact ID (TXT-023, TXT-024, PRIV-006), once per inbox
+//! message. The worker registers it with [`SafetySender::call_list_only`] until a footer postal
+//! setting exists.
 
 use std::sync::Arc;
 
@@ -48,10 +48,10 @@ use crate::templates::{Audience, Language, Registry};
 pub const PAUSED_SAFETY_KIND: &str = "messaging.paused_safety";
 /// The email key's template ID of the INT-004 text sent by email while texting is paused.
 pub const PAUSED_SAFETY_EMAIL: &str = "paused_safety_email";
-/// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`, D-436).
+/// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`).
 const INT_004_TEMPLATE: &str = "emergency_911";
-/// The INT-004 text's template for a person hurt or trapped (`intake::api::rules::HURT_TEMPLATE`,
-/// D-7690).
+/// The INT-004 text's template for a person hurt or
+/// trapped (`intake::api::rules::HURT_TEMPLATE`).
 const INT_004_HURT_TEMPLATE: &str = "emergency_hurt";
 /// The `ops.audit_log` action claiming one inbox message's follow-up.
 const ROUTED_ACTION: &str = "messaging.paused_safety_routed";
@@ -61,7 +61,7 @@ const CHANGED_ACTION: &str = "messaging.mode_changed";
 /// Why a stored mode change failed.
 #[derive(Debug, Error, Clone, Copy, PartialEq, Eq)]
 pub enum ModeStateError {
-    /// The change is refused, such as switching on before the provider's restore (D-144).
+    /// The change is refused, such as switching on before the provider's restore.
     #[error(transparent)]
     Refused(#[from] ModeError),
     /// TXT-035, TERMS-014: the business line stays off; the newest filed provider answer does not
@@ -105,7 +105,7 @@ pub async fn load_lines(
     })
 }
 
-/// TXT-021, D-297: the stored launch channel of `audience` (SMS when never set).
+/// TXT-021: the stored launch channel of `audience` (SMS when never set).
 ///
 /// # Errors
 ///
@@ -117,9 +117,9 @@ pub async fn launch_channel(
     Ok(stored(db, audience).await?.launch)
 }
 
-/// TXT-021, TXT-024, TXT-035, D-144: Casey (`owner`) switches `audience`'s texting on; refused
+/// TXT-021, TXT-024, TXT-035: the owner (`owner`) switches `audience`'s texting on; refused
 /// while the number is suspended, and a restored number becomes working. The business line is
-/// also refused unless the newest filed provider answer allows it and names a campaign (T527).
+/// also refused unless the newest filed provider answer allows it and names a campaign.
 /// True when anything changed.
 ///
 /// # Errors
@@ -149,7 +149,7 @@ pub async fn switch_on(
     Ok(changed)
 }
 
-/// TXT-021: Casey switches `audience`'s texting off (web-and-email mode); the other line is
+/// TXT-021: the owner switches `audience`'s texting off (web-and-email mode); the other line is
 /// untouched (TXT-035). True when it was on.
 ///
 /// # Errors
@@ -169,7 +169,7 @@ pub async fn switch_off(
     change(db, audience, (owner, now), off).await
 }
 
-/// TXT-022: Casey records the provider's suspension of `audience`'s number from `since`; one
+/// TXT-022: the owner records the provider's suspension of `audience`'s number from `since`; one
 /// already running keeps its start (`NumberState::suspend`).
 ///
 /// # Errors
@@ -190,7 +190,7 @@ pub async fn record_suspension(
     change(db, audience, (owner, now), suspend).await
 }
 
-/// TXT-024, D-144: Casey records the provider's confirmation that the number is restored; texting
+/// TXT-024: the owner records the provider's confirmation that the number is restored; texting
 /// stays off until [`switch_on`].
 ///
 /// # Errors
@@ -210,7 +210,7 @@ pub async fn record_restore(
     change(db, audience, (owner, now), restore).await
 }
 
-/// TXT-021, D-297: Casey sets `audience`'s launch channel; web-and-email also switches its texting
+/// TXT-021: the owner sets `audience`'s launch channel; web-and-email also switches its texting
 /// off, while SMS leaves the switch to [`switch_on`].
 ///
 /// # Errors
@@ -263,7 +263,7 @@ async fn change(
 }
 
 /// Takes `messaging.mode_state`'s advisory lock until the caller's transaction ends; the same
-/// session may take it again (a provider-answer filing switching the business line off, T527).
+/// session may take it again (a provider-answer filing switching the business line off).
 pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ModeStateError> {
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('messaging.mode_state', 0))) AS lock"#
@@ -366,7 +366,7 @@ pub async fn queue_paused_safety(
 }
 
 /// What the [`PAUSED_SAFETY_KIND`] handler needs: the email keys when the composition has a
-/// footer postal line, else none, and then every homeowner goes on Casey's call list (D-2186).
+/// footer postal line, else none, and then every homeowner goes on the owner's call list.
 pub struct SafetySender {
     email: Option<EmailKeys>,
 }
@@ -401,7 +401,7 @@ impl SafetySender {
         Ok(Self { email: Some(keys) })
     }
 
-    /// TXT-023, D-2186: a sender with no email keys, which puts every homeowner on Casey's call
+    /// TXT-023: a sender with no email keys, which puts every homeowner on the owner's call
     /// list; the worker registers this while no footer postal setting exists.
     #[must_use]
     pub fn call_list_only() -> Self {
@@ -421,11 +421,11 @@ async fn email_on_file<'s>(
     found.is_ok_and(|e| e.is_some()).then_some(keys)
 }
 
-/// TXT-023, TXT-024, INT-004, D-2186: the [`PAUSED_SAFETY_KIND`] handler. Reads her email on a bare
+/// TXT-023, TXT-024, INT-004: the [`PAUSED_SAFETY_KIND`] handler. Reads her email on a bare
 /// connection (any vault failure counts as none, so she is called rather than missed), then in one
 /// transaction claims the inbox message once and queues the INT-004 text by email, or raises the
 /// High [`CALL_BACK_ALERT`] on her contact ID (no message detail, PRIV-006) that puts her on
-/// Casey's call list; a [`SafetySender::call_list_only`] always does the latter. A second run
+/// the owner's call list; a [`SafetySender::call_list_only`] always does the latter. A second run
 /// writes nothing.
 ///
 /// # Errors
@@ -483,7 +483,7 @@ pub async fn run_paused_safety(
 }
 
 /// Queues the INT-004 text, in `language` (its Spanish stays on), to homeowner `her` by email as
-/// the existing text-by-email notice (D-2186), keyed on the inbox `message`.
+/// the existing text-by-email notice, keyed on the inbox `message`.
 async fn safety_email(
     db: &mut PgConnection,
     sender: &EmailKeys,

@@ -1,5 +1,5 @@
-//! The served business step-up code page (SEC-004, SEC-014, SEC-020, SEC-038, SEC-042; T364,
-//! D-2636, D-3744, D-4045).
+//! The served business step-up code page
+//! (SEC-004, SEC-014, SEC-020, SEC-038, SEC-042).
 //!
 //! [`routes`] serves `GET` [`BUSINESS_STEP_UP_ROUTE`] (the page, changing nothing), `POST`
 //! [`BUSINESS_STEP_UP_SEND_ROUTE`] (send a code) and `POST` [`BUSINESS_STEP_UP_CHECK_ROUTE`]
@@ -14,7 +14,7 @@
 //! mints and sends nothing and the page says codes can't be sent (below 500).
 //! [`MemberStepUpAddress`] sends the code to the member's own first texting line, else the
 //! member's own sign-in address, opened under `BusinessPurpose::SignInCode`.
-//! It also serves `GET` [`TEAM_ROUTE`] (T544, D-3890, D-5567; BIZ-023, FEE-041, SEC-019): the
+//! It also serves `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019): the
 //! team page for the owner or a "Confirm and billing" member (`may_see_team`), anyone else the
 //! one not-found answer; each member's sign-in address is read with the portal's vault under
 //! `BusinessPurpose::AccountEmail`, as the notice settings page reads them; no vault: none shown.
@@ -93,7 +93,7 @@ pub fn routes(pool: PgPool, codes: Option<StepUpCodes>, vault: Option<Arc<Vault>
 
 /// The Verify part `main` passes to `RouterParts::with_step_up`: `LAFTLY_ID_SECRET`, the Twilio
 /// Verify client and the vault from `pairs`; `None` in dev and CI without Twilio settings
-/// (SEC-004, D-3216).
+/// (SEC-004).
 ///
 /// # Errors
 ///
@@ -185,8 +185,8 @@ async fn page(State(state): State<StepUp>, jar: CookieJar, Query(q): Query<BackQ
 }
 
 /// The step-up forms: the CSRF token, the path to go back to and, on a check, the code. Any other
-/// field name, or any field given twice, fails the parse, a 422 that does nothing (SEC-010,
-/// D-6246).
+/// field name, or any field given twice, fails
+/// the parse, a 422 that does nothing (SEC-010).
 #[derive(Debug, serde::Deserialize)]
 #[serde(try_from = "Vec<(String, String)>")]
 struct StepUpForm {
@@ -199,7 +199,7 @@ impl TryFrom<Vec<(String, String)>> for StepUpForm {
     type Error = String;
 
     /// Splits the posted pairs; refuses an unknown field name or a repeated one, whichever value
-    /// comes first (SEC-010, D-6246).
+    /// comes first (SEC-010).
     fn try_from(pairs: Vec<(String, String)>) -> Result<Self, String> {
         let (mut csrf, mut back, mut code) = (None, None, None);
         for (name, value) in pairs {
@@ -227,7 +227,7 @@ impl CsrfField for StepUpForm {
     }
 }
 
-/// Whether `admitted` let the request through; an error refuses (D-1951).
+/// Whether `admitted` let the request through; an error refuses.
 fn passed<E>(admitted: Result<Admission, E>) -> bool {
     matches!(admitted, Ok(Admission::Admitted))
 }
@@ -304,7 +304,7 @@ async fn team_members(state: &StepUp, business: Uuid) -> Result<Vec<ShownMember>
     Ok(shown)
 }
 
-/// `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019, D-5567): the team page for the owner or a
+/// `GET` [`TEAM_ROUTE`] (BIZ-023, FEE-041, SEC-019): the team page for the owner or a
 /// "Confirm and billing" member; anyone else gets the one not-found answer. Changes nothing.
 async fn team(State(state): State<StepUp>, jar: CookieJar) -> Response {
     let who = match signed_in(&state, &jar).await {
@@ -327,7 +327,7 @@ async fn team(State(state): State<StepUp>, jar: CookieJar) -> Response {
 }
 
 /// The composition's step-up `CodeAddress`: the member's own first texting line, else own sign-in
-/// address, opened under `SignInCode`; no vault or a removed member: no code (SEC-004, D-3562).
+/// address, opened under `SignInCode`; no vault or a removed member: no code (SEC-004).
 pub struct MemberStepUpAddress {
     vault: Option<Arc<Vault>>,
 }

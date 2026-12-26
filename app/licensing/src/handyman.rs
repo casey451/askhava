@@ -1,11 +1,11 @@
 //! The handyman limits: the $1,000 construction limit judged on the top of any range, the
 //! certification box, the gas, smoke-alarm, sprinkler, permit-type and garage door block that
 //! overrides the AI, and the handyman card line (AI-012, LIC-005, LIC-019 to LIC-025, LIC-036).
-//! There is no split-job check: each handyman job is judged only by its own price (LIC-023, D-2407).
+//! There is no split-job check: each handyman job is judged only by its own price (LIC-023).
 //!
 //! Pure functions, no database. `quotes` calls [`check_quote`] when a quote is submitted and [`never_handyman`] (through `rules::eligibility_for_request`) when it chooses
 //! recipients. Every refusal is a [`QuoteRefusal`] variant; the words a business reads are the
-//! portal's (T148). Amounts are whole cents; nothing here holds a homeowner's detail.
+//! portal's. Amounts are whole cents; nothing here holds a homeowner's detail.
 
 use std::sync::LazyLock;
 
@@ -14,7 +14,7 @@ use serde::Deserialize;
 use crate::garage_door;
 use crate::models::LicenseKind;
 
-/// The handyman limit in cents: a quote must be under $1,000.00 (LIC-019, D-035).
+/// The handyman limit in cents: a quote must be under $1,000.00 (LIC-019).
 pub const HANDYMAN_LIMIT_CENTS: u64 = 100_000;
 
 /// The line every handyman quote card shows, word for word from LIC-024.
@@ -23,7 +23,7 @@ pub const HANDYMAN_CARD_LINE: &str =
 
 /// Work that is never handyman work at any price: hardwired smoke alarms and fire sprinklers
 /// (LIC-021), matched as words inside the request text or a candidate job type ("fire" is
-/// required, so a lawn sprinkler passes; D-2637).
+/// required, so a lawn sprinkler passes).
 const NEVER_AT_ANY_PRICE: [(&str, NeverHandyman); 6] = [
     ("smoke alarm", NeverHandyman::SmokeAlarm),
     ("smoke alarms", NeverHandyman::SmokeAlarm),
@@ -44,7 +44,7 @@ const PERMIT_TYPE: [&str; 6] = [
     "wall removal",
 ];
 
-/// Permit-type phrases matched as words inside the request text (LIC-022, D-2637, D-7416); the
+/// Permit-type phrases matched as words inside the request text (LIC-022); the
 /// bare "panel" stays a candidate-only match, so a fence panel in the text passes. A wall removal
 /// in other wordings is [`WALL_REMOVAL_VERBS`]'s.
 const PERMIT_PHRASES: [&str; 9] = [
@@ -60,7 +60,7 @@ const PERMIT_PHRASES: [&str; 9] = [
 ];
 
 /// Wall-removal verbs, English and Spanish, any of which before a [`WALLS`] word with only
-/// [`WALL_FILLERS`] between is a wall removal (LIC-022, D-7416): "knock down the wall", "removing
+/// [`WALL_FILLERS`] between is a wall removal (LIC-022): "knock down the wall", "removing
 /// a wall", "take out the load bearing wall", "quitar la pared".
 const WALL_REMOVAL_VERBS: [&str; 27] = [
     "remove",
@@ -92,11 +92,11 @@ const WALL_REMOVAL_VERBS: [&str; 27] = [
     "eliminar",
 ];
 
-/// The words naming a wall (LIC-022, D-7416).
+/// The words naming a wall (LIC-022).
 const WALLS: [&str; 6] = ["wall", "walls", "pared", "paredes", "muro", "muros"];
 
 /// The words that may stand between a wall-removal verb and the wall, at most
-/// [`MAX_WALL_FILLERS`] of them: articles, pointers, owners and the kind of wall (D-7416).
+/// [`MAX_WALL_FILLERS`] of them: articles, pointers, owners and the kind of wall.
 const WALL_FILLERS: [&str; 22] = [
     "the",
     "a",
@@ -126,7 +126,7 @@ const WALL_FILLERS: [&str; 22] = [
 const MAX_WALL_FILLERS: usize = 3;
 
 /// Things on a wall: a wall word right before one is that thing, not the wall ("take down the wall
-/// shelf", "remove the wall tile"), so the verb reading does not count it (D-7416).
+/// shelf", "remove the wall tile"), so the verb reading does not count it.
 const WALL_THINGS: [&str; 30] = [
     "tile", "tiles", "paper", "mount", "mounted", "anchor", "anchors", "shelf", "shelves", "clock",
     "heater", "unit", "art", "hanging", "hangings", "decor", "sconce", "sconces", "light",
@@ -134,7 +134,7 @@ const WALL_THINGS: [&str; 30] = [
     "plates",
 ];
 
-/// The words after a wall that say it was or will be removed ("the wall was removed", D-7416).
+/// The words after a wall that say it was or will be removed ("the wall was removed").
 const WALL_REMOVED: [&str; 6] = [
     "removed",
     "removal",
@@ -144,7 +144,7 @@ const WALL_REMOVED: [&str; 6] = [
     "torn",
 ];
 
-/// The compiled-in gas keyword list (AI-012, D-157).
+/// The compiled-in gas keyword list (AI-012).
 const GAS_FILE: &str = include_str!("../../../docs/catalog/gas_keywords.yaml");
 
 /// The gas keyword file's shape: its decision and the English and Spanish words.
@@ -185,7 +185,7 @@ pub enum NeverHandyman {
     Sprinkler,
     /// A permit-type job (LIC-022).
     PermitType,
-    /// Garage door work: springs, cables, tracks, openers or the door (LIC-005, D-7629).
+    /// Garage door work: springs, cables, tracks, openers or the door (LIC-005).
     GarageDoor,
 }
 
@@ -198,11 +198,11 @@ pub struct JobRequest<'a> {
     pub candidates: &'a [String],
 }
 
-/// AI-012, LIC-005, LIC-021, LIC-022, D-2637: whether a request is work no handyman may take, read from
+/// AI-012, LIC-005, LIC-021, LIC-022: whether a request is work no handyman may take, read from
 /// the request text and every candidate job type, never from the AI's handyman reading. Gas comes
 /// first; when the gas list cannot be read every request counts as gas (fail closed). Smoke
 /// alarms, fire sprinklers and permit phrases are read in the text as well as the candidates.
-/// Garage door work comes last (`garage_door`, D-7629).
+/// Garage door work comes last (`garage_door`).
 #[must_use]
 pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     let mut texts: Vec<_> = readings(request.text).collect();
@@ -239,7 +239,7 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     permit.then_some(NeverHandyman::PermitType)
 }
 
-/// LIC-005, D-7629: whether any reading of the request or of a candidate is garage door work.
+/// LIC-005: whether any reading of the request or of a candidate is garage door work.
 fn is_garage_door(request: &[Vec<String>], candidates: &[Vec<String>]) -> bool {
     request.iter().any(|text| garage_door::in_request(text))
         || candidates.iter().any(|c| garage_door::in_candidate(c))
@@ -257,7 +257,7 @@ pub enum QuotePrice {
         /// The high end.
         high: u64,
     },
-    /// A diagnostic-visit quote: no full-job price to test, the certification covers it (D-035).
+    /// A diagnostic-visit quote: no full-job price to test, the certification covers it.
     TripFee,
 }
 
@@ -291,14 +291,14 @@ pub struct QuoteSubmission {
 /// Why a submitted quote is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuoteRefusal {
-    /// A handyman quote without the certification box ticked (LIC-025, LIC-036, D-186).
+    /// A handyman quote without the certification box ticked (LIC-025, LIC-036).
     NotCertified,
     /// $1,000.00 or more, top of any range, for construction work under the exemption: the portal
-    /// explains Arizona's handyman limit (LIC-019, D-035).
+    /// explains Arizona's handyman limit (LIC-019).
     OverHandymanLimit,
 }
 
-/// LIC-019, LIC-020, LIC-024, LIC-025, LIC-036, D-035, D-186: a handyman quote needs the
+/// LIC-019, LIC-020, LIC-024, LIC-025, LIC-036: a handyman quote needs the
 /// certification box ticked; a construction-type quote from a handyman, or from any business in a
 /// no-license construction-type category, is refused at $1,000.00 or more, top of any range. A
 /// non-construction category has no limit (a $1,200 car detail, W29).
@@ -317,7 +317,7 @@ pub fn check_quote(quote: &QuoteSubmission) -> Result<(), QuoteRefusal> {
     }
 }
 
-/// D-7416, D-7425: a soft hyphen or invisible space may be inside a word
+/// A soft hyphen or invisible space may be inside a word
 /// or between words. Keep the folded and separated readings independent.
 fn readings(text: &str) -> impl Iterator<Item = Vec<String>> {
     use laftly_core::api::is_invisible;
@@ -327,9 +327,9 @@ fn readings(text: &str) -> impl Iterator<Item = Vec<String>> {
     std::iter::once(words(text)).chain(separated)
 }
 
-/// Fold before splitting so composed and decomposed accents agree (D-7425). Keep internal apostrophes.
+/// Fold before splitting so composed and decomposed accents agree. Keep internal apostrophes.
 /// A hyphen or any other dash separates words, so "gas-fired" is "gas fired" and "re-roof" is
-/// "re roof", in the request, the candidates and every list alike (AI-012, D-2637, D-7416).
+/// "re roof", in the request, the candidates and every list alike (AI-012).
 fn words(text: &str) -> Vec<String> {
     laftly_core::api::fold_text(text)
         .split(|c: char| !(c.is_alphanumeric() || c == '\''))
@@ -339,7 +339,7 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// LIC-022, D-2637: a replacement or installation can be in the request alone. Read the
+/// LIC-022: a replacement or installation can be in the request alone. Read the
 /// action next to the unit in either order, never across a repair or another job.
 fn water_heater_replacement(text: &[String]) -> bool {
     text.iter().enumerate().any(|(i, word)| {
@@ -463,7 +463,7 @@ fn heater_action(before: &[String], after: &[String]) -> bool {
         && !following.is_some_and(|w| HEATER_PARTS.contains(&w))
 }
 
-/// Whether request words `text` remove a wall (LIC-022, D-7416): a [`WALL_REMOVAL_VERBS`] verb,
+/// Whether request words `text` remove a wall (LIC-022): a [`WALL_REMOVAL_VERBS`] verb,
 /// then at most [`MAX_WALL_FILLERS`] [`WALL_FILLERS`] words, then a [`WALLS`] word that is not
 /// the name of a [`WALL_THINGS`] thing ("the wall shelf"); or a wall
 /// word, at most two words, then a [`WALL_REMOVED`] word ("the wall was removed"). "Patch a hole

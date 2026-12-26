@@ -1,4 +1,4 @@
-//! INT-050, D-6037, D-6039, D-6322: web step 11a markers and address storage.
+//! INT-050: web step 11a markers and address storage.
 //! The verified page caller owns the transaction and must hold its homeowner/request locks.
 use crate::link_shutoff::revoke_quote_links;
 use crate::models::{self, IntakeError};
@@ -93,7 +93,7 @@ fn literal_address(typed: &str) -> Option<UpdateAddress> {
 /// Save the web-chat update address, channel and conversation address together.
 /// The verified caller must supply its contact, hold the homeowner lock, and roll back its
 /// transaction on every error. This function never begins or commits a transaction.
-/// SEC-037, D-7605: replacing a different address also revokes her live quote-page links, which
+/// SEC-037: replacing a different address also revokes her live quote-page links, which
 /// that address may have been sent.
 /// Returns false without any writes for invalid addresses or a text-only choice.
 ///

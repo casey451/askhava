@@ -1,4 +1,4 @@
-//! The Spanish articles inside English street names (D-065, L-1877), read by
+//! The Spanish articles inside English street names, read by
 //! `rules::reads_spanish`.
 
 use crate::emergency::STREET_SUFFIXES;
@@ -9,7 +9,7 @@ const STREET_ARTICLES: &[&str] = &["el", "los", "las", "del"];
 const ADDRESS_REACH: usize = 3;
 
 /// The words of a folded message without the articles of its street addresses, which are no sign
-/// of Spanish (D-065, L-1877): one at most [`ADDRESS_REACH`] words after a house number, or before
+/// of Spanish: one at most [`ADDRESS_REACH`] words after a house number, or before
 /// an English street suffix.
 pub(crate) fn without_street_articles(folded: &str) -> Vec<&str> {
     let words: Vec<&str> = folded.split(' ').collect();

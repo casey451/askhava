@@ -1,10 +1,10 @@
 {% extends "site_layout.html" %}
-{#- The homeowner data page, /your-data, and in Spanish when `es`, /es/your-data (T221; TERMS-023,
-    TERMS-025, WORD-007, WORD-018, PRIV-011, AI-018, D-3844, D-3878). Retention periods are those of
+{#- The homeowner data page, /your-data, and in Spanish when `es`, /es/your-data (TERMS-023,
+    TERMS-025, WORD-007, WORD-018, PRIV-011, AI-018). Retention periods are those of
     docs/legal/privacy-policy.md section 8 (PRIV-007 to PRIV-010). AI-018's switched-off sentence
     shows while `ai_on` is false. The Spanish text is a draft for native-speaker review (TERMS-018);
     each Spanish passage carries its own lang (A11Y-004). tests/docs/test_legal_pages.py checks both
-    languages. The retention list sits on a paper card as ruled rows (T610, D-4246). -#}
+    languages. The retention list sits on a paper card as ruled rows. -#}
 {% block lang %}{% if es %}es{% else %}en{% endif %}{% endblock %}
 {% block title %}{% if es %}Sus datos{% else %}Your data{% endif %}{% endblock %}
 {% block content %}

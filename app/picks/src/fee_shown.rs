@@ -89,7 +89,7 @@ async fn set_by(
         category: &r.category,
         job_types: &r.job_types,
     });
-    // Unsettled facts are the emergency default: no other job is picked on unsettled facts (D-2331).
+    // Unsettled facts are the emergency default: no other job is picked on unsettled facts.
     let facts = resolve_fee_facts(db, codes)
         .await
         .map_err(|_| PicksError::Database)?

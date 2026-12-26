@@ -5,9 +5,9 @@
 //! rust brain R11). `ops` is layer 1: it records rows and never sends or reads anything outside
 //! its own schema. The export is a paged read in `id` order after a cursor (OPS-010). It is not a
 //! stream cursor: identity values are taken at insert and can commit out of order, so a row may
-//! appear below a cursor already read. T017's off-database copy (OPS-011) must use a per-row
+//! appear below a cursor already read. The off-database copy (OPS-011) must use a per-row
 //! `core.task` or outbox row inserted in the audit row's transaction, or read only below a safe
-//! horizon (D-729).
+//! horizon.
 
 use std::collections::HashSet;
 
@@ -53,7 +53,7 @@ pub async fn audit(db: &mut PgConnection, entry: &AuditEntry) -> Result<i64, Ops
 /// Up to `limit` audit rows (at most [`EXPORT_PAGE_MAX`]) with an ID above `after`, oldest first:
 /// the export, read page by page with the last row's ID as the next cursor (OPS-010). A row whose
 /// transaction commits after a later ID was read can be missed, so this is an export of a settled
-/// log, never the off-database stream (OPS-011, D-729).
+/// log, never the off-database stream (OPS-011).
 ///
 /// # Errors
 ///
@@ -110,7 +110,7 @@ pub async fn raise_alert(db: &mut PgConnection, alert: &NewAlert) -> Result<Uuid
     .map_err(|_| OpsError::Database)
 }
 
-/// SEC-015, D-7666: [`raise_alert`] under the caller's own `id`, for a caller that tries again when a
+/// SEC-015: [`raise_alert`] under the caller's own `id`, for a caller that tries again when a
 /// write failed: a write that was stored though its answer was lost is not stored a second time.
 ///
 /// # Errors
@@ -148,7 +148,7 @@ fn code_names(alert: &NewAlert) -> Result<(), OpsError> {
     Ok(())
 }
 
-/// OPS-004, SEC-051, D-3144: raises a subject-less `kind` alert unless one of that kind with no
+/// OPS-004, SEC-051: raises a subject-less `kind` alert unless one of that kind with no
 /// subject is still open (unresolved), checking and raising in one transaction under an advisory
 /// lock on the kind alone, so two raises at once give one alert; returns the new alert's ID, or
 /// `None` when one was open. The subject-less twin of `raise_alert_once`, for a check that runs

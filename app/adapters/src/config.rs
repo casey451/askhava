@@ -1,4 +1,4 @@
-//! Adapter mode and Twilio settings, parsed once at startup (SEC-002, SEC-032, CALL-017; D-160).
+//! Adapter mode and Twilio settings, parsed once at startup (SEC-002, SEC-032, CALL-017).
 //!
 //! `LAFTLY_ADAPTER_MODE_TWILIO` picks `stand_in`, `sandbox` or `live`; `live`
 //! is accepted only with `APP_ENV=live`, and neither `stand_in` nor `sandbox`
@@ -6,7 +6,7 @@
 //! The mode only picks the default base URLs; a base URL setting overrides
 //! them and passes `check_base_url`, so a stand-in URL stops a live startup
 //! (TD-SEC-13). The masked-number pool is a fixed list from settings whose
-//! length must equal the pool size, 10 unless set (CALL-017, D-160): the app
+//! length must equal the pool size, 10 unless set (CALL-017): the app
 //! never buys a number. Errors name the key, never the value (SEC-001).
 
 use std::collections::HashMap;
@@ -32,7 +32,7 @@ const KEYS: [&str; 7] = [
     POOL_NUMBERS,
 ];
 
-/// The masked-number pool size when `LAFTLY_MASKED_POOL_SIZE` is unset (CALL-017, D-160).
+/// The masked-number pool size when `LAFTLY_MASKED_POOL_SIZE` is unset (CALL-017).
 pub const DEFAULT_POOL_SIZE: usize = 10;
 /// Where `python3 -m stand_ins.server` serves the fake Twilio (SEC-032).
 const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";
@@ -61,7 +61,7 @@ impl PoolNumber {
     }
 }
 
-/// The masked numbers Casey bought, fixed by settings (CALL-017, D-160).
+/// The masked numbers the owner bought, fixed by settings (CALL-017).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaskedPool(Vec<PoolNumber>);
 
@@ -227,8 +227,8 @@ fn verify_service(raw: Option<String>) -> Result<String, SettingsError> {
     Ok(sid)
 }
 
-/// CALL-017, D-160: exactly `size` distinct E.164 numbers, size 10 unless set. `size` is only
-/// compared, never reserved, so a huge one is an error and not a panic (Hermes L-2523).
+/// CALL-017: exactly `size` distinct E.164 numbers, size 10 unless set. `size` is only
+/// compared, never reserved, so a huge one is an error and not a panic.
 fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPool, SettingsError> {
     let size = size.map_or(Ok(DEFAULT_POOL_SIZE), |raw| {
         raw.parse::<usize>()
@@ -240,7 +240,7 @@ fn parse_pool(size: Option<String>, numbers: Option<String>) -> Result<MaskedPoo
     let mut pool: Vec<PoolNumber> = Vec::new();
     for number in numbers.split(',').map(str::trim) {
         let digits = number.strip_prefix('+').unwrap_or_default();
-        // No country code starts with 0 (Hermes L-2524).
+        // No country code starts with 0.
         let valid = (8..=15).contains(&digits.len())
             && !digits.starts_with('0')
             && digits.bytes().all(|b| b.is_ascii_digit());

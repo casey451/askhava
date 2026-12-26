@@ -31,7 +31,7 @@ const HOME_INSPECTION: &str = "home_inspection";
 ///   LIC-031). Refused job types (gas pool heater, gas or line work) go to licensed businesses only.
 /// - Agency: only that agency's licensees (LIC-012, LIC-015, LIC-016); alarms need the Board
 ///   certificate and an ROC low-voltage class (LIC-013). A pest category job goes through the
-///   attestation alone whatever its license kind says (LIC-012, D-417).
+///   attestation alone whatever its license kind says (LIC-012).
 ///
 /// This does not apply the AI-012, LIC-005, LIC-021, LIC-022 handyman block (gas, smoke-alarm,
 /// sprinkler, permit-type and garage door requests); code that chooses recipients must call [`eligibility_for_request`].
@@ -158,7 +158,7 @@ fn roc_and_agency(job: &Job, holder: &Holder) -> Eligibility {
 /// or the request names a fee-free job type (buyer, pre-listing or refinance inspection: the
 /// catalog's `fee_free_job_types`); a general condition inspection, and any job outside the
 /// `home_inspection` category, keeps the normal introduction fee by job size here (pest control's
-/// fee-free termite report for a sale or loan is read from the catalog, D-5216).
+/// fee-free termite report for a sale or loan is read from the catalog).
 #[must_use]
 pub fn inspection_fee(job: &Job, answer: SaleAnswer, job_type_fee_free: bool) -> InspectionFee {
     if job.category != HOME_INSPECTION {
@@ -171,11 +171,11 @@ pub fn inspection_fee(job: &Job, answer: SaleAnswer, job_type_fee_free: bool) ->
     }
 }
 
-/// LIC-011, D-177: a no-license business is `Matched` when one row of today's city list shares a
+/// LIC-011: a no-license business is `Matched` when one row of today's city list shares a
 /// name with it (business name, trade name or owner name, compared without case, spacing or
 /// punctuation) and no city license number on both sides disagrees; otherwise it stays `Pending`,
 /// to be read again against the next daily list. Activation with the identity code, keeping the
-/// join date, is `businesses`' (T081).
+/// join date, is `businesses`'.
 #[must_use]
 pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityListStanding {
     let own = names(business);
@@ -207,7 +207,7 @@ fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
 
 /// LIC-011's comparison: lower case, letters and digits only, words joined by one space ("LLC"
 /// and "Inc" are kept, so such a difference goes to review); `own_record` uses it too. An accent
-/// counts, and is the same letter however it is encoded (NFC, L-2016).
+/// counts, and is the same letter however it is encoded (NFC).
 pub(crate) fn compared(text: &str) -> String {
     text.nfc()
         .collect::<String>()
