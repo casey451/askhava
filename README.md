@@ -30,7 +30,7 @@ No phone or inbox is needed. The fakes show what was sent:
 1. **Sign up a business** at `/b/signup`: "Example Plumbing Co", ROC license `ROC100001`, any made-up email, and tick "Plumbing repair" and the consent box. The phone code goes to 928-555-0142. The next code comes by email.
 2. **Sign in** at `/b/sign-in` with that email. Open the emailed link, then look up the code by email address. Choose the jobs and tick Lake Havasu City.
 3. **Ask for a quote** at `/request`: "My kitchen faucet is dripping", a made-up number such as 928-555-0177, ZIP 86403. Answer the questions, give a fake name and address, and send `SEND`.
-4. **See the job card** at `/b/jobs/1001` as the business. Its quote form opens only from the job card email, which waits until 8 a.m. Arizona time if you do this at night.
+4. **See the job card** at `/b/jobs/1001` as the business. "Send a quote" opens the quote form, as the link in the job card email does. That email waits until 8 a.m. Arizona time if you do this at night.
 5. **Open the owner's pages** at `/owner/sign-in`. `make run` prints a new password and an authenticator secret each time it starts. Add the secret to any authenticator app as a setup key, and the app shows the code to type. Then open `/owner/health`, `/owner/money` or `/owner/scorecard`.
 
 By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. The browser tests in `tests/e2e/` cover that step. Code requests are limited, so restart if codes stop coming.

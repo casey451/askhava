@@ -1012,11 +1012,11 @@ pub enum OwnQuote {
 pub struct QuoteControls<'a> {
     /// Where the business's quote stands.
     pub state: OwnQuote,
-    /// The quote form's link (a new quote or an edit).
-    pub edit_link: &'a str,
+    /// The path that opens the quote form (a new quote or an edit), by `POST`.
+    pub edit_action: &'a str,
     /// The withdraw POST's path.
     pub withdraw_action: &'a str,
-    /// The withdraw form's CSRF token.
+    /// Both forms' CSRF token.
     pub csrf: &'a str,
 }
 

@@ -35,7 +35,7 @@ use axum::routing::{MethodRouter, get};
 use axum::{Extension, Form, Router};
 use jiff::Timestamp;
 use laftly_businesses::api::WEB_SOURCE;
-use laftly_core::api::Environment;
+use laftly_core::api::{Environment, brand};
 use laftly_intake::api::rules::{
     Settings as IntakeSettings, is_safety_template, language_from_code,
 };
@@ -273,7 +273,7 @@ struct Said {
 impl Said {
     /// INT-004: apostrophes are literal in a text node; each part is still HTML-escaped.
     fn warning_parts(&self) -> Vec<&str> {
-        self.text.split('\'').collect()
+        self.shown().split('\'').collect()
     }
 }
 
@@ -623,6 +623,16 @@ fn said_line(line: &str) -> Option<Said> {
         text,
         leading_warning: false,
     })
+}
+
+impl Said {
+    /// The words after the page's own "Laftly:" or "You:" label. A text template opens with the
+    /// brand (WORD-008) because a text has no label; here that opening is left out.
+    fn shown(&self) -> &str {
+        let named = self.text.strip_prefix(brand().short_name());
+        let words = named.and_then(|rest| rest.strip_prefix(": "));
+        words.filter(|_| self.ours).unwrap_or(&self.text)
+    }
 }
 
 fn token(csrf: Option<Extension<ChatCsrf>>) -> String {

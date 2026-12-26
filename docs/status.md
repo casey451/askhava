@@ -63,9 +63,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 ## Known bugs
 
-- "Read the business terms" on the sign-up and "Why was I charged" pages leads to a missing page (`/terms/business`). The terms are at `/terms#business-terms`.
-- The web chat prints "Laftly: Laftly:" before each reply, and its answer box keeps the label of the first question.
-- On a job's page in the business portal, "Send a quote" and "Change your quote" lead back to the same page. The quote form opens only from the link in the job card email.
+- The web chat's answer box keeps the label of the first question.
 - The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept.
 - On an emergency job, the texts about the homeowner's pick wait until 8 a.m. if they are written at night. They should go at once (T402).
 - A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.

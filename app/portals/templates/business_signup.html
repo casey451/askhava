@@ -112,7 +112,7 @@
 <p><input type="checkbox" id="consent" name="consent" value="yes"{% if error_for("consent").is_some() %} aria-invalid="true" aria-describedby="consent-error"{% endif %}{% if ticked_again(*entered.consent) %} checked{% endif %}>
 <label for="consent">{{ consent }}</label></p>
 </fieldset>
-<p id="terms-link"><a href="/terms/business">Read the business terms</a></p>
+<p id="terms-link"><a href="/terms#business-terms">Read the business terms</a></p>
 <button type="submit">Next: get your code</button>
 </form>
 {% endif %}

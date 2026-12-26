@@ -57,7 +57,7 @@
 {%- if live_number.is_empty() %}<h2>Your chat with {{ brand }}</h2>{%- endif %}
 <ol>
 {%- for s in turn.displayed_said() %}
-<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.text }}{% endif %}</li>
+<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.shown() }}{% endif %}</li>
 {%- endfor %}
 </ol>
 {%- endif %}
