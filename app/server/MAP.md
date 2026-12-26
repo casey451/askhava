@@ -1,56 +1,62 @@
 # `laftly-server` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per file, taken from the first line of its header comment. Change both together.
 
-- `src/account_directory.rs`: The business account emails' address directory over the vault.
-- `src/action_links.rs`: The email action links, served.
-- `src/address_changes.rs`: The served notice and backup address changes.
-- `src/bin/rules_bridge.rs`: The `rules_bridge` process: the app's pure rules for the digital twin, JSON lines in and out.
-- `src/bin/worker.rs`: The `worker` process: starts the claim loop over `core.task`.
-- `src/business_contacts.rs`: The composition of the business contact store.
-- `src/business_guarded_changes.rs`: The served step-up-guarded business changes.
-- `src/business_leave_routes.rs`: The served leave screen and the pause question.
-- `src/business_portal.rs`: The served business portal.
-- `src/business_settings_routes.rs`: The served service-area settings, "This inbox is shared" switch and homeowner-calls contact card.
-- `src/business_signin.rs`: The served business sign-in pages.
-- `src/business_signup.rs`: The served business sign-up.
-- `src/business_step_up.rs`: The served business step-up code page.
-- `src/business_text_phone.rs`: The outbox sender's business phone reader.
-- `src/call_status.rs`: Twilio's status callbacks about the dialed leg of a masked call.
-- `src/cant_take_route.rs`: The served "Can't take it" page and button.
-- `src/catalog_start.rs`: The catalog file stored at start-up.
-- `src/chat_code_limits.rs`: The web chat's code send for one client's address, counted.
-- `src/chat_codes.rs`: The web chat's code step and its request checks.
-- `src/checkin.rs`: The check-in answer page, served.
-- `src/code_provider_log.rs`: The log line a failed call to the code provider (Verify) leaves behind a homeowner page.
-- `src/digest_email.rs`: The weekly digest email to the owner inbox.
-- `src/email_due.rs`: The queued-email drain's business addresses.
-- `src/email_provider.rs`: The one email provider, built from settings.
-- `src/form_body.rs`: One reading of a posted body under a size limit, for the layers that look at a form before its handler does.
-- `src/health_watch.rs`: The 5-minute in-process health check and its alert.
-- `src/healthz.rs`: `GET /healthz`, the uptime monitor's probe.
-- `src/help_forms.rs`: The served help forms.
-- `src/homeowner_portal.rs`: The served homeowner portal: sign-in by phone and texted code, her home page and the texts-off switch.
-- `src/inbound_retry.rs`: The bounded retry of an inbound text a module error stopped.
-- `src/inbound_text.rs`: Twilio's inbound-text and status webhooks, routed to the modules.
-- `src/inbound_voice.rs`: Twilio's inbound voice webhook for the masked pool numbers.
-- `src/job_answers.rs`: The job's own intake answers as `quotes::api::PageParts.answers` pairs for the Quote link's page (`action_links`) and the card's job page (`job_page_route`).
-- `src/job_page_route.rs`: The served business job page, `GET /b/jobs/{j}`.
-- `src/lib.rs`: The composition root both binaries share: the module list, start-up, the two mints and the shutdown signal.
-- `src/liveness.rs`: The liveness exits of `web` and `worker`.
-- `src/main.rs`: The `web` process: the `server` binary.
-- `src/no_handler_alert.rs`: The hourly dead-letter check.
-- `src/offdb_stream.rs`: The off-database stream writer.
-- `src/owner_ai_routes.rs`: The served owner AI page: the account checklist's AI records and the "AI on scrubbed text" switch.
-- `src/owner_portal.rs`: The served owner home and settings pages and their switches.
-- `src/owner_reports.rs`: The served owner reports.
-- `src/owner_signin.rs`: The served owner sign-in, step-up and sign-out.
-- `src/owner_tools.rs`: The served owner refund review, audit log viewer and health page.
-- `src/payment_jobs.rs`: The production worker's `payments` jobs.
-- `src/phone_approval.rs`: The served owner's waiting-phones page.
-- `src/picture_media.rs`: The production picture-text media at Twilio: [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition hands to `take_picture_text`.
+- `src/account_directory.rs`: Opens a business sign-in address from the vault for the account emails.
+- `src/action_links/fresh_code.rs`: Checks for a fresh code before an email link approves or links a phone.
+- `src/action_links.rs`: Serves the buttons in business emails: `/b/a/{kind}/{object}/{token}`.
+- `src/address_changes.rs`: Serves the page where a business person changes their notice or backup email address.
+- `src/ai_client.rs`: Builds the web process's one AI client at start-up, from the settings.
+- `src/bin/rules_bridge.rs`: Answers the simulator's questions about the app's pure rules, as JSON lines.
+- `src/bin/worker.rs`: The `worker` process: runs the background tasks in `core.task`.
+- `src/business_contacts.rs`: Keeps a business phone's two records in step, and forgets contacts nothing names any more.
+- `src/business_guarded_changes.rs`: Serves the business changes that need a fresh code: member roles, removals and the fee limit.
+- `src/business_leave_routes.rs`: Serves the "Leave" screen, and the question a paused business is asked about why.
+- `src/business_portal.rs`: Serves the signed-in business portal: home, jobs, billing, notices, complaints, job types.
+- `src/business_settings_routes.rs`: Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
+- `src/business_signin.rs`: Serves the business sign-in pages: ask for an emailed link, then open it.
+- `src/business_signup/resume.rs`: Handles the sign-up form posted again by the browser that made the sign-up.
+- `src/business_signup.rs`: Serves business sign-up: the form, the identity code, the service area and the email check.
+- `src/business_step_up.rs`: Serves the page that asks a signed-in business person for a fresh code, and the team page.
+- `src/business_text_phone.rs`: Opens a business phone's number for a text that is about to be sent.
+- `src/call_status.rs`: Takes Twilio's reports on the second leg of a masked call: when it started and how it ended.
+- `src/cant_take_route.rs`: Serves the "Can't take it" page, where a picked business gives the job back.
+- `src/catalog_start.rs`: Stores the built-in trade catalog in the database when the web process starts.
+- `src/chat_code_limits.rs`: Counts the web chat's code sends for one visitor's address.
+- `src/chat_codes.rs`: Connects the web chat to the texted code, the vault and the request checks.
+- `src/checkin.rs`: Serves the page behind the emailed check-in's buttons: "is the job done?"
+- `src/code_provider_log.rs`: Writes one log line when Twilio Verify fails behind a homeowner page.
+- `src/code_reply_floor.rs`: The least time a homeowner's sign-in code check takes to answer when it signs no one in.
+- `src/digest_email.rs`: Sends the owner's weekly summary email.
+- `src/email_due.rs`: Decides, at send time, whether a queued business email may still go and to which address.
+- `src/email_provider.rs`: Builds the one email client every sender shares.
+- `src/env_pairs.rs`: Reads the process's environment settings without failing on odd entries.
+- `src/form_body.rs`: Reads a posted body once, under a size limit, for the layers that check a form first.
+- `src/health_watch.rs`: Checks every 5 minutes that the database and worker are healthy, and alerts after two failures.
+- `src/healthz.rs`: Answers `GET /healthz`, the page the uptime monitor reads.
+- `src/help_forms.rs`: Serves the two help forms: the business one behind sign-in, and the public one on the site.
+- `src/homeowner_portal.rs`: Serves the homeowner's pages: sign-in by texted code, home, their data and their photos.
+- `src/inbound_retry.rs`: Runs an inbound text again after a module error stopped it.
+- `src/inbound_text.rs`: Takes Twilio's inbound texts and delivery reports, and hands each to the right module.
+- `src/inbound_voice.rs`: Answers calls to the masked numbers and connects each to the right person.
+- `src/job_answers.rs`: Turns a job's stored intake answers into the question and answer lines on a business's page.
+- `src/job_page_route.rs`: Serves a business's page for one job, `/b/jobs/{j}`, with its quote buttons.
+- `src/lib.rs`: The composition root: what both binaries share, and where the other crates are joined.
+- `src/liveness.rs`: Ends a process whose database or task loop has stopped, so the host restarts it.
+- `src/main.rs`: The `web` process: serves the site and portals, and runs the operator's one-off commands.
+- `src/no_handler_alert.rs`: Alerts the owner, once an hour, about background tasks that failed for good.
+- `src/offdb_stream.rs`: Copies audit rows, request lines and AI readings out of the database as they happen.
+- `src/owner_ai_routes.rs`: Serves the owner's page for turning AI on, with the records that must come first.
+- `src/owner_factors.rs`: Serves the owner's "Sign-in methods" page: passkeys, authenticator apps and the password.
+- `src/owner_portal.rs`: Serves the owner's home and settings pages, and the switches that run the service.
+- `src/owner_reports.rs`: Serves the owner's reports: the weekly scorecard, the monthly intake report and the money view.
+- `src/owner_signin.rs`: Serves the owner's sign-in, fresh-code and sign-out pages.
+- `src/owner_tools.rs`: Serves the owner's refund review, dispute evidence, audit log and health page.
+- `src/payment_jobs.rs`: Registers the worker's payment tasks that talk to Stripe.
+- `src/phone_approval.rs`: Serves the page where a business owner approves a teammate's phone.
+- `src/picture_media.rs`: Fetches a texted photo from Twilio, and deletes Twilio's copy afterwards.
 - `src/registry.rs`: The worker's task registry: every `core.task` handler, registered once by kind.
-- `src/registry_calls.rs`: The worker's call handlers: the safety call, the owner's calls, "who's calling" and unreachable steps.
+- `src/registry_calls.rs`: The worker's call handlers: the safety call, the owner's calls, "who's calling" and missed calls.
 - `src/registry_emails.rs`: The worker's email handlers and the mailers with their footer postal line.
 - `src/registry_licensing.rs`: The worker's licensing handlers: the daily state and city lists and what follows from them.
 - `src/registry_notices.rs`: The worker's business notices: the send-time checks, the pick email and the business-account events.
@@ -58,19 +64,22 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/registry_purges.rs`: The worker's retention handlers: the daily purges and sweeps, and the stage tasks after a job.
 - `src/registry_recovery.rs`: Backup, restore and the Stripe webhook replay: the worker's handlers and `server replay`.
 - `src/registry_texts.rs`: The worker's text handlers and the outbox sender: masked lines, opt-out follow-ups and card texts.
-- `src/release_hold.rs`: The held release.
-- `src/release_sink.rs`: The production release: `payments`' cleared pick becomes a paid or free pick, a proof and one release.
-- `src/request_timeout.rs`: The web process's whole-request time limit and panic answer.
-- `src/rotate_keys.rs`: `server rotate-keys` and `server retire-index-version <version>`: the vault key rotation run to the end, for the runbook's rotation step.
-- `src/router.rs`: The app's router: the parts `main` hands it, and every module's routes merged once.
+- `src/release_hold.rs`: Holds a paid job's release while safe mode is on, and releases it afterwards.
+- `src/release_sink.rs`: Releases the homeowner's contact to a business once its payment is proven.
+- `src/request_timeout.rs`: Ends a request that takes too long, and hides the message of one that panics.
+- `src/reset_owner_password.rs`: The `server reset-owner-password` command, for an owner who forgot the password.
+- `src/rotate_keys.rs`: The `server rotate-keys` and `server retire-index-version` commands, for changing the vault keys.
 - `src/router/pages.rs`: The page groups [`super::build_router`] merges: the owner's, the businesses', and the public ones.
 - `src/router/parts.rs`: Building [`RouterParts`]: one method for each optional part `main` adds.
+- `src/router.rs`: The app's router: the parts `main` hands it, and every module's routes merged once.
+- `src/short_lived_purge.rs`: The daily purge of short-lived counters, code challenges, web chat sessions and typed numbers.
 - `src/startup_parts.rs`: What `main` and `worker` build from the settings before they serve: keys, vault and webhook parts.
-- `src/static_files.rs`: The built browser files at `/static/<crate>/`.
-- `src/text_consent.rs`: The served business text-consent page.
-- `src/vendor_alerts.rs`: The Stripe-or-webhook-errors alert.
-- `src/voice_status.rs`: Twilio's callbacks about the calls the app places: their progress and the safety call's key press.
-- `src/watch_checks.rs`: The hourly vault-read check and the daily database-volume check.
-- `src/webhook_refusals.rs`: Webhook refusals as security events.
-- `src/tests/`: in-crate tests (1 file).
-- `tests/`: 81 files.
+- `src/static_files.rs`: Serves the built scripts, styles and fonts at `/static/<crate>/`.
+- `src/text_consent.rs`: Serves the page where a business person agrees to get texts on their own phone.
+- `src/typed_contact_purge.rs`: The daily delete of contacts made from a typed number that nobody proved.
+- `src/vendor_alerts.rs`: Alerts the owner when Stripe or webhook errors have lasted over 30 minutes.
+- `src/voice_status.rs`: Takes Twilio's reports on calls the app places itself, and the key pressed in a safety call.
+- `src/watch_checks.rs`: Runs the hourly check on vault reads and the daily check on database size.
+- `src/webhook_refusals.rs`: Records a security event when a webhook's signature or source is refused.
+- `src/tests/`: the crate's own tests (4 files).
+- `tests/`: tests of the served routes and commands, mostly one file per route or command.

@@ -1,60 +1,13 @@
-//! The served homeowner portal: sign-in by phone and texted code, her home page and the texts-off
-//! switch (SEC-008, SEC-014, SEC-034, SEC-042,
-//! SEC-046, SEC-048, PRIV-021, CON-035).
+//! Serves the homeowner's pages: sign-in by texted code, home, their data and their photos.
 //!
-//! [`routes`] serves `portals`' homeowner portal: `GET` [`HOMEOWNER_SIGNIN_ROUTE`] (the
-//! phone form, with a pre-session cookie for its CSRF token), `POST` [`HOMEOWNER_SIGNIN_ROUTE`]
-//! (send a code), `POST` [`HOMEOWNER_CODE_ROUTE`] (check it and start her 30-day session), `GET`
-//! [`HOMEOWNER_HOME_ROUTE`] (her own record, `HomeFacts::read` with her session's proof) and `POST`
-//! [`TEXTS_OFF_ROUTE`] (one suppression entry at once, confirmed on screen). Every answer is
-//! `no-store`; every `POST` passes `refuse_cross_site`, then the CSRF form check (both refusals a
-//! 403 and a `csrf_rejected` security event), then the realm, then its fields. No session, another
-//! realm's or an ended one gets [`signed_out`], a 401 linking to `/h/sign-in` with no detail.
-//! SEC-014: a send passes `admit_code_send` (the IP, then her contact when on file, so an unknown
-//! number spends the IP limit and sends nothing) and a check `admit_code_try` first; a refusal
-//! answers as always and sends or checks nothing. A number not on file gets the same code page.
-//! The vault and ID secret are the Twilio webhooks'; the Verify client is the optional
-//! [`HomeownerVerify`] part (`RouterParts::with_homeowner_verify`, from [`homeowner_verify`] in
-//! `main`); without either a send sends nothing and a check calls nothing and answers the
-//! wrong-code page, never a 5xx. `server` names no vault read: her number never leaves `portals`
-//! except into the rendered page.
-//!
-//! The data routes (PRIV-031, PRIV-011): `GET` [`DOWNLOAD_ROUTE`] answers
-//! her "Download my data" file (`download_file` over [`held_file`]: her requests and consent
-//! records through `intake::api`, her shown and withdrawn quotes through `quotes::api` with each
-//! business's public name, the words `messaging` still holds for her through `held_words`, and
-//! `portals`' `more_held_items`: job descriptions, intake answers, feedback, and opt-out, START and
-//! HELP records). `POST`
-//! [`DATA_REQUEST_ROUTE`] opens a copy or delete request and texts its code, `POST`
-//! [`DATA_RESEND_ROUTE`] texts it again (never to a number listed since), and `POST`
-//! [`DATA_CODE_ROUTE`] acts only on her open request with the right code: a copy answers the same file, a delete the PRIV-011 sentence. Each
-//! send passes `admit_code_send` (the IP, then her contact) and each check `admit_code_try`
-//! first; a refused or impossible send answers [`not_sent`] and sends nothing.
-//!
-//! The data-request link (PRIV-031, SEC-014, SEC-026,
-//! SEC-037): for a number on the suppression list [`data_request`] and
-//! [`data_resend`] send no code; after the same send limits [`link_request`] has `portals` email a 15-minute single-use link to her confirmed
-//! update address (the footer postal line is `RouterParts::with_data_link_postal`'s), or answers
-//! [`email_help`] when she has none. `GET` [`DATA_LINK_ROUTE`] (under `/help`, no session) shows
-//! the confirm page or the one generic page, always a 200, changing nothing; its `POST`, after the
-//! cross-site and pre-session CSRF checks, acts once and uses the link up; a copy answers only the
-//! sign-in link, never data. The help form is unchanged.
-//!
-//! The photo routes (INT-044, PRIV-014, PRIV-015, PRIV-025, PRIV-028,
-//! CARD-013, SEC-019, A11Y-027): `GET` `PHOTO_UPLOAD_ROUTE` shows `portals`' upload page for her
-//! own request (`{job}` is the job number; a request that is not hers, or no number, is the one
-//! bare 404) and changes nothing. Its `POST` reads the CSRF token from either body first
-//! ([`csrf_checked`]): a multipart body is an upload, taken by `privacy::api::prepare_upload` (format
-//! and size checks, metadata stripped, re-encoded here, no outside AI) and shown through a
-//! short-lived link by `upload_screen`; a form-encoded body is her answer about the photo her
-//! preview showed, named by its `photo_id`, while it still waits unconfirmed
-//! (`intake::api::press_photo`: `answer=yes` records the `photo_ok` row, `answer=remove` deletes
-//! the photo); a stale or repeated press changes nothing and one without `photo_id` is a 400. The body limit is `MAX_PHOTO_BYTES` plus [`FORM_SLACK`],
-//! so a file just over the limit still gets the page's own error. A post with neither is the
-//! page again as a 400; any post after her card was shown is [`card_out`], a 409. `GET`
-//! [`PHOTO_LINK_ROUTE`] answers the opened JPEG of a live token and a bare 404 for any other,
-//! with no session: the token in the path is the key (PRIV-028). Without [`PhotoParts`] an
-//! upload fails and every photo link is the 404.
+//! A number not on file gets the same pages and answers as a known one, so nobody can find out who
+//! uses Laftly. Limits are counted before a code is sent or checked. A copy or delete request needs
+//! its own code, or a single-use emailed link when the number has opted out of texts. A photo is
+//! re-encoded and shown to the homeowner before it can go on a job card; the short-lived link to it
+//! is its own key, with no session.
+//! Requirements: A11Y-027, CARD-013, CON-035, INT-044, PRIV-011, PRIV-014, PRIV-015, PRIV-021,
+//! PRIV-025, PRIV-028, PRIV-031, SEC-008, SEC-014, SEC-019, SEC-026, SEC-034, SEC-037, SEC-042,
+//! SEC-046, SEC-048.
 
 use std::future::Future;
 use std::io;
@@ -118,12 +71,14 @@ type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdapterError>> + Send
 
 /// [`VerifyAdapter`] behind a box (its methods return `impl Future`, so it has no `dyn` form).
 trait BoxedVerify: Send + Sync {
+    /// Sends a code to `to`, once per `key`, and gives the provider's ID for the send.
     fn send<'a>(
         &'a self,
         key: &'a IdempotencyKey,
         to: &'a str,
         by: CodeChannel,
     ) -> Answer<'a, String>;
+    /// Whether `code` is the one last sent to `to`.
     fn check<'a>(&'a self, to: &'a str, code: &'a str) -> Answer<'a, bool>;
 }
 
@@ -142,8 +97,8 @@ impl<V: VerifyAdapter + Send + Sync> BoxedVerify for V {
     }
 }
 
-/// The homeowner sign-in's Verify client (SEC-008): Twilio Verify in `main`, a fake in this
-/// task's own tests.
+/// The homeowner sign-in's Verify client (SEC-008): Twilio Verify in `main`, a fake in the
+/// tests.
 pub struct HomeownerVerify(Box<dyn BoxedVerify>);
 
 impl HomeownerVerify {
@@ -194,12 +149,19 @@ where
 /// The portal routes' state.
 #[derive(Clone)]
 struct Portal {
+    /// The app's database pool.
     pool: PgPool,
+    /// System time: sessions, codes and limits never follow the test clock.
     clock: Arc<dyn Clock>,
+    /// Records refused cross-site and CSRF posts as security events (SEC-048).
     security: WebSecurity,
+    /// The Twilio webhooks, for their vault and ID secret; with none, nothing is sent.
     hooks: Option<Arc<Webhooks>>,
+    /// Sends and checks the codes; with none, no code passes.
     verify: Option<Arc<HomeownerVerify>>,
+    /// The footer address of the emailed data-request link.
     postal: Option<Arc<PostalAddress>>,
+    /// The photo keys and store; with none, uploads fail and every photo link is a 404.
     photos: Option<Arc<PhotoParts>>,
 }
 
@@ -218,6 +180,37 @@ pub const DATA_RESEND_ROUTE: &str = "/h/my-data/resend";
 
 /// The portal and data routes over `pool`, with the webhooks' vault and ID secret, `verify` and
 /// the data-request link email's footer `postal` line.
+///
+/// Signing in:
+///
+/// - `GET` and `POST` [`HOMEOWNER_SIGNIN_ROUTE`]: the phone form, and sending the code. A number
+///   not on file gets the same page and no code.
+/// - `POST` [`HOMEOWNER_CODE_ROUTE`]: the right code starts a 30-day session (SEC-008).
+/// - `GET` [`HOMEOWNER_HOME_ROUTE`]: the person's own requests.
+/// - `POST` [`TEXTS_OFF_ROUTE`]: puts the number on the do-not-text list at once (CON-035).
+///
+/// Their data (PRIV-031, PRIV-011):
+///
+/// - `GET` [`DOWNLOAD_ROUTE`]: everything held about the signed-in person as one file ([`held_file`]).
+/// - `POST` [`DATA_REQUEST_ROUTE`]: opens a copy or delete request and texts its code.
+/// - `POST` [`DATA_RESEND_ROUTE`]: texts that code again, never to a number that has since opted out.
+/// - `POST` [`DATA_CODE_ROUTE`]: with the right code, a copy answers the file and a delete runs.
+/// - `GET` and `POST` [`DATA_LINK_ROUTE`]: the same request for a number that has opted out of
+///   texts, by a 15-minute single-use link to the person's confirmed email. The `GET` changes
+///   nothing, and a copy answers only the sign-in link, never data (SEC-026, SEC-037).
+///
+/// Their photos (INT-044, PRIV-014, CARD-013):
+///
+/// - `GET` and `POST` `PHOTO_UPLOAD_ROUTE`: the upload page for the person's own request. A file is
+///   checked, stripped of its metadata and re-encoded, then shown back. Only their "yes" to that
+///   preview lets it onto a job card, and "remove" deletes it. After the card went out it is a 409.
+/// - `GET` [`PHOTO_LINK_ROUTE`]: one photo by a short-lived token. It needs no session, because the
+///   token is the key (PRIV-028).
+///
+/// Every answer is `no-store`. Every `POST` passes the cross-site check, then the CSRF check, then
+/// the session. Sends count against the address and then the contact, so an unknown number still
+/// uses up the address's limit (SEC-014). Without the vault or the Verify client the pages still
+/// work, but nothing is sent and no code passes.
 pub fn routes(
     pool: PgPool,
     hooks: Option<&Arc<Webhooks>>,
@@ -263,14 +256,14 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "homeowner portal page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// SEC-008, SEC-034: the answer to a request with no homeowner session: a 401 linking to
-/// `/h/sign-in`, with no detail.
+/// The answer to a request with no homeowner session: a 401 linking to `/h/sign-in`, with no detail
+/// (SEC-008, SEC-034).
 fn signed_out() -> Response {
     let page = format!(
         "<!doctype html><html lang=\"en\"><head><title>Sign in</title></head><body><main>\
@@ -352,10 +345,11 @@ async fn on_file(state: &Portal, phone: &UsPhone) -> Result<Option<Uuid>, ()> {
         .map_err(lookup_failed)
 }
 
-/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and
-/// per-number send limits, one code to a number on file; every admitted or refused number gets the
-/// same code page. A failed lookup refuses the send. The typed number is
-/// read once ([`UsPhone`]); that `+1` and ten digits find the contact Verify texts.
+/// `POST` [`HOMEOWNER_SIGNIN_ROUTE`] (SEC-008, SEC-014): after the per-IP and per-number send
+/// limits, one code to a number on file; every admitted or refused number gets the same code page.
+///
+/// A failed lookup refuses the send. The typed number is read once ([`UsPhone`]); that `+1` and ten
+/// digits find the contact Verify texts.
 async fn send(
     State(state): State<Portal>,
     Extension(ClientIp(ip)): Extension<ClientIp>,
@@ -400,6 +394,7 @@ async fn send_later(
 
 /// `POST` [`HOMEOWNER_CODE_ROUTE`] (SEC-008, SEC-014, SEC-020): after the per-IP try limit, checks
 /// the code; a right one starts her 30-day session and goes to her home (303).
+///
 /// Verify checks the same [`UsPhone`] that finds her contact; a number that is not a US one is a
 /// wrong try. Every answer but a sign-in comes no sooner than 1 second after the request
 /// ([`hold_back`]), so its time does not show whether the number is on file (SEC-008).
@@ -536,7 +531,7 @@ fn texts_are_off() -> Response {
     note(StatusCode::OK, ("Texts are off", "Texts are off"), &line)
 }
 
-/// SEC-046, PRIV-031: preserve the session proof with the number it authorized.
+/// Preserve the session proof with the number it authorized (SEC-046, PRIV-031).
 async fn her_with_proof(state: &Portal, jar: &CookieJar) -> Result<DownloadOwner, Box<Response>> {
     let proof = signed_in(state, jar).await?;
     let Some(hooks) = state.hooks.as_deref() else {
@@ -858,8 +853,8 @@ async fn data_resend(
     }
 }
 
-/// CON-035, PRIV-031: a listed number's resend: [`link_request`] for the kind of her open request
-/// `id`; one that is not hers or has ended sends nothing.
+/// A listed number's resend: [`link_request`] for the kind of her open request `id`; one that is
+/// not hers or has ended sends nothing (CON-035, PRIV-031).
 async fn link_resend(state: &Portal, ip: IpAddr, her: &OnFile, id: i64) -> Response {
     match her_open_request(&state.pool, her, id, state.clock.now()).await {
         Ok(request) => link_request(state, ip, her, request.kind).await,
@@ -902,8 +897,8 @@ async fn data_code(
     }
 }
 
-/// CON-035, PRIV-031: whether her number is on the suppression list; with no vault it reads as
-/// not listed (the code path, which then sends nothing).
+/// Whether her number is on the suppression list; with no vault it reads as not listed (the code
+/// path, which then sends nothing) (CON-035, PRIV-031).
 async fn listed(state: &Portal, her: &OnFile) -> Result<bool, Box<Response>> {
     let Some(hooks) = state.hooks.as_deref() else {
         return Ok(false);
@@ -915,9 +910,9 @@ async fn listed(state: &Portal, her: &OnFile) -> Result<bool, Box<Response>> {
     listed.map_err(|_| Box::new(failed("suppression check")))
 }
 
-/// PRIV-031, SEC-014, TXT-018: a listed number's request: after the same send limits as
-/// a code, emails the single-use confirm link to her confirmed update address and sends no code;
-/// with no confirmed address she is told to email help@ from her own address (OPS-036).
+/// A listed number's request: after the same send limits as a code, emails the single-use confirm
+/// link to her confirmed update address and sends no code; with no confirmed address she is told to
+/// email help@ from her own address (OPS-036, PRIV-031, SEC-014, TXT-018).
 async fn link_request(state: &Portal, ip: IpAddr, her: &OnFile, kind: DataRequestKind) -> Response {
     let admitted = send_admitted(state, ip, her).await;
     let parts = state.hooks.clone().zip(state.postal.clone());
@@ -967,8 +962,8 @@ fn link_sent() -> Response {
     )
 }
 
-/// PRIV-031, OPS-036: the answer when she has no confirmed update email: email help@
-/// from her own address, which opens a help request.
+/// The answer when she has no confirmed update email: email help@ from her own address, which opens
+/// a help request (PRIV-031, OPS-036).
 fn email_help() -> Response {
     let help = laftly_messaging::api::reply_to();
     let line = format!(
@@ -1050,11 +1045,13 @@ pub const PHOTO_LINK_ROUTE: &str = "/photos/{token}";
 /// The room the upload's body limit leaves past `MAX_PHOTO_BYTES` for the form's own parts, so a
 /// file just over the limit reaches `prepare_upload` and gets the page's error (PRIV-025).
 const FORM_SLACK: usize = 64 * 1024;
+/// Where photos are stored: a local folder until real storage is built (see `docs/status.md`).
 const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
 
 /// The photo routes' keys (PRIV-014, PRIV-023): the seal under `VAULT_KEY`, the photo
 /// storage and the `ID_SECRET` for storage keys and link tokens. No `Debug`: nothing prints.
 pub struct PhotoParts {
+    /// Seals each photo before it is stored.
     seal: PhotoSeal,
     storage: LocalStorage,
     id_secret: SecretString,
@@ -1120,8 +1117,8 @@ fn not_found() -> Response {
     StatusCode::NOT_FOUND.into_response()
 }
 
-/// INT-044, CARD-013: the answer to any photo post once her card was shown: a 409
-/// linking to her page; nothing changed, since a shown card keeps its photo IDs.
+/// The answer to any photo post once her card was shown: a 409 linking to her page; nothing
+/// changed, since a shown card keeps its photo IDs (INT-044, CARD-013).
 fn card_out() -> Response {
     let line = format!(
         "Your request is past the photo step, so its photos can't change now. <a \
@@ -1131,8 +1128,9 @@ fn card_out() -> Response {
     note(StatusCode::CONFLICT, words, &line)
 }
 
-/// SEC-019, SEC-046: the job whose number is `number` when a request of the signed-in homeowner
-/// opened it (`photo_job_is_hers`); the signed-out answer with no session, else [`not_found`].
+/// The job whose number is `number` when a request of the signed-in homeowner opened it
+/// (`photo_job_is_hers`); the signed-out answer with no session, else [`not_found`] (SEC-019,
+/// SEC-046).
 async fn her_job(state: &Portal, jar: &CookieJar, number: &str) -> Result<Uuid, Box<Response>> {
     let her = her(state, jar).await?;
     let Ok(number) = number.parse::<i64>() else {
@@ -1154,7 +1152,7 @@ async fn her_job(state: &Portal, jar: &CookieJar, number: &str) -> Result<Uuid, 
     }
 }
 
-/// INT-044, PRIV-015, A11Y-027: the upload page of request `number` in `screen`, as `status`.
+/// The upload page of request `number` in `screen`, as `status` (INT-044, PRIV-015, A11Y-027).
 fn upload_page(
     jar: &CookieJar,
     number: &str,
@@ -1236,11 +1234,13 @@ async fn upload_fields(mut parts: Multipart) -> (PhotoPost, bool) {
     (post, known)
 }
 
-/// SEC-042, SEC-048: the post with its CSRF token checked before anything else. A form-encoded
-/// body goes through `CsrfForm`; a multipart body's token is checked the same way, and a wrong
-/// one is refused by `CsrfForm` itself over the same request with an empty token, so either
-/// refusal is the one 403 and one `csrf_rejected` event naming the route template. Only after a
-/// right token, a multipart post with an unknown or repeated part is a bare 400 (SEC-010).
+/// The post with its CSRF token checked before anything else.
+///
+/// A form-encoded body goes through `CsrfForm`; a multipart body's token is checked the same way,
+/// and a wrong one is refused by `CsrfForm` itself over the same request with an empty token, so
+/// either refusal is the one 403 and one `csrf_rejected` event naming the route template. Only
+/// after a right token, a multipart post with an unknown or repeated part is a bare 400 (SEC-010,
+/// SEC-042, SEC-048).
 async fn csrf_checked(state: &Portal, request: Request) -> Result<PhotoPost, Box<Response>> {
     let kind = request.headers().get(CONTENT_TYPE);
     let kind = kind.and_then(|v| v.to_str().ok()).unwrap_or_default();
@@ -1268,7 +1268,7 @@ async fn csrf_checked(state: &Portal, request: Request) -> Result<PhotoPost, Box
     }
 }
 
-/// INT-044, PRIV-014, PRIV-025: recheck the session and request after decoding.
+/// Recheck the session and request after decoding (INT-044, PRIV-014, PRIV-025).
 async fn taken(
     state: &Portal,
     jar: &CookieJar,
@@ -1293,8 +1293,8 @@ async fn taken(
     }
 }
 
-/// INT-044, CARD-013: release the checkout before decoding. An answer
-/// acts only on its named waiting photo under her lock. Invalid answers yield no screen.
+/// Release the checkout before decoding. An answer acts only on its named waiting photo under her
+/// lock. Invalid answers yield no screen (INT-044, CARD-013).
 async fn acted(
     state: &Portal,
     mut db: sqlx::pool::PoolConnection<sqlx::Postgres>,

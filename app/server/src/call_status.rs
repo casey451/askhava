@@ -1,26 +1,11 @@
-//! Twilio's status callbacks about the dialed leg of a masked call (CALL-007, CALL-008, SEC-016,
-//! SEC-017, PRIV-016, FEE-022, TXT-030).
+//! Takes Twilio's reports on the second leg of a masked call: when it started and how it ended.
 //!
-//! [`routes`] adds one POST route, [`STATUS_PATH`], the URL `calls::api::dial_twiml` names on the
-//! dialed `<Number>` (`statusCallbackEvent="initiated completed"`). A delivery is taken only when
-//! its `X-Twilio-Signature` passed `adapters::api::verify_webhook` over `LAFTLY_PUBLIC_BASE_URL`
-//! plus the path (`inbound_text::verified`); any other gets 403 and changes nothing. [`routes`]
-//! puts the route under `webhook_refusals`' layer itself, so each 403 is a capped signature event
-//! and `build_router` keeps its four `refused(...)` calls (SEC-048).
-//!
-//! The line is the one the voice webhook stored with the parent call's start
-//! (`calls::api::call_start` by `ParentCallSid`); when that write was lost, `dialed_line` finds it
-//! from the pool number dialed from and her number dialed (vault lookup only). Then, in one
-//! transaction: every taken event records the dialed SID on that start
-//! (`call_start_confirmed`, creating it at the callback's time when it was lost); a final event
-//! also logs the call (`finished_call`, `log_finished_call`) and, when it was newly logged and the
-//! business placed it, queues one `picks.unreachable_step` `business_call` check for the job's paid
-//! pick of that business. The homeowner's own call has `calls::api::HOMEOWNER_CALL_QUERY` on its
-//! signed callback URL: it is logged as hers, queues no check and is found by its stored start
-//! alone (CALL-007, FEE-022).
-//! The start keeps its first dialed SID and the log one row per CallSid, so a repeated or
-//! out-of-order callback changes nothing more (SEC-017). A database failure is 500 so Twilio
-//! retries; anything else 200. No phone number or SID is logged (PRIV-016).
+//! A finished call becomes one row in the call log. When the business placed it, that row also
+//! starts a check on whether the homeowner could be reached, which can lead to a refund. Twilio may
+//! repeat a report or send it out of order, so the first one wins and the rest change nothing. Only
+//! a delivery with a valid Twilio signature is read. A database failure is a 500, so Twilio sends
+//! it again. Never log a number.
+//! Requirements: CALL-007, CALL-008, FEE-022, PRIV-016, SEC-016, SEC-017, SEC-048, TXT-030.
 
 use std::sync::Arc;
 
@@ -93,7 +78,7 @@ impl From<CallsError> for Failed {
     }
 }
 
-/// SEC-016, SEC-017: one dialed-leg status callback.
+/// One dialed-leg status callback (SEC-016, SEC-017).
 async fn status(
     State(h): State<Arc<Webhooks>>,
     uri: Uri,
@@ -125,9 +110,9 @@ fn is_call_sid(sid: &str) -> bool {
         .is_some_and(|t| t.len() == 32 && t.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
-/// CALL-008, FEE-022, SEC-017: records the dialed leg on its start and, for a final event, logs
-/// the call as `caller`'s and queues its check, all in one transaction; a callback naming no known
-/// line, no valid SIDs or an event this route does not act on changes nothing.
+/// Records the dialed leg on its start and, for a final event, logs the call as `caller`'s and
+/// queues its check, all in one transaction; a callback naming no known line, no valid SIDs or an
+/// event this route does not act on changes nothing (CALL-008, FEE-022, SEC-017).
 async fn apply(h: &Webhooks, caller: Caller, params: &[(String, String)]) -> Result<(), Failed> {
     let get = |key: &str| {
         params
@@ -180,9 +165,9 @@ async fn line_of(
     dialed_line(db, &h.vault, from, &SecretString::from(to.to_owned())).await
 }
 
-/// CALL-007, CALL-008, TXT-030: logs the finished call once per CallSid as `caller`'s
-/// and, only when it was newly logged and the business placed it, queues one `business_call` check
-/// for the job's paid or free pick of the line's business.
+/// Logs the finished call once per CallSid as `caller`'s and, only when it was newly logged and the
+/// business placed it, queues one `business_call` check for the job's paid or free pick of the
+/// line's business (CALL-007, CALL-008, TXT-030).
 async fn log_and_check(
     tx: &mut PgConnection,
     (line, caller): (Uuid, Caller),

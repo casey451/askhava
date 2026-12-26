@@ -1,35 +1,11 @@
-//! The served business sign-in pages (SEC-004,
-//! SEC-014, SEC-025, SEC-026, SEC-048).
+//! Serves the business sign-in pages: ask for an emailed link, then open it.
 //!
-//! [`ServedSignIn`] is `portals`' `SignIn` state with the two `.route` lines ([`SIGNIN_ROUTE`],
-//! [`SIGNIN_LINK_ROUTE`]), built only through [`ServedSignIn::new`], which takes the
-//! new-device [`DeviceCodes`], so the served link never signs a new device in on its own.
-//! [`ServedSignIn::from_settings`] builds it in `main`: `LAFTLY_ID_SECRET` (the Verify
-//! idempotency key and the notice-link key) and the Twilio Verify settings are required, so the
-//! server refuses to start without them in the test and live projects; in dev and CI, with no
-//! Twilio settings, the codes go through [`NoVerify`], which sends and checks nothing, so a new
-//! device can never sign in there (fail closed). `build_router` merges it through
-//! `RouterParts::with_sign_in`.
-//!
-//! [`SignInMailer`] is the composition's `SignInMail`: an address is looked up only through the
-//! vault's blind index (`privacy::api::mailboxes_of`) and `businesses::api::businesses_of_mailbox`,
-//! which leaves out a business that left, so a mailbox shared with a staying business still finds
-//! that one only (BIZ-051); the link's address is opened with `read_business_mailbox` under `BusinessPurpose::SignInLink`
-//! on the bare connection and the link goes through `messaging`'s [`SignInLinkSender`],
-//! never logged and never stored (SEC-026). The sender is built from `crate::email_provider`'s
-//! one Resend client and shared daily limit (SEC-025, OPS-038); with no vault or no
-//! provider (dev and CI without the Resend key or postal line) it finds no one, so nobody learns
-//! whether an address is on file.
-//! [`MemberCodeAddress`] sends a member's code to that member's own first texting line
-//! (`businesses::api::sign_in_lines`, `read_staff_phone`), else to that member's own address
-//! (`read_business_mailbox`), both under `SignInCode`, and to no one for a removed member.
-//!
-//! The limits come first: a layer notes the client address (SEC-040) and
-//! whether a `POST` carries a code; the link request then calls `admit_sign_in_link_on`, which
-//! counts its IP once and then each business found, and the code try `admit_code_try_on` for the
-//! member's business, each before any email or Verify call and each on the connection the step
-//! already holds, so no step waits on a second. A refusal finds no one (the same "check your
-//! email" screen) or fails the code step as any failure does, and calls nothing.
+//! A link alone never signs in a new device: that also takes a code sent to the person's own phone
+//! or address, so a forwarded email is not enough. The page says "check your email" whether or not
+//! the address is known. Limits are counted before any email or code is sent, on the connection the
+//! step already holds, so a burst can't use up the pool. In dev and CI with no Twilio settings, no
+//! code can pass.
+//! Requirements: BIZ-051, OPS-038, SEC-004, SEC-014, SEC-025, SEC-026, SEC-040, SEC-048.
 
 use std::io;
 use std::net::IpAddr;
@@ -321,8 +297,8 @@ impl MemberCodeAddress {
         Self { clock, vault }
     }
 
-    /// SEC-004, SEC-020: where `member`'s code goes, after `admit_code_try_on` for a
-    /// code try; an error (no code) for a removed member, a refusal or no vault.
+    /// Where `member`'s code goes, after `admit_code_try_on` for a code try; an error (no code) for
+    /// a removed member, a refusal or no vault (SEC-004, SEC-020).
     async fn find(&self, db: &mut PgConnection, member: Uuid) -> Result<CodeTo, PortalsError> {
         let lines = sign_in_lines(db, member).await;
         let lines = lines.map_err(|_| PortalsError::Database)?;

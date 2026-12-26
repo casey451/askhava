@@ -1,25 +1,10 @@
-//! The 5-minute in-process health check and its alert (OPS-004, OPS-023).
+//! Checks every 5 minutes that the database and worker are healthy, and alerts after two failures.
 //!
-//! OPS-004 alerts the owner when "the 5-minute health check fails twice". This worker task runs,
-//! once per 5-minute slot (the epoch second divided by [`SLOT_SECS`]), the check `/healthz` runs
-//! (`healthz::check`: the database round trip and the worker-down test; an unreachable web process
-//! is UptimeRobot's alone, OPS-007). Each run checks first, writing nothing, then in one
-//! transaction queues the next slot's run carrying this check's result in its payload
-//! (`{"health_failed": bool, "slot": <slot>}`) and, in test and live only, raises or
-//! clears the alert: a failure after a failure raises one High [`HEALTH_ALERT`] through
-//! `ops::api::raise_kind_once`, a pass acknowledges an open one through
-//! `ops::api::acknowledge_cleared` (OPS-023). Before attempting persistence, the worker saves
-//! a failed observation in the separate object store. A retry or replacement reads the same
-//! task's observation so that recovery cannot turn the second failure into a pass.
-//! In dev and ci each run still checks and queues the next slot but raises
-//! nothing, as `no_handler_alert` does.
-//!
-//! Every run's due time is its slot's start and its dedupe key is `<kind>.<slot>`, shared by the
-//! startup seed ([`schedule`]) and every chained run. Startup keeps even an overdue run and its
-//! predecessor flag. The next slot is 1 plus the larger of the run's
-//! own slot and the slot holding `now` ([`next_slot`]), so an application clock behind the
-//! database clock never repeats the run's own key and ends the chain. A dead-lettered run stops the
-//! chain until the next start-up seeds it again; the dead-letter alert reports that.
+//! Each run hands its result to the next through the task payload, and a failure is also saved in
+//! object storage, so it still counts when the database is the thing that is down. The alert clears
+//! itself on the next good check. In dev and CI it checks but never alerts. A web process that
+//! can't be reached at all is for the outside uptime monitor to notice.
+//! Requirements: OPS-004, OPS-007, OPS-023.
 
 use std::sync::Arc;
 
@@ -144,9 +129,9 @@ pub async fn run_payload(
     run_check(pool, environment, limits, run, now).await
 }
 
-/// OPS-004, OPS-023: checks the database and the worker at `now`, then in one
-/// transaction queues the next slot's run with this result and, in test and live, raises one High
-/// [`HEALTH_ALERT`] on a second failure in a row or acknowledges an open one on a pass.
+/// Checks the database and the worker at `now`, then in one transaction queues the next slot's run
+/// with this result and, in test and live, raises one High [`HEALTH_ALERT`] on a second failure in
+/// a row or acknowledges an open one on a pass (OPS-004, OPS-023).
 ///
 /// # Errors
 /// A fixed sentence when the queue or the alert table cannot be reached.

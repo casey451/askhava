@@ -1,26 +1,11 @@
-//! The served owner refund review, audit log viewer and health page (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, FEE-026, FEE-050, OPS-008,
-//! OPS-010).
+//! Serves the owner's refund review, dispute evidence, audit log and health page.
 //!
-//! [`routes`] serves `portals`' pages over the pool: `GET` [`OWNER_REFUND_ROUTE`]
-//! (pick P's review step), `POST` [`OWNER_REFUND_PRESS_ROUTE`] (`portals::owner_refund`: after a
-//! fresh factor one Stripe refund and one ledger row, a disputed charge blocked), `POST`
-//! [`OWNER_EVIDENCE_ROUTE`] (`portals::owner_dispute_evidence` with the route's pick and the
-//! form's `dp_` ID, which records the countering fee once), `GET` [`OWNER_AUDIT_LOG_ROUTE`]
-//! (`?after=` a row ID) and `GET` [`OWNER_HEALTH_ROUTE`]. The layers and their order are
-//! `owner_portal`'s: every response is `no-store`; every `POST` passes `refuse_cross_site` and
-//! the CSRF form check before the owner-session check (`owner_signin::require_owner`), so a
-//! cross-site or wrong-token `POST` is a 403 with one `csrf_rejected` event that changes
-//! nothing; no session, another realm's or an ended one gets `owner_signed_out`, the 401 linking
-//! to `/owner/sign-in`. A press without a code from the last 5 minutes is a 401 with the review
-//! step naming the step-up page (`portals` logs the `authz_denied` event); a refused press (no
-//! charge, another pick's dispute, no Stripe part) is a 400 with the step again; a `{pick}` that
-//! is no UUID is the owner's bare 404. The refund uses the Stripe hooks' own client and
-//! `LAFTLY_ID_SECRET` from the Confirm settings, the secret the worker's retry derives its keys
-//! from; without either the routes are still served and a press changes nothing.
-//! [`SecretReport`] is what `main` tells the health page about the settings: flags per secret
-//! name, the SEC-036 account identifiers and the email limits, never a secret's value, length
-//! or hash (OPS-008).
+//! A refund press needs a fresh code and makes one refund at Stripe and one ledger row. A disputed
+//! charge can't be refunded here. The refund uses the same key secret as the worker's retry, so
+//! Stripe sees both as the same refund. The health page says whether each secret is set, never its
+//! value, length or hash. The checks on each request, and their order, are those of `owner_portal`.
+//! Requirements: FEE-026, FEE-050, OPS-008, OPS-010, SEC-006, SEC-034, SEC-036, SEC-042, SEC-043,
+//! SEC-048.
 
 use std::sync::Arc;
 
@@ -60,9 +45,9 @@ const REQUIRED_SECRETS: [&str; 6] = [
 const EMAIL_DAILY: (&str, u64) = ("LAFTLY_EMAIL_DAILY_LIMIT", 100);
 const EMAIL_MONTHLY: (&str, u64) = ("LAFTLY_EMAIL_MONTHLY_LIMIT", 3_000);
 
-/// OPS-008, SEC-036: what the health page is told about this process's settings:
-/// each required secret's flags, the four account identifiers (not secrets), the email limits
-/// and the spot-check cadence. It holds no secret's value, length or hash.
+/// What the health page is told about this process's settings: each required secret's flags, the
+/// four account identifiers (not secrets), the email limits and the spot-check cadence. It holds no
+/// secret's value, length or hash (OPS-008, SEC-036).
 #[derive(Debug, Clone)]
 pub struct SecretReport {
     secrets: Vec<SecretLine>,
@@ -191,7 +176,7 @@ pub fn routes(
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner tools failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -205,8 +190,8 @@ fn page(built: Result<String, OwnerToolError>, status: StatusCode) -> Response {
     }
 }
 
-/// SEC-005, SEC-006, SEC-048: the live owner at `now` and the route's pick, else the owner
-/// door's answer; a `{pick}` that is no UUID is the owner's bare 404.
+/// The live owner at `now` and the route's pick, else the owner door's answer; a `{pick}` that is
+/// no UUID is the owner's bare 404 (SEC-005, SEC-006, SEC-048).
 async fn owner(
     tools: &Tools,
     jar: &CookieJar,
@@ -221,7 +206,7 @@ async fn owner(
     }
 }
 
-/// FEE-026, FEE-050: `pick`'s review step for `jar` with `notice`, answering `status`. Reads only.
+/// `pick`'s review step for `jar` with `notice`, answering `status`. Reads only (FEE-026, FEE-050).
 async fn review(
     tools: &Tools,
     jar: &CookieJar,
@@ -408,7 +393,7 @@ async fn health(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    //! OPS-008: `SecretReport::from_settings` over fake pairs (T304 fix round); SEC-010:
+    //! OPS-008: `SecretReport::from_settings` over fake pairs; SEC-010:
     //! the evidence form and the audit log query refuse an unknown name.
 
     use super::*;
@@ -462,7 +447,7 @@ pub(crate) mod tests {
         assert!(!format!("{report:?}").contains("fake-value-for-tests"));
     }
 
-    /// OPS-008, SEC-036: the account identifiers come from the settings; one not set is `None`.
+    /// The account identifiers come from the settings; one not set is `None` (OPS-008, SEC-036).
     #[test]
     fn the_account_identifiers_are_the_settings_own() {
         let accounts = report(&[]).accounts;

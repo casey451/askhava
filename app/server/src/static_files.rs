@@ -1,16 +1,10 @@
-//! The built browser files at `/static/<crate>/` (PICK-009, A11Y-033, SEC-012).
+//! Serves the built scripts, styles and fonts at `/static/<crate>/`.
 //!
-//! `npm run build` compiles each `app/<crate>/static/*.ts` to a `.js` beside it, and the image
-//! keeps only the `.js`, at `/srv/laftly/static/<crate>/`. [`router`] serves one
-//! tower-http `ServeDir` per crate in [`CRATES`], each mounted as a nested service (never a
-//! one-line route and never a path constant, so `tests/security/tests/auth_matrix.rs` reads no
-//! route from it; its `/static` door is `Asset`). `build_router` merges it under the shared
-//! security headers. `ServeDir` sets the MIME type from the extension (`.js` as JavaScript, CSS,
-//! fonts, images), refuses `..` plain or percent-encoded, and answers 405 to any method but `GET`
-//! and `HEAD`; a directory answers 404 (no listing, no `index.html`), and so does an unknown
-//! crate (no mount). A content-hashed name (`name.<8+ hex>.ext`) is cached for a year; every
-//! other answer is revalidated. `portals`' own `/static/portals/feedback.css` route stays
-//! `portals`'. Tests: `tests/static_files_route.rs` (TD-SEC-62).
+//! Each crate's folder is its own mount, so an unknown crate or folder is a 404 and nothing outside
+//! can be reached. A file with a hash in its name is cached for a year, anything else is checked
+//! each time. Keep it a nested service: the sign-in test lists every one-line route as a door to
+//! check.
+//! Requirements: A11Y-033, PICK-009, SEC-012, TD-SEC-62.
 
 use std::path::PathBuf;
 

@@ -1,6 +1,9 @@
-//! The web chat's code send for one client's address, counted (SEC-014, PICK-055):
-//! the portals' per-address counter before her number is looked up, then the chat's own counters
-//! and the portals' daily total. `intake` may not call `portals`, so the composition counts.
+//! Counts the web chat's code sends for one visitor's address.
+//!
+//! It counts the portals' per-address limit first, before the typed number is looked up, then the
+//! chat's own limits and the portals' daily total. `intake` may not call `portals`, so the server
+//! joins the two here.
+//! Requirements: PICK-055, SEC-014.
 
 use std::net::IpAddr;
 

@@ -1,15 +1,9 @@
-//! The served owner AI page: the account checklist's AI records and the "AI on scrubbed text"
-//! switch (AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043, A11Y-030).
+//! Serves the owner's page for turning AI on, with the records that must come first.
 //!
-//! [`routes`] serves `portals`' page: `GET` [`OWNER_AI_ROUTE`] (what the switch still needs, the
-//! forms and the switch; reads only) and the `POST`s [`OWNER_AI_TERMS_ROUTE`],
-//! [`OWNER_AI_POLICY_ROUTE`] and [`OWNER_AI_SWITCH_ROUTE`] (`portals::owner_ai_change`). The
-//! layers and their order are `owner_portal`'s: every response is `no-store`; every `POST` passes
-//! `refuse_cross_site` and the CSRF form check before the owner-session check, so a cross-site or
-//! wrong-token `POST` is a 403 that changes nothing; no owner session gets `owner_signed_out`.
-//! A change without a code from the last 5 minutes is a 401 with the step-up form and records
-//! nothing; a bad field, a repeated version or a refused on is a 400 with the page's error
-//! summary and the typed values; a change made is a 200 with its line. No AI call is made here.
+//! The switch stays off until the AI provider's terms and policy checks are on record. A change
+//! needs a code from the last 5 minutes, and a refused one changes nothing and says why. This page
+//! makes no AI call. The checks on each request, and their order, are those of `owner_portal`.
+//! Requirements: A11Y-030, AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043.
 
 use std::sync::Arc;
 
@@ -129,7 +123,7 @@ pub fn routes(pool: PgPool) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner ai page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

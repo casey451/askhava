@@ -1,9 +1,10 @@
-//! The check before an email action link approves or links a phone (SEC-004, SEC-019, SEC-038).
+//! Checks for a fresh code before an email link approves or links a phone.
 //!
 //! [`fresh_person`] answers with the signed-in person only when their session has a business, their
 //! role allows the action and they passed a code in the last 5 minutes. It runs on its own
 //! connection, before the action's transaction opens, so a refusal's `authz_denied` event is kept
 //! and the link stays unused.
+//! Requirements: SEC-004, SEC-019, SEC-038.
 
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -23,9 +24,9 @@ pub(super) enum Fresh {
     First(Response),
 }
 
-/// SEC-004, SEC-019, SEC-038: the signed-in person who may make `change` through a `kind` link at
-/// `now`. Signed out is the sign-in page; a role without the action is not found; no code in the
-/// last 5 minutes is the step-up page.
+/// The signed-in person who may make `change` through a `kind` link at `now`. Signed out is the
+/// sign-in page; a role without the action is not found; no code in the last 5 minutes is the
+/// step-up page (SEC-004, SEC-019, SEC-038).
 pub(super) async fn fresh_person(
     links: &Links,
     jar: &CookieJar,

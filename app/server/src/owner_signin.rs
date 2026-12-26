@@ -1,30 +1,12 @@
-//! The served owner sign-in, step-up and sign-out (SEC-005, SEC-007, SEC-014, SEC-034, SEC-042,
-//! SEC-043, SEC-044, SEC-046, SEC-048).
+//! Serves the owner's sign-in, fresh-code and sign-out pages.
 //!
-//! [`routes`] serves `portals`' owner sign-in over `pool`: `GET` and `POST`
-//! [`OWNER_SIGNIN_ROUTE`] (the password plus a TOTP code, a recovery code, or a passkey answer),
-//! `POST` [`OWNER_PASSKEY_ROUTE`] (a passkey sign-in challenge for `static/passkey.ts`, which
-//! `static_files` serves at `/static/portals/passkey.js`), `GET` and `POST` [`OWNER_STEP_UP_ROUTE`]
-//! (a fresh TOTP code or passkey answer), `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (its challenge),
-//! `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
-//! ("Sign out everywhere"). The passkey relying party is the brand file's domain, origin
-//! `https://<domain>`, so `build_router` needs no new part. Every response is
-//! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check before any
-//! owner check, so a cross-site or wrong-token `POST` from anyone is a 403 with one
-//! `csrf_rejected` event. Every sign-in `POST`, a passkey answer too, admits
-//! `admit_owner_ip` first; a passkey answer then goes to `owner_passkey_sign_in` (assertion
-//! before password, never the account limit when verified), any other post admits
-//! `admit_owner_account` before its argon2; a refusal answers as a wrong password does and checks
-//! nothing (SEC-040). Each passkey challenge admits
-//! `admit_owner_passkey_challenge` (429 when refused), and each step-up try
-//! `admit_owner_step_up` before the TOTP check: a refused try checks nothing and ends the session
-//! (SEC-020, SEC-043). A wrong password or code says nothing about which was wrong.
-//!
-//! [`require_owner`] is the owner-session check T304, T305 and T310 use (with [`note_owner_site`]
-//! as a route layer): `portals::api::owner_principal` (12 hours at most, 30 minutes idle); no
-//! session, a business or homeowner session, or an ended owner session gets
-//! `portals::api::owner_signed_out`, a 401 linking only to the sign-in page, and a request that
-//! carried a session is also one `authz_denied` event naming its session row (SEC-048).
+//! One account controls the whole service, so it takes a password and a second factor: an
+//! authenticator code, a passkey or a recovery code. Limits are counted before a password is
+//! checked, and a refusal looks the same as a wrong password. A refused try at a fresh code ends
+//! the session. [`require_owner`] is the one owner-session check, and every other owner page must
+//! use it. It lasts 12 hours at most, or 30 minutes idle.
+//! Requirements: SEC-005, SEC-007, SEC-014, SEC-020, SEC-034, SEC-040, SEC-042, SEC-043, SEC-044,
+//! SEC-046, SEC-048.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -195,9 +177,9 @@ pub async fn note_owner_site(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// SEC-005, SEC-006, SEC-043, SEC-048: the live owner principal for `jar` at `now`, else the
-/// answer to send: [`owner_signed_out`] (a request that carried any session also records one
-/// `authz_denied` event naming that session's row), or a bare 500 on a database failure.
+/// The live owner principal for `jar` at `now`, else the answer to send: [`owner_signed_out`] (a
+/// request that carried any session also records one `authz_denied` event naming that session's
+/// row), or a bare 500 on a database failure (SEC-005, SEC-006, SEC-043, SEC-048).
 ///
 /// # Errors
 ///
@@ -238,7 +220,7 @@ async fn denied(pool: &PgPool, site: &OwnerSite, actor: Option<Uuid>, now: Times
     record_refusal(pool, refusal, now).await;
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

@@ -1,43 +1,12 @@
-//! The served owner home and settings pages and their switches (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, OPS-001, OPS-003).
+//! Serves the owner's home and settings pages, and the switches that run the service.
 //!
-//! [`routes`] serves `portals`' owner tools over the pool: `GET` [`OWNER_HOME_ROUTE`]
-//! and [`OWNER_SETTINGS_ROUTE`]; the change `POST`s [`OWNER_PAUSE_ROUTE`],
-//! [`OWNER_FEE_MODE_ROUTE`], [`OWNER_CATEGORY_ROUTE`], [`OWNER_TEXTING_ROUTE`],
-//! [`OWNER_BANNER_ROUTE`] and [`OWNER_ALERT_ACK_ROUTE`] (each read by `parse_change` for its own
-//! route and made by `apply_owner_change`); the bridge press [`OWNER_BRIDGE_ROUTE`] (it only
-//! queues `calls.owner_bridge`); the owner-recorded opt-out [`OWNER_OPT_OUT_ROUTE`] (through the
-//! vault), the Stripe-answer record [`OWNER_STRIPE_ANSWER_ROUTE`] and the safety voice call
-//! switch [`OWNER_SAFETY_CALL_ROUTE`] (CALL-019, CALL-022: `portals::owner_safety_call`
-//! with `calls::api::SAFETY_CONDITIONS`, its fresh factor `SafetyCallSwitch`; a refusal naming
-//! what is missing is a 400 with the settings page) and the "Spanish conversations" switch
-//! [`OWNER_SPANISH_ROUTE`] (TXT-039, TXT-043: `portals::owner_spanish`, its fresh factor
-//! `Settings`; a refusal naming each missing record is a 400 with the settings page) and the
-//! business texting route [`OWNER_BUSINESS_TEXTING_ROUTE`] (TXT-035: the provider-answer
-//! filing and the switch, `portals::owner_business_texting`, fresh factor `Settings`; a refused
-//! turn-on is a 400 with the settings page saying why). Every path is fixed under
-//! `/owner/`, record IDs travel in the form body. Every response is `no-store`, a
-//! cross-site refusal too (the `no_store` layer is outermost); every
-//! `POST` passes `refuse_cross_site` and then the CSRF form check before the owner-session check
-//! (`owner_signin::require_owner`), so a cross-site or wrong-token `POST` is a 403 with one
-//! `csrf_rejected` event that changes nothing. No session, another realm's or an ended one gets
-//! `owner_signed_out`, the 401 linking to `/owner/sign-in`. `portals` asks for the SEC-043 fresh
-//! factor (fee mode, settings, the bridge press, the opt-out, the Stripe answer; a pause or an
-//! alert acknowledgement needs none) and logs a stale one as an `authz_denied` event; here that
-//! refusal is a 401 showing the step-up form, which links to no sign-in page; a 403 is
-//! kept for the cross-site and CSRF refusals, as the door probe reads it (`door_matrix.rs:480`). A change
-//! the rules refuse is a 400 with its page again; a made change is a 303 back to its page, the
-//! opt-out and Stripe answer show the settings page with `portals`' confirmation line.
-//! PICK-022, PICK-023: `GET` and `POST` [`OWNER_RELEASE_ROUTE`] serve the
-//! release button, which passes `owner_power` with `OwnerPower::Release` (no fresh factor,
-//! SEC-043) and only re-sends a standing release (`picks::api::resend_release`); a refusal is a
-//! 400 with the page and its error summary, a re-send a 200 with its line. JOB-016,
-//! BIZ-012: `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`] lists the PROBLEM reports and `POST`
-//! [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (alert ID and kind in the body, no fresh factor) counts one
-//! through `portals::count_problem_as_complaint` with the session's owner proof: a 303 to the
-//! list, a second press too; a refusal is a 400 with the list and its line. Each change
-//! writes its audit row in the owning crate (SEC-006, OPS-003). The BIZ-027 review target is the
-//! checked sign-up setting `LAFTLY_BIZ_REVIEW_TARGET_DAYS` passed in at start, else 4.
+//! Each `POST` passes the same checks in the same order: not from another site, the form's token,
+//! the owner's session, then a fresh code where the change needs one. Pausing needs no fresh code,
+//! so it is quick in an emergency. A refused change shows its page again with the reason. The
+//! release button only sends again a release that already stands; it never makes one. Record IDs
+//! travel in the form body, never in a path. Never log a typed phone number.
+//! Requirements: BIZ-012, BIZ-027, CALL-019, CALL-022, JOB-016, OPS-001, OPS-003, PICK-022,
+//! PICK-023, SEC-006, SEC-034, SEC-042, SEC-043, SEC-048, TXT-035, TXT-039, TXT-043.
 
 use std::sync::Arc;
 
@@ -350,7 +319,7 @@ pub fn routes(
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner tools failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -625,8 +594,8 @@ async fn safety_call(
     }
 }
 
-/// TXT-039, TXT-043, SEC-043: the "Spanish conversations" switch press; a refusal
-/// naming each missing record is a 400 with the settings page, a change a 200 with its line.
+/// The "Spanish conversations" switch press; a refusal naming each missing record is a 400 with the
+/// settings page, a change a 200 with its line (TXT-039, TXT-043, SEC-043).
 async fn spanish(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,
@@ -664,8 +633,8 @@ async fn spanish(
     }
 }
 
-/// TXT-035, TERMS-014, SEC-043: the business texting filing or switch press; a refused
-/// turn-on is a 400 with the settings page saying why, a change a 200 with its line.
+/// The business texting filing or switch press; a refused turn-on is a 400 with the settings page
+/// saying why, a change a 200 with its line (TXT-035, TERMS-014, SEC-043).
 async fn business_texting(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,

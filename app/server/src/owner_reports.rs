@@ -1,17 +1,10 @@
-//! The served owner reports: the pilot scorecard with its weekly minutes form, the monthly intake
-//! report, and the money view with its expense entry and monthly CSV (OPS-039, OPS-040, FEE-046,
-//! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048).
+//! Serves the owner's reports: the weekly scorecard, the monthly intake report and the money view.
 //!
-//! [`routes`] serves `portals`' pages: `GET` [`OWNER_SCORECARD_ROUTE`], [`OWNER_INTAKE_REPORT_ROUTE`],
-//! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (reads only; CSV requires a fresh factor; the month a
-//! `?month=YYYY-MM` query value, this Arizona month when absent or unreadable) and the `POST`s
-//! [`OWNER_SCORECARD_MINUTES_ROUTE`] and [`OWNER_EXPENSE_ROUTE`]. The layers are `owner_ai_routes`':
-//! every response is `no-store`; every `POST` passes `refuse_cross_site` and the CSRF form check
-//! (each refusal a 403 and a security event) before the owner-session check; no owner session, or
-//! another realm's, gets `owner_signed_out` (a 401 linking to `/owner/sign-in`) and changes
-//! nothing. The values the pages take from `Settings` travel in [`ReportSettings`], which `main`
-//! passes through `RouterParts::with_report_settings`; without it the defaults hold. The owner help
-//! page is `portals`' `owner_help_routes`, merged in `owner_pages`, not here.
+//! The pages only read, apart from two forms: the weekly minutes and an expense. The monthly CSV
+//! needs a fresh code, because it takes the money records out of the portal. A month is a month in
+//! Arizona time, this one when none is given. The checks on each request, and their order, are
+//! those of `owner_portal`.
+//! Requirements: FEE-028, FEE-046, OPS-039, OPS-040, SEC-005, SEC-034, SEC-042, SEC-048.
 
 use std::sync::Arc;
 
@@ -140,9 +133,9 @@ struct MinutesBody {
     other: String,
 }
 
-/// FEE-046, A11Y-031: parse missing fields as empty strings so the existing
-/// owner and CSRF checks precede all expense validation. The owner ID comes
-/// only from the session. A missing submission ID cannot create a new form.
+/// Parse missing fields as empty strings so the existing owner and CSRF checks precede all expense
+/// validation. The owner ID comes only from the session. A missing submission ID cannot create a
+/// new form (FEE-046, A11Y-031).
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct ExpenseBody {
@@ -193,7 +186,7 @@ pub fn routes(pool: PgPool, settings: ReportSettings) -> Router {
         .layer(from_fn(no_store))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "owner report failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()

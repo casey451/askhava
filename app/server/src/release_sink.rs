@@ -1,40 +1,10 @@
-//! The production release: `payments`' cleared pick becomes a paid or free pick, a proof and
-//! one release (PICK-022, PICK-023,
-//! PRIV-005, BIZ-014, CALL-001).
+//! Releases the homeowner's contact to a business once its payment is proven.
 //!
-//! [`PickReleaser`] is the `payments` `ReleaseSink` the Stripe webhook route hands each
-//! [`Releasable`] (`paid_release`), and the same sink takes `no_fee_release`'s for a $0 decision.
-//! For each it settles the pick (`picks::api::settle`: awaiting confirm to `paid` or `free`, one
-//! commit) and releases whenever the pick is now `paid` or `free` for the clearing's basis,
-//! whether this call moved it or an earlier one did, so a restart between the settle's commit
-//! and the release's claim releases on the retry, exactly once (the release row is the once). A
-//! pick that left awaiting confirm (cancelled, expired) is not moved and nothing is released. The
-//! homeowner's contact is the one `intake::api::job_homeowner` names (the page pick reads the
-//! same); the proof is minted with [`release_minter`] and `picks::api::release` gets the vault
-//! and the masked pool. `email_chosen` is the homeowner's PICK-018 choice stored with her page
-//! pick, `picks::api::contact_choice`: email opens the address she shared, a call
-//! or a text pick (no stored choice) is a masked call. `Already`, `MovedOn` and
-//! `WaitingForAddress` are success to the route; a database or vault failure is
-//! `ReleaseError::Database`, its 500, so Stripe sends the event again.
-//!
-//! FEE-021: a paid clearing whose pick `picks` left (cancelled, expired) is a late
-//! success: in the settle's transaction `payments::api::late_success` queues its refund and the
-//! owner's alert, once per pick, and nothing is released.
-//!
-//! [`stripe_webhook`] builds the route's `StripeWebhook` from the settings (SEC-036, SEC-039,
-//! SEC-049): the Stripe client, the `whsec_…` signing secret, the configured account and mode,
-//! the SEC-040 client-address policy, the vault and the masked pool.
-//!
-//! INT-029: [`address_in`], the `intake.address_in`
-//! handler ([`register_address_in`]), re-releases an emergency pick whose release waited for the
-//! address: `picks::api::awaiting_address`, `payments::api::reclear_release` (its only caller)
-//! and `picks::api::settle` in one transaction, then the same mint and release, so the masked
-//! line opens then.
-//!
-//! OPS-001, OPS-024: in safe mode `settle_and_release` holds the pick instead.
-//! In safe mode an `intake.address_in` run releases nothing and queues the next
-//! run 15 minutes later (`address_in_due`); an unreadable safe mode fails closed. Every settle,
-//! held or not, leaves a pick whose job is already final (FEE-017, FEE-021).
+//! `payments` hands over a cleared pick from Stripe's signed webhook, or a decision that no fee is
+//! due. Only this file, through [`release_minter`], may make the proof that `picks::api::release`
+//! needs. Never release on anything else: this is where contact details leave the vault.
+//! Requirements: BIZ-014, CALL-001, FEE-017, FEE-021, INT-029, OPS-001, OPS-024, PICK-018,
+//! PICK-022, PICK-023, PRIV-005, SEC-036, SEC-039, SEC-040, SEC-049.
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr};
@@ -75,23 +45,53 @@ pub const STRIPE_BASE_URL: &str = "LAFTLY_STRIPE_BASE_URL";
 /// no proof can be minted (PICK-022).
 pub const NO_CONTACT_ALERT: &str = "picks.release_no_contact";
 
+/// The fixed error text of a task whose payload can't be read; it never holds the payload.
 const BAD_ADDRESS_IN: &str = "bad intake.address_in payload";
+/// The fixed error text of a run that failed on a read or write; the task is tried again.
 const ADDRESS_IN_FAILED: &str = "the re-release after the address failed";
 
 /// The stand-in's host, the only source a stand-in webhook may come from (SEC-049).
 const STAND_IN_HOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+/// Where the local stand-in for Stripe listens, unless [`STRIPE_BASE_URL`] says otherwise.
 const STAND_IN_STRIPE: &str = "http://127.0.0.1:4010/stripe";
+/// Stripe's own address, used in sandbox and live mode.
 const STRIPE_API: &str = "https://api.stripe.com";
 
-/// The production Stripe webhook route's state: the real Stripe client and this sink.
+/// The production Stripe webhook route's state, built by [`stripe_webhook`] from the settings: the
+/// real Stripe client, the `whsec_…` signing secret, the account and mode it must match, the rule
+/// for reading a request's client address, and this sink (SEC-036, SEC-039, SEC-040, SEC-049).
 pub type StripeHooks = Arc<StripeWebhook<StripePayments, PickReleaser>>;
 
-/// The release sink: the pool, the vault the release reads, the masked pool its line comes from
-/// and the clock (PICK-022, CALL-001).
+/// Turns a cleared pick into a paid or free one, a proof and one release.
+///
+/// It works in two steps. The settle moves the pick from awaiting confirm to `paid` or `free`, in
+/// one commit. The release then runs whenever the pick is `paid` or `free`, whether this call moved
+/// it or an earlier one did. So a restart between the two steps is finished by Stripe's next try,
+/// and the one release row keeps it to once.
+///
+/// - A pick that left awaiting confirm (cancelled, expired) is not moved and releases nothing. If
+///   it was paid, its refund and the owner's alert are queued in the settle's transaction, once
+///   per pick (FEE-021).
+/// - The contact released is the one `intake::api::job_homeowner` names for the job, which is also
+///   the one the pick page reads.
+/// - The address the homeowner shared is opened only when they chose email on the pick page. A
+///   call, or a pick made by text, gets a masked line instead (PICK-018).
+/// - An emergency pick may be released before its address is known. [`address_in`] runs the
+///   release again when the address arrives (INT-029).
+/// - While safe mode is on nothing is settled or released: `release_hold` keeps the pick and
+///   looks again later (OPS-001, OPS-024).
+/// - `Already`, `MovedOn` and `WaitingForAddress` are successes to the Stripe route. A database or
+///   vault failure is `ReleaseError::Database`, the route's 500, so Stripe sends the event again.
+///
+/// The Stripe route and the held-release task each use one (PICK-022, CALL-001).
 pub struct PickReleaser {
+    /// The app's database pool.
     pool: PgPool,
+    /// Where the release reads the homeowner's contact.
     vault: Vault,
+    /// The numbers a masked line is taken from.
     masked: MaskedPool,
+    /// Business time: the test clock in a `test-control` build.
     clock: Arc<dyn Clock>,
 }
 
@@ -107,7 +107,7 @@ impl PickReleaser {
         }
     }
 
-    /// Settles, mints and releases `cleared` (see the module docs; PICK-022, PRIV-005, BIZ-014):
+    /// Settles, mints and releases `cleared` (see [`PickReleaser`]; PICK-022, PRIV-005, BIZ-014):
     /// `MovedOn` for a pick that left awaiting confirm (a paid one's late-success refund
     /// queued, FEE-021), else the release's answer. While safe mode is on (OPS-001, OPS-024)
     /// nothing is settled or released: a pick already released answers `Already`, any
@@ -241,8 +241,8 @@ async fn moved_on_success(
 
 /// Mints and releases a settled clearing: `MovedOn` for a pick the settle left, else the
 /// release for the job's homeowner contact with her stored contact choice as `email_chosen`
-/// (PICK-018, PICK-022, PICK-042, PRIV-005); the first release and T255's
-/// re-release both come here.
+/// (PICK-018, PICK-022, PICK-042, PRIV-005). The first release and the one after a late address
+/// both come here.
 async fn release_settled(
     pool: &PgPool,
     (vault, masked): (&Vault, &MaskedPool),
@@ -300,7 +300,7 @@ async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>
 /// release as a first clearing: the address goes at most once (the release row), only through
 /// that proof, and the masked line opens. A pick that left paid or free, ended, was refunded or
 /// disputed is `MovedOn`; so is one whose job went final while it waited (FEE-017, FEE-021,
-/// D-4792: nothing re-cleared, a paid pick's one late-success refund); a second address finds
+/// so nothing is re-cleared and a paid pick gets its one late refund); a second address finds
 /// the release row, `Already`.
 ///
 /// # Errors

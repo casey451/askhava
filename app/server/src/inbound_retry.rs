@@ -1,30 +1,11 @@
-//! The bounded retry of an inbound text a module error stopped (TXT-012, TXT-020, CON-008,
-//! CON-018, QH-001).
+//! Runs an inbound text again after a module error stopped it.
 //!
-//! The route (`inbound_text`) answers such a text 200, raises the alert and queues one
-//! `messaging.inbound_retry` task (`inbound_text::RETRY_KIND`) whose payload is the inbox row ID,
-//! the webhook's `OptOutType` code and a picture text's media SIDs. [`run_retry`] reads the row's MessageSid, reads
-//! the body back from Twilio's copy (`SmsBodyRead::fetch_message_body`, outside any transaction)
-//! and runs `inbound_text::rerun`, the route's steps after the inbox insert, in one transaction.
-//! The body is held only in memory, as a `SecretString`, and is never stored or logged.
-//! A retry that ran every step writes one [`HANDLED`] audit row about its inbox row. Like the
-//! route, each run reads the stored safety-call and Spanish-conversations switches for its message
-//! (`inbound_text::rerun`; CON-031, TXT-039), so a change made after the text
-//! arrived is honoured.
-//!
-//! Rules: (a) opt-out and HELP always run (CON-008, CON-018); (b) when a newer inbox row from the
-//! same sender was processed (no open T325 alert about it, or a [`HANDLED`] mark) the retry runs
-//! only (a) and closes; only processed newer rows are checked, by their `From` alone
-//! (`fetch_message_from`, the body never parsed); more than [`NEWER_LIMIT`] newer rows count as
-//! processed, and a failed read of one runs (a), commits and fails the claim so `core` tries the
-//! rest again; (c) outside 8 a.m. to 8 p.m. in both Arizona and her area-code time
-//! (QH-001) it runs only (a) now (an emergency text runs every step, its INT-004 911 text being an
-//! any-hour text, QH-004) and queues the rest once for the next open instant, so nothing but the
-//! any-hour texts goes out at night. A message Twilio no longer has (redacted on day 31 or by
-//! `Delete my data`, or unknown; a photo-only MMS also reads as no words) closes the task
-//! with no error. A module error queues the next try (30 minutes, then 2 hours); the third adds
-//! nothing, and T325's alert stays open. A listed sender's error is not retried. A database error
-//! or a failed read of its own message fails the claim, which `core` retries.
+//! The body is not stored, so the retry reads it back from Twilio and repeats the webhook's steps
+//! in one transaction. An opt-out or HELP always runs. The rest is skipped when a newer text from
+//! the same sender was handled, and waits until morning at night, except an emergency text, which
+//! always runs. There are three tries: after 5 minutes, 30 minutes and 2 hours. After the last, the
+//! owner's alert stays open. Never store or log the body.
+//! Requirements: CON-008, CON-018, CON-031, INT-004, QH-001, QH-004, TXT-012, TXT-020, TXT-039.
 
 use std::sync::Arc;
 
@@ -95,9 +76,9 @@ where
     });
 }
 
-/// TXT-012, TXT-020, CON-008, CON-018, QH-001: one try of the retry of the task's
-/// inbox row (see the module comment), its time read after the newer-row reads.
-/// Safe to run twice: each step is keyed per inbox row or MessageSid; the next try and held run once.
+/// One try of the retry of the task's inbox row (see the module comment), its time read after the
+/// newer-row reads. Safe to run twice: each step is keyed per inbox row or MessageSid; the next try
+/// and held run once (TXT-012, TXT-020, CON-008, CON-018, QH-001).
 ///
 /// # Errors
 ///
@@ -291,7 +272,7 @@ async fn admit<R: SmsBodyRead + Sync>(
     }
 }
 
-/// Whether inbox row `id` was processed: its T325 alert is not open, or a retry marked it
+/// Whether inbox row `id` was processed: its [`FAILED_ALERT`] is not open, or a retry marked it
 /// [`HANDLED`].
 async fn processed(db: &mut PgConnection, id: Uuid) -> Result<bool, HandlerError> {
     let failed = alert_open(db, FAILED_ALERT, (INBOX, id))

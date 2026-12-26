@@ -1,9 +1,9 @@
-//! `server reset-owner-password`: a new owner password from the server when the old one is forgotten
-//! (SEC-005, SEC-007, SEC-043).
+//! The `server reset-owner-password` command, for an owner who forgot the password.
 //!
-//! Three lines on standard input, none echoed on a terminal: the new password, the same again, then an
-//! authenticator code or a paper recovery code, last so that it is still fresh. It runs over the
-//! migration role's URL. Errors name no value.
+//! It reads three lines from standard input: the new password, the same again, then an
+//! authenticator or recovery code. The code comes last so that it is still fresh. It uses the
+//! migration role's database URL. No error names a value.
+//! Requirements: SEC-005, SEC-007, SEC-043.
 
 use std::io;
 

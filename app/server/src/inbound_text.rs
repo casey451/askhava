@@ -1,83 +1,15 @@
-//! Twilio's inbound-text and status webhooks, routed to the modules (SEC-016, SEC-039, TXT-012,
-//! CON-008, CON-018, TXT-031, INT-019).
+//! Takes Twilio's inbound texts and delivery reports, and hands each to the right module.
 //!
-//! [`routes`] adds two POST routes, [`INBOUND_PATH`] and [`STATUS_PATH`]. Each takes only a
-//! delivery whose `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
-//! `LAFTLY_PUBLIC_BASE_URL` plus the route path and query (Twilio signs the full public URL it
-//! posted to); any other gets 403 and one log line (vendor and reason only). A checked delivery
-//! is answered 200 whatever the outcome, except 500 on a database error, so Twilio retries only
-//! then; the whole delivery is one transaction, so a retry finds nothing half done. Any other
-//! module error that stops a text is logged at warn with the step and the error's variant name
-//! only, and raises one High [`FAILED_ALERT`] about its inbox row in the delivery's
-//! transaction, the step in the alert's audit row, never a body, phone or error text.
-//!
-//! An inbound text runs, in order and once per MessageSid: `messaging::api::receive_inbound` (a
-//! repeat stops here), the sender's lookup (blind index only), `privacy::api::read_inbound_for` (a
-//! homeowner's text, scrubbed with her vault name and the names she stated before, AI-003, AI-020)
-//! or `read_inbound` (a business phone's, empty context; the raw `Body` goes no further),
-//! `messaging::api::on_received_read` (an opt-out stops here, CON-008; the opt-out detector runs
-//! on the raw `Body` first and only its verdict is passed on; a homeowner's read that
-//! failed on a vault value other than a database or audit error falls back to the empty-context
-//! read for this and the HELP step and then stops before `intake`),
-//! `messaging::api::reply_to_help` (HELP, INFO, AYUDA: the reply is queued, never to a listed
-//! number, and nothing else runs; any other text from a listed number stops here, CON-016), then,
-//! for a number that is not a linked business phone, `intake::api::receive_raw_reply` (TXT-031,
-//! INT-019) with the raw `Body` as a `SecretString` and the vault, so her answer to the open
-//! name-and-address question goes onto her own contact and is never 911-screened when
-//! `intake::api::hides_as_address` holds: it reads as an address and states no age under 18
-//! (INT-027, INT-002, INT-038). A business phone's text goes
-//! to no homeowner path: its opt-out also calls `businesses::api::phone_stopped`, and any other
-//! text for which `businesses::api::auto_reply_due` holds queues `business_auto_reply` (BIZ-017,
-//! BIZ-032), except a text that is exactly `LINK` and 4 digits (`calls::api::link_pin`),
-//! which goes only to `calls::api::link_reply` and gets no reply whether it linked or not
-//! (CALL-011). A business text that gets the auto reply also opens or joins the
-//! business's help request, and a homeowner's answered HELP records its time for CON-034's check of
-//! her next message (`intake::api::business_help`, `note_help`; OPS-036). A directory
-//! hit counts as the business's only if `businesses::api::phone_standing` is not `Some(false)`: a
-//! staff phone waiting for the owner's approval takes an unknown number's path, so its STOP, LINK
-//! or other text never acts for the business; `None` (no staff phone row) keeps the business. Read
-//! in the delivery's transaction (CALL-012, BIZ-033; test
-//! `tests/integration/tests/phone_approval_routes.rs`, TD-CALL-25). A first text whose new vault
-//! contact loses the unique phone index to a concurrent first text from the same phone continues
-//! with the winner's contact; if none is found the whole delivery rolls back, inbox row included,
-//! so Twilio sends it again (PRIV-001, TXT-012). A status callback runs
-//! `messaging::api::receive_status`, once per (MessageSid, MessageStatus). While homeowner texting
-//! is switched off or her number suspended (`messaging::api::load_lines`), or the owner's `ops`
-//! `texting` or `all` pause is on, a homeowner's emergency text first runs
-//! `messaging::api::emergency_plan` (TXT-021 to TXT-024; an opted-out or listed
-//! homeowner's from the opt-out step, with no second critical alert and no call):
-//! `raise_emergency` raises the critical alert once per message, `ops::api` turns the WEB-007
-//! banner on, `queue_paused_safety` asks for the INT-004 email or the owner's call list, and
-//! intake's safety call is asked for only where the plan keeps it; intake's own step then runs as
-//! usual and nothing here texts. The owner settings' `safety_call_on` is read per message from the
-//! stored switch (`calls::api::safety_switch`, CON-031), and `spanish_conversations_on` from
-//! `messaging::api::spanish_switch` (TXT-039, TXT-043). Nothing here logs a phone, a body or a URL (PRIV-016). This file is also
-//! compiled into `tests/integration/tests/inbound_text_route.rs` with `#[path]`, so it names no
-//! `crate::` item.
-//!
-//! A text stopped by `Halt::Failed` also queues one [`RETRY_KIND`]
-//! task (payload its inbox row ID, `OptOutType` and media SIDs only, deduped per row) for
-//! `inbound_retry`, which reads the body back from Twilio and runs [`rerun`]: the same steps after
-//! the inbox insert. A listed sender's failure (`Halt::Settled`) and `BadWebhook` are not retried. Each step is safe to run
-//! again: the sender lookup and store are keyed by phone, the reads write audit rows only,
-//! `on_received_read` is retried only when it listed nothing (an `Open` or `Resubscribed` repeat
-//! writes nothing), the HELP reply, the business auto reply, the paused emergency claim and the
-//! safety call are keyed per inbox row, and SEC-014's count and `receive_raw_reply` share one
-//! savepoint, so a failed `receive_raw_reply` keeps no count. A 911-list first text that opened a
-//! new request is counted in SEC-015's all-numbers limit only after the delivery committed,
-//! best-effort and never refused ([`count_emergency`]); a retry's run ([`rerun`]) does not
-//! count it.
-//!
-//! AI-029: after a text's delivery committed, [`text_turn`] runs its handed-off AI
-//! step over the router's one AI client (an `Extension`, not a [`Webhooks`] field; none: AI-off).
-//!
-//! INT-044, SEC-041: a homeowner text with media (`NumMedia`,
-//! `MediaUrl<n>`) keeps only the media SIDs of URLs that are exactly Twilio media URLs of its own
-//! message ([`media`]; any other is refused and never fetched), marks itself a picture text of
-//! her open request (before `receive_raw_reply` when one was open, after it when the text opened
-//! it) and queues one `intake.picture_text` task whose payload is the inbox ID and the SIDs. No
-//! fetch or provider delete runs in the webhook's transaction; a retry's [`rerun`] takes the
-//! media SIDs its task kept, and a business phone's media is ignored.
+//! Each delivery is one transaction, and only a database error answers 500, so Twilio sends it
+//! again and nothing is half done. The order in `handle` matters: opt-out first, then HELP, then
+//! the homeowner's request or the business's reply. An opt-out is read from the raw text, before
+//! contact details are removed, so it is never missed. Any other module error raises an alert and
+//! queues a retry (`inbound_retry`). Never log a phone, a body or a URL. Tests compile this file on
+//! its own, so it may name no `crate::` item.
+//! Requirements: AI-003, AI-020, AI-029, BIZ-017, BIZ-032, BIZ-033, CALL-011, CALL-012, CON-008,
+//! CON-016, CON-018, CON-031, CON-034, INT-002, INT-004, INT-019, INT-027, INT-038, INT-044,
+//! OPS-036, PRIV-001, PRIV-016, SEC-014, SEC-015, SEC-016, SEC-039, SEC-041, TXT-012, TXT-021 to
+//! TXT-024, TXT-031, TXT-039, TXT-043, WEB-007, TD-CALL-25.
 
 use std::sync::Arc;
 
@@ -154,7 +86,10 @@ const RETRY_CLAIMS: i32 = 5;
 /// The end of a run its [`Reach`] stopped after the opt-out and HELP steps.
 const STOPPED: &str = "reach";
 
-/// What the two routes need. Secrets are `SecretString`; no `Debug`, so none can be printed.
+/// What the two routes need. The web process builds one and shares it with the call-status route and
+/// the homeowner portal, which use the same vault and secrets, so no second copy can differ.
+///
+/// Secrets are `SecretString`; no `Debug`, so none can be printed.
 pub struct Webhooks {
     /// The app pool.
     pub pool: PgPool,
@@ -187,6 +122,7 @@ pub struct Ctx<'a> {
 }
 
 impl Webhooks {
+    /// What the steps need, borrowed for one delivery.
     fn ctx(&self) -> Ctx<'_> {
         Ctx {
             id_secret: &self.id_secret,
@@ -209,7 +145,8 @@ pub struct Fields<'a> {
     pub provider: ProviderKeyword,
 }
 
-/// How far a run goes after the opt-out and HELP steps.
+/// How far a run goes after the opt-out and HELP steps. A retry can run hours after the text came,
+/// when an answer would be wrong or would wake someone, so it may have to stop early.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Reach {
     /// Every step, as the route runs them.
@@ -239,6 +176,13 @@ pub enum Rerun {
 }
 
 /// The two POST routes over `hooks`, for `build_router` to merge (SEC-016, SEC-039).
+///
+/// - [`INBOUND_PATH`]: one text someone sent to a Laftly number, once per MessageSid.
+/// - [`STATUS_PATH`]: one delivery report about a text Laftly sent, once per MessageSid and status.
+///
+/// Both read only a delivery whose signature passed [`verified`]; any other gets a 403 and one log
+/// line with the vendor and the reason. Both answer 200 whatever came of it, except 500 when the
+/// database failed, so Twilio sends again only then.
 pub fn routes(hooks: Arc<Webhooks>) -> Router {
     Router::new()
         .route(INBOUND_PATH, post(inbound))
@@ -246,17 +190,22 @@ pub fn routes(hooks: Arc<Webhooks>) -> Router {
         .with_state(hooks)
 }
 
-/// Why a delivery stopped before the end: `Database` is answered 500, `Ends` (a normal end, info)
-/// and `Failed` (a module error after the duplicate check, warn) 200. `Failed` holds the step and
-/// the error's variant name only, never a value (PRIV-016).
+/// Why a delivery stopped before the end. The strings are the step's code name and the error's
+/// variant name only, never a value (PRIV-016).
 enum Halt {
+    /// The database failed. The delivery rolls back, inbox row included, and is answered 500, so
+    /// Twilio sends it again.
     Database,
+    /// A normal end, such as a repeat or an opt-out: committed, 200, logged at info.
     Ends(&'static str),
+    /// A module error after the repeat check: committed, 200, logged at warn. The owner gets an
+    /// alert and one retry is queued.
     Failed(&'static str, String),
     /// A module error for a sender on the suppression list: alerted, never retried.
     Settled(&'static str, String),
 }
 
+/// What each step gives: a value, or why the delivery stops here.
 type Step<T> = Result<T, Halt>;
 
 /// What a handled text leaves for after its delivery committed (SEC-015).
@@ -269,6 +218,7 @@ enum After {
     CountEmergency(Timestamp),
 }
 
+/// `POST` [`INBOUND_PATH`]: the checked text goes to [`text_turn`], with the process's AI client.
 async fn inbound(
     State(h): State<Arc<Webhooks>>,
     ai: Option<Extension<SharedAi>>,
@@ -282,6 +232,7 @@ async fn inbound(
     }
 }
 
+/// `POST` [`STATUS_PATH`]: the checked report goes to `messaging::api::receive_status`.
 async fn status(
     State(h): State<Arc<Webhooks>>,
     uri: Uri,
@@ -295,7 +246,10 @@ async fn status(
 }
 
 /// The delivery checked against the URL Twilio signed: the public base, path and query (SEC-016);
-/// the voice, call-status and safety-call webhooks check theirs with this one copy.
+/// the voice, call-status and safety-call webhooks check theirs with this one copy. A caller must
+/// run it before reading any field.
+///
+/// A delivery Twilio repeats passes again; the MessageSid and status then show it was handled.
 pub(crate) fn verified(
     h: &Webhooks,
     uri: &Uri,
@@ -319,6 +273,7 @@ pub(crate) fn verified(
     })
 }
 
+/// The status code and the one log line for how a delivery ended. Only a database failure is a 500.
 fn answer(done: Step<()>) -> StatusCode {
     match done {
         Ok(()) => StatusCode::OK,
@@ -341,13 +296,18 @@ fn answer(done: Step<()>) -> StatusCode {
     }
 }
 
+/// Which of the two routes a delivery came in on.
 #[derive(Clone, Copy)]
 enum Kind {
+    /// A text someone sent.
     Text,
+    /// A report about a text Laftly sent.
     Status,
 }
 
-/// Runs one delivery in one transaction: committed unless the database failed (TXT-012).
+/// Runs one delivery in one transaction: committed unless the database failed (TXT-012). So a text
+/// Twilio sends again finds nothing half done. The all-numbers emergency count comes after the
+/// commit, because it waits on a row every new request shares, and a 911 answer must not.
 async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Step<()> {
     let mut conn = h.pool.acquire().await.map_err(|_| Halt::Database)?;
     let mut tx = conn.begin().await.map_err(|_| Halt::Database)?;
@@ -375,12 +335,12 @@ async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Ste
 /// wait never turns the 911 text's 200 into a timeout (INT-002).
 const EMERGENCY_COUNT_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// SEC-015, INT-002, INT-004: counts a 911-list first text's new request in the
-/// all-numbers limit after its delivery committed, on its own pool connection, through
-/// `intake::api::count_emergency_request`, which raises the High alert past the limit and never
-/// refuses, within [`EMERGENCY_COUNT_LIMIT`]. A counter or alert error, or the limit passing
-/// (`Timeout`, the count dropped), is logged (its variant only: no phone, no body) and swallowed,
-/// so the 911 text, the request and the route's answer are as they were.
+/// Counts a 911-list first text's new request in the all-numbers limit after its delivery
+/// committed, on its own pool connection, through `intake::api::count_emergency_request`, which
+/// raises the High alert past the limit and never refuses, within [`EMERGENCY_COUNT_LIMIT`]. A
+/// counter or alert error, or the limit passing (`Timeout`, the count dropped), is logged (its
+/// variant only: no phone, no body) and swallowed, so the 911 text, the request and the route's
+/// answer are as they were (SEC-015, INT-002, INT-004).
 async fn count_emergency(h: &Webhooks, now: Timestamp) {
     let counted =
         tokio::time::timeout(EMERGENCY_COUNT_LIMIT, count_emergency_request(&h.pool, now));
@@ -395,9 +355,15 @@ async fn count_emergency(h: &Webhooks, now: Timestamp) {
     );
 }
 
-/// The inbound-text steps, in order (TXT-012, PRIV-026, CON-008, CON-018). A homeowner's
-/// text whose contact-aware read failed on a vault value still runs the opt-out and HELP
-/// steps on its empty-context read, then stops before `intake` with `Halt::Failed`.
+/// One inbound text, from the repeat check to the alert.
+///
+/// The inbox row is stored first, so a text Twilio sends twice stops here (TXT-012). Then [`handle`]
+/// runs the steps. When a module error stops them, the owner's alert is raised and one retry is
+/// queued in this same transaction, so a text is never lost without a trace. A failure for a
+/// listed sender is alerted and not retried.
+///
+/// A homeowner's text whose read failed on a vault value still runs the opt-out and HELP steps, on a
+/// read that knows no names, and only then stops with `Halt::Failed` (PRIV-026, CON-008, CON-018).
 async fn text(
     h: &Webhooks,
     db: &mut PgConnection,
@@ -480,7 +446,7 @@ pub fn retry_key(inbox_id: Uuid, n: usize) -> String {
 
 /// After a failed try, queues the next one (try 2 after 30 minutes, try 3 after 2 hours
 /// from `now`, its payload as [`retry_payload`]), the first whose dedupe key is free; false when
-/// try 3 already exists, so the last failure adds nothing and T325's alert stays the record.
+/// try 3 already exists, so the last failure adds nothing and the route's alert stays the record.
 ///
 /// # Errors
 ///
@@ -529,10 +495,20 @@ pub async fn queue_held(
         .map_err(|_| Rerun::Database)
 }
 
-/// TXT-012, CON-008, CON-018: the steps after the inbox insert for inbox row
-/// `inbox_id`, run again by the retry from Twilio's copy of the body in the caller's transaction;
+/// The steps after the inbox insert for inbox row `inbox_id`, run again by the retry from Twilio's
+/// copy of the body, in the caller's transaction (TXT-012, CON-008, CON-018).
+///
 /// `reach` other than [`Reach::All`] stops after the opt-out and HELP steps. Nothing here stores or
-/// logs the body; no alert is raised (the stays the record).
+/// logs the body; no alert is raised (the route's own stays the record).
+///
+/// Every step is safe to run twice:
+///
+/// - The sender's lookup and stored contact are keyed by the phone, and reads only add audit rows.
+/// - An opt-out that was already taken writes nothing more.
+/// - The HELP reply, the business's automatic reply, the emergency alert and the safety call are
+///   each keyed by the inbox row, so none goes out twice.
+/// - The new-request count and the homeowner's step share one savepoint, so a step that failed
+///   leaves no count behind (SEC-014). A retry never adds to the all-numbers count (SEC-015).
 #[allow(
     dead_code,
     reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
@@ -553,13 +529,15 @@ pub(crate) async fn rerun(
     }
 }
 
-/// TXT-012, D-801, D-1311, D-2207 (fourth audit F25): a text stopped by a module error after the
-/// repeat check (`Halt::Failed`) is answered 200, so Twilio never resends it, and its body is not
-/// kept; one High [`FAILED_ALERT`] about its inbox row, with one system audit row (subject the
-/// alert, field the failed step's code name), lets the owner see it and ask the sender to write
-/// again. Both commit in the delivery's transaction; a resend stops at the repeat check and raises
-/// none. Neither holds a body, phone, address or error text (PRIV-016, PRIV-028). A write that
-/// fails is `Halt::Database`: the delivery rolls back and Twilio resends, so no failure is left unseen.
+/// Raises the alert for a text stopped by a module error (TXT-012).
+///
+/// After the repeat check (`Halt::Failed`) such a text is answered 200, so Twilio never resends it,
+/// and its body is not kept. One High [`FAILED_ALERT`] about its inbox row, with one system audit
+/// row (subject the alert, field the failed step's code name), lets the owner see it and ask the
+/// sender to write again. Both commit in the delivery's transaction; a resend stops at the repeat
+/// check and raises none. Neither holds a body, phone, address or error text (PRIV-016, PRIV-028).
+/// A write that fails is `Halt::Database`: the delivery rolls back and Twilio resends, so no
+/// failure is left unseen.
 async fn failure_alert(db: &mut PgConnection, inbox_id: Uuid, step: &'static str) -> Step<()> {
     let alert = NewAlert {
         kind: FAILED_ALERT,
@@ -578,9 +556,31 @@ async fn failure_alert(db: &mut PgConnection, inbox_id: Uuid, step: &'static str
     Ok(())
 }
 
-/// The steps after the repeat check for inbox row `inbox_id`, in order, with `safety_call_on`
-/// read from the stored owner-portal switch for this message ([`switched`]); `now` is business
-/// time and `real` the instant the SEC-014 new-request limit counts at.
+/// The steps after the repeat check for inbox row `inbox_id`, in this order:
+///
+/// 1. The stored safety-call and Spanish switches are read for this message ([`switched`]).
+/// 2. The sender is looked up by a digest of the number: a linked business phone, else a homeowner
+///    ([`sender`]). A staff phone that waits for the owner's approval counts as an unknown number.
+/// 3. The opt-out verdict is taken on the raw body. Only the verdict goes on from here.
+/// 4. The body is read with contact details removed ([`read`]). A homeowner's own name and the names
+///    they gave before are removed too.
+/// 5. An opt-out, or HELP, is handled and ends the text ([`screen`]).
+/// 6. A business's text goes to no homeowner path. `LINK` and 4 digits goes only to `calls` and is
+///    never answered; any other may get the one automatic reply and joins the business's help
+///    request ([`auto_reply`]).
+/// 7. A homeowner's emergency text while texting is paused raises the critical alert, turns the
+///    site's banner on and asks for the owner's follow-up ([`paused_emergency`]).
+/// 8. Everything else goes to the homeowner's request, or opens one ([`intake`]).
+///
+/// The raw body leaves this file only inside a `SecretString`, for the answer to the
+/// name-and-address question. A picture text keeps only Twilio's IDs for its photos ([`media`]): the
+/// fetch runs in its own task, so no outside call is made while this transaction is open.
+///
+/// An answer that reads as an address is not screened for 911 words,
+/// unless it states an age under 18.
+///
+/// `reach` stops a retry after step 5. `now` is business time, and `real` the instant the
+/// new-request limit counts at (SEC-014).
 async fn handle(
     ctx: &Ctx<'_>,
     db: &mut PgConnection,
@@ -630,13 +630,13 @@ async fn handle(
     intake(h, db, text, (resubscribed, now, real)).await
 }
 
-/// CALL-019, CALL-022, CON-031, TXT-024: `ctx` with `safety_call_on` read from the
-/// stored owner-portal switch (`calls::api::safety_switch`) for each message, so the consent text
-/// carries CALL-022's call sentence and a 911-list message during a suspension asks for the
-/// safety call from the moment the switch is on and never before. TXT-039, TXT-043, D-3753:
-/// `spanish_conversations_on` is read the same way from `messaging::api::spanish_switch`,
-/// so a change is honoured from the next text; the retry runs this through [`rerun`] too. A
-/// failed read is `Halt::Database`: the delivery rolls back and Twilio sends it again.
+/// `ctx` with `safety_call_on` read from the stored owner-portal switch
+/// (`calls::api::safety_switch`) for each message, so the consent text carries CALL-022's call
+/// sentence and a 911-list message during a suspension asks for the safety call from the moment the
+/// switch is on and never before. TXT-039, TXT-043: `spanish_conversations_on` is read the same way
+/// from `messaging::api::spanish_switch`, so a change is honoured from the next text; the retry
+/// runs this through [`rerun`] too. A failed read is `Halt::Database`: the delivery rolls back and
+/// Twilio sends it again (CALL-019, CALL-022, CON-031, TXT-024).
 async fn switched<'a>(ctx: &Ctx<'a>, db: &mut PgConnection) -> Step<Ctx<'a>> {
     let on = safety_switch(db).await.map_err(|_| Halt::Database)?.is_on();
     let spanish = spanish_switch(db).await.map_err(|_| Halt::Database)?;
@@ -658,8 +658,8 @@ pub fn answer_words(scrubbed: &str, address_answer: bool) -> &str {
     if address_answer { REMOVED } else { scrubbed }
 }
 
-/// INT-002, INT-027, INT-038: whether a homeowner's text (a
-/// [`Said`]) answers her open name-and-address question, so no 911-list screen reads it.
+/// Whether a homeowner's text (a [`Said`]) answers her open name-and-address question, so no
+/// 911-list screen reads it (INT-002, INT-027, INT-038).
 async fn address_answer(db: &mut PgConnection, from: (Uuid, Relation), t: Said<'_>) -> Step<bool> {
     if from.1 != Relation::OpenRequest || !hides_as_address(t.0, t.1) {
         return Ok(false);
@@ -667,7 +667,7 @@ async fn address_answer(db: &mut PgConnection, from: (Uuid, Relation), t: Said<'
     name_address_open(db, from.0).await.map_err(intake_halt)
 }
 
-/// TXT-023, INT-004: asks for the paused line's 911 follow-up in `safety_language`'s language.
+/// Asks for the paused line's 911 follow-up in `safety_language`'s language (TXT-023, INT-004).
 async fn paused_follow_up(
     db: &mut PgConnection,
     msg: &InboundText<'_>,
@@ -687,14 +687,14 @@ async fn paused_follow_up(
         .map_err(mode_halt)
 }
 
-/// TXT-021 to TXT-024, INT-004, WEB-007, CALL-019: a homeowner's emergency text
-/// while her line is paused (switched off, suspended, restored and waiting for the owner, or the
-/// `ops` `texting` or `all` pause on, which `send_on_line` also obeys; the line's number is the
-/// `To` she texted, so a `To` that is no +1 number counts as paused). Once per inbox message
-/// (`raise_emergency`'s claim; a resent delivery does nothing more): the critical alert (none for
-/// an `opted_out` number, whose alert is optout's), the banner on, the INT-004 email or call-list
-/// follow-up, and intake's safety call only when the plan keeps it. An open line or no 911-list
-/// match changes nothing here.
+/// A homeowner's emergency text while her line is paused (switched off, suspended, restored and
+/// waiting for the owner, or the `ops` `texting` or `all` pause on, which `send_on_line` also
+/// obeys; the line's number is the `To` she texted, so a `To` that is no +1 number counts as
+/// paused). Once per inbox message (`raise_emergency`'s claim; a resent delivery does nothing
+/// more): the critical alert (none for an `opted_out` number, whose alert is optout's), the banner
+/// on, the INT-004 email or call-list follow-up, and intake's safety call only when the plan keeps
+/// it. An open line or no 911-list match changes nothing here (TXT-021 to TXT-024, INT-004,
+/// WEB-007, CALL-019).
 async fn paused_emergency(
     h: &Ctx<'_>,
     db: &mut PgConnection,
@@ -880,9 +880,9 @@ pub(crate) struct Media {
 /// The `/2010-04-01/Accounts/` prefix of every media URL taken: Twilio's API host only (SEC-041).
 const TWILIO_MEDIA: &str = "https://api.twilio.com/2010-04-01/Accounts/";
 
-/// INT-044, SEC-041: the first `NumMedia` `MediaUrl<n>` of a delivery, at most
-/// `MAX_PICTURES`, each kept as its media SID only when the URL is exactly a Twilio media URL of
-/// this message ([`media_sid`]); any other URL is refused here and never fetched. No URL is kept.
+/// The first `NumMedia` `MediaUrl<n>` of a delivery, at most `MAX_PICTURES`, each kept as its media
+/// SID only when the URL is exactly a Twilio media URL of this message ([`media_sid`]); any other
+/// URL is refused here and never fetched. No URL is kept (INT-044, SEC-041).
 fn media(hook: &VerifiedWebhook) -> Media {
     let message = field(hook, "MessageSid").unwrap_or_default();
     if !(is_sid(message, "MM") || is_sid(message, "SM")) {
@@ -959,15 +959,14 @@ fn opened(replied: &Reply) -> bool {
     )
 }
 
-/// SEC-014, SEC-015: the new-request limit for a homeowner with no open
-/// request, keyed by her vault contact (no IP: Twilio posts the text), counted on the delivery's
-/// transaction as its last step before `receive_raw_reply`, so a rolled-back delivery counts
-/// nothing and nothing waits on the network while the shared hourly row is held. A refused text
-/// ends here (200, its inbox row kept, so Twilio's resend is a repeat): it opens nothing and is
-/// answered by nothing; its alert (one per window, no body or phone) is `intake`'s. A counter or
-/// alert error is a database error, so the delivery rolls back and Twilio resends it. `now` is
-/// the route's `real_now()` (a test-control advance never opens a new window; a worker rerun
-/// passes its `now()`), D-5836.
+/// The new-request limit for a homeowner with no open request, keyed by her vault contact (no IP:
+/// Twilio posts the text), counted on the delivery's transaction as its last step before
+/// `receive_raw_reply`, so a rolled-back delivery counts nothing and nothing waits on the network
+/// while the shared hourly row is held. A refused text ends here (200, its inbox row kept, so
+/// Twilio's resend is a repeat): it opens nothing and is answered by nothing; its alert (one per
+/// window, no body or phone) is `intake`'s. A counter or alert error is a database error, so the
+/// delivery rolls back and Twilio resends it. `now` is the route's `real_now()` (a test-control
+/// advance never opens a new window; a worker rerun passes its `now()`) (SEC-014, SEC-015).
 async fn admitted(db: &mut PgConnection, contact: Uuid, now: Timestamp) -> Step<()> {
     match admit_new_request(&mut *db, (contact, None), now).await {
         Ok(Admission::Admitted) => Ok(()),
@@ -976,10 +975,9 @@ async fn admitted(db: &mut PgConnection, contact: Uuid, now: Timestamp) -> Step<
     }
 }
 
-/// TXT-031, PICK-041: the public names, read now through
-/// `businesses::api::public_names`, of every business that quoted one of `jobs`, for the LIST
-/// reply; a business with no usable name is left out, so `receive_raw_reply` keeps D-1310's
-/// fallback.
+/// The public names, read now through `businesses::api::public_names`, of every business that
+/// quoted one of `jobs`, for the LIST reply; a business with no usable name is left out, so
+/// `receive_raw_reply` keeps its own wording for one it can't name (TXT-031, PICK-041).
 async fn list_names(db: &mut PgConnection, jobs: &[Uuid]) -> Step<Vec<(Uuid, String)>> {
     let mut quoted: Vec<Uuid> = Vec::new();
     for &job in jobs {
@@ -1123,7 +1121,7 @@ async fn homeowner_opted_out(
 /// The HELP reply (CON-018) and the listed number's end (CON-016); a module error for a
 /// listed sender is `Halt::Settled`, never retried. A homeowner's answered HELP also has
 /// its time recorded by `intake::api::note_help`, so her next message is checked against CON-034
-/// first; no help request opens and nothing is sent to the owner yet (OPS-036).
+/// first; a bare HELP opens no help request and tells the owner nothing (OPS-036).
 async fn help(
     h: &Ctx<'_>,
     db: &mut PgConnection,
@@ -1231,12 +1229,12 @@ async fn acts_for_business(db: &mut PgConnection, line: Uuid) -> Step<bool> {
 }
 
 /// BIZ-032: the reply to a business phone's text that `auto_reply_due` says needs one,
-/// queued once per inbound text through the outbox. The route expects no business text yet, so
-/// `expected` is false; HELP and opt-outs already ended in [`screen`]. The row's
+/// queued once per inbound text through the outbox. The route is never waiting for a
+/// business's text, so `expected` is false; HELP and opt-outs already ended in [`screen`]. The row's
 /// `recipient` is the phone's line ID (`sender_line`), as `business_notices` stores it and
 /// `businesses::api::may_text` takes it, so the outbox sender checks CON-019 and reads the number
-/// for this row at send time (BIZ-036, TXT-035; D-2042 closed by D-4051). The same text, not a command, first opens or joins the business's
-/// help request with its scrubbed words (`intake::api::business_help`, OPS-036).
+/// for this row at send time (BIZ-036, TXT-035). The same text, not a command, first opens or joins
+/// the business's help request with its scrubbed words (`intake::api::business_help`, OPS-036).
 async fn auto_reply(
     h: &Ctx<'_>,
     db: &mut PgConnection,
@@ -1268,9 +1266,9 @@ async fn auto_reply(
     Err(Halt::Ends("business_auto_reply"))
 }
 
-/// CALL-011, CALL-012, CALL-025: a business phone's "LINK <PIN>" text, handed to
-/// `calls::api::link_reply` in the delivery's transaction. Linked or refused, it ends the same way
-/// with no auto-reply and no text answer, so the reply tells the sender nothing.
+/// A business phone's "LINK <PIN>" text, handed to `calls::api::link_reply` in the delivery's
+/// transaction. Linked or refused, it ends the same way with no auto-reply and no text answer, so
+/// the reply tells the sender nothing (CALL-011, CALL-012, CALL-025).
 async fn link(
     h: &Ctx<'_>,
     db: &mut PgConnection,
@@ -1411,12 +1409,12 @@ fn variant(e: &impl std::fmt::Debug) -> String {
         .collect()
 }
 
-/// AI-029, AI-023, AI-008, INT-021: an inbound text's delivery with the AI step
-/// handed off (`intake::api::handing_off`), then, once the transaction committed, the AI turn
-/// (`intake::api::run_ai_turn`) off it, over the process's one AI client from the router's
-/// `Extension` (none: the AI-off path, no request made) and the route's environment, with the
-/// stored switches read again ([`turn_settings`]). No connection is held while the AI answers; a
-/// failed turn is logged (no value) and left to its queued backstop.
+/// An inbound text's delivery with the AI step handed off (`intake::api::handing_off`), then, once
+/// the transaction committed, the AI turn (`intake::api::run_ai_turn`) off it, over the process's
+/// one AI client from the router's `Extension` (none: the AI-off path, no request made) and the
+/// route's environment, with the stored switches read again ([`turn_settings`]). No connection is
+/// held while the AI answers; a failed turn is logged (no value) and left to its queued backstop
+/// (AI-029, AI-023, AI-008, INT-021).
 async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -> Step<()> {
     let (done, hand) = handing_off(in_transaction(h, hook, Kind::Text)).await;
     if let Some(hand) = hand.filter(|_| !matches!(done, Err(Halt::Database))) {
@@ -1437,10 +1435,10 @@ async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -
     done
 }
 
-/// TXT-003, TXT-039, TXT-043, CALL-022: the intake settings for the AI turn after
-/// the commit, read from the stored switches as [`switched`] reads them inside the delivery, so
-/// the step it takes speaks Spanish when the Spanish switch is on and the request is Spanish. A
-/// failed read leaves the step to its backstop, which reads the Spanish switch itself.
+/// The intake settings for the AI turn after the commit, read from the stored switches as
+/// [`switched`] reads them inside the delivery, so the step it takes speaks Spanish when the
+/// Spanish switch is on and the request is Spanish. A failed read leaves the step to its backstop,
+/// which reads the Spanish switch itself (TXT-003, TXT-039, TXT-043, CALL-022).
 async fn turn_settings(h: &Webhooks) -> Result<IntakeSettings, Halt> {
     let mut db = h.pool.acquire().await.map_err(|_| Halt::Database)?;
     let safety = safety_switch(&mut db).await.map_err(|_| Halt::Database)?;
@@ -1492,8 +1490,8 @@ fn retry_payload_with(
 }
 
 impl Media {
-    /// INT-044, SEC-041: a retry's media from the inbox row's MessageSid and the task's
-    /// media SIDs; a bad message SID or any non-`ME` SID is ignored.
+    /// A retry's media from the inbox row's MessageSid and the task's media SIDs; a bad message SID
+    /// or any non-`ME` SID is ignored (INT-044, SEC-041).
     #[allow(
         dead_code,
         reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
