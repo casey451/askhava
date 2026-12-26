@@ -46,7 +46,11 @@
 | Anthropic API | AI reading of scrubbed text | D4 only, once switched on (AI-008) | Yes | Yes | **owner** | Zero-retention agreement or recorded terms (AI-008) |
 | Agency license lists | License verification | Public business license data | No | Yes (`license_sources`) | n/a (public data) | n/a |
 | GitHub | Source, CI, runner state, rulesets | D13 | **No** | Yes (s.9 CI) | **owner** | **owner** |
-| Anthropic (build agents) | Writes and reviews code | D13; fake data only | **No** | — | **owner** | **owner** |
+| Anthropic (build agents) | Writes and reviews code. Could read and change the repository, on cloud machines and GitHub Actions | D13; fake data only | **No** | — | **owner** | **owner** |
+| Hermes, a code review tool the owner runs, using ChatGPT and DeepSeek models | Read the code and wrote fixes. Could read the whole repository and push its own branches. The step that lets the build take in those fixes by itself is off (`hermes_intake` in `kit/runner.json`) | D13; fake data only | **No** | — | **owner** | **owner** |
+| OpenAI (ChatGPT and Codex) | Drafted code and tests, and checked reported bugs. Codex could push branches of its own | D13; fake data only | **No** | — | **owner** | **owner** |
+| Freebuff and Cursor (coding tools) | Wrote some fixes, which reached `main` through reviewed pull requests | D13; fake data only | **No** | — | **owner** | **owner** |
+| xAI (Grok) | Legal and market research, a simulation of the business, and reviews of plans and code | D13; fake data only | **No** | — | **owner** | **owner** |
 | Google (hand-run test) | Forms, sheet, mail | Hand-run test data | In s.4b and a sentence, not the table | — | **owner** | **owner** |
 | Domain registrar and DNS | laftly.com | — | **No** | — | **owner** | **owner** |
 

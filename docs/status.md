@@ -49,7 +49,7 @@ Nothing in the running product calls these. The last column is the queued build 
 - **A Spanish business portal.** A business can sign up in Spanish, then gets an English portal. Open question: nothing written asks for one, and no task is planned.
 - **Reporting a wrong pest control license.** A homeowner's report should pause that business's pest jobs. The pause is written (`app/licensing/src/pest_report.rs`), but no page or text leads to it. Open question: no task is planned, and pest control is marked open at launch in `docs/catalog/categories.yaml`.
 - **AI quote summaries.** `quote_summary` always returns nothing. No task is planned.
-- **A deploy guide, a settings list and a hosted test site (T135).** Nobody has recorded building the production image.
+- **A hosted test site (T135).** The [deploy guide](deploy.md) is written but has never been tried on a host, and it lists the settings a start needs, not every one. Nobody has recorded building the production image.
 
 ## Promises that are ahead of the code
 
@@ -81,7 +81,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
 - **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.
-- **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security.
+- **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security. [The security overview](security-overview.md) says what is built and what isn't.
 
 ## Reviews still owed
 

@@ -49,7 +49,7 @@ Gate items and other pre-launch requirements:
 
 **License rules (per category).**
 - Each category stores its license rule (none, ROC class or other state agency); adding or switching off a category is a settings change. (LIC-001, LIC-002)
-- ROC classes are checked from the ROC's daily lists plus a live lookup at each pick, and the lists are for verification only, never recruiting. (LIC-007, LIC-010)
+- ROC classes are checked from the ROC's daily lists plus a live lookup at each pick (**the live lookup is not connected yet**: a pick uses the daily lists today, T943), and the lists are for verification only, never recruiting. (LIC-007, LIC-010)
 - License class comes from the state record at sign-up, never typed by the business, except an attested pest-management license. (LIC-006, LIC-047)
 - Eligibility is re-checked at the pick and again at Confirm. (PICK-020)
 - A misread license page never changes a verified status; a category not confirmed stays off, and the AI never guesses a license class. (LIC-008, AI-017)
@@ -64,7 +64,7 @@ Gate items and other pre-launch requirements:
 
 **Fees.** A fixed, published **introduction fee by job size**: never a percentage, never called a commission, charged at confirmation, never adjusted to the final bill; fallback is a flat-fee-per-job-type switch. (FEE-001, FEE-002, FEE-006, FEE-007, WORD-004)
 
-**Terms.** Homeowners 18 or older, no arbitration clause, no class waiver; accepted only at the pick and logged with time, version and request ID; texting in is the opt-in, and no reply is asked for (D-419, D-420). Business terms state refund triggers exactly as coded (a test checks them), non-discrimination and the card authorization. (TERMS-002, TERMS-001, TERMS-033, CON-004, CON-005, TERMS-005, TERMS-006, TERMS-007)
+**Terms.** Homeowners 18 or older, no arbitration clause, no class waiver; accepted only at the pick and logged with time, version and request ID; texting in is the opt-in, and no reply is asked for (D-419, D-420). Business terms state refund triggers exactly as coded (a test checks the reasons and numbers; **one trigger is not connected yet**: the refund when a homeowner cancels before talking to the business is written but nothing calls it, T680), non-discrimination and the card authorization. (TERMS-002, TERMS-001, TERMS-033, CON-004, CON-005, TERMS-005, TERMS-006, TERMS-007)
 
 **Copy and claims** (owners: docs/spec/wording.md and the IDs named):
 - "Laftly is not a contractor and does not perform, bid on or supervise work." (WORD-002)

@@ -1,26 +1,47 @@
 # Laftly runbook
 
-What Casey does when something goes wrong: outages, safe mode, refunds,
+> **Not live.** Laftly has never run on a server and has only met fake
+> vendors. No step here has been used in a real outage. The restore has
+> passed an automatic test, never a rehearsal on a real host.
+
+What the owner does when something goes wrong: outages, safe mode, refunds,
 disputes, complaints, STOP issues, the restore, key rotation, and the
-incident and breach steps (`BUILD_BRIEF.md:526`). Every step is Casey's, on
-his own computer or in the host and vendor dashboards. Claude never holds a
-hosting key, so Claude never deploys, restores or rotates anything live; the
-live service deploys only when Casey presses Deploy at Gate C (OPS-022).
+incident and breach steps (`BUILD_BRIEF.md:526`). Every step is the owner's,
+on their own computer or in the host and vendor dashboards. Claude, the AI
+that wrote the code, takes no part: Claude never holds a hosting key, so
+Claude never deploys, restores or rotates anything live. The live service
+deploys only when the owner presses Deploy at Gate C (OPS-022).
+
+- **Gate C** is the go-live step: every check passed and the owner said yes.
+- **Pushes** means the alert email that reaches the owner's phone.
+- **The developer** is whoever looks after the code. Nobody is named yet: a
+  new owner needs to find one before going live.
+- **Commands:** in the production image the program is `laftly-server`.
+  Where a step says `server rotate-keys`, type `laftly-server rotate-keys`.
+- Deploying, upgrading, rolling back and every setting: `docs/deploy.md`.
+
 Lines stay within 80 characters (`tests/docs/test_runbook.py`).
 
 ## 1. Host choice (OPS-012)
 
 The app host is Railway Pro if its Postgres Backups tab shows point-in-time
 recovery, otherwise Render (D-024). Check the tab before Gate C and note what
-it showed in `docs/deploy.md` (not written yet). Either way a restore lands in
-a new database service, and the nightly encrypted export to separate storage
-stays, since host backups fail with the host account (OPS-013).
+it showed in the proof log of `docs/deploy.md`. Not done yet. Either way a
+restore lands in a new database service, and the nightly encrypted export to
+separate storage stays, since host backups fail with the host account
+(OPS-013). That separate storage is not built yet (section 8).
 
 ## 2. Outages
 
-1. The 5-minute health check pushes to Casey after it has failed for 15
+If the whole site is down, only an outside monitor can tell you. Laftly's
+own health check runs inside the worker and sends its alert by email, so it
+is silent when the worker, the database or the email provider is down. Set
+the monitor up before going live (`docs/deploy.md` section 7). Not done yet.
+
+1. The 5-minute health check pushes to the owner after it has failed for 15
    minutes (OPS-029). Open the host dashboard and read the `web` and
-   `worker` deploy logs; `/healthz` answers only ok or 503 (OPS-007).
+   `worker` deploy logs. `/healthz` answers 200 when the database and the
+   worker are well and 503 when they are not (OPS-007).
 2. A crash at start that names a setting: fix the setting in the host's
    variables and redeploy. A start refused for index keys: section 9.
 3. Database down or corrupt: turn on the charging pause first, then follow
@@ -28,14 +49,16 @@ stays, since host backups fail with the host account (OPS-013).
 4. A vendor down (Twilio, Stripe, the email provider): nothing to press. The
    worker retries; Stripe charges are never retried by the server (FEE-016).
    Note the outage window for the weekly digest.
-5. Never roll back to a deployment from before a key rotation (section 9).
+5. A bad release: roll back `web` and `worker` only, never the database
+   (`docs/deploy.md` section 6). Never roll back to a deployment from
+   before a key rotation (section 9).
 
 ## 3. Safe mode (OPS-001, OPS-023, OPS-024)
 
-Safe mode starts when a High alert that pushed to Casey's phone is still
-unacknowledged 24 hours after its push. It pauses charges and releases and
-nothing else: texts keep going, and safety texts, STOP, HELP and START
-replies and pick codes are never paused.
+Safe mode starts when a High alert that pushed to the owner's phone is
+still unacknowledged 24 hours after its push. It pauses charges and
+releases and nothing else: texts keep going, and safety texts, STOP, HELP
+and START replies and pick codes are never paused.
 
 - While safe mode is on, a "Confirm and pay" press is refused with a "try
   again later" message and charges nothing, and charges are refused until
@@ -52,21 +75,23 @@ replies and pick codes are never paused.
   hourly with an alert. A refund on a disputed charge is blocked and flagged.
 - The nightly reconcile matches each unknown Stripe charge to a job or
   refunds it, always when the job is closed.
-- A refund Casey decides: the owner portal's refund page for that pick. Read
-  the evidence first; refunds are full, once, never on a disputed charge.
+- A refund the owner decides: the owner portal's refund page for that pick.
+  Read the evidence first; refunds are full, once, never on a disputed
+  charge.
 
 ## 5. Disputes (FEE-027, FEE-050, OPS-005)
 
-1. A bank dispute alerts Casey with evidence from the audit log; the ledger
-   records the amount plus the Stripe dispute fee once.
+1. A bank dispute alerts the owner with evidence from the audit log; the
+   ledger records the amount plus the Stripe dispute fee once.
 2. The evidence pack goes to Stripe on its own 2 days before the due date
-   only when FEE-050's condition holds; otherwise Casey decides to counter
-   or accept in the owner portal before the due date.
+   only when FEE-050's condition holds; otherwise the owner decides to
+   counter or accept in the owner portal before the due date.
 3. Evidence carries IDs and timestamps only, no homeowner fields (PRIV-027).
 
 ## 6. Complaints (BIZ-011, BIZ-012, BIZ-029, OPS-005, OPS-036)
 
-How a complaint reaches Casey:
+How a complaint reaches the owner (nothing sent by email arrives yet, see
+section 11):
 
 - A homeowner complains by a PROBLEM text, a help-page message, an email to
   the help address or a reply to any Laftly email. Each becomes a help
@@ -74,18 +99,18 @@ How a complaint reaches Casey:
 - A business complains through "Get help" or "Ask about a charge" in its
   portal, or by email reply; each opens a help request.
 - Every complaint shows in the business portal with a reply box open for 5
-  days, then is listed for Casey in the weekly digest with the reply.
+  days, then is listed for the owner in the weekly digest with the reply.
 - A complaint or PROBLEM reply with a safety word goes in the next 9 a.m. or
-  3 p.m. push and needs Casey's decision (OPS-005, OPS-032).
+  3 p.m. push and needs the owner's decision (OPS-005, OPS-032).
 
-What Casey does with it:
+What the owner does with it:
 
 1. Read the complaint and the business's reply in the owner portal.
 2. The homeowner already got an apology, the note that the business is
    independent, the business's own phone, the job details and the ROC
    complaint link (BIZ-011). Laftly is not a contractor and does not
-   perform, bid on or supervise work, so Casey does not settle the work or
-   the price.
+   perform, bid on or supervise work, so the owner does not settle the
+   work or the price.
 3. A decision is needed only when the business has 2 or more complaints in
    90 days or a safety word was used. A business is paused only after 3
    complaints in 90 days (BIZ-012).
@@ -107,12 +132,59 @@ What Casey does with it:
 - An opt-out by email, the help-page form or a phone call: every way feeds
   one suppression list, at once and never later than 10 business days
   (CON-035). A call is recorded with `/owner/opt-out`.
+- Opt-outs sent by email do not reach the app yet (section 11). Until they
+  do, look in the email provider's list of received mail every business day
+  and record each one with `/owner/opt-out`.
 
 ## 8. Restore (OPS-013 to OPS-015, OPS-051, PRIV-029)
+
+**Not built yet: real file storage (T134).** Today an export goes to a
+folder on the worker's own disk, so there is no off-site backup to restore
+from, and the live worker refuses to start. The steps below are for when
+that is built. Steps 4 to 7 were run once by hand on one computer, December
+26, 2026, with fake vendors and no customers in the data.
 
 The restore is the operator's, off the app host (D-4932). The host can write
 an export but never read it back (PRIV-029) and never holds the private
 export key (PRIV-024).
+
+**Before you start, have these on the owner's computer.** Use one with disk
+encryption on, since step 4 makes a plain copy of the whole database.
+
+- The repository at the version that was live, for
+  `scripts/bootstrap_roles.sql` and the program.
+- The `laftly-server` program: build the image (`docker build -t laftly .`)
+  or build it from source (README).
+- `age`, and PostgreSQL 16's client tools (`psql`, `pg_restore`). The
+  replay refuses any other major version. The image has its own copy.
+- The paper copies of the keys, typed into a settings file only you can
+  read. Delete the file when you finish.
+
+**Settings the replay needs (step 5).** It checks all of them before it
+touches the database, and names the first one missing. Names marked * start
+with `LAFTLY_`, left off here.
+
+| Setting | Value |
+| --- | --- |
+| `APP_ENV` * | `live` (or `test` for a drill) |
+| `DATABASE_URL` * | the new database, app role |
+| `MIGRATION_DATABASE_URL` * | the new database, migration role |
+| `VAULT_KEY`, `VAULT_INDEX_KEY` | the versions the export was made with |
+| `ALLOW_LIST_TEST`, `ALLOW_LIST_LIVE` * | as on the host |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` * | as on the host |
+| `TWILIO_VERIFY_SERVICE_SID` * | as on the host |
+| `MASKED_NUMBERS`, `HOMEOWNER_NUMBER` * | as on the host |
+| `STRIPE_ACCOUNT_ID`, `STRIPE_SECRET_KEY` * | as on the host |
+| `STRIPE_WEBHOOK_SECRET` * | as on the host |
+| `RESEND_DOMAIN`, `STORAGE_BUCKET` * | as on the host (live only) |
+
+The host never shows a sealed value again, so these come from paper. What
+each one is: `docs/deploy.md` section 3.
+
+**Photos are not in the export.** They are separate locked files in the
+storage. A restore brings back the records that point to them, not the
+photos. Leave the storage as it is. If it is lost, the photos are gone, and
+nothing makes a second copy of them yet.
 
 1. Turn on the charging and texting pauses if the owner portal still
    answers, then stop web and worker in the host dashboard and keep web
@@ -120,26 +192,43 @@ export key (PRIV-024).
    opt-out, pick or press lands in the old database after the backup.
 2. Create the new database: a point-in-time restore to a new service, or
    an empty PostgreSQL 16 service for an export.
-3. On Casey's computer, fetch the export object with the storage read key
+3. On the owner's computer, fetch the export object with the storage read key
    the host never holds (PRIV-029). Kept 30 days (OPS-013).
 4. Decrypt it with `age -d` and the escrowed private export key (PRIV-024):
    `age -d -i <escrowed key file> -o <plain dump file> <export object>`.
-5. Run `scripts/bootstrap_roles.sql` against the new database, then make
+5. Run `scripts/bootstrap_roles.sql` against the new database with all
+   three role passwords (`docs/deploy.md` section 4, step 2), then make
    sure the operator shell's `VAULT_KEY` and `VAULT_INDEX_KEY` match the
-   export (step 6) and set `LAFTLY_MIGRATION_DATABASE_URL` to the fresh
-   database's URL.
+   export (step 6). Set `LAFTLY_MIGRATION_DATABASE_URL` and
+   `LAFTLY_DATABASE_URL` to the fresh database's addresses, and the rest of
+   the settings above.
 6. Restoring an export older than a rotation: put v1 back on the host
    lists, on both `VAULT_KEY` and `VAULT_INDEX_KEY`, before starting the
    worker or web, and in the operator shell for the replay. The rows in that
    export are under v1, and without it the start check refuses (section 9).
-7. Run `server replay <plain dump file> <export object> <backup time>`. It
-   runs `pg_restore --single-transaction` into the fresh database and then
+7. Run
+   `laftly-server replay <plain dump file> <export object> <backup time>`.
+   The object is the name it had in storage, like
+   `exports/2027-02-01/120.age`. The time is when the backup was made, like
+   `2027-02-01T10:00:00Z`. With the image, the same command is:
+
+   ```
+   docker run --rm --env-file <settings file> -v <folder>:/restore:ro \
+     laftly replay /restore/<plain dump file> <export object> <backup time>
+   ```
+
+   The image runs as its own user, so that user must be able to read the
+   dump file. The command runs
+   `pg_restore --single-transaction` into the fresh database and then
    replays the lost window in time order from Twilio's sent log and Stripe's
-   charges, sending nothing twice (OPS-015 to OPS-018). Confirm the
+   charges, sending nothing twice (OPS-015 to OPS-018). It ends with one
+   line, "Drill recorded", and its counts. Confirm the
    ownership check (OPS-051): no object owned by a role other than the
    migration role, no `UPDATE` or `DELETE` for the app role on an
-   append-only table.
-8. Delete the plain dump file and the key file from the computer.
+   append-only table. The replay does not check this for you: run the two
+   queries in `check_restored` (`app/recovery/src/restore.rs`) with `psql`.
+8. Delete the plain dump file, the key file and the settings file from the
+   computer.
 9. Switch web and worker to the restored database (OPS-014). Start web
    only, turn on the charging and texting pauses in the owner portal (the
    restored database holds the switches as they were at the backup), pass
@@ -155,9 +244,10 @@ export key (PRIV-024).
     texting resumes.
 11. If step 6 put v1 back: redo the rotation (section 9, steps 2 to 5),
     then drop v1.
-12. Read the replay's list for Casey (OPS-019), then end the pauses. Record
-    the drill or restore: snapshot time, restore time, data-loss window and
-    the no-double-send and no-double-charge result.
+12. Read the replay's list for the owner (OPS-019), then end the pauses.
+    Record the drill or restore in the proof log of `docs/deploy.md`:
+    snapshot time, restore time, data-loss window and the no-double-send
+    and no-double-charge result.
 
 The 30 days a retired key is kept restart after a restore (section 9).
 
@@ -172,23 +262,67 @@ paper copy is the only recovery copy of `VAULT_KEY`.
 
 | Secret | Owner | Storage | Escrow | Rotation trigger |
 | --- | --- | --- | --- | --- |
-| `VAULT_KEY` | Casey | sealed host var | paper | exposure; yearly |
-| `VAULT_INDEX_KEY` | Casey | sealed host var | paper | with `VAULT_KEY` |
-| `ID_SECRET` | Casey | sealed host var | paper | exposure |
-| the photo-link key | Casey | `VAULT_KEY` | paper | with `VAULT_KEY` |
-| the export key | Casey | off the host | paper | exposure; yearly |
-| vendor keys | Casey | sealed host var | paper | exposure; staff change |
+| `VAULT_KEY` | the owner | sealed host var | paper | exposure; yearly |
+| `VAULT_INDEX_KEY` | the owner | sealed host var | paper | with `VAULT_KEY` |
+| `ID_SECRET` | the owner | sealed host var | paper | exposure |
+| the photo-link key | the owner | `VAULT_KEY` | paper | with `VAULT_KEY` |
+| the export key | the owner | off the host | paper | exposure; yearly |
+| vendor keys | the owner | sealed host var | paper | exposure; staff change |
 
 - `ID_SECRET` is the host variable `LAFTLY_ID_SECRET`.
 - The photo-link key has no variable of its own: photos are sealed under
   the `VAULT_KEY` versions and a link is a random token kept only as a hash,
-  so it moves with `VAULT_KEY` (the photos batch of `server rotate-keys`).
+  so it moves with `VAULT_KEY` (the photos batch of `rotate-keys`).
 - The export key: the host holds only the public recipient
   (`LAFTLY_EXPORT_RECIPIENT`); the private half never sits on the host.
-- Vendor keys: Twilio, Stripe, the email provider, the storage write key.
+- `ID_SECRET` has no change-over steps: the app reads one version only.
+  A new one in a database already in use has never been tried. Private
+  links already sent may stop working. Ask the developer first.
+- Vendor keys: Twilio, Stripe, the email provider, the storage write key
+  (no setting takes it yet, T134).
 - Vault encryption is AES-256-GCM with a random 96-bit nonce from the OS and
   the key version in the associated data. Blind-index keys are derived per
   purpose (`homeowner-phone|v1`, `sender-dir|v1`, `email|v1`).
+
+### Every secret and which service holds it
+
+Names marked * start with `LAFTLY_`, left off here. A secret on a service
+that does not need it is a mistake: take it off. When the business is sold,
+the new owner makes these new and writes a new paper copy. `ID_SECRET` is the
+one that needs care in a database already in use (above).
+
+| Secret | Held by | New one at a sale |
+| --- | --- | --- |
+| `VAULT_KEY`, `VAULT_INDEX_KEY` | web, worker | rotation steps below |
+| `ID_SECRET` * | web, worker | only with an empty database |
+| `DATABASE_URL` * | web, worker, migrate | new role password |
+| `MIGRATION_DATABASE_URL` * | migrate | new role password |
+| `BACKUP_DATABASE_URL` * | worker | new role password |
+| `RESTORE_ADMIN_URL` * | worker | new throwaway service |
+| `OWNER_BOOTSTRAP_TOKEN` * | migrate, first run only | not kept |
+| `TWILIO_AUTH_TOKEN` * | web, worker | make new at Twilio |
+| `STRIPE_SECRET_KEY` * | web, worker | make new at Stripe |
+| `STRIPE_WEBHOOK_SECRET` * | web, worker | make new at Stripe |
+| `RESEND_API_KEY` * | web, worker | make new at Resend |
+| `AI_API_KEY` * | web | make new at Anthropic |
+| `SENTRY_DSN` * | web, worker | new project at Sentry |
+| private export key | paper, off the host | `age-keygen`, new pair |
+| host's database admin login | the host | new at the host |
+| storage write and read keys | not built yet (T134) | make new |
+
+- The one-off commands `bootstrap-owner`, `reset-owner-password`,
+  `new-recovery-codes` and `rotate-keys` also need the migration address,
+  and all but `new-recovery-codes` need both vault keys. Run them where
+  `migrate` runs or on the owner's computer, never on `web` or `worker`.
+  Once photos exist, `rotate-keys` also needs `LAFTLY_STORAGE_BASE_URL` and
+  `LAFTLY_ID_SECRET`, and has to reach the photo storage.
+  Take the vault keys off `migrate` again afterwards.
+- A role password: run `scripts/bootstrap_roles.sql` again with the new
+  ones, then change the database addresses and redeploy.
+- `LAFTLY_ALERT_EMAIL`, `LAFTLY_OWNER_INBOX_EMAIL` and `LAFTLY_OWNER_PHONE`
+  (worker) are private contact details. A new owner puts in their own.
+- Keep the old export key and vault keys until the old backups are gone
+  (below).
 
 ### Key format and the start check
 
@@ -206,6 +340,8 @@ unconfigured version (`app/messaging/src/suppression_versions.rs:39`). Put the
 missing version back on the list; never delete rows to get past it.
 
 ### Rotation (`app/messaging/src/suppression_rekey.rs:6` to `:8`)
+
+In the production image, type `laftly-server` where a step says `server`.
 
 1. Write the new v2 keys on paper first, then add v2 to both lists,
    `VAULT_KEY` and `VAULT_INDEX_KEY`, and redeploy.
@@ -271,8 +407,35 @@ that deployment's variables, and with them the old key list.
 
 ## 11. Inbound mail retention (OPS-045, PRIV-026)
 
+**Not built yet (T133, T659, T740, T742).** The app has no address for the
+email provider to send mail to. A reply, a help request, a bounce or an
+opt-out sent by email reaches nobody unless the owner reads it in the
+provider's own dashboard. The design is this.
+
 All inbound mail is received by the email provider and reaches the app only
 through its signed webhook (D-4914). The inbound handler deletes each
 received message from the provider after storing it, so no provider
 retention period is needed. If that changes, record the provider's written
 retention period here; it must be 7 days or less.
+
+## 12. Owner unavailable (OPS-002, R-11)
+
+**Not solved yet. Nobody covers for the owner.** The app allows one owner
+login, alerts go to one address, and no second person holds a key. Before
+going live, the owner decides who may act and what they may do, or accepts
+the gap in writing (`docs/compliance/owner-actions.md`, item 2).
+
+What happens if the owner is ill or out of reach:
+
+- Texts, matching, quotes, picks, reminders and nightly jobs go on.
+- After 24 hours with a pushed High alert unanswered, safe mode pauses
+  charges and releases (section 3). New introductions then stop.
+- Help requests, sign-ups that need a decision, refunds the owner decides
+  and safety call-backs wait. A critical safety alert rings a phone nobody
+  answers. Nothing passes it to someone else.
+- A crash the host cannot fix by restarting stays down.
+
+The quickest way to stop everything is to stop `web` and `worker` in the
+host dashboard, which needs access to the host account. The stored data
+stays, but nobody gets a reply while they are stopped, and a text or call
+that comes in then may never reach the app.

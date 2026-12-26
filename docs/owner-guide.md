@@ -1,6 +1,33 @@
 # Owner guide
 
-For Casey. How Laftly works, what to check each day and each week, how to make alerts reach your phone, and where each owner tool lives. Every path below is a row in `docs/architecture.md` section 13 (T123, D-314, D-3891, D-5568).
+For the owner of the business. How Laftly works, what to check each day and each week, how to make alerts reach your phone, and where each owner tool lives. Every path below is a row in `docs/architecture.md` section 13.
+
+> **Not live.** Laftly has never run on a server and has no customers. Everything here has been tested only with fake texting, payment, email and AI services. Below, "the business pays" or "the database is backed up" says how it is built to work, not what happens today. Off-site backups and incoming email are not built yet. [status.md](status.md) has the full list.
+
+## Taking over
+
+For a new owner. Nothing here has been done for real yet.
+
+**If the service is not running yet,** which is the case today, you don't need anything from the last owner's login. Open your own accounts with the [account checklist](account-checklist.md). Follow the [deploy guide](deploy.md) with keys you make yourself. Its step 6 makes your login: a password, an authenticator secret and 10 paper codes, shown once.
+
+**If the service is already running,** there is one owner login and no way to add a second. Take it over with the last owner present:
+
+1. The last owner signs in at `/owner/sign-in` and opens `/owner/security` with you.
+2. Add your own authenticator app and a passkey. Type in a code from your app to finish.
+3. Change the password at `/owner/security/password`. The last owner types the old one. Every other device is signed out.
+4. Sign in with your own password and your own app. Then remove every sign-in method that isn't yours. Keep at least two of your own.
+5. Have whoever runs the server run `laftly-server new-recovery-codes` with you there to type your password. The old paper codes stop working. Write the new ones on paper and keep them away from your passwords.
+
+**Then change these.** The first four are settings on the server, explained in the [deploy guide](deploy.md) section 3:
+
+- Where alerts and the weekly email go: `LAFTLY_ALERT_EMAIL` and `LAFTLY_OWNER_INBOX_EMAIL`.
+- The phone your calls ring: `LAFTLY_OWNER_PHONE`.
+- The mailing address on business emails: `LAFTLY_POSTAL_ADDRESS`.
+- Every key and password. The [runbook](runbook.md) section 9 lists them and says how to make each one new.
+- The accounts at Twilio, Stripe and the others. The texting registration is in the company's name, so ask Twilio whether a sale needs a new one, and ask Stripe the same.
+- The words about the owner and the company on the home page, the business page and in the business terms, in English and Spanish. They describe the last owner. A developer must change them.
+
+**Find a developer before you go live.** The runbook says "ask the developer" in a few places, and nobody has that job yet. Nobody covers for you when you are away either ([runbook](runbook.md) section 12).
 
 ## 1. How everything works
 
@@ -41,7 +68,7 @@ Monthly: run the spot-check of 10 random job cards on the health page, read the 
 
 Alerts never come to you as a text. Every alert that pushes to your phone is an **email to your alert address**. A critical safety alert also places **one automated call** from the Laftly number, naming the alert kind and job number with no homeowner detail. HELP notifications are email only, never a call. Every other alert waits on the owner home and in the weekly digest.
 
-The alert address is the `LAFTLY_ALERT_EMAIL` setting, stored as a secret on the host, never in code or chat. It goes live only at Gate C, with your go.
+The alert address is the `LAFTLY_ALERT_EMAIL` setting, stored as a secret on the host, never in code or chat. It is used for real only from the go-live step (Gate C), when you say yes.
 
 Set your phone up once:
 
@@ -86,3 +113,21 @@ The owner home links to five pages: Category settings (`/owner/settings`), Sign-
 | `/owner/scorecard`, `/owner/scorecard/minutes` | Pilot scorecard and your minutes this week. |
 | `/owner/intake-report` | Monthly intake report: cards with no quote and quotes that needed more information. |
 | `/owner/money`, `/owner/money/csv`, `/owner/money/expense` | Money view, the monthly CSV and the expense form. |
+
+## Words used here
+
+| Word | What it means |
+|---|---|
+| Alert, push | A message that something needs you. A push is the alert email that reaches your phone |
+| Business profile | What Laftly holds about a business. You see it in three places: the business's own home page, its sign-up and its quote card |
+| Confirm | The business's step after a pick: it agrees to take the job and pays |
+| Gate C | The go-live step. Every check has passed and the owner has said yes |
+| Introduction fee | What the business pays for being introduced to a homeowner |
+| Job card | The short description of a job that businesses see |
+| Masked number | A Laftly phone number that connects a homeowner and a business without showing either one's own number |
+| Paper codes, recovery codes | Ten one-time codes for signing in when your phone is gone |
+| Pick | The homeowner choosing one quote |
+| Release | Giving the business the homeowner's first name and job address |
+| Safe mode | A pause on charges and releases that starts by itself (section 1) |
+| Stand-in | A fake version of an outside service, used for tests |
+| Vault | The locked store for contact details |

@@ -14,13 +14,15 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) and [every database table](architecture/03-tables.md) |
 | What must it do? | [The requirements](spec/index.md), one numbered line each |
 | Can I run it? | [README](../README.md), "See it running" |
-| How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
+| How is personal data protected? | [Security overview](security-overview.md): one page on what is protected, by what, and what hasn't been done. Behind it are [the contact vault](architecture/08-contact-vault.md) and [the threat model](threat-model.md) |
 | Has an outsider tested its security? | Not done yet |
+| How does someone report a security problem? | [SECURITY.md](../SECURITY.md). A private channel on GitHub is not done yet |
 | How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
-| How do I deploy it? | Not done yet: no guide, and it has never run on a server |
-| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test only; no rehearsal on a real host yet |
+| How do I deploy it? | [Deploy guide](deploy.md): written, never tried on a host. A live start is blocked until file storage is built |
+| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test, and its command run once by hand on one computer. No rehearsal on a real host yet |
 | How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |
-| Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line |
+| What would I watch, and what happens if the owner is ill? | [Deploy guide section 7](deploy.md) and [runbook section 12](runbook.md). No outside monitor and no second person yet |
+| Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line, and the [account checklist](account-checklist.md) lists what each must read |
 | What license covers this code? | Not done yet: the owner hasn't chosen one |
 
 ## Third-party software and licenses
@@ -54,14 +56,14 @@ There is no checked monthly total. The owner's target is about $150 a month in f
 
 ## Handing over ownership
 
-A plan for this is not done yet. These would have to move, be recreated or be replaced. Every line is "not done yet":
+A full plan for this is not done yet. The [owner guide](owner-guide.md) has a "Taking over" section for the login and settings, written and never tried. These would have to move, be recreated or be replaced. Every line is "not done yet":
 
 - The code, its history and a written statement of who owns it. The company named on the pages, Laftly LLC, is not formed yet.
 - The name: no trademark search is on record.
 - The domain laftly.com and its DNS.
 - The GitHub repository, which sits in a personal account and still has the old name `askhava`, with its access tokens. Revoke the old ones.
 - Accounts at each service above. None is recorded as set up yet, so a buyer may simply open their own.
-- Every key and password: make new ones rather than passing the old ones on. The [runbook](runbook.md) lists the keys in section 9.
+- Every key and password: make new ones rather than passing the old ones on. The [runbook](runbook.md) lists every key in section 9, which service holds it and how to make a new one.
 - The owner login. The app allows one owner, so the new one replaces the password, sign-in methods and paper codes.
 
 ## What changes in the product at a sale
@@ -72,7 +74,7 @@ A plan for this is not done yet. These would have to move, be recreated or be re
 ## How it was built
 
 - **AI sessions wrote nearly all the code and tests**, from a written specification, starting in October 2026. The owner set the rules and made the business decisions. The commit history shows no outside contributor. GitHub shows most commits under the owner's name, whoever or whatever wrote them.
-- **Which tools had access:** Anthropic's Claude Code, on cloud machines and GitHub Actions, could read and change the repository. Other AI services did research, reviewed designs and read the code for bugs. The project's rules gave no tool a live vendor key, a hosting key or a real person's data, and everything here is fake data.
+- **Which tools had access:** Anthropic's Claude Code, on cloud machines and GitHub Actions, could read and change the repository. Other AI tools (ChatGPT, Codex, Hermes, DeepSeek, Grok, Freebuff and Cursor) did research, reviewed designs, read the code for bugs and wrote some fixes, and some could push branches of their own. The [vendor list](compliance/asset-data-vendor-inventory.md) says what each could do. The project's rules gave no tool a live vendor key, a hosting key or a real person's data, and everything here is fake data.
 - **How a change got in:** a numbered task, a separate AI review, and automated checks before each merge. No review by a human engineer is on record.
 - **Checks run only on branches named `claude/**`** (and Dependabot's). A branch with any other name gets no checks, so it can't be merged. [CONTRIBUTING.md](../CONTRIBUTING.md) has the steps.
 - **Where the build history lives:** `kit/` and `runner/` (task plan and build runner), `sources/` (original documents), `docs/decisions.md` (every decision, to search and not to read), `docs/handoff/`, `docs/reviews/`, `docs/audit/`, [`docs/archive/`](archive/README.md) (old papers) and the branch `claude/kit-state`. You don't need any of it to understand or run the product.

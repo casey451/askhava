@@ -124,7 +124,7 @@ def test_d_3144_safe_mode_release_waits_and_presses_are_refused() -> None:
 
 def test_d_3844_complaints_reach_casey_and_say_what_he_does() -> None:
     body = section("6. Complaints")
-    assert not has_all(body, ["How a complaint reaches Casey", "What Casey does with it",
+    assert not has_all(body, ["How a complaint reaches the owner", "What the owner does with it",
                               "weekly digest", "safety word", "3 complaints in 90 days"])
 
 
