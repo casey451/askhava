@@ -1,0 +1,63 @@
+# Builds the production image from the Dockerfile when something it is built from changes, and looks
+# inside it. Nothing is pushed or kept: this only proves that the Dockerfile still works.
+# Not a required check, and not a job of ci.yml: every job there must pass before "Ci" is green, and an
+# image build depends on outside package servers. A red run here still needs a look before a deploy.
+name: image
+on:
+  push:
+    branches: ["claude/**", "dependabot/**", "!claude/kit-state", "!claude/train/**", "!claude/wip/**"]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .cargo/**
+      - .sqlx/**
+      - app/**
+      - migrations/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/image.yml
+  workflow_dispatch:
+# A newer push to the same branch cancels its older build.
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  build:
+    name: "Production image"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image (no cache is kept, so the 10 GB limit stays for the required checks)
+        run: |
+          time docker build --progress=plain -t laftly:check .
+          docker image inspect --format 'Image size in bytes: {{.Size}}' laftly:check
+
+      - name: Both programs start, and without settings each stops and names what is missing
+        run: |
+          for program in laftly-server worker; do
+            code=0
+            out="$(docker run --rm --entrypoint "$program" laftly:check 2>&1)" || code=$?
+            echo "$program: exit $code: $out"
+            [ "$code" = 1 ] || { echo "::error::$program without settings should stop with exit code 1"; exit 1; }
+            case "$out" in
+              *LAFTLY_*) ;;
+              *) echo "::error::$program did not name the missing setting"; exit 1 ;;
+            esac
+          done
+
+      - name: The browser scripts, PostgreSQL 16's tools and the unprivileged user are in place
+        run: |
+          docker run --rm --entrypoint sh laftly:check -c \
+            'set -e; id -u; pg_dump --version; pg_restore --version; find /srv/laftly/static -name "*.js" | sort'
+          [ "$(docker run --rm --entrypoint id laftly:check -u)" = 10001 ]
+          docker run --rm --entrypoint pg_dump laftly:check --version | grep -q ' 16\.'
+          docker run --rm --entrypoint sh laftly:check -c 'ls /srv/laftly/static/*/*.js' | grep -q '\.js$'
