@@ -83,8 +83,7 @@ fn td_biz_02_only_a_self_pause_is_self_resumed() {
 /// TD-QH-03 (BIZ-010, QH-001): the check in migration 0057 keeps the same edges as the texting
 /// hours in the code. The full window is stored, and one minute more at either end is refused.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn td_qh_03_the_database_check_matches_the_texting_hours(pool: sqlx::PgPool) {
-    let mut db = pool.acquire().await.expect("conn");
+async fn td_qh_03_the_database_check_matches_the_texting_hours(mut db: Db) {
     let id = active(&mut db).await;
     let (open, close) = (
         i16::from(TEXTING_OPEN_HOUR) * 60,
@@ -95,17 +94,8 @@ async fn td_qh_03_the_database_check_matches_the_texting_hours(pool: sqlx::PgPoo
         (open - 1, close, false),
         (open, close + 1, false),
     ] {
-        let set = sqlx::query(
-            "UPDATE businesses.business SET own_open_minute = $2, own_close_minute = $3 \
-             WHERE id = $1",
-        )
-        .bind(id)
-        .bind(from)
-        .bind(to)
-        .execute(&mut *db)
-        .await;
-        match set {
-            Ok(done) => assert!(stored && done.rows_affected() == 1, "{from} to {to} stored"),
+        match set_raw(&mut db, id, Some(from), Some(to)).await {
+            Ok(rows) => assert!(stored && rows == 1, "{from} to {to} stored"),
             Err(refused) => {
                 let refused = refused.into_database_error().expect("a database refusal");
                 assert_eq!(refused.constraint(), Some("business_own_hours_check"));
