@@ -136,8 +136,7 @@ const PICK_EMAIL_UNREAD: laftly_messaging::api::EmailError =
 /// "Accept by" end; the fee is the one Confirm would charge now ([`fee_due`]: 0 for a fee-free job
 /// type, a free first win or a repeat customer), the town and job type the sent
 /// card's. `Ok(None)` (no email, nothing logged) when there is no such fee, card, category or
-/// member mailbox, the fee is no tier or the mint is refused (an ended window, a role without the
-/// action).
+/// member mailbox, or the mint is refused (an ended window, a role without the action).
 ///
 /// # Errors
 /// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when a read or the
@@ -210,8 +209,8 @@ async fn pick_email_facts(
 /// now: 0 for a fee-free job type, else `portals::api::decide_at_confirm` run in a transaction
 /// (a savepoint inside a caller's) that is always rolled back, so nothing is written: 0 for a free
 /// first win or a repeat customer, the stored fee otherwise or when another Confirm raced it (as
-/// the Confirm page's own check). `Ok(None)` when the stored fee is no tier or the waiver check
-/// refused for another reason.
+/// the Confirm page's own check). The stored fee stands even when the fee table changed after the
+/// pick (FEE-005). `Ok(None)` when the waiver check refused for another reason.
 ///
 /// # Errors
 /// [`EmailError::Database`](laftly_messaging::api::EmailError::Database) when the transaction, the
@@ -228,16 +227,13 @@ async fn fee_due(
     if !fee.charged {
         return Ok(Some(0));
     }
-    let Some(picked) = charged_fee(fee.cents) else {
-        return Ok(None);
-    };
     let mut tx = conn.begin().await.map_err(|_| PICK_EMAIL_UNREAD)?;
     let jobs = her_jobs(&mut tx, fee.job).await?;
     let confirmed = ConfirmedPick {
         pick,
         business: fee.business,
         job: fee.job,
-        picked: &picked,
+        fee_cents: fee.cents,
         same_customer_jobs: &jobs,
     };
     let decided = decide_at_confirm(&mut tx, &waiver.secret, confirmed, waiver.launch).await;
@@ -255,26 +251,6 @@ async fn fee_due(
         ) => Err(PICK_EMAIL_UNREAD),
         Err(_) => Ok(None),
     }
-}
-
-/// FEE-005: a stored charged fee of `cents` as the `PickedFee` the waiver check reads,
-/// rebuilt through `payments::api::fee_at_pick` with its tier as a flat edit; `None` for no tier.
-fn charged_fee(cents: u64) -> Option<laftly_payments::api::PickedFee> {
-    use laftly_payments::api::{
-        FeeJob, FeeMode, FeeQuote, PeriodJob, RecurringCap, Service, VisitTier, fee_at_pick,
-        tier_of_fee,
-    };
-    let job = PeriodJob {
-        job: FeeJob {
-            diagnostic_visit: false,
-            visit_tier: VisitTier::DEFAULT,
-            fee_free: false,
-        },
-        service: Service::NotRecurring,
-        cap: RecurringCap::DEFAULT,
-    };
-    let tier = Some(tier_of_fee(cents)?);
-    fee_at_pick(FeeQuote::Fixed(cents), None, job, FeeMode::Flat, tier).ok()
 }
 
 /// FEE-013: the jobs of the homeowner of `job` (her vault contact's, through

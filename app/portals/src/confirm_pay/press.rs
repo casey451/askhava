@@ -27,7 +27,7 @@ use sqlx::types::Uuid;
 
 use super::access::{Mine, failed, mine};
 use super::charge::charge;
-use super::fee_inputs::{confirmed, her_jobs, picked_fee, pressed_of};
+use super::fee_inputs::{confirmed, her_jobs, pressed_of};
 use super::pick_state::{attempt_state, waiting};
 use super::press_code::{code_gate, consume_press_code};
 use super::press_reply::{PORTAL_LINK, PressReply, press_reply, review_fee, said};
@@ -297,9 +297,8 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    let picked = picked_fee(&mine.fee).ok_or(())?;
     let jobs = her_jobs(&mut tx, mine.fee.job).await?;
-    let pick = confirmed(mine, &picked, &jobs);
+    let pick = confirmed(mine, &jobs);
     let decided = decide_at_confirm(&mut tx, &settings.secret, pick, Some(settings.launch)).await;
     let paid = match decided {
         Ok(ConfirmFee::NoFee(_)) => None,

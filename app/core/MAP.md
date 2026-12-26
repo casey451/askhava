@@ -11,7 +11,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/ids.rs`: Makes IDs and link tokens that can't be guessed but can be made again.
 - `src/lib.rs`: What every other crate needs and none of them owns (`laftly-core`, layer 0).
 - `src/logging.rs`: Logging that can't show personal data.
-- `src/money.rs`: Reads a dollar amount that a person typed, for quote prices and job limits.
+- `src/money.rs`: Writes an amount of money as text, and reads one that a person typed.
 - `src/queue_health.rs`: Says whether the background worker is doing its work, for the `/healthz` page.
 - `src/rate_limit.rs`: Counts requests against a limit, and works out which address a request came from.
 - `src/settings.rs`: Reads and checks every setting once, when a program starts.

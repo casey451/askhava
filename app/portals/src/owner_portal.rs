@@ -47,6 +47,7 @@ use serde::Deserialize;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
 
+use crate::confirm_pay::money;
 use crate::owner_auth::{OwnerAction, OwnerAuthError, OwnerPrincipal, require_owner_step_up};
 use crate::owner_factors::{
     OWNER_FACTOR_ADDED, OWNER_FACTOR_RECOVERED, OWNER_FACTOR_REMOVED, only_one_factor,
@@ -940,10 +941,6 @@ struct DisputeRow {
     open: bool,
 }
 
-fn dollars(cents: i64) -> String {
-    format!("${}.{:02}", cents / 100, cents % 100)
-}
-
 fn dispute_row(d: DisputeView) -> DisputeRow {
     let standing = match (d.submitted_at, d.auto_submit) {
         (Some(_), _) => "The evidence is in.",
@@ -952,9 +949,9 @@ fn dispute_row(d: DisputeView) -> DisputeRow {
     };
     DisputeRow {
         open: d.submitted_at.is_none(),
-        amount: dollars(d.amount_cents),
+        amount: money(d.amount_cents.unsigned_abs()),
         due: arizona(d.due_at),
-        fee: dollars(d.fee_at_stake_cents),
+        fee: money(d.fee_at_stake_cents.unsigned_abs()),
         standing,
         id: d.dispute,
     }

@@ -254,7 +254,7 @@ async fn a_repeat_on_an_also_reply_job_of_a_closed_request_is_waived(pool: PgPoo
     let check = WinCheck {
         business: BUSINESS,
         job: new_job,
-        picked: &fee,
+        fee_cents: fee.cents(),
         dates: &dates,
         same_customer_jobs: &jobs,
     };

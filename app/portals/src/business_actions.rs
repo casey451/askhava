@@ -17,7 +17,7 @@ use laftly_businesses::api::{
     Acting, LargestJob, ServiceArea, ServiceAreaProblem, business_statement, offer_sample_pick,
     save_service_area,
 };
-use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_core::api::{Cents, NewTask, brand, dollars, enqueue};
 use laftly_intake::api::paused_by_homeowner;
 use laftly_messaging::api::{notice_log, record_first_open};
 use laftly_ops::api::Actor;
@@ -43,7 +43,7 @@ use crate::action_links::{
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::business_portal::{SensitiveChange, StepUpError, require_step_up};
 use crate::business_signup::{area_field, area_message};
-use crate::confirm_pay::{FEE_FREE_LINE, money};
+use crate::confirm_pay::FEE_FREE_LINE;
 use crate::email_check::{MailApp, sample_pick_page};
 use crate::not_a_fit::NotAFitChoice;
 use crate::session::PortalsError;
@@ -65,7 +65,7 @@ pub const BUSY_DAYS_MAX: u32 = 60;
 pub const QUOTE_MINUTES_MAX: i32 = 600;
 
 fn whole(cents: u64) -> String {
-    money(cents).trim_end_matches(".00").to_owned()
+    dollars(cents, Cents::IfAny)
 }
 
 /// BIZ-028: the days of a "Busy for <n> days" form, 1 to 60; anything else is `None`.

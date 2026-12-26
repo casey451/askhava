@@ -143,9 +143,10 @@ def default_tier(type_name: str) -> int:
 
 
 def visit_dollars(accepted: bool) -> list[int]:
-    """The dollar arms `VisitTier::from_dollars` accepts (`Ok`) or refuses (`Err`)."""
+    """The fees in dollars of the tiers `VisitTier::from_dollars` accepts (`Ok`) or refuses (`Err`)."""
     body = find(r"fn from_dollars\(.*?\n    \}", read(PAY), re.S).group(0)
-    return [int(d) for d in re.findall(r"(\d+) => " + ("Ok" if accepted else "Err"), body)]
+    arms = re.findall(r"^\s*(.+) => " + ("Ok" if accepted else "Err"), body, re.M)
+    return [tier_cents()[name] // 100 for arm in arms for name in re.findall(r"Tier::(\w+)", arm)]
 
 
 def tier_for_basis(cents: int) -> str:

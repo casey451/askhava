@@ -1,8 +1,35 @@
-//! Reads a dollar amount that a person typed, for quote prices and job limits.
+//! Writes an amount of money as text, and reads one that a person typed.
 //!
-//! It checks the thousands separators before it removes them, so a mistyped price can't quietly
+//! [`dollars`] is the one writer, so an amount looks the same on every page and in every text.
+//! [`parse_dollar_cents`] is the reader, for quote prices and job limits. It checks the thousands separators before it removes them, so a mistyped price can't quietly
 //! become a different number of dollars.
 //! Requirements: BIZ-049, PICK-053.
+
+/// When [`dollars`] writes the cents.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cents {
+    /// Always, as on a receipt: "$75.00".
+    Always,
+    /// Only when there are any: "$75", but "$75.50".
+    IfAny,
+}
+
+/// `cents` as dollars, with a comma at every thousand: "$1,250.00" or "$1,250".
+#[must_use]
+pub fn dollars(cents: u64, show: Cents) -> String {
+    let whole = (cents / 100).to_string();
+    let mut text = "$".to_owned();
+    for (i, digit) in whole.chars().enumerate() {
+        if i > 0 && (whole.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    match (cents % 100, show) {
+        (0, Cents::IfAny) => text,
+        (part, _) => format!("{text}.{part:02}"),
+    }
+}
 
 /// Accept one to eight ASCII digits, optionally grouped in thousands, with an
 /// optional leading dollar sign and an optional two-digit cents fraction.
@@ -31,6 +58,23 @@ pub fn parse_dollar_cents(text: &str) -> Option<u64> {
         dollars = dollars * 1000 + group.parse::<u64>().ok()?;
     }
     Some(dollars * 100 + part.parse::<u64>().ok()?)
+}
+
+#[test]
+fn dollars_group_thousands_and_keep_every_cent() {
+    for (cents, always, if_any) in [
+        (0, "$0.00", "$0"),
+        (5, "$0.05", "$0.05"),
+        (2_500, "$25.00", "$25"),
+        (4_050, "$40.50", "$40.50"),
+        (99_999, "$999.99", "$999.99"),
+        (100_000, "$1,000.00", "$1,000"),
+        (125_000, "$1,250.00", "$1,250"),
+        (123_456_789, "$1,234,567.89", "$1,234,567.89"),
+    ] {
+        assert_eq!(dollars(cents, Cents::Always), always);
+        assert_eq!(dollars(cents, Cents::IfAny), if_any);
+    }
 }
 
 #[test]

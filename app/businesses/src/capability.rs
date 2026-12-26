@@ -17,7 +17,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use laftly_catalog::api::{Catalog, enabled_categories};
-use laftly_core::api::{NewTask, brand, enqueue};
+use laftly_core::api::{Cents, NewTask, brand, dollars, enqueue};
 use laftly_licensing::api::{
     CityListStanding, ClassMap, Eligibility, HolderParts, Job, JobRequest, LicenseKind,
     eligibility_for_request,
@@ -98,18 +98,7 @@ impl LargestJob {
 /// "$1,500" for 150000 cents (cents dropped only when zero).
 #[must_use]
 pub fn whole_dollars(cents: u64) -> String {
-    let digits = (cents / 100).to_string();
-    let mut out = String::new();
-    for (i, d) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(d);
-    }
-    match cents % 100 {
-        0 => format!("${out}"),
-        c => format!("${out}.{c:02}"),
-    }
+    dollars(cents, Cents::IfAny)
 }
 
 /// BIZ-049: a malformed limit must never change which cards arrive.

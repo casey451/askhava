@@ -40,7 +40,6 @@ use sqlx::{Connection, PgConnection};
 
 use crate::ledger::{Appended, EntryKind, LedgerEntry, LedgerError, NewEntry, ledger_append};
 use crate::models::{BusinessId, EntityKey, EntityKind, FreeWinError, JoinDates};
-use crate::rules::PickedFee;
 use crate::service::CONFIRM_FEE_ACTION;
 
 /// The free-first-win window: 90 days after launch or after a category is switched on (FEE-010).
@@ -161,8 +160,8 @@ pub struct WinCheck<'a> {
     pub business: BusinessId,
     /// The job picked.
     pub job: Uuid,
-    /// The fee fixed at the pick (FEE-005).
-    pub picked: &'a PickedFee,
+    /// The fee fixed at the pick, in cents; 0 for a fee-free job type (FEE-005, FEE-045).
+    pub fee_cents: u64,
     /// The dates FEE-010 judges the business by.
     pub dates: &'a JoinDates,
     /// The customer's other jobs still on record (none after the 180-day contact purge, PRIV-007).
@@ -238,7 +237,7 @@ pub async fn waive_at_confirm(
     secret: &SecretString,
     check: WinCheck<'_>,
 ) -> Result<Waiver, FreeWinError> {
-    if check.picked.cents() == 0 {
+    if check.fee_cents == 0 {
         fee_free_entry(conn, secret, &check).await?;
         return Ok(Waiver::NotWaived);
     }
@@ -400,7 +399,7 @@ async fn use_win(
     secret: &SecretString,
     check: &WinCheck<'_>,
 ) -> Result<Waiver, FreeWinError> {
-    let waived_cents = i64::try_from(check.picked.cents()).map_err(|_| LedgerError::Amount)?;
+    let waived_cents = i64::try_from(check.fee_cents).map_err(|_| LedgerError::Amount)?;
     let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
     let entry = append_zero(&mut tx, secret, EntryKind::FreeFirstWin, check).await?;
     let (Appended::New(entry_id) | Appended::Already(entry_id)) = entry;

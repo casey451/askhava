@@ -116,7 +116,7 @@ fn confirmed(pick: (Uuid, Uuid), business: BusinessId, fee: &PickedFee) -> Confi
         pick: pick.0,
         business,
         job: pick.1,
-        picked: fee,
+        fee_cents: fee.cents(),
         same_customer_jobs: &[],
     }
 }

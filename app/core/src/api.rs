@@ -29,7 +29,7 @@ pub use crate::logging::{
     metrics_filter, request_span, scrub_breadcrumb, scrub_event, scrub_own_text, scrub_text,
     sentry_options, subscriber as log_subscriber,
 };
-pub use crate::money::parse_dollar_cents;
+pub use crate::money::{Cents, dollars, parse_dollar_cents};
 pub use crate::queue_health::{QueueHealth, queue_health};
 pub use crate::rate_limit::{
     CF_CONNECTING_IP, CLOUDFLARE_RANGES, ClientIpPolicy, DEFAULT_CLIENT_IP_HEADER,

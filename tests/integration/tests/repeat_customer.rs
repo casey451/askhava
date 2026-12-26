@@ -76,7 +76,7 @@ async fn waive(
     let check = WinCheck {
         business,
         job: on,
-        picked: &fee,
+        fee_cents: fee.cents(),
         dates: &dates,
         same_customer_jobs: others,
     };

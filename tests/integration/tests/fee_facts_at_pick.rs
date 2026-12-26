@@ -271,7 +271,7 @@ async fn confirm(db: &mut PgConnection, (pick, job): (Uuid, Uuid), picked: &Pick
     let check = WinCheck {
         business,
         job,
-        picked,
+        fee_cents: picked.cents(),
         dates: &dates,
         same_customer_jobs: &[],
     };

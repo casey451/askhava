@@ -84,7 +84,7 @@ fn facts(fee: Fee) -> ConfirmFacts {
     ConfirmFacts {
         pick: Uuid::from_u128(7),
         job_number: 1042,
-        fee,
+        fee: fee.into(),
         waived: None,
         terms_version: 3,
         paused: false,

@@ -434,7 +434,7 @@ async fn waive(pool: &PgPool, job: Uuid, earlier: &[Uuid], picked: &PickedFee) -
     let check = WinCheck {
         business: BUSINESS,
         job,
-        picked,
+        fee_cents: picked.cents(),
         dates: &dates,
         same_customer_jobs: earlier,
     };

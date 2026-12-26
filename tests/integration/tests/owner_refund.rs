@@ -466,6 +466,24 @@ async fn td_fee_74_the_evidence_press_is_scoped_to_its_pick(pool: PgPool) {
     assert!(log.contains("<td>Owner</td>"));
 }
 
+/// FEE-050: the owner's review step writes a dispute's amount with its thousands comma, like every
+/// other page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_dispute_amount_over_a_thousand_has_its_comma(pool: PgPool) {
+    let (pick, intent) = charged(&pool, "P").await;
+    open(&pool, "dp_FakeF035", &intent).await;
+    sqlx::query("UPDATE payments.dispute SET amount_cents = 125000 WHERE pick_id = $1")
+        .bind(pick)
+        .execute(&pool)
+        .await
+        .expect("a large dispute");
+    let mut db = pool.acquire().await.expect("db");
+    let page = owner_refund_page(&mut db, "fake-csrf", pick, None)
+        .await
+        .expect("page");
+    assert!(page.contains("$1,250.00"), "{page}");
+}
+
 /// Fake vault keys; they seal the owner's authenticator secret (L-0393).
 fn vault() -> laftly_privacy::api::Vault {
     use base64::Engine as _;

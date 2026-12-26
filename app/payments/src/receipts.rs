@@ -42,9 +42,7 @@ pub struct ChargeReceipt {
 /// fee (FEE-007) is the capped or set tier, not the basis's, so no stored basis is needed here.
 #[must_use]
 pub fn tier_of_fee(cents: u64) -> Option<Tier> {
-    [Tier::Small, Tier::Medium, Tier::Large]
-        .into_iter()
-        .find(|tier| tier.cents() == cents)
+    Tier::of_cents(cents)
 }
 
 /// FEE-031: queues the receipt event of pick `pick` at `at` once, in the caller's

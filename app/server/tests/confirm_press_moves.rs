@@ -713,7 +713,7 @@ async fn win_unused(pool: &PgPool, business: Uuid) -> bool {
         pick: Uuid::new_v4(),
         business: BusinessId(business),
         job: Uuid::new_v4(),
-        picked: &fee,
+        fee_cents: fee.cents(),
         same_customer_jobs: &[],
     };
     let mut tx = pool.begin().await.expect("tx");
