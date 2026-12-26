@@ -11,5 +11,5 @@ test: ## Test one module's own code, for example: make test MODULE=payments
 	@test -n "$(MODULE)" || { echo "Name a module from app/, for example: make test MODULE=payments"; exit 2; }
 	python3 dev/local.py test $(MODULE)
 
-check: ## Run most of what GitHub checks (needs PostgreSQL 16 installed)
+check: ## Run most of what GitHub checks (Debian or Ubuntu; README.md says what it needs)
 	bash scripts/smoke.sh

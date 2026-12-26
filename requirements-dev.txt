@@ -1,0 +1,4 @@
+# What the checks need, at the versions GitHub's checks pin in .github/workflows/ci.yml.
+# Running the app needs none of these: python3 -m pip install -r requirements-dev.txt
+pytest==9.1.1
+PyYAML==6.0.1

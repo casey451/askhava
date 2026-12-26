@@ -3,13 +3,17 @@
     python3 dev/local.py run                 (or: make run)
     python3 dev/local.py test payments       (or: make test MODULE=payments)
 
-`test` runs the module's own tests against a new database. `run` starts PostgreSQL 16, the fake vendors (`stand_ins/`), the worker and the web app, then prints the
-address to open. Press Ctrl+C to stop everything. Every start is a clean slate: the database is new
-and the keys are random, made for that run and kept only in memory. Nothing here can reach a real
-vendor, send a real message or charge a real card.
+`run` starts PostgreSQL 16, the fake vendors (`stand_ins/`), the worker and the web app, then prints
+the address to open and a new login for the owner's pages. Press Ctrl+C to stop everything. Every
+start is a clean slate: the database is new, and the keys and the login are random and made for that
+run. Nothing here can reach a real vendor, send a real message or charge a real card.
+
+`test` runs one module's own tests. It has a container, port and database of its own, so it is safe
+beside a running `run`.
 
 Database: a PostgreSQL 16 container by default, removed when you stop. To use a server you already
-run, set LAFTLY_DEV_ADMIN_URL to a superuser URL on it; only its `laftly_dev` database is replaced.
+run, set LAFTLY_DEV_ADMIN_URL to a superuser URL on it; only its `laftly_dev` (`run`) and
+`laftly_test` (`test`) databases are replaced.
 
 The settings mirror the browser tests' (`tests/e2e/webserver.ts`); change both together.
 """
@@ -34,9 +38,10 @@ from urllib.parse import urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
-CONTAINER = "laftly-dev-db"
-DATABASE = "laftly_dev"
-DB_PORT = 55432
+RUN_DATABASE = "laftly_dev"
+TEST_DATABASE = "laftly_test"
+# Each command's database, also the name of its container, and the port that container listens on.
+DB_PORTS = {RUN_DATABASE: 55432, TEST_DATABASE: 55433}
 STAND_IN_PORT = 4010
 START_SECONDS = 60
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -60,44 +65,51 @@ def answers(port: int) -> bool:
         return probe.connect_ex(("127.0.0.1", port)) == 0
 
 
-def database_url(admin_url: str) -> str:
-    """The `laftly_dev` URL on the admin URL's server; refuses a server that is not on this computer."""
+def database_url(name: str, admin_url: str) -> str:
+    """The URL of database `name` on the admin URL's server; refuses a server that is not on this computer."""
     parts = urlsplit(admin_url)
     if parts.hostname not in LOCAL_HOSTS:
         sys.exit("LAFTLY_DEV_ADMIN_URL must point at this computer (localhost).")
-    return urlunsplit(parts._replace(path=f"/{DATABASE}"))
+    return urlunsplit(parts._replace(path=f"/{name}"))
 
 
-def psql(admin_url: str, *args: str, feed: str | None = None) -> None:
-    """Runs psql on the server: inside the container when we started it, else the local psql."""
+def psql(name: str, url: str, *args: str, feed: str | None = None) -> None:
+    """Runs psql on `url`: inside the container `name` when we started it, else the local psql."""
     if os.environ.get("LAFTLY_DEV_ADMIN_URL"):
-        command = ["psql", admin_url]
+        command = ["psql", url]
     else:
-        command = ["docker", "exec", "-i", CONTAINER, "psql", "-U", "postgres", "-d", urlsplit(admin_url).path[1:]]
+        command = ["docker", "exec", "-i", name, "psql", "-U", "postgres", "-d", urlsplit(url).path[1:]]
     subprocess.run([*command, "-qtA", "-v", "ON_ERROR_STOP=1", *args], input=feed, text=True, check=True,
                    stdout=subprocess.DEVNULL)
 
 
-def start_container() -> str:
-    """Starts the throwaway PostgreSQL 16 container, reachable from this computer only."""
+def start_container(name: str) -> None:
+    """Starts the throwaway PostgreSQL 16 container `name`, reachable from this computer only."""
     need("docker", "run the database (or set LAFTLY_DEV_ADMIN_URL to a PostgreSQL 16 server)")
-    subprocess.run(["docker", "run", "--detach", "--rm", "--name", CONTAINER, "--publish",
-                    f"127.0.0.1:{DB_PORT}:5432", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16"],
+    port = DB_PORTS[name]
+    if answers(port):
+        sys.exit(f"Port {port} is already in use. If this command runs in another window, stop it there first. "
+                 f"If an old database was left behind, run: docker stop {name}")
+    subprocess.run(["docker", "run", "--detach", "--rm", "--name", name, "--publish",
+                    f"127.0.0.1:{port}:5432", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16"],
                    check=True, stdout=subprocess.DEVNULL)
-    ready = ["docker", "exec", CONTAINER, "pg_isready", "--host", "127.0.0.1", "--quiet"]
+
+
+def wait_for_container(name: str) -> None:
+    """Returns once the container's PostgreSQL answers."""
+    ready = ["docker", "exec", name, "pg_isready", "--host", "127.0.0.1", "--quiet"]
     deadline = time.monotonic() + START_SECONDS
     while subprocess.run(ready, check=False).returncode != 0:
         if time.monotonic() > deadline:
             sys.exit("The database did not start.")
         time.sleep(0.5)
-    return f"postgres://postgres@127.0.0.1:{DB_PORT}/postgres"
 
 
-def new_database(admin_url: str) -> str:
-    """Replaces `laftly_dev` with an empty database and makes the roles the migrations expect."""
-    url = database_url(admin_url)
-    psql(admin_url, "-c", f"DROP DATABASE IF EXISTS {DATABASE} WITH (FORCE)", "-c", f"CREATE DATABASE {DATABASE}")
-    psql(url, feed=(ROOT / "scripts" / "bootstrap_roles.sql").read_text(encoding="utf-8"))
+def new_database(name: str, admin_url: str) -> str:
+    """Replaces database `name` with an empty one and makes the roles the migrations expect."""
+    url = database_url(name, admin_url)
+    psql(name, admin_url, "-c", f"DROP DATABASE IF EXISTS {name} WITH (FORCE)", "-c", f"CREATE DATABASE {name}")
+    psql(name, url, feed=(ROOT / "scripts" / "bootstrap_roles.sql").read_text(encoding="utf-8"))
     return url
 
 
@@ -143,6 +155,11 @@ def app_environment(database: str, scratch: Path) -> dict[str, str]:
         "LAFTLY_RESEND_BASE_URL": f"{vendors}/resend",
         "LAFTLY_RESEND_API_KEY": f"re_stand_in_{secrets.token_hex(12)}",
         "LAFTLY_RESEND_DOMAIN": "notify.devfake.example.com",
+        "LAFTLY_OWNER_INBOX_EMAIL": "owner@devfake.example.com",
+        # The app's own defaults; set here so the log does not say on every start that they are missing.
+        "LAFTLY_EMAIL_DAILY_LIMIT": "100",
+        "LAFTLY_EMAIL_MONTHLY_LIMIT": "3000",
+        "LAFTLY_EMAIL_BULK_HOLD_PERCENT": "90",
     }
 
 
@@ -166,10 +183,30 @@ def wait_until_up(children: dict[str, subprocess.Popen[bytes]]) -> None:
         time.sleep(0.2)
 
 
+def load_license_lists(database: str) -> None:
+    """Queues the fake license lists for now; the worker, finding them queued, does not wait for the next hour."""
+    psql(RUN_DATABASE, database, "-c", """
+        INSERT INTO core.task (kind, payload, run_at, dedupe_key)
+        SELECT 'licensing.daily_lists', jsonb_build_object('list', list), now(),
+               'licensing.daily_lists.' || list || '.start'
+        FROM unnest(ARRAY['roc', 'city']) AS list""")
+
+
+def make_owner(env: dict[str, str]) -> str:
+    """Creates this run's owner with a random password; returns the password and the authenticator secret line."""
+    password = secrets.token_urlsafe(18)
+    token = {"LAFTLY_OWNER_BOOTSTRAP_TOKEN": secrets.token_hex(24)}
+    made = subprocess.run([TARGET / "debug" / "server", "bootstrap-owner"], cwd=ROOT, env=env | token,
+                          input=f"{password}\n", text=True, check=True, stdout=subprocess.PIPE)
+    return f"Password: {password}\n{made.stdout.splitlines()[0]}"
+
+
 def serve(env: dict[str, str]) -> None:
     """Runs the stand-ins, worker and web app until Ctrl+C or until one of them stops."""
     server, worker = TARGET / "debug" / "server", TARGET / "debug" / "worker"
     subprocess.run([server, "migrate"], cwd=ROOT, env=env, check=True)
+    load_license_lists(env["LAFTLY_DATABASE_URL"])
+    owner = make_owner(env)
     commands = {
         "The fake vendors": [sys.executable, "-m", "stand_ins.server", "--port", str(STAND_IN_PORT)],
         "The worker": [str(worker)],
@@ -180,7 +217,9 @@ def serve(env: dict[str, str]) -> None:
         for name, command in commands.items():
             children[name] = subprocess.Popen(command, cwd=ROOT, env=env)
         wait_until_up(children)
-        print(f"\nLaftly is running: http://localhost:{web_port()}\nPress Ctrl+C to stop.\n", flush=True)
+        site = f"http://localhost:{web_port()}"
+        print(f"\nLaftly is running: {site}\n\nOwner's pages, for this run only: {site}/owner/sign-in\n{owner}\n"
+              "\nPress Ctrl+C to stop.\n", flush=True)
         while all(child.poll() is None for child in children.values()):
             time.sleep(0.5)
         stopped = next(name for name, child in children.items() if child.poll() is not None)
@@ -196,27 +235,29 @@ def serve(env: dict[str, str]) -> None:
 
 
 @contextmanager
-def throwaway_database() -> Iterator[str]:
-    """The URL of a new, empty `laftly_dev` database; a container we started is removed afterwards."""
+def throwaway_database(name: str) -> Iterator[str]:
+    """The URL of a new, empty database `name`; a container started here is removed afterwards."""
     own_server = os.environ.get("LAFTLY_DEV_ADMIN_URL")
     if own_server:
         need("psql", "prepare the database")
-        yield new_database(own_server)
+        yield new_database(name, own_server)
         return
+    start_container(name)
     try:
-        yield new_database(start_container())
+        wait_for_container(name)
+        yield new_database(name, f"postgres://postgres@127.0.0.1:{DB_PORTS[name]}/postgres")
     finally:
-        subprocess.run(["docker", "stop", CONTAINER], check=False, stdout=subprocess.DEVNULL)
+        subprocess.run(["docker", "stop", name], check=False, stdout=subprocess.DEVNULL)
 
 
 def run_app() -> None:
     """Builds and serves the whole product."""
-    need("npm", "build the browser scripts (Node 22)")
+    need("npm", "build the browser scripts (Node 26)")
     for port in (web_port(), STAND_IN_PORT):
         if answers(port):
             sys.exit(f"Port {port} is already in use. Stop what uses it, or set PORT for the web app.")
     build(os.environ | {"SQLX_OFFLINE": "true"})
-    with throwaway_database() as database, tempfile.TemporaryDirectory(prefix="laftly-dev-") as scratch:
+    with throwaway_database(RUN_DATABASE) as database, tempfile.TemporaryDirectory(prefix="laftly-dev-") as scratch:
         serve(app_environment(database, Path(scratch)))
 
 
@@ -225,7 +266,7 @@ def test_module(module: str) -> None:
     if not (ROOT / "app" / module / "Cargo.toml").is_file():
         names = ", ".join(sorted(path.parent.name for path in ROOT.glob("app/*/Cargo.toml")))
         sys.exit(f"There is no module called {module!r}. Choose one of: {names}.")
-    with throwaway_database() as database:
+    with throwaway_database(TEST_DATABASE) as database:
         env = os.environ | {"SQLX_OFFLINE": "true", "DATABASE_URL": database}
         subprocess.run(["cargo", "test", "--package", f"laftly-{module}", "--lib"], cwd=ROOT, env=env, check=True)
 
