@@ -75,7 +75,7 @@ sequenceDiagram
 
 ## 4. Who owns which data
 
-From `migrations/`. Each module has a schema of its own name; these are its main tables, not all of them. Other modules ask the owner through its `api.rs` instead of reading its tables.
+From `migrations/`. Each module has a schema of its own name; these are its main tables; `docs/architecture/03-tables.md` lists all of them. Other modules ask the owner through its `api.rs` instead of reading its tables.
 
 ```mermaid
 flowchart LR
