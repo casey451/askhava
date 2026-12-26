@@ -119,12 +119,15 @@ test("PICK-009 L-0583: a temporary failure preserves the list, then the final po
   await expect(status).toHaveText("1 new quote added below.");
   await expect(status).toHaveAttribute("data-announcements", "1");
   await expect(page.locator('#quotes [data-pickable="true"]')).toHaveCount(2);
+  await page.locator("#quote-1 button").first().focus();
+  await expect(page.locator("#quote-1 button").first()).toBeFocused();
   psql(`UPDATE jobs.job SET status = 'closed', status_at = now()
     WHERE id = (SELECT job_id FROM jobs.quote_token WHERE token_hash = decode('${hash}', 'hex'))`);
   await page.clock.runFor(30_000);
   await expect(page.locator("#quotes")).toHaveAttribute("data-live", "false");
   await expect(page.locator('#quotes [data-pickable="false"]')).toHaveCount(2);
   await expect(page.locator("#quotes button")).toHaveCount(0);
+  await expect(page.locator("#quote-1")).toBeFocused();
   await page.clock.runFor(120_000);
   expect(polls).toBe(3);
   await expect(status).toHaveAttribute("data-announcements", "1");

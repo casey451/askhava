@@ -261,6 +261,40 @@ async fn td_sec_81_the_refusal_notices_show_the_error_form(pool: PgPool) {
             "{path}"
         );
     }
+    let (status, safety) = post(
+        &w,
+        "/owner/safety-call",
+        &jar,
+        "&to=on&reference=fake-approval",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(control(&safety, "safety-reference").contains("fake-approval"));
+    let (status, spanish) = post(
+        &w,
+        "/owner/spanish-conversations",
+        &jar,
+        "&to=on&reviewer=Tester&versions=sample+v1&sample=Example&note_reference=fake-note",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert!(control(&spanish, "spanish-reviewer").contains("Tester"));
+    assert!(spanish.contains(">\nsample v1</textarea>"));
+    assert!(spanish.contains(">\nExample</textarea>"));
+    assert!(control(&spanish, "spanish-note-reference").contains("fake-note"));
+    let (status, business) = post(
+        &w,
+        "/owner/business-texting",
+        &jar,
+        "&to=file&reference=fake-ticket&answer=Example&allowed=no&campaign_reference=fake-campaign",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_error_form(&business, "business-date", "missing date");
+    assert!(control(&business, "business-reference").contains("fake-ticket"));
+    assert!(business.contains(">\nExample</textarea>"));
+    assert!(control(&business, "business-no").contains("checked"));
+    assert!(control(&business, "business-campaign").contains("fake-campaign"));
     let unmet = Conditions {
         narrowed_trigger: false,
         recent_only: true,
@@ -277,6 +311,36 @@ async fn td_sec_81_the_refusal_notices_show_the_error_form(pool: PgPool) {
         .expect("page");
     assert_error_form(&page, "safety-on", "unmet");
     assert!(control(&page, "safety-on").contains("safety-on-error safety-call-missing"));
+}
+
+/// A11Y-030: a refused switch preserves a cleared review list and marks both radio choices
+/// when the owner has not selected an answer.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn refused_settings_keep_an_empty_review_and_name_both_choices(pool: PgPool) {
+    let w = world(&pool).await;
+    let jar = owner(&w).await;
+    let (status, spanish) =
+        post(&w, "/owner/spanish-conversations", &jar, "&to=on&versions=").await;
+    assert_eq!(status, 400);
+    let versions = control(&spanish, "spanish-versions");
+    assert!(spanish.contains(&format!("{versions}\n</textarea>")));
+    let (status, business) = post(
+        &w,
+        "/owner/business-texting",
+        &jar,
+        "&to=file&answered_on=2026-03-02&reference=fake-ticket&answer=Example",
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_error_form(&business, "business-yes", "missing answer");
+    for id in ["business-yes", "business-no"] {
+        let choice = control(&business, id);
+        assert!(choice.contains("aria-invalid=\"true\""), "{id}");
+        assert!(
+            choice.contains("aria-describedby=\"business-yes-error\""),
+            "{id}"
+        );
+    }
 }
 
 /// The owner's audit rows of `action`, oldest first, as their `Debug` text and subject IDs.

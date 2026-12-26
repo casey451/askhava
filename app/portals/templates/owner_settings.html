@@ -44,9 +44,9 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="on">
 <p><label for="safety-date">Date of your attorney's written approval</label></p>
 {% if self.bad("safety-date") %}{% if let Some((_, line)) = error %}<p id="safety-date-error">Error: {{ line }}</p>
-{% endif %}{% endif %}<p><input type="date" id="safety-date" name="approved_on"{% if self.bad("safety-date") %} aria-invalid="true" aria-describedby="safety-date-error"{% endif %}></p>
+{% endif %}{% endif %}<p><input type="date" id="safety-date" value="{{ kept.safety.approved_on }}" name="approved_on"{% if self.bad("safety-date") %} aria-invalid="true" aria-describedby="safety-date-error"{% endif %}></p>
 <p><label for="safety-reference">Reference number on the approval</label></p>
-<p><input type="text" id="safety-reference" name="reference" maxlength="200"></p>
+<p><input type="text" id="safety-reference" value="{{ kept.safety.reference }}" name="reference" maxlength="200"></p>
 {% if self.bad("safety-on") %}{% if let Some((_, line)) = error %}<p id="safety-on-error">Error: {{ line }}</p>
 {% endif %}{% endif %}<p><button type="submit" id="safety-on"{% if self.bad("safety-on") %} aria-describedby="safety-on-error safety-call-missing"{% endif %}>Turn the safety voice call on</button></p>
 </form>{% endif %}
@@ -62,20 +62,22 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="on">
 <p><label for="spanish-reviewed-on">Date of the professional translation review</label></p>
 {% if self.bad("spanish-reviewed-on") %}{% if let Some((_, line)) = error %}<p id="spanish-reviewed-on-error">Error: {{ line }}</p>
-{% endif %}{% endif %}<p><input type="date" id="spanish-reviewed-on" name="reviewed_on"{% if self.bad("spanish-reviewed-on") %} aria-invalid="true" aria-describedby="spanish-reviewed-on-error spanish-missing"{% endif %}></p>
+{% endif %}{% endif %}<p><input type="date" id="spanish-reviewed-on" value="{{ kept.spanish.reviewed_on }}" name="reviewed_on"{% if self.bad("spanish-reviewed-on") %} aria-invalid="true" aria-describedby="spanish-reviewed-on-error spanish-missing"{% endif %}></p>
 <p><label for="spanish-reviewer">Reviewer's name</label></p>
-<p><input type="text" id="spanish-reviewer" name="reviewer" maxlength="200"></p>
+<p><input type="text" id="spanish-reviewer" value="{{ kept.spanish.reviewer }}" name="reviewer" maxlength="200"></p>
 <p><label for="spanish-versions">Texts the review covered</label></p>
 <p id="spanish-versions-hint">One per line: the text's name, a space, then its version as shown. The list below shows each Spanish text's current version. A text that changes gets a new version and needs a new review.</p>
-<p><textarea id="spanish-versions" name="versions" rows="6" aria-describedby="spanish-versions-hint"></textarea></p>
+<p><textarea id="spanish-versions" name="versions" rows="6" aria-describedby="spanish-versions-hint">
+{{ kept.spanish.versions }}</textarea></p>
 <p id="spanish-versions-title">Spanish texts and their current versions ({{ spanish_versions.len() }}):</p>
 <ul id="spanish-versions-list" aria-labelledby="spanish-versions-title">{% for (parts, version) in spanish_versions %}<li>{% for part in parts %}{{ part }}{% if !loop.last %}_<wbr>{% endif %}{% endfor %} {{ version }}</li>{% endfor %}</ul>
 <p><label for="spanish-note-on">Date you updated the campaign description to say texts are in English or Spanish</label></p>
-<p><input type="date" id="spanish-note-on" name="note_on"></p>
+<p><input type="date" id="spanish-note-on" value="{{ kept.spanish.note_on }}" name="note_on"></p>
 <p><label for="spanish-note-reference">Reference for that campaign update</label></p>
-<p><input type="text" id="spanish-note-reference" name="note_reference" maxlength="200"></p>
+<p><input type="text" id="spanish-note-reference" value="{{ kept.spanish.note_reference }}" name="note_reference" maxlength="200"></p>
 <p><label for="spanish-sample">Spanish sample message on file with the campaign</label></p>
-<p><textarea id="spanish-sample" name="sample" rows="3" maxlength="1600"></textarea></p>
+<p><textarea id="spanish-sample" name="sample" rows="3" maxlength="1600">
+{{ kept.spanish.sample }}</textarea></p>
 <p><button type="submit">Turn Spanish conversations on</button></p>
 </form>{% endif %}
 <h2>Business texting</h2>
@@ -96,18 +98,21 @@
 <form method="post" action="{{ business.route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="to" value="file">
 <p><label for="business-date">Date of the provider's written answer</label></p>
-<p><input type="date" id="business-date" name="answered_on"></p>
+{% if self.bad("business-date") %}{% if let Some((_, line)) = error %}<p id="business-date-error">Error: {{ line }}</p>
+{% endif %}{% endif %}<p><input type="date" id="business-date"{% if self.bad("business-date") %} aria-invalid="true" aria-describedby="business-date-error"{% endif %} value="{{ kept.business.answered_on }}" name="answered_on"></p>
 <p><label for="business-reference">Provider's case or ticket number</label></p>
-<p><input type="text" id="business-reference" name="reference" maxlength="200"></p>
+<p><input type="text" id="business-reference" value="{{ kept.business.reference }}" name="reference" maxlength="200"></p>
 <p><label for="business-answer-text">The provider's answer, word for word</label></p>
-<p><textarea id="business-answer-text" name="answer" rows="4" maxlength="4000"></textarea></p>
+<p><textarea id="business-answer-text" name="answer" rows="4" maxlength="4000">
+{{ kept.business.answer }}</textarea></p>
 <fieldset><legend>Does the answer allow texting businesses?</legend>
-<p><input type="radio" id="business-yes" name="allowed" value="yes"> <label for="business-yes">Yes</label></p>
-<p><input type="radio" id="business-no" name="allowed" value="no"> <label for="business-no">No</label></p>
+{% if self.bad("business-yes") %}{% if let Some((_, line)) = error %}<p id="business-yes-error">Error: {{ line }}</p>
+{% endif %}{% endif %}<p><input type="radio" id="business-yes"{% if self.bad("business-yes") %} aria-invalid="true" aria-describedby="business-yes-error"{% endif %}{% if kept.business.allowed == "yes" %} checked{% endif %} name="allowed" value="yes"> <label for="business-yes">Yes</label></p>
+<p><input type="radio" id="business-no"{% if self.bad("business-yes") %} aria-invalid="true" aria-describedby="business-yes-error"{% endif %}{% if kept.business.allowed == "no" %} checked{% endif %} name="allowed" value="no"> <label for="business-no">No</label></p>
 </fieldset>
 <p><label for="business-campaign">Business campaign registration reference</label></p>
 <p id="business-campaign-hint">Business texts go out under their own campaign, on their own number. Leave this empty if that campaign isn't registered yet.</p>
-<p><input type="text" id="business-campaign" name="campaign_reference" maxlength="200" aria-describedby="business-campaign-hint"></p>
+<p><input type="text" id="business-campaign" value="{{ kept.business.campaign_reference }}" name="campaign_reference" maxlength="200" aria-describedby="business-campaign-hint"></p>
 <p><button type="submit">Save the provider's answer</button></p>
 </form>
 <h2>Stop texts to a number</h2>

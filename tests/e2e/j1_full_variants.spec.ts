@@ -112,7 +112,7 @@ async function spanishOn(p: Page, at: string): Promise<void> {
   expect(versions.length).toBeGreaterThan(0);
   await p.locator("#spanish-reviewed-on").fill(day);
   await p.locator("#spanish-reviewer").fill("Synthetic test reviewer");
-  await p.locator("#spanish-versions").fill(versions.join("\n"));
+  await expect(p.locator("#spanish-versions")).toHaveValue(versions.join("\n"));
   await p.locator("#spanish-note-on").fill(day);
   await p.locator("#spanish-note-reference").fill("TEST-FIXTURE-ONLY");
   await p.locator("#spanish-sample").fill(`${SHORT}: Recibido. Ahora, unas preguntas.`);

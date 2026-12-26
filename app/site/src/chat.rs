@@ -387,6 +387,15 @@ impl Turn {
             .collect()
     }
 
+    /// A leading emergency warning is never a question for the homeowner.
+    fn answering(&self) -> bool {
+        self.said
+            .iter()
+            .rev()
+            .find(|s| !s.leading_warning)
+            .is_some_and(|s| s.ours)
+    }
+
     fn add(&mut self, ours: bool, text: &str) {
         self.said.push(Said {
             ours,
@@ -1751,6 +1760,21 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn answer_points_to_the_last_question() {
+        let mut page = chat_page(Ask::Message, None);
+        assert!(
+            page.render()
+                .expect("first")
+                .contains("What job do you need done?")
+        );
+        page.turn.add(true, "Where is the leak?");
+        let html = page.render().expect("question");
+        assert!(html.contains(">Your answer</label>"));
+        assert!(tag(&html, "chat-words").contains("chat-question chat-words-hint"));
+        assert_eq!(html.matches("id=\"chat-question\"").count(), 1);
     }
 
     /// The opening tag of the element with `id` in `html`.

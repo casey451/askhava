@@ -58,7 +58,13 @@ function merge(list: HTMLElement, fresh: Element): Batch {
       if (wasOpen && item.getAttribute("data-available") === "false") {
         batch.gone += 1;
       }
-      old.replaceWith(still(item));
+      const focused = old.contains(document.activeElement);
+      const replacement = still(item);
+      old.replaceWith(replacement);
+      // An edit can change the offer or remove the Pick button. Read the new card first.
+      if (focused && replacement instanceof HTMLElement) {
+        replacement.focus();
+      }
     }
   }
   return batch;
