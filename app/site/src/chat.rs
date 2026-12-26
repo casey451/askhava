@@ -1614,7 +1614,7 @@ mod tests {
         let mut db = pool.acquire().await.expect("db");
         let code = register_source_code(&mut db, Timestamp::now())
             .await
-            .expect("registered code (D-6342)");
+            .expect("registered code");
         drop(db);
         let (env, request) = get(Environment::Dev, &code.to_ascii_uppercase());
         let (status, on) = call(&pool, env, request).await;

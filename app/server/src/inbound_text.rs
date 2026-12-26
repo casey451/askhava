@@ -161,7 +161,7 @@ pub enum Reach {
 /// How a [`rerun`] ended.
 #[allow(
     dead_code,
-    reason = "only inbound_retry reads it; the test crates that compile this file by #[path] do not (D-3136)"
+    reason = "only inbound_retry reads it; the test crates that compile this file by #[path] do not"
 )]
 pub enum Rerun {
     /// The steps ran, or ended normally (a repeat-safe end such as `opted_out`, `help`).
@@ -453,7 +453,7 @@ pub fn retry_key(inbox_id: Uuid, n: usize) -> String {
 /// [`Rerun::Database`] on an insert error.
 #[allow(
     dead_code,
-    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
+    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not"
 )]
 pub async fn queue_next_try(
     db: &mut PgConnection,
@@ -479,7 +479,7 @@ pub async fn queue_next_try(
 /// [`Rerun::Database`] on an insert error.
 #[allow(
     dead_code,
-    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
+    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not"
 )]
 pub async fn queue_held(
     db: &mut PgConnection,
@@ -511,7 +511,7 @@ pub async fn queue_held(
 ///   leaves no count behind (SEC-014). A retry never adds to the all-numbers count (SEC-015).
 #[allow(
     dead_code,
-    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
+    reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not"
 )]
 pub(crate) async fn rerun(
     ctx: &Ctx<'_>,
@@ -1494,7 +1494,7 @@ impl Media {
     /// or any non-`ME` SID is ignored (INT-044, SEC-041).
     #[allow(
         dead_code,
-        reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not (D-3136)"
+        reason = "only inbound_retry calls it; the test crates that compile this file by #[path] do not"
     )]
     pub(crate) fn from_sids(message: String, sids: Vec<String>) -> Self {
         if !(is_sid(&message, "MM") || is_sid(&message, "SM")) {

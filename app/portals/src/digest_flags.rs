@@ -204,13 +204,13 @@ fn answer(by: AskedBy, choice: Option<LeaveReason>) -> String {
 }
 
 /// OPS-030: each complaint alert's job number and whether its business replied
-/// (`replied` or `no reply`), read through `businesses::api::casey_views`; never the reply's words.
+/// (`replied` or `no reply`), read through `businesses::api::owner_views`; never the reply's words.
 async fn complaint_refs(
     conn: &mut PgConnection,
     raised: &[DigestAlert],
 ) -> Result<Vec<String>, DigestError> {
     let ids = subjects(raised, COMPLAINT);
-    let views = read(laftly_businesses::api::casey_views(conn, &ids).await)?;
+    let views = read(laftly_businesses::api::owner_views(conn, &ids).await)?;
     let jobs: Vec<Uuid> = views.values().map(|view| view.job).collect();
     let numbers = read(job_numbers(conn, &jobs).await)?;
     let refs = ids.iter().filter_map(|id| {

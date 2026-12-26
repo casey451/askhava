@@ -21,11 +21,11 @@ pub enum SuppressionVersionsError {
     /// them.
     #[error(
         "opt-outs are held under VAULT_INDEX_KEY versions {0:?} that are not configured; \
-         configure them again (D-4418)"
+         configure them again"
     )]
     Missing(Vec<u16>),
     /// The suppression list could not be read (the database unreachable): the start is refused too.
-    #[error("the suppression list's key versions could not be read (D-4418)")]
+    #[error("the suppression list's key versions could not be read")]
     Database,
 }
 

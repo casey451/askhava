@@ -501,7 +501,7 @@ mod realm_tests {
             rows.iter()
                 .filter(|r| r.action.starts_with("vault_read."))
                 .all(|r| r.subject_id != other),
-            "a proof opens only the contact it names (D-753)"
+            "a proof opens only the contact it names"
         );
     }
 
