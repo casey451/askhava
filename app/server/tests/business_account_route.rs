@@ -47,7 +47,7 @@ use laftly_payments::api::{
     accept_authorization, confirm_and_pay, ensure_customer, fee_terms_in_force, pick_fee,
     save_card, switch_fee_mode,
 };
-use laftly_picks::api::{PagePick, page_pick};
+use laftly_picks::api::{ChosenTier, PagePick, TierPick, page_pick, page_pick_tier};
 use laftly_portals::api::{
     CookieJar, PortalsError, SIGNIN_LINK_ROUTE, SIGNIN_ROUTE, SignIn, SignInAddress, SignInMail,
     csrf_token, ensure_pre_session, reasons, signin_post, signin_request,
@@ -250,7 +250,11 @@ async fn person(pool: &PgPool, address: &str, of: Option<(Acting, Roles)>) -> Pe
 }
 
 /// A job opened, carded to `business` with an AC repair card and quoted by it at `cents`.
-async fn quoted_job(db: &mut PgConnection, (business, cents): (Uuid, u64), now: Timestamp) -> Uuid {
+async fn quoted_job(
+    db: &mut PgConnection,
+    (business, price): (Uuid, Price),
+    now: Timestamp,
+) -> Uuid {
     let job = create_job(db, now, false, AuditActor::System)
         .await
         .expect("job");
@@ -267,7 +271,7 @@ async fn quoted_job(db: &mut PgConnection, (business, cents): (Uuid, u64), now: 
     let cards = send_cards(db, map, job, &card, &[to], now).await;
     assert_eq!(cards.expect("card").len(), 1);
     sent(db, job, now).await;
-    let (form, rules) = firm(cents);
+    let (form, rules) = form(price);
     let quote = parse_quote(form, &rules).expect("quote");
     submit_quote(db, (job, business), &quote, now)
         .await
@@ -332,16 +336,20 @@ async fn sent(db: &mut PgConnection, job: Uuid, now: Timestamp) {
 }
 
 /// A firm quote form at `cents` and its rules.
-fn firm(cents: u64) -> (QuoteForm, QuoteRules) {
+fn form(price: Price) -> (QuoteForm, QuoteRules) {
+    let format = match price {
+        Price::Tiers(_) => Format::Tiers,
+        _ => Format::Firm,
+    };
     let form = QuoteForm {
-        price: Price::Firm(cents),
+        price,
         notes: "Parts and labor included.".to_owned(),
         original: "325 parts and labor included".to_owned(),
         ai_read: false,
         earliest_visit: None,
     };
     let rules = QuoteRules {
-        format: Format::Firm,
+        format,
         construction_type: true,
         license: LicenseKind::Roc,
         handyman: false,
@@ -359,21 +367,49 @@ async fn picked(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
 /// `business`'s page pick on a new job it quoted at `cents` that her fake text request from
 /// `phone` names.
 async fn picked_at(pool: &PgPool, (business, cents): (Uuid, u64), phone: &str) -> (Uuid, Uuid) {
-    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
-    load_embedded(&mut db).await.expect("catalog");
-    let job = quoted_job(&mut db, (business, cents), now).await;
-    let types = ["AC not cooling".to_owned()];
-    let facts = record_job_facts(&mut db, job, "hvac_repair", &types).await;
-    facts.expect("job facts");
-    her_request(&mut db, (job, phone), now).await;
-    drop(db);
-    let mut tx = pool.begin().await.expect("tx");
+    let (mut tx, job, now) = ready(pool, (business, Price::Firm(cents)), phone).await;
     let pick = page_pick(&mut tx, (job, false), 1, AuditActor::System, now).await;
     tx.commit().await.expect("commit");
     let PagePick::Picked(pick) = pick.expect("pick") else {
         panic!("no new pick")
     };
     (pick, job)
+}
+
+/// `business`'s page pick of the second package, at $325, on a new job: (pick, job).
+async fn picked_package(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
+    let packages = vec![("Basic".to_owned(), 10_000), ("Plus".to_owned(), 32_500)];
+    let plus = ChosenTier {
+        index: 1,
+        name: "Plus".to_owned(),
+        cents: 32_500,
+    };
+    let quote = (business, Price::Tiers(packages));
+    let (mut tx, job, now) = ready(pool, quote, "+19285550193").await;
+    let pick = page_pick_tier(&mut tx, (job, false), (1, &plus), AuditActor::System, now).await;
+    tx.commit().await.expect("commit");
+    let TierPick::Page(PagePick::Picked(pick)) = pick.expect("pick") else {
+        panic!("no new pick")
+    };
+    (pick, job)
+}
+
+/// A new job `business` quoted at `price`, named by the homeowner's fake text request from `phone`
+/// and ready to be picked in the open transaction: (transaction, job, now).
+async fn ready(
+    pool: &PgPool,
+    quote: (Uuid, Price),
+    phone: &str,
+) -> (sqlx::PgTransaction<'static>, Uuid, Timestamp) {
+    let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
+    load_embedded(&mut db).await.expect("catalog");
+    let job = quoted_job(&mut db, quote, now).await;
+    let types = ["AC not cooling".to_owned()];
+    let facts = record_job_facts(&mut db, job, "hvac_repair", &types).await;
+    facts.expect("job facts");
+    her_request(&mut db, (job, phone), now).await;
+    drop(db);
+    (pool.begin().await.expect("tx"), job, now)
 }
 
 /// Her fake vault contact with `phone` and her text request naming `job`.
@@ -1058,6 +1094,23 @@ async fn td_sec_49_why_charged_shows_no_basis_line_under_flat_fees_when_the_tier
     assert!(page.text.contains("id=\"tier-line\""), "{page:?}");
     assert!(!page.text.contains("id=\"basis-line\""), "no basis line");
     assert!(!page.text.contains("fee basis from your quote"), "{page:?}");
+}
+
+/// TD-SEC-49 (FEE-031, PICK-053): the charge of a picked package shows the basis from that
+/// package's price.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_49_why_charged_shows_the_chosen_packages_price(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let app = app(&pool);
+    let (pick, job) = picked_package(&pool, x.by.business).await;
+    charge(&pool, (x.by.business, job, pick)).await;
+    let path = format!("/b/charges/{pick}");
+    let page = send(&app, (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        page.text
+            .contains("The fee basis from your quote is $325.00. That is under $500.00"),
+        "{page:?}"
+    );
 }
 
 /// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
