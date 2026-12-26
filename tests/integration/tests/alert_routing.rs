@@ -106,6 +106,7 @@ async fn td_ops_08_only_the_ops_029_kinds_push(pool: PgPool) {
         ("privacy.vault_read_spike", "high"),
         ("privacy.vault_read_unregistered", "high"),
         ("portals.owner_factor_added_by_recovery", "high"),
+        ("portals.owner_password_reset", "high"),
     ] {
         pushes.push(plant(&pool, kind, severity, now).await);
     }
@@ -1085,6 +1086,23 @@ fn the_recovery_alert_says_what_to_do() {
     assert!(text.contains("24 hours after"), "{text}");
     assert!(
         text.contains("open Sign-in methods in the owner portal and remove it"),
+        "{text}"
+    );
+}
+
+/// OPS-029, D-7687: the password-reset alert's email says what happened and what to do first.
+#[test]
+fn the_reset_alert_says_what_to_do() {
+    let alert = PushAlert {
+        id: Uuid::from_u128(0x7687),
+        kind: "portals.owner_password_reset".to_owned(),
+        severity: "high".to_owned(),
+        subject_id: None,
+    };
+    let text = alert_lines(&alert, None).1.join("\n");
+    assert!(text.contains("password was reset on the server"), "{text}");
+    assert!(
+        text.contains("Secure your hosting account first."),
         "{text}"
     );
 }

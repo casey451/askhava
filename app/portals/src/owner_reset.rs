@@ -21,7 +21,7 @@ use crate::owner_totp::totp_ok;
 use crate::security::SecurityEventKind;
 
 /// The High alert of a reset password; its audit action has the same name.
-pub const OWNER_PASSWORD_RESET: &str = "portals.owner_password_reset";
+pub const OWNER_PASSWORD_RESET: &str = laftly_ops::api::OWNER_RESET_ALERT;
 /// The command as a security event's route.
 const COMMAND: &str = "reset-owner-password";
 
