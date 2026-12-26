@@ -427,7 +427,11 @@ async fn in_window<C: SmsAdapter + Sync, G, P>(
     }
     let keys = (&s.secret, &s.carrier, &s.vault);
     match send_line_at(db, keys, lines, (row.id, to), s.dispatch(now)).await {
-        Ok(_) | Err(LineSendError::Paused) => Ok(()),
+        Ok(Some(_)) => {
+            crate::safety_timing::alert_if_late(db, row, s.clock.now()).await;
+            Ok(())
+        }
+        Ok(None) | Err(LineSendError::Paused) => Ok(()),
         Err(LineSendError::Outbox(e)) => after_error(db, s, row, e, now).await,
     }
 }

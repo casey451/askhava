@@ -16,7 +16,7 @@ Each line is covered by automated tests on a real PostgreSQL database. The four 
 - **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
 - **When things break †.** A text that keeps failing goes by email instead, a Stripe outage never charges a business twice, and safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
-- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert to call the person instead.
+- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert, and the person gets the message by email when one is on file; otherwise they go on the owner's call list. A 911 text sent more than 5 minutes late also alerts the owner.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
@@ -68,7 +68,6 @@ Nothing in the running product calls these. The last column is the queued build 
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Emailing the 911 message while texting is paused (the owner gets an alert to call instead), and an alert when a 911 text goes out late | `SafetySender::new` in `app/messaging/src/mode_state.rs`, `sent_in_time` in `app/intake/src/safety_text.rs` | none yet |
 | Keeping job numbers unique after a restore | `raise_number_floor` in `app/jobs/src/service.rs` | none yet |
 | Two owner tools: marking a push item done (a help request clears when it is closed), and refusing a town outside Arizona (no page edits the towns) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
 
@@ -120,7 +119,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Tested only with fakes.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage have never been called for real. The fakes in `stand_ins/` were written by the same AI that wrote the product.
 - **Vendors may say no.** Twilio has not approved the texting campaign, and Stripe has not confirmed the fee model.
 - **Rare payment cases.** Queued and not fixed: a refund retried after Stripe has forgotten it (T380), a card inquiry counted as a chargeback (T381), a late payment on a refunded pick (T795), a partial refund made in Stripe's own dashboard (T796), a card dispute that arrives with no reply-by date and so does not block a refund (T785), and an unpaid payment left open at Stripe after its pick ended (T953).
-- **Missed emergencies.** After a homeowner is asked for a name and address, a reply such as "Joe 400 smoke everywhere" can be read as a street address, so no 911 text goes out. It looks the same as a real address on Smoke Tree.
+- **Missed emergencies.** A smoke word written like a street, with a house number before it and a word such as "dr" after it ("400 smoke kitchen dr"), is read as an address, so no 911 text goes out.
 - **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
 - **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.

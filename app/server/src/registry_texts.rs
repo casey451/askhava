@@ -1,6 +1,6 @@
 //! The worker's text handlers and the outbox sender: masked lines, opt-out follow-ups and card texts.
 //!
-//! Requirements: CON-016, CON-028, TXT-013, TXT-015, TXT-023.
+//! Requirements: CON-016, CON-028, INT-004, TXT-013, TXT-015, TXT-023, TXT-024.
 
 use std::io;
 use std::sync::Arc;
@@ -15,13 +15,29 @@ use super::registry_emails::{bad_postal, email_parts};
 use super::startup_parts::{vault_from, vault_keys};
 use super::{inbound_retry, inbound_text, release_sink};
 
-/// `messaging`'s paused-emergency follow-up on the call list only (TXT-023).
-pub(super) fn register_paused_safety(registry: &mut Registry) {
-    let safety = Arc::new(laftly_messaging::api::SafetySender::call_list_only());
-    registry.register(
-        laftly_messaging::api::PAUSED_SAFETY_KIND,
-        move |pool, task| laftly_messaging::api::run_paused_safety(pool, Arc::clone(&safety), task),
-    );
+/// `messaging`'s paused-emergency follow-up, always registered: the 911 message by email when the
+/// homeowner has one on file, else the owner's call list. Without the footer postal line or both
+/// vault keys (required in test and live) every one goes on the call list (INT-004, TXT-023, TXT-024).
+pub(super) fn register_paused_safety(
+    registry: &mut Registry,
+    settings: &Settings,
+    id_secret: &SecretString,
+    pairs: Vec<(String, String)>,
+) -> io::Result<()> {
+    use laftly_messaging::api::{OnDomain, PAUSED_SAFETY_KIND, SafetySender, run_paused_safety};
+    let safety = match email_parts(settings, pairs)? {
+        Some((postal, vault)) => {
+            let manage = OnDomain("/h").to_string();
+            SafetySender::new((id_secret.clone(), vault), postal, &manage)
+                .map_err(|_| bad_postal())?
+        }
+        None => SafetySender::call_list_only(),
+    };
+    let safety = Arc::new(safety);
+    registry.register(PAUSED_SAFETY_KIND, move |pool, task| {
+        run_paused_safety(pool, Arc::clone(&safety), task)
+    });
+    Ok(())
 }
 
 /// The handlers that open a masked line: `picks.line_retry` (`picks::api::retry_line`)

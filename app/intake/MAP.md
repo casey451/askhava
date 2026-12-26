@@ -83,7 +83,7 @@ One line per source file, copied from the first line of the file's own header.
 - `src/scorecard_inputs.rs`: Counts requests, finished intakes and approved cards for the owner's scorecard.
 - `src/service.rs`: The first reply to a request, the 911 screen, consent records and the pick's terms record.
 - `src/status.rs`: Every place intake reads another module's status, so a new status can't slip by unread.
-- `src/street_words.rs`: Drops the Spanish articles in street names, so an address doesn't read as Spanish.
+- `src/street_words.rs`: Tells words of a street name from words that say something.
 - `src/summary_step.rs`: Shows the homeowner the job card, and waits for approval before it goes out.
 - `src/text_failed_urgency.rs`: Whether a homeowner we can no longer text has an urgent job.
 - `src/text_pick_reply.rs`: Picks a quote when the homeowner texts "<number> YES" from their own phone.

@@ -8,7 +8,7 @@
 //! the real link was never put in. Other failures wait longer each time.
 //! Never hold a database connection during the provider call, and never log an address, a body or a
 //! key.
-//! Requirements: BIZ-019, BIZ-051, OPS-038, PRIV-016, SEC-018, SEC-024, SEC-025.
+//! Requirements: BIZ-019, BIZ-051, OPS-038, PRIV-016, SEC-018, SEC-024, SEC-025, TXT-023.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -32,7 +32,9 @@ use crate::email::{
 };
 use crate::help_requests::HELP_EMAIL_TEMPLATE;
 use crate::mailbox_code_mail::{CODE_MARK, MAILBOX_CODE_TEMPLATE};
+use crate::mode_state::PAUSED_SAFETY_EMAIL;
 use crate::models::{self, EmailError, LeasedEmail};
+use crate::retries::CALL_BACK_ALERT;
 use crate::signin_mail::{LINK_MARK, SIGNIN_LINK_TEMPLATE};
 
 /// The `core.task` kind of the drain; each run queues the next.
@@ -322,7 +324,7 @@ async fn drain_one<E: EmailAdapter + Sync, R: BusinessAddresses + Sync>(
         }
         Ok(_) => return Ok(conn),
         Err(EmailError::NoAddress) => {
-            drop_leased(&mut conn, row.id, times.0, DropAlert::None).await
+            drop_leased(&mut conn, row.id, times.0, unaddressed(row)).await
         }
         Err(error) => Err(error),
     };
@@ -371,6 +373,17 @@ enum DropAlert {
     None,
     Row(&'static str),
     Expired,
+    /// The homeowner with this contact ID goes on the owner's call list (TXT-023).
+    CallBack(Uuid),
+}
+
+/// The alert for a row with no address left: a paused 911 email's homeowner must be called instead.
+fn unaddressed(row: &LeasedEmail) -> DropAlert {
+    if row.template_id == PAUSED_SAFETY_EMAIL {
+        DropAlert::CallBack(row.recipient)
+    } else {
+        DropAlert::None
+    }
 }
 
 /// Address resolution may outlive the queued lease. Only the drain that
@@ -390,15 +403,9 @@ async fn drop_leased(
     }
     match alert {
         DropAlert::None => {}
-        DropAlert::Row(kind) => {
-            let alert = NewAlert {
-                kind,
-                severity: Severity::High,
-                subject: Some((EMAIL_ROW, id)),
-            };
-            raise_alert(&mut tx, &alert)
-                .await
-                .map_err(|_| EmailError::Database)?;
+        DropAlert::Row(kind) => raise_high(&mut tx, kind, (EMAIL_ROW, id)).await?,
+        DropAlert::CallBack(her) => {
+            raise_high(&mut tx, CALL_BACK_ALERT, ("privacy.contact", her)).await?;
         }
         DropAlert::Expired => {
             raise_kind_once(&mut tx, EXPIRED_ALERT, Severity::High)
@@ -407,4 +414,19 @@ async fn drop_leased(
         }
     }
     tx.commit().await.map_err(|_| EmailError::Database)
+}
+
+/// Raises one High alert of `kind` on `subject`.
+async fn raise_high(
+    tx: &mut PgConnection,
+    kind: &'static str,
+    subject: (&'static str, Uuid),
+) -> Result<(), EmailError> {
+    let alert = NewAlert {
+        kind,
+        severity: Severity::High,
+        subject: Some(subject),
+    };
+    let raised = raise_alert(tx, &alert).await;
+    raised.map(|_| ()).map_err(|_| EmailError::Database)
 }

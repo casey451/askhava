@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.received_at FROM messaging.outbox o JOIN messaging.inbox i ON i.id = ANY(o.subject_ids) WHERE o.id = $1 ORDER BY i.received_at LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "received_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "messaging.inbox",
+            "name": "received_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "09f04d7924da3c7e8101a25c225172bd88bf5b3b901049f8ff8e3eca69aa9cb5"
+}

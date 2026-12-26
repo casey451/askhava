@@ -7,7 +7,7 @@
 //! It goes at any hour, before the consent text.
 //! Requirements: INT-002, INT-004.
 
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -15,9 +15,6 @@ use sqlx::types::Uuid;
 use crate::emergency::{Hazard, quem_word, strip_addresses};
 use crate::models::{self, IntakeError};
 use crate::rules::{SAFETY_TEMPLATE, fold, language_code, language_from_code, wanted_language};
-
-/// How long after the homeowner's message the INT-004 text may take to go, at any hour (INT-004).
-pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
 
 /// The stored row that keeps the language of a warning shown on the page (`en` or `es`).
 const SAFETY_LANGUAGE: &str = "safety_language";
@@ -239,13 +236,4 @@ pub fn safety_outgoing(phone: &str) -> Outgoing<'_> {
         after_hours_business: false,
         emergency_emails: false,
     }
-}
-
-/// Not connected yet: nothing alerts on a late 911 text; only tests call this.
-/// Whether a safety text sent at `sent_at` for a message received at `received_at` went within
-/// [`SAFETY_WITHIN`] (INT-004); a late or not-yet-sent text is the caller's to alert on.
-#[must_use]
-pub fn sent_in_time(received_at: Timestamp, sent_at: Timestamp) -> bool {
-    let took = sent_at.duration_since(received_at);
-    took >= SignedDuration::ZERO && took <= SAFETY_WITHIN
 }

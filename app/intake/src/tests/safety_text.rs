@@ -7,14 +7,14 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{
-    AreaCodes, Decision, Encoding, Language, count_segments, decide, render,
+    AreaCodes, Decision, Encoding, Language, SAFETY_WITHIN, count_segments, decide, render,
+    sent_in_time,
 };
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 
 use crate::api::{
-    ChatAnswer, Handled, SAFETY_WITHIN, TextIn, conversation, on_text, safety_outgoing,
-    safety_text, sent_in_time,
+    ChatAnswer, Handled, TextIn, conversation, on_text, safety_outgoing, safety_text,
 };
 use crate::emergency::{Check, Hazard, check};
 use crate::rules::{CONSENT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Send, Settings, Then, plan};

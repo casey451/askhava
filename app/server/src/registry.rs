@@ -274,11 +274,12 @@ fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// vendor, a key or a daily list.
 ///
 /// - Always: the photo deletes (PRIV-009), the follow-up to an emergency text that came in while
-///   texting was paused, by the owner's call list only (TXT-023), the alert checks
+///   texting was paused ([`register_paused_safety`], TXT-023), the alert checks
 ///   ([`no_handler_alert`], OPS-004), the timer backstop, the license runs, the opt-out handler
 ///   ([`register_opted_out_live`]) and the Stripe jobs ([`payment_jobs`]).
 /// - With the footer postal line: the business notices and receipts ([`register_notice_senders`])
-///   and the opt-out emails ([`register_optout_followup`]).
+///   and, with both vault keys, the opt-out emails ([`register_optout_followup`]) and the 911 message
+///   by email while texting is paused.
 /// - With the Twilio settings in `pairs`: the day-31 body delete (PRIV-027), the masked-line retry
 ///   (CALL-001) and the safety call ([`register_safety_call`]).
 /// - With both vault keys too: the text sender ([`outbox_sender`]) and the card sender
@@ -319,7 +320,7 @@ where
     register_alert_emails(&mut registry, settings, &clock, pairs.clone())?;
     register_business_handlers(&mut registry, settings, &clock, pairs.clone())?;
     register_email_due(&mut registry, settings, &clock, pairs.clone())?;
-    register_paused_safety(&mut registry);
+    register_paused_safety(&mut registry, settings, &id_secret, pairs.clone())?;
     register_alert_checks(&mut registry, settings, &stream, pairs.clone())?;
     watch_checks::register(&mut registry, settings, &clock)?;
     register_timer_backstop(&mut registry, Arc::clone(&clock));

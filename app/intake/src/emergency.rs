@@ -393,6 +393,9 @@ const NOT_STREET_WORDS: &[&str] = &[
     "there", "here", "with", "for", "next", "behind", "over", "under", "outside", "inside", "en",
     "de", "del", "la", "las", "el", "los", "y", "con", "por", "cerca", "mi", "un", "una",
 ];
+/// More words never taken as part of a street name: they say where a hazard is or ask for help, so
+/// "400 smoke everywhere main st" keeps its hazard.
+const NOT_STREET_CALLS: &[&str] = &["everywhere", "now", "help", "ayuda"];
 /// Hazard stems beside the matcher's own lists (`HAZARD_LISTS`) that a street name without a
 /// house number never takes: fire, a loud, sounding or ringing alarm, llamas, caído, a line or
 /// wire.
@@ -674,7 +677,7 @@ fn street_start(kept: &[&str]) -> Option<usize> {
 /// same entry as the whole. A match that needs two words ("lines down", "gas leak", "outlet
 /// sparking", "house on fire"), "fire" itself, and a plural or verb form ("fires", "flames",
 /// "smoking") are never a street name.
-pub(crate) fn names_a_street(words: &str) -> bool {
+fn names_a_street(words: &str) -> bool {
     let text = Folded::new(words);
     let Some(found) = hazard(&text) else {
         return true;
@@ -712,18 +715,20 @@ fn trailing(kept: &[&str], test: impl Fn(&str) -> bool) -> usize {
 }
 
 /// Whether a word can be part of a street name, whatever its case: it holds a letter (a
-/// bare number is the house number) and is not a joining word (`NOT_STREET_WORDS`).
+/// bare number is the house number) and is not a joining word (`NOT_STREET_WORDS`) or a call for
+/// help (`NOT_STREET_CALLS`).
 fn street_word(word: &str) -> bool {
     let bare = word
         .trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase();
-    bare.chars().any(char::is_alphabetic) && !NOT_STREET_WORDS.contains(&bare.as_str())
+    let on = |list: &[&str]| list.contains(&bare.as_str());
+    bare.chars().any(char::is_alphabetic) && !on(NOT_STREET_WORDS) && !on(NOT_STREET_CALLS)
 }
 
 /// Whether a word is a hazard word (INT-002): a stem of `HAZARD_LISTS` with at most one
 /// of `HAZARD_ENDINGS` after it, so "whistling", "chispas" and "caído" are while "smoketree" is
 /// not.
-fn hazard_word(word: &str) -> bool {
+pub(crate) fn hazard_word(word: &str) -> bool {
     Folded::new(word).words().any(|w| {
         HAZARD_LISTS
             .iter()

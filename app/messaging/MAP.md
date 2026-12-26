@@ -45,6 +45,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/retention.rs`: Cuts message bodies after 30 days, and keeps the rest of each row as the message log.
 - `src/retries.rs`: Retries a failed text three times, then finds another way to tell the person.
 - `src/rules.rs`: Decides when a text or email may go, and which words mean "stop".
+- `src/safety_timing.rs`: Alerts the owner when a 911 text went out late.
 - `src/scorecard_inputs.rs`: Reads the first six weeks of email figures, and alerts when the provider delays too many.
 - `src/send_cleanup.rs`: Records that a text certainly did not go out, after a failure on our side.
 - `src/send_window.rs`: Tells other crates when a homeowner may be texted, without giving them the number.

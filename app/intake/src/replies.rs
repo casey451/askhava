@@ -28,7 +28,7 @@ use crate::closing::{Closing, answer_close};
 use crate::conversation::{
     Taken, ask_name_address, hear, name_address_open, stop_if_under_18, take_name_address,
 };
-use crate::emergency::{Check, check, is_safe_reply, names_a_street, names_person_hurt};
+use crate::emergency::{Check, check, is_safe_reply, names_person_hurt};
 use crate::handlers::{PageReply, answer_list, help_answered, help_follow_up, list_ask};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
@@ -454,19 +454,14 @@ fn moves_on(handled: &Handled) -> bool {
     matches!(handled.screened, Screened::Clear | Screened::Safe)
 }
 
-/// At most this many words after the house number are taken as the street when they can be a
-/// street name, as `emergency`'s address
-/// strip takes after a house number.
-const STREET_WORDS: usize = 3;
-
 /// Whether raw text `raw` reads as her answer to the name-and-address question, so the 911-list
-/// screen skips it (INT-002, INT-027): a name, then a house number of
-/// digits only, the name with no 911-list match, and the street (from the house number on) either
-/// with no match once its street address is removed, or at most [`STREET_WORDS`] words after the
-/// number that would be stored as her address (`split_name_address`) and can be a street name
-/// (`emergency::names_a_street`: "Testa 210 smoke tree"). "Smoke in 2 rooms", "Fire at 12 Sample
-/// St", "it fell on my 12 year old", "Testa 12 Sample St gas leak", "Ana 2 gas leak" and "Joe 400 lines down" are not her
-/// answer, so they are screened as any reply.
+/// screen skips it (INT-002, INT-027): a name, then a house number of digits only, the name with
+/// no 911-list match, and the street (from the house number on) either with no match once its
+/// street address is removed, or a real street name with a smoke word that would be stored as her
+/// address (`split_name_address`, `street_words::names_smoke_street`: "Testa 210 smoke tree").
+/// "Joe 400 smoke everywhere", "Smoke in 2 rooms", "Fire at 12 Sample St", "it fell on my 12 year
+/// old", "Testa 12 Sample St gas leak" and "Joe 400 lines down" are not her answer, so they are
+/// screened as any reply.
 #[must_use]
 pub fn reads_as_address(raw: &str) -> bool {
     let Some((name, street)) = split_address_for_screen(raw) else {
@@ -478,10 +473,9 @@ pub fn reads_as_address(raw: &str) -> bool {
         .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
         .is_some_and(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
     let after: Vec<&str> = words.collect();
-    let short = after.len() <= STREET_WORDS
-        && split_name_address(raw).is_some()
-        && names_a_street(&after.join(" "));
-    number && !names_person_hurt(raw) && clear(&name) && (short || clear(&street))
+    let listed = split_name_address(raw).is_some()
+        && crate::street_words::names_smoke_street(&after.join(" "));
+    number && !names_person_hurt(raw) && clear(&name) && (listed || clear(&street))
 }
 
 /// No 911-list match and no alarm question in `words` (INT-002, INT-037).

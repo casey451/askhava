@@ -39,10 +39,10 @@ pub const PAUSED_SAFETY_KIND: &str = "messaging.paused_safety";
 /// The email key's template ID of the INT-004 text sent by email while texting is paused.
 pub const PAUSED_SAFETY_EMAIL: &str = "paused_safety_email";
 /// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`).
-const INT_004_TEMPLATE: &str = "emergency_911";
+pub(crate) const INT_004_TEMPLATE: &str = "emergency_911";
 /// The INT-004 text's template for a person hurt or
 /// trapped (`intake::api::rules::HURT_TEMPLATE`).
-const INT_004_HURT_TEMPLATE: &str = "emergency_hurt";
+pub(crate) const INT_004_HURT_TEMPLATE: &str = "emergency_hurt";
 /// The `ops.audit_log` action claiming one inbox message's follow-up.
 const ROUTED_ACTION: &str = "messaging.paused_safety_routed";
 /// The `ops.audit_log` action of one stored mode change.
@@ -391,8 +391,8 @@ impl SafetySender {
         Ok(Self { email: Some(keys) })
     }
 
-    /// TXT-023: a sender with no email keys, which puts every homeowner on the owner's call
-    /// list. The worker always registers this one: [`SafetySender::new`] is not connected yet.
+    /// A sender with no email keys, which puts every homeowner on the owner's call list. The
+    /// worker uses it only without the postal setting or the vault keys (dev and CI) (TXT-023).
     #[must_use]
     pub fn call_list_only() -> Self {
         Self { email: None }
@@ -415,8 +415,8 @@ async fn email_on_file<'s>(
 /// connection (any vault failure counts as none, so she is called rather than missed), then in one
 /// transaction claims the inbox message once and queues the INT-004 text by email, or raises the
 /// High [`CALL_BACK_ALERT`] on her contact ID (no message detail, PRIV-006) that puts her on
-/// the owner's call list; a [`SafetySender::call_list_only`] always does the latter. A second run
-/// writes nothing.
+/// the owner's call list; a [`SafetySender::call_list_only`] always does the latter, and so does an
+/// email that can't be queued. A second run writes nothing.
 ///
 /// # Errors
 ///
@@ -457,11 +457,11 @@ pub async fn run_paused_safety(
     if !audit_once(&mut tx, &claim).await.map_err(|_| FAILED)? {
         return Ok(());
     }
-    if let Some(keys) = on_file {
-        safety_email(&mut tx, keys, (her, message), (template, language))
-            .await
-            .map_err(|_| FAILED)?;
-    } else {
+    let emailed = match on_file {
+        Some(keys) => emailed(&mut tx, keys, (her, message), (template, language)).await?,
+        None => false,
+    };
+    if !emailed {
         let alert = NewAlert {
             kind: CALL_BACK_ALERT,
             severity: Severity::High,
@@ -470,6 +470,25 @@ pub async fn run_paused_safety(
         raise_alert(&mut tx, &alert).await.map_err(|_| FAILED)?;
     }
     tx.commit().await.map_err(|_| FAILED)
+}
+
+/// Whether the INT-004 email was queued, under a savepoint: any failure undoes only the email, so
+/// she is called instead (TXT-023).
+async fn emailed(
+    tx: &mut PgConnection,
+    keys: &EmailKeys,
+    ids: (Uuid, Uuid),
+    words: (&str, Language),
+) -> Result<bool, HandlerError> {
+    const FAILED: HandlerError = HandlerError("paused safety email could not be stored");
+    let mut save = tx.begin().await.map_err(|_| FAILED)?;
+    if safety_email(&mut save, keys, ids, words).await.is_err() {
+        save.rollback().await.map_err(|_| FAILED)?;
+        tracing::warn!(message_id = %ids.1, "a paused 911 email could not be queued");
+        return Ok(false);
+    }
+    save.commit().await.map_err(|_| FAILED)?;
+    Ok(true)
 }
 
 /// Queues the INT-004 text, in `language` (its Spanish stays on), to homeowner `her` by email as
