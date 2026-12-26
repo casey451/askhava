@@ -31,8 +31,7 @@ use laftly_intake::api::{
     chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
     start_chat, web_chat_consent_text, web_chat_screen,
 };
-use rand::TryRng;
-use rand::rngs::SysRng;
+use rand::{TryRng, rngs::SysRng};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sqlx::postgres::PgConnection;
