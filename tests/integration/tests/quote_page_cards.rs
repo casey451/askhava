@@ -29,8 +29,8 @@ use laftly_ops::api::Actor;
 use laftly_portals::api::{CARD_FALLBACK_NAME, quote_page_routes};
 use laftly_privacy::api::{Vault, mailbox_for, store_staff_phone};
 use laftly_quotes::api::{
-    DayPart, Format, Parts, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish, Submitted,
-    TripFee, parse_quote, submit_quote_with_facts,
+    DayPart, Format, Parts, Period, Permit, Price, QuoteFacts, QuoteForm, QuoteRules, Spanish,
+    Submitted, TripFee, parse_quote, submit_quote_with_facts,
 };
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -104,19 +104,24 @@ fn facts() -> QuoteFacts {
 
 /// A new business quoting on `job` at 9:<n> a.m. with "Sample wording <n>" and stored facts.
 async fn quote(db: &mut Db, job: Uuid, n: usize) -> Uuid {
+    priced_quote(db, job, n, (Price::Firm(19_000), Format::Firm)).await
+}
+
+/// [`quote`] with this `price` on a job quoted in `format`.
+async fn priced_quote(db: &mut Db, job: Uuid, n: usize, (price, format): (Price, Format)) -> Uuid {
     let id = create_business(db, false, at("01T09:00:00"))
         .await
         .expect("business");
     sql(db, "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) VALUES ($1, $2, false, '2026-11-03T08:00:00-07:00')", &[job, id]).await;
     let form = QuoteForm {
-        price: Price::Firm(19_000),
+        price,
         notes: String::new(),
         original: format!("Sample wording {n}"),
         ai_read: false,
         earliest_visit: Some((date(2026, 11, 9), DayPart::Evening)),
     };
     let rules = QuoteRules {
-        format: Format::Firm,
+        format,
         construction_type: false,
         license: LicenseKind::None,
         handyman: false,
@@ -507,4 +512,124 @@ fn assert_sample_card(card: &str, n: usize) {
         "{n}: {card}"
     );
     assert_eq!(has(">Google</a>"), carded && n % 3 == 2, "{n}: {card}");
+}
+
+/// The type and amount a card shows for each of [`prices`], in English and in Spanish.
+const PRICE_WORDS: [([&str; 2], [&str; 2]); 6] = [
+    (
+        ["Type: Firm price", "Amount: $245"],
+        ["Tipo: Precio fijo", "Monto: $245"],
+    ),
+    (
+        [
+            "Type: Price range",
+            "Amount: $1,200 to $1,800.50, Range to be confirmed on site",
+        ],
+        [
+            "Tipo: Rango de precio",
+            "Monto: $1,200 a $1,800.50, rango por confirmar en el sitio",
+        ],
+    ),
+    (
+        [
+            "Type: Recurring price",
+            "Amount: $150 per month, plus $99 one-time setup",
+        ],
+        [
+            "Tipo: Servicio regular",
+            "Monto: $150 por mes, más $99 de instalación única",
+        ],
+    ),
+    (
+        ["Type: Packages", "Amount: Basic $100; Plus $800"],
+        ["Tipo: Paquetes", "Monto: Basic $100; Plus $800"],
+    ),
+    (
+        ["Type: Visit fee", "Amount: $89 visit fee"],
+        ["Tipo: Cargo por revisión", "Monto: $89 por la visita"],
+    ),
+    (
+        [
+            "Type: Hourly rate",
+            "Amount: $85 per hour, about 2 to 4 hours",
+        ],
+        [
+            "Tipo: Tarifa por hora",
+            "Monto: $85 por hora, unas 2 a 4 horas",
+        ],
+    ),
+];
+
+/// Every way to price a quote, with the job's format.
+fn prices() -> [(Price, Format); 6] {
+    let range = Price::Range {
+        low: 120_000,
+        high: 180_050,
+        on_site: true,
+    };
+    let monthly = Price::Monthly {
+        cents: 15_000,
+        period: Period::Month,
+        setup: Some(9_900),
+    };
+    let tiers = [("Basic", 10_000), ("Plus", 80_000)].map(|(n, c)| (n.to_owned(), c));
+    let hourly = Price::Hourly {
+        rate: 8_500,
+        hours: Some((2, 4)),
+    };
+    [
+        (Price::Firm(24_500), Format::Firm),
+        (range, Format::Range),
+        (monthly, Format::Monthly),
+        (Price::Tiers(tiers.to_vec()), Format::Tiers),
+        (Price::VisitFee(8_900), Format::DiagnosticVisit),
+        (hourly, Format::Range),
+    ]
+}
+
+/// PICK-002, PICK-053: each card says what kind of price it is and what it costs, right after the
+/// business's name, in English and on a Spanish card. A quote with no stored facts has no card and
+/// still shows both. A withdrawn quote shows neither.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn every_quote_shows_its_type_and_amount(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = open_job(&mut db, 7, "plumbing_repair").await;
+    let mut businesses = Vec::new();
+    for (i, price) in prices().into_iter().enumerate() {
+        businesses.push(priced_quote(&mut db, job, i + 1, price).await);
+    }
+    let after_name = |card: &str, name: &str, lines: [&str; 2]| {
+        let want = [name, lines[0], lines[1]].map(|line| format!("<li>{line}</li>"));
+        let flat = card.replace(">\n<", "><");
+        assert!(flat.contains(&want.concat()), "{want:?} in {card}");
+    };
+    let (english, spanish) = (
+        page(&pool, &mut db, job, "").await,
+        page(&pool, &mut db, job, "?lang=es").await,
+    );
+    for (i, (en, es)) in PRICE_WORDS.into_iter().enumerate() {
+        after_name(item(&english, i + 1), CARD_FALLBACK_NAME[0], en);
+        after_name(item(&spanish, i + 1), CARD_FALLBACK_NAME[1], es);
+    }
+    sql(
+        &mut db,
+        "DELETE FROM quotes.quote_facts WHERE job_id = $1",
+        &[job],
+    )
+    .await;
+    sql(
+        &mut db,
+        "UPDATE quotes.quote SET withdrawn_at = now() WHERE business_id = $1",
+        &[businesses[0]],
+    )
+    .await;
+    let bare = page(&pool, &mut db, job, "").await;
+    assert!(!item(&bare, 1).contains("Amount:"), "a withdrawn quote");
+    for (i, (en, _)) in PRICE_WORDS.into_iter().enumerate().skip(1) {
+        let card = item(&bare, i + 1);
+        assert!(!card.contains("card-lines"), "{card}");
+        for line in en {
+            assert!(card.contains(&format!("<p>{line}</p>")), "{line} in {card}");
+        }
+    }
 }

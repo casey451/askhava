@@ -96,6 +96,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 ## Known bugs
 
 - The web chat's answer box keeps the label of the first question.
+- A firm quote with no trip fee also says "Free estimate: the business comes out and prices the job on site." Open question: PICK-040 can mean that line for a free visit only.
 - The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept.
 - On an emergency job, the texts about the homeowner's pick wait until 8 a.m. if they are written at night. They should go at once (T402).
 - A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.

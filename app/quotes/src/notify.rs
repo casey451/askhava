@@ -10,13 +10,14 @@
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::{Cents, brand, dollars};
+use laftly_core::api::brand;
 use laftly_messaging::api::{Language, Text, render};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::intake::{DayPart, Period, Price};
+use crate::intake::{DayPart, Price};
 use crate::models::{self, ListRow, QuotesError};
+use crate::price_words::{amount, money};
 
 /// The least gap between two quote texts on one job, measured from the delivery of the previous
 /// one (TXT-017). The gap is a setting; this is its default.
@@ -195,95 +196,6 @@ pub struct Listed {
     pub price: Price,
     /// The earliest visit the business gave.
     pub earliest_visit: Option<(Date, DayPart)>,
-}
-
-/// The dollars of `cents`, whole when there are no cents: "$40", "$1,250", "$40.50".
-fn money(cents: u64) -> String {
-    dollars(cents, Cents::IfAny)
-}
-
-/// "per visit", "per week" ... in the reader's language.
-fn per(period: Period, es: bool) -> &'static str {
-    let (en, sp) = match period {
-        Period::Visit => ("per visit", "por visita"),
-        Period::Week => ("per week", "por semana"),
-        Period::Month => ("per month", "por mes"),
-        Period::Quarter => ("per quarter", "por trimestre"),
-        Period::Year => ("per year", "por año"),
-    };
-    if es { sp } else { en }
-}
-
-/// WORD-011: the amount and period as the business stated them, nothing converted, rounded
-/// or added. A tier's name is the business's own (it passed the PICK-007 bounce).
-fn amount(price: &Price, es: bool) -> String {
-    let (to, setup, site) = if es {
-        (
-            " a ",
-            "más {} de instalación única",
-            "rango por confirmar en el sitio",
-        )
-    } else {
-        (
-            " to ",
-            "plus {} one-time setup",
-            "Range to be confirmed on site",
-        )
-    };
-    match price {
-        Price::Firm(c) => money(*c),
-        Price::Range { low, high, on_site } => {
-            let base = format!("{}{to}{}", money(*low), money(*high));
-            if *on_site {
-                format!("{base}, {site}")
-            } else {
-                base
-            }
-        }
-        Price::Monthly {
-            cents,
-            period,
-            setup: s,
-        } => {
-            let base = format!("{} {}", money(*cents), per(*period, es));
-            s.map_or(base.clone(), |s| {
-                format!("{base}, {}", setup.replace("{}", &money(s)))
-            })
-        }
-        Price::Tiers(t) => t
-            .iter()
-            .map(|(n, c)| format!("{n} {}", money(*c)))
-            .collect::<Vec<_>>()
-            .join("; "),
-        Price::VisitFee(c) => format!(
-            "{} {}",
-            money(*c),
-            if es { "por la visita" } else { "visit fee" }
-        ),
-        Price::Hourly { rate, hours } => hourly(*rate, *hours, es),
-    }
-}
-
-/// An hourly rate with the hours the business estimated, if any (FEE-043).
-fn hourly(rate: u64, hours: Option<(u32, u32)>, es: bool) -> String {
-    let base = format!(
-        "{} {}",
-        money(rate),
-        if es { "por hora" } else { "per hour" }
-    );
-    let (about, unit) = if es {
-        ("unas", "horas")
-    } else {
-        ("about", "hours")
-    };
-    match hours {
-        None => base,
-        Some((lo, hi)) if lo == hi => format!("{base}, {about} {lo} {unit}"),
-        Some((lo, hi)) => {
-            let to = if es { "a" } else { "to" };
-            format!("{base}, {about} {lo} {to} {hi} {unit}")
-        }
-    }
 }
 
 /// "Nov 9" ("9 nov" in Spanish), the day of `date` (TXT-031, PICK-040, PICK-051).

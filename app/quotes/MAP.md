@@ -32,6 +32,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/notify.rs`: Writes the homeowner's texts about quotes, and decides when an update is due.
 - `src/open_cards.rs`: Lists the cards a business can still quote, for the reminder email that `picks` sends.
 - `src/photos.rs`: Not connected yet: the AI's look at a photo before it goes on a job card.
+- `src/price_words.rs`: Says a quote's price in words, in English and Spanish.
 - `src/quote_card.rs`: Builds the quote card: the same lines for the homeowner and for the business that wrote it.
 - `src/quote_facts.rs`: Stores the facts a business gives with a quote, and reads them back.
 - `src/quote_rules.rs`: Reads the rules one quote must meet from the stored job, catalog and card.

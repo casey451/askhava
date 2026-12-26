@@ -3,11 +3,11 @@
 //! [`QuoteCard::lines`] never asks who is looking, so the two can't differ. The order is fixed:
 //! name, license lines, review links, "check it yourself", the facts of the quote, what the price
 //! form means, and the business's own words. An AI summary shows only when its setting is on and it
-//! passed [`check_summary`]. [`ShownCard`] adds "Updated" with the time after an edit. No line
-//! holds a phone, an address or the minutes the quote took.
+//! passed [`check_summary`]. [`ShownCard`] adds the price after the name and, for an edited quote,
+//! "Updated" with the time. No line holds a phone, an address or the minutes the quote took.
 //!
-//! Requirements: BIZ-007, BIZ-052, LIC-026, LIC-034, LIC-047, PICK-003, PICK-004, PICK-005,
-//! PICK-040, PICK-041, PICK-044, PICK-051, WORD-014.
+//! Requirements: BIZ-007, BIZ-052, LIC-026, LIC-034, LIC-047, PICK-002, PICK-003, PICK-004,
+//! PICK-005, PICK-040, PICK-041, PICK-044, PICK-051, PICK-053, WORD-014.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -16,9 +16,10 @@ use laftly_licensing::api::{CardLanguage, CardLine};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::intake::{DayPart, Format};
+use crate::intake::{DayPart, Format, Price};
 use crate::models::{self, QuotesError};
 use crate::notify::updated_line;
+use crate::price_words::price_lines;
 
 /// "Trip fee counts toward the repair" (PICK-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -417,6 +418,8 @@ fn card_of(
 pub struct ShownCard {
     /// The card itself.
     pub card: QuoteCard,
+    /// The price as the business gave it (PICK-002); none when the stored one does not read back.
+    pub price: Option<Price>,
     /// When the business last edited the quote; none if never edited.
     pub updated_at: Option<Timestamp>,
 }
@@ -435,6 +438,18 @@ impl ShownCard {
             };
             let after_words = out.len() - usize::from(self.card.summary.is_some());
             out.insert(after_words, line);
+        }
+        out
+    }
+
+    /// PICK-002, PICK-053: the card as the quote page shows it: [`Self::lines`] with the type and
+    /// the amount right after the business's name.
+    #[must_use]
+    pub fn priced_lines(&self, language: CardLanguage) -> Vec<CardLine> {
+        let mut out = self.lines(language);
+        if let Some(price) = &self.price {
+            let price = price_lines(price, language == CardLanguage::Spanish);
+            out.splice(1..1, price.map(|text| CardLine { text, link: None }));
         }
         out
     }
@@ -482,10 +497,15 @@ pub async fn shown_cards(
         let (Some(quote), Some(record)) = (stored.remove(&business), records.get(&business)) else {
             continue;
         };
-        let updated_at = quote.edited_at;
+        let (updated_at, price) = (quote.edited_at, quote.price.clone());
         let links = links.remove(&business).unwrap_or_default();
         let card = card_of(quote, source, (record.after_hours, &links));
-        cards.push((business, ShownCard { card, updated_at }));
+        let shown = ShownCard {
+            card,
+            price,
+            updated_at,
+        };
+        cards.push((business, shown));
     }
     Ok(cards)
 }

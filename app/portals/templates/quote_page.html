@@ -12,8 +12,8 @@
     (PICK-042, PICK-054). A tiers quote's Pick form offers one radio per package, none
     preselected, with the error after no package or a stale one: "Error: " in the title and a
     focused summary first in main linking to the first package (PICK-053, A11Y-030). A
-    quote with stored facts shows its card's lines in place of the plain lines: name, license
-    lines, Google and Yelp as plain links (no stars, counts or excerpts), the "check it yourself"
+    quote with stored facts shows its card's lines in place of the plain lines: name, type and
+    amount (PICK-002; a quote without facts shows both above its plain lines), license lines, Google and Yelp as plain links (no stars, counts or excerpts), the "check it yourself"
     line, PICK-040 facts and the business's words; lang="es" on a Spanish card (PICK-041,
     BIZ-052, A11Y-004). While the job is not final a close button posts its CSRF token to
     /q/<token>/close, its own path (JOB-019, SEC-042); its answer says the request is closed.
@@ -84,7 +84,9 @@
 {% if let Some(lines) = self.card(q.number) %}<ul class="card-lines"{% if self.spanish() %} lang="es"{% endif %}>
 {% for line in lines %}<li{% if line.link.is_some() %} class="out"{% endif %}{% if self.spanish() && crate::quote_cards::english_line(line) %} lang="en"{% endif %}>{% if let Some(href) = line.link %}<a href="{{ href }}">{{ line.text }}</a>{% else %}{{ line.text }}{% endif %}</li>
 {% endfor %}</ul>
-{% else %}{% if let Some(updated) = q.quote.updated_line() %}
+{% else %}{% if let Some(price) = self.price(q.number) %}
+{% for line in price %}<p>{{ line }}</p>
+{% endfor %}{% endif %}{% if let Some(updated) = q.quote.updated_line() %}
 <p>{{ updated }}</p>
 {% endif %}
 <p class="soft">{{ laftly_core::api::brand().display_name() }} doesn't rank businesses; check it yourself.</p>

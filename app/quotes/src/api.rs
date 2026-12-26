@@ -11,8 +11,9 @@
 //! PICK-044, PICK-048, PICK-051, PICK-052, PICK-053, PICK-056, PRIV-006, PRIV-008, PRIV-011,
 //! REC-010, TXT-016, TXT-017, TXT-031, TXT-032, TXT-033, TXT-040, TXT-042, WORD-011.
 
-use laftly_core::api::{Cents, dollars};
 use sqlx::types::Uuid;
+
+use crate::price_words;
 
 pub use crate::auto_confirm_box::{
     AUTO_CONFIRM_VERSION, AutoConfirmError, AutoConfirmTick, StripeAnswer, Untick,
@@ -200,6 +201,16 @@ pub struct QuotedPrice {
     pub withdrawn: bool,
 }
 
+impl QuotedPrice {
+    /// PICK-002, PICK-053: "Type: Firm price" and "Amount: $245", in Spanish when `es`, the words
+    /// the quote card uses; none for a withdrawn quote or a price that does not read back.
+    #[must_use]
+    pub fn lines(&self, es: bool) -> Option<[String; 2]> {
+        let price = self.price.as_ref().filter(|_| !self.withdrawn)?;
+        Some(price_words::price_lines(price, es))
+    }
+}
+
 fn cents(v: Option<i64>) -> Option<u64> {
     v.and_then(|v| u64::try_from(v).ok())
 }
@@ -367,90 +378,18 @@ pub struct AcceptedQuote {
     pub original: String,
 }
 
-/// "$40", "$1,250", "$40.50": the stored cents, nothing rounded (WORD-011).
-fn price(cents: u64) -> String {
-    dollars(cents, Cents::IfAny)
-}
-
-/// An hourly rate with the hours the business estimated, if any, as `notify` writes it (FEE-043).
-fn hourly(rate: u64, hours: Option<(u32, u32)>, es: bool) -> String {
-    let pick = |en: &'static str, sp: &'static str| if es { sp } else { en };
-    let base = format!("{} {}", price(rate), pick("per hour", "por hora"));
-    let (about, to, unit) = (
-        pick("about", "unas"),
-        pick("to", "a"),
-        pick("hours", "horas"),
-    );
-    match hours {
-        None => base,
-        Some((lo, hi)) if lo == hi => format!("{base}, {about} {lo} {unit}"),
-        Some((lo, hi)) => format!("{base}, {about} {lo} {to} {hi} {unit}"),
-    }
-}
-
 impl AcceptedQuote {
     /// PICK-042, PICK-053: the quote's type in English or Spanish (`es`), the card definitions'
     /// names.
     #[must_use]
-    pub fn kind(&self, es: bool) -> &'static str {
-        let (en, sp) = match self.price {
-            Price::Firm(_) => ("Firm price", "Precio fijo"),
-            Price::Range { .. } => ("Price range", "Rango de precio"),
-            Price::Monthly { .. } => ("Recurring price", "Servicio regular"),
-            Price::Tiers(_) => ("Packages", "Paquetes"),
-            Price::VisitFee(_) => ("Visit fee", "Cargo por revisión"),
-            Price::Hourly { .. } => ("Hourly rate", "Tarifa por hora"),
-        };
-        if es { sp } else { en }
+    pub const fn kind(&self, es: bool) -> &'static str {
+        price_words::kind(&self.price, es)
     }
 
-    /// PICK-042, WORD-011: the amount as stored, the LIST text's words (`notify::amount`;
-    /// change both together), nothing converted, rounded or added.
+    /// PICK-042, WORD-011: the amount as stored, nothing converted, rounded or added.
     #[must_use]
     pub fn amount(&self, es: bool) -> String {
-        let pick = |en: &'static str, sp: &'static str| if es { sp } else { en };
-        match &self.price {
-            Price::Firm(c) => price(*c),
-            Price::Range { low, high, on_site } => {
-                let base = format!("{}{}{}", price(*low), pick(" to ", " a "), price(*high));
-                let site = pick(
-                    "Range to be confirmed on site",
-                    "rango por confirmar en el sitio",
-                );
-                if *on_site {
-                    format!("{base}, {site}")
-                } else {
-                    base
-                }
-            }
-            Price::Monthly {
-                cents,
-                period,
-                setup,
-            } => {
-                let per = [
-                    ("per visit", "por visita"),
-                    ("per week", "por semana"),
-                    ("per month", "por mes"),
-                    ("per quarter", "por trimestre"),
-                    ("per year", "por año"),
-                ][*period as usize];
-                let base = format!("{} {}", price(*cents), pick(per.0, per.1));
-                let once = pick("plus {} one-time setup", "más {} de instalación única");
-                setup.map_or(base.clone(), |s| {
-                    format!("{base}, {}", once.replace("{}", &price(s)))
-                })
-            }
-            Price::Tiers(t) => {
-                let tiers: Vec<String> = t
-                    .iter()
-                    .map(|(n, c)| format!("{n} {}", price(*c)))
-                    .collect();
-                tiers.join("; ")
-            }
-            Price::VisitFee(c) => format!("{} {}", price(*c), pick("visit fee", "por la visita")),
-            Price::Hourly { rate, hours } => hourly(*rate, *hours, es),
-        }
+        price_words::amount(&self.price, es)
     }
 
     /// PICK-040: the earliest visit day, "Nov 9" ("9 nov" in Spanish), if the business gave one.

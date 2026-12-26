@@ -1,11 +1,11 @@
-//! Builds the card shown with each quote: name, license lines, review links and facts.
+//! Builds the card shown with each quote: name, price, license lines, review links and facts.
 //!
 //! Each read covers every quote on the page at once, so more quotes cost no more statements.
 //! Never break: a business with no public name shows [`CARD_FALLBACK_NAME`], never a name from
-//! elsewhere. No business phone or address is read. A quote without stored facts keeps its number
-//! and Pick button and shows no card. A city license the latest city list doesn't match is not
+//! elsewhere. No business phone or address is read. A quote without stored facts keeps its number,
+//! price and Pick button and shows no card. A city license the latest city list doesn't match is not
 //! shown.
-//! Requirements: PICK-010, PICK-040, PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047,
+//! Requirements: PICK-002, PICK-010, PICK-040, PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047,
 //! BIZ-052.
 
 use std::collections::HashMap;
@@ -18,7 +18,9 @@ use laftly_licensing::api::{
     Agency, CardFacts, CardLanguage, CardLine, CityRecord, HANDYMAN_CARD_LINE, Issuer,
     LicenseFacts, NoLicenseFacts, card_facts_of, licensed_lines, no_license_lines,
 };
-use laftly_quotes::api::{CardSource, ShownCard, shown_cards, stored_facts_of};
+use laftly_quotes::api::{
+    CardSource, Price, ShownCard, quoted_prices, shown_cards, stored_facts_of,
+};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -45,8 +47,28 @@ pub(crate) struct CardsError;
 /// Each carded quote's number with its card lines, in page order.
 pub(crate) type Cards = Vec<(usize, Vec<CardLine>)>;
 
+/// The number, type and amount of each shown quote that has no card, in page order.
+pub(crate) type Prices = Vec<(usize, [String; 2])>;
+
 fn read<E>(_: E) -> CardsError {
     CardsError
+}
+
+/// PICK-002, PICK-041: the cards of `quotes` of `job` in `language`, each with its price, and the
+/// price in English of each shown quote that has no card.
+///
+/// # Errors
+///
+/// [`CardsError`] when a read fails.
+pub(crate) async fn priced_cards(
+    db: &mut PgConnection,
+    job: Uuid,
+    quotes: &[Numbered],
+    language: CardLanguage,
+) -> Result<(Cards, Prices), CardsError> {
+    let cards = quote_cards(db, job, quotes, language).await?;
+    let prices = bare_prices(db, job, quotes, &cards).await?;
+    Ok((cards, prices))
 }
 
 /// PICK-041, PICK-040, BIZ-052: the cards of `quotes` of `job` in `language`.
@@ -54,7 +76,7 @@ fn read<E>(_: E) -> CardsError {
 /// # Errors
 ///
 /// [`CardsError`] when a read fails.
-pub(crate) async fn quote_cards(
+async fn quote_cards(
     db: &mut PgConnection,
     job: Uuid,
     quotes: &[Numbered],
@@ -94,9 +116,53 @@ pub(crate) async fn quote_cards(
     let cards: HashMap<Uuid, ShownCard> = cards.map_err(read)?.into_iter().collect();
     let numbered = shown.into_iter().filter_map(|q| {
         let card = cards.get(&q.quote.business)?;
-        Some((q.number, card.lines(language)))
+        Some((q.number, card.priced_lines(language)))
     });
     Ok(numbered.collect())
+}
+
+/// PICK-002: the type and amount lines, in English, of each shown quote of `job` that `cards`
+/// left without a card. No read when every shown quote has a card.
+async fn bare_prices(
+    db: &mut PgConnection,
+    job: Uuid,
+    quotes: &[Numbered],
+    cards: &Cards,
+) -> Result<Prices, CardsError> {
+    let mut bare = Vec::new();
+    for q in quotes.iter().filter(|q| !q.quote.unavailable) {
+        if !cards.iter().any(|(n, _)| *n == q.number) {
+            bare.push((q.number, q.quote.business));
+        }
+    }
+    if bare.is_empty() {
+        return Ok(Vec::new());
+    }
+    let prices = quoted_prices(db, job).await.map_err(read)?;
+    let priced = bare.into_iter().filter_map(|(number, business)| {
+        let price = prices.iter().find(|p| p.business == business)?;
+        Some((number, price.lines(false)?))
+    });
+    Ok(priced.collect())
+}
+
+/// PICK-002, PICK-017: the type and amount lines the pick review shows for `business`'s quote on
+/// `job`, in Spanish when `es`. When the quote still has the chosen `package`, the amount is that
+/// package's alone (PICK-053). None when the read fails or the quote is withdrawn.
+pub(crate) async fn review_price(
+    db: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+    package: Option<(String, u64)>,
+    es: bool,
+) -> Option<[String; 2]> {
+    let prices = quoted_prices(db, job).await.ok()?;
+    let mut quoted = prices.into_iter().find(|p| p.business == business)?;
+    if let (Some(Price::Tiers(tiers)), Some(package)) = (&mut quoted.price, package)
+        && tiers.contains(&package)
+    {
+        *tiers = vec![package];
+    }
+    quoted.lines(es)
 }
 
 /// LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: the license lines of each of `businesses` for a job
