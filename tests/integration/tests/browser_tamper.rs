@@ -5,7 +5,7 @@
 //! Routes (`docs/architecture.md` section 13 at claim, every money or pick route with an ID
 //! segment): `/b/picks/{pick}`, `/b/picks/{pick}/confirm` (GET, POST: `press`,
 //! `payment_method`), `/b/picks/{pick}/confirm/code`, `/b/picks/{pick}/cant-take` (GET, POST),
-//! `/b/picks/{pick}/notices`, `/b/charges/{pick}`, `/b/jobs/{j}` and `/b/jobs/{j}/withdraw`. Each
+//! `/b/picks/{pick}/notices`, `/b/charges/{pick}`, `/b/jobs/{j}` and its `/withdraw` and `/quote`. Each
 //! `{pick}` and `{j}` is replaced by another signed-in business's ID, a well-formed ID that
 //! exists nowhere and a malformed one; a refusal is the one 404 with one `authz_denied` event
 //! (the Business door), changes no pick, quote, ledger, intent, attempt or saved-card row, calls
@@ -991,7 +991,7 @@ async fn td_sec_14_pick_urls_other_unknown_malformed(pool: PgPool) {
     }
 }
 
-/// TD-SEC-14: the job page and its withdraw button refuse another business's job (by ID and by
+/// TD-SEC-14: the job page and its withdraw and quote buttons refuse another business's job (by ID and by
 /// number), an unknown and a malformed one, as the one logged 404 that changes no quote.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
@@ -1008,8 +1008,10 @@ async fn td_sec_14_job_urls_other_unknown_malformed(pool: PgPool) {
         refuses(&c, &pool, (&Method::GET, &path), (&a.jar, ""), DENIED).await;
     }
     for j in [number, "999999999".to_owned(), "not-a-job".to_owned()] {
-        let path = format!("/b/jobs/{j}/withdraw");
-        refuses(&c, &pool, (&Method::POST, &path), (&a.jar, ""), DENIED).await;
+        for button in ["withdraw", "quote"] {
+            let path = format!("/b/jobs/{j}/{button}");
+            refuses(&c, &pool, (&Method::POST, &path), (&a.jar, ""), DENIED).await;
+        }
     }
 }
 
@@ -2146,7 +2148,7 @@ async fn kind_open(pool: &PgPool, (kind, object): (ActionKind, Uuid), token: &st
 }
 
 /// Records `side`'s owner as having passed a step-up code in her session now (SEC-038), so the
-/// Approve `POST` reads its token.
+/// Approve and Link this phone `POST`s read their tokens.
 async fn stepped_up(pool: &PgPool, side: &LinkSide) {
     let mut db = pool.acquire().await.expect("db");
     let who = business_principal(&mut db, &side.jar, now()).await;

@@ -27,6 +27,11 @@
 //! quotes", is the same not-found answer), then calls `quotes::api::withdraw_quote`: withdrawn or
 //! already withdrawn is a 303 back to the page, which then offers "Send a new quote"; a closed job
 //! or no quote is a 409 with the page again and one line saying why, nothing changed.
+//!
+//! PICK-040, PICK-051: `POST` [`QUOTE_ROUTE`], the page's "Send a quote" and "Change your quote"
+//! buttons, makes the same checks, then makes the person the Quote link their job card email
+//! carries and answers 303 to it, so the one quote form serves both ways in. It is a `POST`
+//! because a `GET` makes no link (SEC-026).
 
 use std::sync::Arc;
 
@@ -39,22 +44,23 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use jiff::Timestamp;
-use laftly_core::api::{Clock, IdSecret, SystemClock};
+use laftly_core::api::{Clock, IdSecret, SystemClock, brand};
 use laftly_jobs::api::job_number;
 use laftly_picks::api::accepted_pick;
 use laftly_portals::api::RequestSite as Site;
 use laftly_portals::api::{
-    BusinessPrincipal, ButtonForm, CookieJar, CsrfForm, JOB_RELEASE_ROUTE, JobPageLinks, Need,
-    NotAFitChoice, OwnQuote, QuoteControls, Refusal, SESSION_COOKIE, SecurityEventKind,
-    WebSecurity, business_principal, csrf_token, job_details_page_choice, no_store,
-    not_a_fit_action, note_request_site, record_refusal, refuse_cross_site, signed_out,
+    ActionKind, ActionTarget, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm,
+    JOB_RELEASE_ROUTE, JobPageLinks, Need, NotAFitChoice, OwnQuote, QuoteControls, Refusal,
+    SESSION_COOKIE, SecurityEventKind, WebSecurity, business_principal, csrf_token,
+    job_details_page_choice, mint_action_link, no_store, not_a_fit_action, note_request_site,
+    record_refusal, refuse_cross_site, signed_out,
 };
 use laftly_privacy::api::{issue_link, photo_path};
 use laftly_quotes::api::{
-    JobPage, PageParts, QuoteStanding, Withdrawal, carded_job, carded_job_id, job_page,
-    quote_standing, sent_card, withdraw_quote,
+    JobPage, PageParts, QUOTE_WINDOW, QuoteStanding, Withdrawal, carded_job, carded_job_id,
+    job_page, quote_standing, sent_card, withdraw_quote,
 };
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -63,6 +69,10 @@ pub const JOB_PAGE_ROUTE: &str = "/b/jobs/{j}";
 
 /// PICK-051 (T732): the job page's "Withdraw your quote" form posts here, `{j}` the job number.
 pub const WITHDRAW_ROUTE: &str = "/b/jobs/{j}/withdraw";
+
+/// PICK-040, PICK-051: the job page's "Send a quote" and "Change your quote" buttons post here,
+/// `{j}` the job number.
+pub const QUOTE_ROUTE: &str = "/b/jobs/{j}/quote";
 
 /// PICK-051 (T732): the line shown above the quote controls when the job has had a pick or has
 /// closed, so the withdrawal was refused.
@@ -126,6 +136,7 @@ pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
     Router::new()
         .route(JOB_PAGE_ROUTE, get(page))
         .route(WITHDRAW_ROUTE, post(withdraw))
+        .route(QUOTE_ROUTE, post(open_quote_form))
         .route_layer(from_fn(note_request_site))
         .with_state(state)
         .layer(from_fn(no_store))
@@ -339,9 +350,8 @@ async fn photo_links(
 }
 
 /// CARD-023, CARD-019, PICK-051, PICK-057, D-5618, D-5387: the page with the business's quote
-/// controls and "Not a fit for us" bound to `job` and [`JOB_PAGE_TOKEN`]; the change link is the
-/// page itself until a signed-in quote form is served, and the withdraw form posts to
-/// [`WITHDRAW_ROUTE`] (T732).
+/// controls and "Not a fit for us" bound to `job` and [`JOB_PAGE_TOKEN`]; the send and change
+/// buttons post to [`QUOTE_ROUTE`] and the withdraw form to [`WITHDRAW_ROUTE`] (T732).
 fn render(
     page: &JobPage,
     (job, number): (Uuid, i64),
@@ -349,7 +359,7 @@ fn render(
     (state, csrf): (OwnQuote, &str),
 ) -> Result<String, &'static str> {
     let job_number = number.to_string();
-    let here = JOB_PAGE_ROUTE.replace("{j}", &job_number);
+    let quote = QUOTE_ROUTE.replace("{j}", &job_number);
     let withdraw = WITHDRAW_ROUTE.replace("{j}", &job_number);
     let links = JobPageLinks {
         job_number: &job_number,
@@ -358,7 +368,7 @@ fn render(
     };
     let controls = QuoteControls {
         state,
-        edit_link: &here,
+        edit_action: &quote,
         withdraw_action: &withdraw,
         csrf,
     };
@@ -378,11 +388,80 @@ fn with_notice(html: &str, line: &str) -> String {
     html.replacen(heading, &shown, 1)
 }
 
+/// SEC-004, SEC-019, BIZ-023: who may act on their business's quote for job `j`: the signed-in
+/// person with "Cards and quotes", the job and its number. Any other `{j}` (a UUID too) and a
+/// member without that role are the one not-found answer.
+async fn may_quote(
+    served: &Served,
+    site: Site,
+    jar: &CookieJar,
+    j: &str,
+) -> Result<(BusinessPrincipal, Uuid, i64), Box<Response>> {
+    let who = signed_in(served, site, jar).await?;
+    let Ok(mut db) = served.pool.acquire().await else {
+        return Err(Box::new(failed("connection")));
+    };
+    let found = match Asked::parse(j) {
+        Some(asked @ Asked::Number(_)) => find(&mut db, asked, &who).await,
+        _ => Ok(Found::Nothing),
+    };
+    match found {
+        Ok(Found::Job(job, number)) if who.may(who.business(), Need::CardsAndQuotes) => {
+            Ok((who, job, number))
+        }
+        Ok(_) => {
+            drop(db);
+            Err(Box::new(denied(served, site, &who).await))
+        }
+        Err(what) => Err(Box::new(failed(what))),
+    }
+}
+
+/// `POST` [`QUOTE_ROUTE`] (PICK-040, PICK-051, BIZ-038, SEC-025, SEC-026, SEC-042): after the CSRF
+/// check and [`may_quote`], makes this person's Quote link for the job, working for the quote
+/// window, and answers 303 to its form. Once the job takes no quotes it is a 303 to the job page,
+/// which says so.
+async fn open_quote_form(
+    State(served): State<Served>,
+    Extension(site): Extension<Site>,
+    jar: CookieJar,
+    Path(j): Path<String>,
+    CsrfForm(_): CsrfForm<ButtonForm>,
+) -> Response {
+    let (who, job, number) = match may_quote(&served, site, &jar, &j).await {
+        Ok(found) => found,
+        Err(answer) => return *answer,
+    };
+    let Ok(mut db) = served.pool.acquire().await else {
+        return failed("connection");
+    };
+    match quote_standing(&mut db, (job, who.business())).await {
+        Ok(QuoteStanding::Closed) => {
+            return see_other(&JOB_PAGE_ROUTE.replace("{j}", &number.to_string()));
+        }
+        Ok(_) => {}
+        Err(_) => return failed("quote standing"),
+    }
+    let target = ActionTarget {
+        kind: ActionKind::Quote,
+        object: job,
+        member: who.member(),
+        business: who.business(),
+    };
+    let now = served.clock.now();
+    let span = (now, now.saturating_add(QUOTE_WINDOW).unwrap_or(now));
+    let link = mint_action_link(&mut db, target, None, span).await;
+    let path = link.ok().and_then(|l| {
+        let (_, path) = l.expose_secret().split_once(brand().domain())?;
+        Some(path.to_owned())
+    });
+    path.map_or_else(|| failed("quote link"), |path| see_other(&path))
+}
+
 /// `POST` [`WITHDRAW_ROUTE`] (PICK-051, SEC-019, SEC-026, SEC-042; T732, D-4727): after the CSRF
-/// check, the signed-in person and the card by number come first; any other `{j}` (a UUID too)
-/// and a member without "Cards and quotes" are the one not-found answer. Then `withdraw_quote`
-/// for the person's business: withdrawn or already withdrawn is a 303 to the job page (a repeat
-/// is the same answer); a closed job or no quote shows the page again with the line saying why.
+/// check and [`may_quote`], `withdraw_quote` for the person's business: withdrawn or already
+/// withdrawn is a 303 to the job page (a repeat is the same answer); a closed job or no quote
+/// shows the page again with the line saying why.
 async fn withdraw(
     State(served): State<Served>,
     Extension(site): Extension<Site>,
@@ -390,26 +469,12 @@ async fn withdraw(
     Path(j): Path<String>,
     CsrfForm(_): CsrfForm<ButtonForm>,
 ) -> Response {
-    let who = match signed_in(&served, site, &jar).await {
-        Ok(who) => who,
+    let (who, job, number) = match may_quote(&served, site, &jar, &j).await {
+        Ok(found) => found,
         Err(answer) => return *answer,
     };
     let Ok(mut db) = served.pool.acquire().await else {
         return failed("connection");
-    };
-    let found = match Asked::parse(&j) {
-        Some(asked @ Asked::Number(_)) => find(&mut db, asked, &who).await,
-        _ => Ok(Found::Nothing),
-    };
-    let (job, number) = match found {
-        Ok(Found::Job(job, number)) if who.may(who.business(), Need::CardsAndQuotes) => {
-            (job, number)
-        }
-        Ok(_) => {
-            drop(db);
-            return denied(&served, site, &who).await;
-        }
-        Err(what) => return failed(what),
     };
     let done = withdraw_quote(&mut db, (job, who.business()), served.clock.now()).await;
     let line = match done {

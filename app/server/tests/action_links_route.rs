@@ -78,10 +78,10 @@ use laftly_messaging::api::sender_line;
 use laftly_ops::api::{Actor as AuditActor, export_audit};
 use laftly_picks::api::{ConfirmSettings, HoldAsk, PagePick, hold_ask, notice_sent, page_pick};
 use laftly_portals::api::{
-    ActionKind, ActionLinkError, ActionTarget, BUSY_DAYS_ERROR, CookieJar, PortalsError,
-    SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token, ensure_pre_session,
-    mint_action_link, mint_text_confirm_link, open_action_link, send_sign_in_link, signin_post,
-    use_action_link,
+    ActionKind, ActionLinkError, ActionTarget, BUSY_DAYS_ERROR, BusinessPrincipal, CookieJar,
+    PortalsError, SIGNIN_LINK_ROUTE, SignIn, SignInAddress, SignInMail, csrf_token,
+    ensure_pre_session, mint_action_link, mint_text_confirm_link, open_action_link,
+    send_sign_in_link, signin_post, use_action_link,
 };
 use laftly_portals::api::{
     CardDetach, CodeAddress, CodeFuture, CodeSent, CodeTo, ConfirmCodes, SESSION_COOKIE,
@@ -1694,6 +1694,7 @@ async fn td_sec_44_the_link_phone_link_links_once_with_the_persons_session(pool:
     assert_eq!(cross.status, 403, "a cross-site POST is refused (SEC-042)");
     assert!(unused(&w, &path).await, "neither used the link");
     assert_eq!(phones(&w, BLOCKED[0]).await, (false, 0), "nor linked it");
+    stepped_up(&w, me, &jar).await;
     let linked = act(&w, &path, Site::Own, &jar).await;
     assert_eq!(linked.status, 200, "{}", linked.text);
     assert!(linked.no_store);
@@ -1723,6 +1724,7 @@ async fn td_sec_44_the_link_phone_link_links_once_with_the_persons_session(pool:
     );
     assert!(unused(&w, &owners).await);
     let owner = session_of(&w, w.mailbox).await;
+    stepped_up(&w, w.team.member, &owner).await;
     let linked = act(&w, &owners, Site::Own, &owner).await;
     assert_eq!(linked.status, 200, "{}", linked.text);
     assert!(
@@ -1737,10 +1739,40 @@ async fn td_sec_44_the_link_phone_link_links_once_with_the_persons_session(pool:
     );
 }
 
+/// SEC-038, BIZ-033: linking a phone needs a code passed in that session in the last 5 minutes, for
+/// a member and for the owner. Without one the answer is the page that leads to the step-up page,
+/// as for Approve: no phone is linked and the link stays unused. With one the same link works.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sec_038_applies_to_linking_a_phone_too(pool: PgPool) {
+    let w = world(&pool).await;
+    let (me, jar) = signed_in(&w).await;
+    let owner = session_of(&w, w.mailbox).await;
+    let people = [
+        (me, jar, BLOCKED[0], (false, 1)),
+        (w.team.member, owner, BLOCKED[1], (true, 1)),
+    ];
+    for (member, jar, caller, after) in people {
+        let before = phones(&w, caller).await;
+        let request = pending(&w, w.team.business, caller, Timestamp::now()).await;
+        let path = live_for(&w, (ActionKind::LinkPhone, request), member).await;
+        let first = act(&w, &path, Site::Own, &jar).await;
+        assert_eq!(first.status, 401, "{}", first.text);
+        assert!(first.no_store);
+        assert!(first.text.contains("/b/step-up"), "{}", first.text);
+        assert!(unused(&w, &path).await, "the link stays unused");
+        assert_eq!(phones(&w, caller).await, before, "no phone is linked");
+        stepped_up(&w, member, &jar).await;
+        let linked = act(&w, &path, Site::Own, &jar).await;
+        assert_eq!(linked.status, 200, "{}", linked.text);
+        assert_eq!(phones(&w, caller).await, after);
+    }
+}
+
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_a_refused_link_phone_link_says_so_and_uses_nothing(pool: PgPool) {
     let w = world(&pool).await;
     let (me, jar) = signed_in(&w).await;
+    stepped_up(&w, me, &jar).await;
     let now = Timestamp::now();
     let day_ago = now - SignedDuration::from_hours(25);
     let expired = pending(&w, w.team.business, BLOCKED[0], day_ago).await;
@@ -2021,8 +2053,8 @@ async fn td_sec_80_only_confirm_is_minted_by_text(pool: PgPool) {
     }
 }
 
-/// TD-SEC-80: `member` (signed in as `jar`) marks their inbox shared after a fresh step-up.
-async fn share_inbox(w: &World, member: Uuid, jar: &CookieJar) {
+/// SEC-038: `member` (signed in as `jar`) passes a step-up code in that session now.
+async fn stepped_up(w: &World, member: Uuid, jar: &CookieJar) -> BusinessPrincipal {
     let (mut db, now) = (w.pool.acquire().await.expect("db"), Timestamp::now());
     let by = Acting {
         business: w.team.business,
@@ -2032,6 +2064,13 @@ async fn share_inbox(w: &World, member: Uuid, jar: &CookieJar) {
     let who = who.expect("read").expect("signed in");
     let code = record_session_step_up(&mut db, by, who.session(), now);
     code.await.expect("step-up");
+    who
+}
+
+/// TD-SEC-80: `member` (signed in as `jar`) marks their inbox shared after a fresh step-up.
+async fn share_inbox(w: &World, member: Uuid, jar: &CookieJar) {
+    let who = stepped_up(w, member, jar).await;
+    let (mut db, now) = (w.pool.acquire().await.expect("db"), Timestamp::now());
     let phone = CodeTo::Phone(SecretString::from("+19285550142"));
     let shared = set_inbox_shared(&mut db, &who, (true, &phone), now).await;
     shared.expect("shared");

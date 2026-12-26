@@ -57,15 +57,24 @@
 </form>
 {% endif %}{% if let Some(c) = p.controls %}<h2>Your quote</h2>
 {% if c.standing() %}<p id="quote-controls-line">You can change or withdraw your quote until the homeowner picks one. Withdrawing takes it off the homeowner's page, and you can send a new one until they pick.</p>
-<p><a id="edit-quote" href="{{ c.edit_link }}">Change your quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" type="submit">Change your quote</button>
+</form>
 <form method="post" action="{{ c.withdraw_action }}" novalidate>
 <input type="hidden" name="csrf" value="{{ c.csrf }}">
 <button type="submit">Withdraw your quote</button>
 </form>
 {% else if c.withdrawn() %}<p id="quote-controls-line">You withdrew your quote. You can send a new one until the homeowner picks one.</p>
-<p><a id="edit-quote" href="{{ c.edit_link }}">Send a new quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" type="submit">Send a new quote</button>
+</form>
 {% else if c.not_sent() %}<p id="quote-controls-line">You haven't quoted this job yet.</p>
-<p><a id="edit-quote" class="button" href="{{ c.edit_link }}">Send a quote</a></p>
+<form method="post" action="{{ c.edit_action }}" novalidate>
+<input type="hidden" name="csrf" value="{{ c.csrf }}">
+<button id="edit-quote" class="button" type="submit">Send a quote</button>
+</form>
 {% else %}<p id="quote-controls-line">The homeowner has picked a quote, so you can't change or withdraw yours now.</p>
 {% endif %}{% endif %}
 {% if !p.answers.is_empty() %}<h2>What the homeowner told us</h2>
