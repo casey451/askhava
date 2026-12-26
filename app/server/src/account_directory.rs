@@ -1,12 +1,12 @@
 //! The business account emails' address directory over the vault (CON-020, BIZ-017, BIZ-040,
-//! SEC-025, PRIV-003, PRIV-004; T490, D-3186, D-3262, D-3844, D-4293).
+//! SEC-025, PRIV-003, PRIV-004).
 //!
 //! [`VaultAccountDirectory`] is the `businesses::api::AccountDirectory` the composition passes to
 //! the welcome and phone-stopped emails, and the address read behind `PortalNoticeParts` for the
 //! account event emails. It opens a sign-in mailbox's address with
 //! `privacy::api::read_business_mailbox` under `BusinessPurpose::AccountEmail` on the handler's
-//! own connection (one audited read; refused inside a transaction, D-752), answers `None` for a
-//! mailbox with no row, and `None` for `last4`: no business phone digits are readable (D-3186).
+//! own connection (one audited read; refused inside a transaction), answers `None` for a
+//! mailbox with no row, and `None` for `last4`: no business phone digits are readable.
 //! No address is stored or logged here.
 
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// The account emails' address reads over the one vault (SEC-025, D-3262). No `Debug`.
+/// The account emails' address reads over the one vault (SEC-025). No `Debug`.
 pub struct VaultAccountDirectory {
     vault: Arc<Vault>,
 }
@@ -30,7 +30,7 @@ impl VaultAccountDirectory {
         Self { vault }
     }
 
-    /// BIZ-033, D-3744, D-7657: the sign-in address the owner knows the team member with `mailbox`
+    /// BIZ-033: the sign-in address the owner knows the team member with `mailbox`
     /// by, read under `PhoneApproval` for the phone-linked email as for the owner's phones page;
     /// `None` with no such mailbox.
     ///
@@ -51,7 +51,7 @@ impl VaultAccountDirectory {
 }
 
 impl AccountDirectory for VaultAccountDirectory {
-    /// PRIV-003, PRIV-004, D-3262: the address of `mailbox` under `AccountEmail`, `None` with no
+    /// PRIV-003, PRIV-004: the address of `mailbox` under `AccountEmail`, `None` with no
     /// such mailbox; any other failure (a transaction, a seal, the audit row) is a fixed sentence.
     async fn address(
         &self,
@@ -66,7 +66,7 @@ impl AccountDirectory for VaultAccountDirectory {
         }
     }
 
-    /// D-3186: no business phone digits are readable, so always `None`.
+    /// No business phone digits are readable, so always `None`.
     async fn last4(
         &self,
         _: &mut PgConnection,

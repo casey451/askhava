@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 
 /// The drawn page of a refused send: a 422, or still the error it is when the page could not be
-/// drawn, which must not read as the sender's mistake (Hermes L-0342).
+/// drawn, which must not read as the sender's mistake.
 pub(crate) fn refused(mut page: Response) -> Response {
     if page.status().is_success() {
         *page.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -16,7 +16,7 @@ pub(crate) fn refused(mut page: Response) -> Response {
 
 #[cfg(test)]
 mod tests {
-    //! L-0342: a refusal is a 422, and a page that failed to draw keeps its 500.
+    //! A refusal is a 422, and a page that failed to draw keeps its 500.
 
     use axum::http::StatusCode;
     use axum::response::IntoResponse;

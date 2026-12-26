@@ -1,4 +1,4 @@
-//! The published homeowner Terms, compiled in once (TERMS-016, PICK-016, D-4727): a page or text
+//! The published homeowner Terms, compiled in once (TERMS-016, PICK-016): a page or text
 //! pick accepts them, stored with their version and SHA256; `server` and `intake` both read them
 //! here, so there is one `include_str!` and one parse of the "Version <v>" line.
 

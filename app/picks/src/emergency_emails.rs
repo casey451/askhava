@@ -1,5 +1,5 @@
-//! Who gets an EMERGENCY pick email and when (PICK-037, PICK-044, BIZ-007, BIZ-037, CARD-021;
-//! T150, D-344, D-346).
+//! Who gets an EMERGENCY pick email and when
+//! (PICK-037, PICK-044, BIZ-007, BIZ-037, CARD-021).
 //!
 //! An emergency pick goes by email only, marked EMERGENCY ([`emergency_pick_subject`], the
 //! `pick_notice_emergency` words). By day it goes to every person who gets picks; at night only to
@@ -18,7 +18,7 @@ use sqlx::types::Uuid;
 use crate::confirm::{EmergencyPlan, WindowRules, emergency_plan};
 use crate::models::PicksError;
 
-/// PICK-037, D-346: "Laftly: EMERGENCY: a homeowner picked your quote for job <n>. Accept by
+/// PICK-037: "Laftly: EMERGENCY: a homeowner picked your quote for job <n>. Accept by
 /// <time>.", with `time` as the sender writes it (Arizona time).
 #[must_use]
 pub fn emergency_pick_subject(job: i64, time: &str) -> String {
@@ -26,12 +26,12 @@ pub fn emergency_pick_subject(job: i64, time: &str) -> String {
     format!("{b}: EMERGENCY: a homeowner picked your quote for job {job}. Accept by {time}.")
 }
 
-/// PICK-044, QH-004, D-7599: how many minutes after an emergency pick made by day its notice still
+/// PICK-044, QH-004: how many minutes after an emergency pick made by day its notice still
 /// goes at once, even past 8 p.m.: the worker's own delay does not make it a night pick. Counted
 /// from the pick, so the end the homeowner was told moves by no more than this.
 pub(crate) const EMERGENCY_NOTICE_GRACE_MINUTES: i64 = 10;
 
-/// PICK-044, D-7599: until when the notice of an emergency picked at `picked` goes at once whatever
+/// PICK-044: until when the notice of an emergency picked at `picked` goes at once whatever
 /// the hour; `None` for a pick made between 8 p.m. and 8 a.m.
 pub(crate) fn at_once_until(picked: Timestamp) -> Option<Timestamp> {
     is_business_hours(picked)
@@ -93,7 +93,7 @@ pub async fn emergency_pick_plan(
 
 #[cfg(test)]
 mod tests {
-    //! D-7599: which emergency picks' notices may still go just after 8 p.m. Arizona time.
+    //! Which emergency picks' notices may still go just after 8 p.m. Arizona time.
 
     use super::at_once_until;
 

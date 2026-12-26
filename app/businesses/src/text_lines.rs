@@ -1,10 +1,10 @@
-//! The phones one team member linked, as the text-consent page shows them (CON-019, BIZ-036;
-//! T522, D-3881).
+//! The phones one team member linked, as the
+//! text-consent page shows them (CON-019, BIZ-036).
 //!
 //! [`member_text_lines`] lists each `businesses.staff_phone` row of a business whose `linked_by`
 //! is the member: its line ID, the number's last 4 digits (`number_end`, NULL for a phone whose
-//! number `businesses` never saw), its current number version (raised by `team::change_phone_at`,
-//! D-2707) and whether `consent::may_text` holds for it now. The page draws its boxes from this
+//! number `businesses` never saw), its current number version (raised by `team::change_phone_at`)
+//! and whether `consent::may_text` holds for it now. The page draws its boxes from this
 //! list and its `POST` records only for a line in it, so a member never ticks the box for another
 //! member's or another business's phone. Only IDs and the last 4 digits leave here (PRIV-002).
 
@@ -18,7 +18,7 @@ use crate::consent::ConsentError;
 pub struct MemberTextLine {
     /// The `businesses.staff_phone` ID.
     pub line: Uuid,
-    /// The number's last 4 digits, if `businesses` saw the number (D-078).
+    /// The number's last 4 digits, if `businesses` saw the number.
     pub number_end: Option<String>,
     /// The phone's current number version; a text box is recorded for this version only.
     pub number_version: i32,
@@ -26,7 +26,7 @@ pub struct MemberTextLine {
     pub may_text: bool,
 }
 
-/// CON-019, BIZ-036, D-3881: the phones `member` of `business` linked, oldest link first, each
+/// CON-019, BIZ-036: the phones `member` of `business` linked, oldest link first, each
 /// with its current number version and whether it may get texts now.
 ///
 /// # Errors
@@ -37,7 +37,7 @@ pub async fn member_text_lines(
     member: Uuid,
 ) -> Result<Vec<MemberTextLine>, ConsentError> {
     // Read the number version and its permission in one snapshot. Keep the
-    // consent conditions in sync with consent::may_text (BIZ-051, D-6346).
+    // consent conditions in sync with consent::may_text (BIZ-051).
     sqlx::query_as!(
         MemberTextLine,
         r#"SELECT p.id AS line, p.number_end, p.number_version,

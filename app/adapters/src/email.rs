@@ -4,8 +4,8 @@
 //! `messaging`'s work before it calls here) and removes one address from the
 //! provider's team-wide suppression list before a re-verification email
 //! (BIZ-056; the caller writes the audit row). The suppression path is
-//! `DELETE /suppressions/{address}`, the shape T133's fake Resend serves (D-492,
-//! D-725). An address is percent-encoded as one path segment, and only after
+//! `DELETE /suppressions/{address}`, the shape the fake Resend serves.
+//! An address is percent-encoded as one path segment, and only after
 //! [`is_address_segment`] passes, so `""`, `.` or `..` can never address the
 //! whole suppression collection.
 
@@ -56,7 +56,7 @@ pub trait EmailAdapter {
     ) -> impl Future<Output = Result<(), AdapterError>> + Send;
 }
 
-/// The one HTTP Resend client (D-453).
+/// The one HTTP Resend client.
 #[derive(Debug, Clone)]
 pub struct ResendEmail {
     http: VendorHttp,
@@ -102,7 +102,7 @@ impl EmailAdapter for ResendEmail {
 }
 
 /// Whether `address` can be one suppression path segment: exactly one `@` with
-/// text on both sides, so it is never empty, `.` or `..` (BIZ-056, D-728).
+/// text on both sides, so it is never empty, `.` or `..` (BIZ-056).
 fn is_address_segment(address: &str) -> bool {
     let mut parts = address.split('@');
     matches!(

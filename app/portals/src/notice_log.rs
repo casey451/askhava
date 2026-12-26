@@ -1,4 +1,4 @@
-//! The notice log on each portal job page (BIZ-045, OPS-037; T198, D-332, D-344, D-347, D-1995).
+//! The notice log on each portal job page (BIZ-045, OPS-037).
 //!
 //! [`notice_log_page`] shows the signed-in business, for one job it holds a card for, every card,
 //! open-cards line, pick, reminder, card-fix, release and account notice sent to it, oldest
@@ -6,7 +6,7 @@
 //! status, the "may still be in Spam" line, "Link first opened <time> (may be a mail scanner)"
 //! and the quote or Confirm time. The rows come from `messaging::api::notice_log`, filtered by
 //! the business, so another business's job is refused (`NotFound`). No call outcome is shown (no
-//! call is placed, D-344); no homeowner detail is read or shown; no tracking pixel or redirect.
+//! call is placed); no homeowner detail is read or shown; no tracking pixel or redirect.
 //! The addresses are the business's own, read from the vault by the composition and handed in.
 
 use std::collections::HashMap;
@@ -111,7 +111,7 @@ pub async fn notice_log_page(
 }
 
 /// BIZ-045, SEC-047: the rows [`notice_log_view`] shows, read first so the composition opens
-/// only the addresses they name (L-3170); `None` unless `business` holds a card for `job`.
+/// only the addresses they name; `None` unless `business` holds a card for `job`.
 ///
 /// # Errors
 /// [`PortalsError::Database`].

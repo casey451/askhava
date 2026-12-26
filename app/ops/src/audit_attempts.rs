@@ -1,5 +1,5 @@
 //! Audit rows that count attempts at an outside effect, so a retried task stops at a limit.
-//! Requirements: JOB-006, OPS-028, OPS-035. Decision: D-7650.
+//! Requirements: JOB-006, OPS-028, OPS-035.
 //!
 //! `audit_once` claims an effect once for ever. [`audit_attempt`] is for an effect that may be tried
 //! again when the last try is known to have had none: each try writes a row before it acts, and a

@@ -1,12 +1,12 @@
-//! The cards a business still has open, for the open-cards email (CARD-022, BIZ-038, PICK-001;
-//! T684, D-5017).
+//! The cards a business still has open, for the
+//! open-cards email (CARD-022, BIZ-038, PICK-001).
 //!
 //! `picks` composes and queues that email but may not read `quotes.*`, so it asks here.
 //! [`open_cards`] lists, for one business, each card it holds and has not quoted (no unwithdrawn
 //! quote of its own) whose own quote window ([`QUOTE_WINDOW`] from the card's send, unchanged) is
 //! still open, on a job that still takes quotes (`JobStatus::takes_quotes`): the job, the trade
 //! by its catalog name (the sent card's category code read through `catalog::api::category`, as
-//! the job-card email names it; D-4995), the sent card's town, and the window's end. [`card_businesses`] names the
+//! the job-card email names it), the sent card's town, and the window's end. [`card_businesses`] names the
 //! businesses holding any card whose window is open, the run's worklist. Nothing here reads or
 //! returns a homeowner detail, and nothing is changed.
 
@@ -26,7 +26,7 @@ use crate::models::QuotesError;
 pub struct OpenCardFacts {
     /// The job the card is for; its Quote link is made from it (BIZ-038).
     pub job: Uuid,
-    /// The trade: the catalog name of the sent card's category, never its code (D-4995).
+    /// The trade: the catalog name of the sent card's category, never its code.
     pub trade: String,
     /// The town, as on the sent card.
     pub town: String,
@@ -39,7 +39,7 @@ fn window_start(now: Timestamp) -> Timestamp {
     now.saturating_sub(QUOTE_WINDOW).unwrap_or(now)
 }
 
-/// CARD-022, D-5017: the businesses holding a card whose quote window is still open at `now`,
+/// CARD-022: the businesses holding a card whose quote window is still open at `now`,
 /// by ID.
 ///
 /// # Errors
@@ -58,9 +58,9 @@ pub async fn card_businesses(
     .map_err(|_| QuotesError::Database)
 }
 
-/// CARD-022, BIZ-038, PICK-001, D-5017: each card `business` holds and has not quoted whose
+/// CARD-022, BIZ-038, PICK-001: each card `business` holds and has not quoted whose
 /// window is open at `now`, on a job still taking quotes, oldest card first. One read gives every
-/// job's status, and each trade's name is read once (L-3010).
+/// job's status, and each trade's name is read once.
 ///
 /// # Errors
 ///
@@ -111,7 +111,7 @@ pub async fn open_cards(
     Ok(open)
 }
 
-/// CARD-022, D-4995: the catalog's display name of the category `code`, as the job-card email
+/// CARD-022: the catalog's display name of the category `code`, as the job-card email
 /// names the trade.
 async fn trade_name(db: &mut PgConnection, code: &str) -> Result<String, QuotesError> {
     let stored = laftly_catalog::api::category(db, code).await;

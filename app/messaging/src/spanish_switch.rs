@@ -1,13 +1,13 @@
 //! The stored owner-portal "Spanish conversations" switch and the records it rests on (TXT-039,
-//! TXT-043; D-427, D-490, D-3753, D-3844, T480).
+//! TXT-043).
 //!
 //! `messaging.spanish_switch` is append-only: each change is a new row and the newest is in force;
 //! no row reads off, the launch state (TXT-039). [`spanish_switch`] gives the stored
 //! [`SpanishSwitch`]: an "on" row reads on only while its recorded professional review still
 //! covers every Spanish template at its current version, so a template added or changed after the
-//! review turns Spanish conversations off until a new review is recorded (D-427). A template's
+//! review turns Spanish conversations off until a new review is recorded. A template's
 //! version is the lowercase hex SHA256 of its Spanish text from `Registry::template(id,
-//! Language::Es)` ([`template_version`], D-3844): a changed Spanish text is a new version.
+//! Language::Es)` ([`template_version`]): a changed Spanish text is a new version.
 //! [`turn_spanish_on`] stores an "on" row only when [`SpanishRecords`] hold the review's date, its
 //! reviewer and versions covering every Spanish template, the campaign note's date and reference
 //! and a non-empty Spanish sample (TXT-043); otherwise it stores nothing and answers
@@ -46,7 +46,7 @@ pub enum SpanishSwitchError {
     Ops,
 }
 
-/// What the owner records to turn Spanish conversations on (TXT-039, TXT-043, D-427).
+/// What the owner records to turn Spanish conversations on (TXT-039, TXT-043).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpanishRecords {
     /// The date of the paid professional translation review.
@@ -70,7 +70,7 @@ pub enum Missing {
     ReviewDate,
     /// No reviewer, or one over 200 characters (TXT-039).
     Reviewer,
-    /// The review misses a Spanish template or names an older version of one (TXT-039, D-427).
+    /// The review misses a Spanish template or names an older version of one (TXT-039).
     ReviewedTemplates,
     /// No campaign note date (TXT-043).
     NoteDate,
@@ -139,14 +139,14 @@ impl SpanishSwitch {
     }
 }
 
-/// D-3844: a Spanish template's version, the lowercase hex SHA256 of its Spanish text
-/// (`core::api::sha256_hex`, T971).
+/// A Spanish template's version, the lowercase hex SHA256 of its Spanish text
+/// (`core::api::sha256_hex`).
 #[must_use]
 pub fn template_version(text: &str) -> String {
     sha256_hex(text)
 }
 
-/// TXT-039, D-3844: every Spanish template ID in the embedded registry with its current version.
+/// TXT-039: every Spanish template ID in the embedded registry with its current version.
 ///
 /// # Errors
 ///
@@ -164,7 +164,7 @@ pub fn spanish_template_versions() -> Result<BTreeMap<String, String>, SpanishSw
         .collect())
 }
 
-/// D-427: whether `reviewed` names every template of `current` at its current version.
+/// Whether `reviewed` names every template of `current` at its current version.
 fn covers(reviewed: &BTreeMap<String, String>, current: &BTreeMap<String, String>) -> bool {
     current.iter().all(|(id, v)| reviewed.get(id) == Some(v))
 }
@@ -174,7 +174,7 @@ fn within(text: &str, max: usize) -> bool {
     (1..=max).contains(&text.trim().chars().count())
 }
 
-/// TXT-039, TXT-043, D-427: what `records` lack against the `current` template versions, in
+/// TXT-039, TXT-043: what `records` lack against the `current` template versions, in
 /// [`Missing`]'s order; empty when a turn-on may be stored.
 #[must_use]
 pub fn missing(records: &SpanishRecords, current: &BTreeMap<String, String>) -> Vec<Missing> {
@@ -232,7 +232,7 @@ async fn latest(
     }
 }
 
-/// TXT-039, D-427: the stored switch; off with no row, after an "off" row, or when the stored
+/// TXT-039: the stored switch; off with no row, after an "off" row, or when the stored
 /// review no longer covers every Spanish template at its current version.
 ///
 /// # Errors
@@ -248,7 +248,7 @@ pub async fn spanish_switch(conn: &mut PgConnection) -> Result<SpanishSwitch, Sp
     })
 }
 
-/// TXT-039, TXT-043, D-427: turns Spanish conversations on for `owner` at `now`, storing
+/// TXT-039, TXT-043: turns Spanish conversations on for `owner` at `now`, storing
 /// `records`, only when [`missing`] finds nothing against the current template versions;
 /// otherwise stores nothing and names each missing item. Already on: a new row records the newer
 /// review.

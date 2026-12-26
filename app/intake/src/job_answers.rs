@@ -1,5 +1,5 @@
-//! CARD-023's reader of a job's intake answers for the business job page (T745; D-4748 (5a),
-//! D-5553; PRIV-001, PICK-022, INT-041).
+//! CARD-023's reader of a job's intake answers for the business job page (D-4748 (5a);
+//! PRIV-001, PICK-022, INT-041).
 //!
 //! [`job_answers`] finds the request that opened a job through `intake.request_job` (or its
 //! `conversation.job_id`), reads that job's own trade-question answers through
@@ -9,7 +9,7 @@
 //! returned, each as its stored code (an option number, `not_sure` or `text`); the contact
 //! questions of step 11 (her name, street address and any on-site contact, INT-041) are never in
 //! the bank and never returned. Her words are not stored, so none can be returned. A job no
-//! request opened reads none. The `server` crate turns the codes into wording (T746).
+//! request opened reads none. The `server` crate turns the codes into wording.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -33,7 +33,7 @@ pub struct JobAnswer {
     pub value: String,
 }
 
-/// CARD-023, PRIV-001, PICK-022, D-5553: the latest answer to each trade question of `job`, in
+/// CARD-023, PRIV-001, PICK-022: the latest answer to each trade question of `job`, in
 /// question-bank order, from the request that opened it, open or closed; none for a job no
 /// request opened. No contact question is ever returned.
 ///
@@ -45,7 +45,7 @@ pub async fn job_answers(db: &mut PgConnection, job: Uuid) -> Result<Vec<JobAnsw
     Ok(answers.remove(&job).unwrap_or_default())
 }
 
-/// CARD-023, PRIV-001, PRIV-031, D-7660: [`job_answers`] of each of `jobs`, by job, read in the same
+/// CARD-023, PRIV-001, PRIV-031: [`job_answers`] of each of `jobs`, by job, read in the same
 /// few statements for any number of them; a job no request opened is absent.
 ///
 /// # Errors
@@ -73,7 +73,7 @@ pub async fn job_answers_of(
 }
 
 /// The request that opened each of `jobs`, with the job: its `intake.request_job` row, else the
-/// request whose first job it is (D-5553).
+/// request whose first job it is.
 async fn requests_of(
     db: &mut PgConnection,
     jobs: &[Uuid],

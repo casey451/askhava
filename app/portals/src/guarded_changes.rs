@@ -1,5 +1,5 @@
-//! The step-up-guarded team and billing changes (SEC-038, SEC-019, BIZ-023, FEE-041; T565,
-//! D-3144, D-3890, D-4045).
+//! The step-up-guarded team and billing changes
+//! (SEC-038, SEC-019, BIZ-023, FEE-041).
 //!
 //! [`change_team_role`] and [`remove_team_member`] are the owner's alone (BIZ-023) and pass
 //! `require_step_up` under `SensitiveChange::TeamRole` before `businesses::api::set_roles` or
@@ -82,7 +82,7 @@ async fn team_gate(
     })
 }
 
-/// SEC-038, BIZ-023, D-480: gives `member` of the owner's business `roles`, only for the owner
+/// SEC-038, BIZ-023: gives `member` of the owner's business `roles`, only for the owner
 /// with a Verify code from the last 5 minutes; the same roles again change nothing.
 ///
 /// # Errors
@@ -98,7 +98,7 @@ pub async fn change_team_role(
     Ok(())
 }
 
-/// SEC-038, BIZ-023, D-480: removes `member` from the owner's business, only for the owner with
+/// SEC-038, BIZ-023: removes `member` from the owner's business, only for the owner with
 /// a Verify code from the last 5 minutes; a member already removed is not found.
 ///
 /// # Errors
@@ -114,7 +114,7 @@ pub async fn remove_team_member(
     Ok(())
 }
 
-/// SEC-038, FEE-041, D-480: sets (or with `None` removes) the monthly fee limit, only for the
+/// SEC-038, FEE-041: sets (or with `None` removes) the monthly fee limit, only for the
 /// owner or a "Confirm and billing" member with a Verify code from the last 5 minutes.
 ///
 /// # Errors

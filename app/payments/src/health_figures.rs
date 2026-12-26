@@ -1,4 +1,4 @@
-//! The payment-error figures of the owner health page (OPS-008; T475, D-3753, D-3877).
+//! The payment-error figures of the owner health page (OPS-008).
 //!
 //! [`payment_errors`] counts, in one query, for a window `[from, to)`: the charge attempts started
 //! in it that failed (`declined`, `needs_action` or `unreachable`, decided before `to`), those
@@ -27,7 +27,7 @@ pub enum HealthFigureError {
     Database,
 }
 
-/// The payment errors of one window (OPS-008, D-3877).
+/// The payment errors of one window (OPS-008).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PaymentErrors {
     /// Charge attempts started in the window and, before its end, declined, needing action or
@@ -41,7 +41,7 @@ pub struct PaymentErrors {
     pub failed_refunds: i64,
 }
 
-/// OPS-008, D-3877: the [`PaymentErrors`] of `[from, to)`.
+/// OPS-008: the [`PaymentErrors`] of `[from, to)`.
 ///
 /// # Errors
 ///

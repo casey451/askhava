@@ -1,5 +1,5 @@
-//! The hourly vault-read check and the daily database-volume check (T525; SEC-047, OPS-052,
-//! D-3880, D-4044, D-4280).
+//! The hourly vault-read check and the daily
+//! database-volume check (SEC-047, OPS-052).
 //!
 //! Two worker tasks, each first queued by `worker.rs`'s `schedule_start` ([`schedule_read_check`],
 //! [`schedule_volume_check`]) under a dedupe key for its hour or UTC day, and each queuing its
@@ -7,7 +7,7 @@
 //!
 //! - [`READ_CHECK_KIND`], hourly: `privacy::api::check_read_rates` for the hour in its payload
 //!   (`{"hour": n}`, hours since the epoch), then queues hour n + 1 due when that hour ends, so a
-//!   late run or a worker back from downtime checks every hour in turn and skips none (D-4435).
+//!   late run or a worker back from downtime checks every hour in turn and skips none.
 //!   It raises SEC-047's pushed High spike alert once per reader-purpose and hour (an
 //!   unregistered purpose already alerts at the read itself).
 //! - [`VOLUME_CHECK_KIND`], daily: `ops::api::check_volume` with `LAFTLY_DB_VOLUME_BYTES`, Low
@@ -43,7 +43,7 @@ const DB_FAILED: HandlerError = HandlerError("a watch check could not reach the 
 /// The read check's failure when its payload holds no hour.
 const MALFORMED: HandlerError = HandlerError("a read check task holds no hour");
 
-/// SEC-047, OPS-052, D-4280: registers both checks. The volume check gets the setting in test and
+/// SEC-047, OPS-052: registers both checks. The volume check gets the setting in test and
 /// live, and no volume in dev and Ci, where it raises nothing.
 ///
 /// # Errors
@@ -78,7 +78,7 @@ pub fn register_checks(registry: &mut Registry, volume: Option<u64>, clock: &Arc
     });
 }
 
-/// SEC-047, L-1574: probe only open tasks each minute. A live chain schedules
+/// SEC-047: probe only open tasks each minute. A live chain schedules
 /// its own successor. A separate hourly check repairs older gaps behind live tasks.
 ///
 /// # Errors
@@ -90,7 +90,7 @@ pub async fn ensure_read_check(db: &mut PgConnection, now: Timestamp) -> Result<
     schedule_read_check(db, now).await
 }
 
-/// SEC-047, L-1574: at startup, hourly and after schedule loss, restore one missing check.
+/// SEC-047: at startup, hourly and after schedule loss, restore one missing check.
 /// The first seed covers the last closed hour. Later seeds follow the queue's durable
 /// history, even across an older worker's restart that jumped past a failed hour.
 ///
@@ -137,7 +137,7 @@ async fn queue(
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// SEC-047, D-4435: queues hour `hour + 1`'s run, due when that hour ends, then checks hour
+/// SEC-047: queues hour `hour + 1`'s run, due when that hour ends, then checks hour
 /// `hour` (hours since the epoch); never the run time, so a late run skips no hour.
 ///
 /// # Errors
@@ -162,7 +162,7 @@ pub async fn run_read_check(pool: &PgPool, hour: i64) -> Result<(), HandlerError
         .map_err(|_| DB_FAILED)
 }
 
-/// OPS-052, D-4435: queues the next UTC day's run, due at its midnight (never `now` plus a day,
+/// OPS-052: queues the next UTC day's run, due at its midnight (never `now` plus a day,
 /// which drifts later each day), then, with a volume size, compares the database's size
 /// with it and raises its level's alert once while it lasts; with none (dev and Ci) nothing.
 ///

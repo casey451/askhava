@@ -1,10 +1,10 @@
 //! The quote card a homeowner reads, and the business sees exactly as she does (PICK-003, PICK-004,
-//! PICK-005, PICK-040, PICK-041, PICK-044; D-1111 to D-1113).
+//! PICK-005, PICK-040, PICK-041, PICK-044).
 //!
 //! [`QuoteCard::lines`] is pure and takes no viewer, so the business preview and the homeowner's
 //! card can't differ (PICK-005). Line order: the business's public name, its license record lines
 //! (LIC-026, LIC-034, LIC-047, built by `licensing`), the Google and Yelp links the business saved
-//! at sign-up ([`review_lines`], appended to the license lines when a stored card is read; T165,
+//! at sign-up ([`review_lines`], appended to the license lines when a stored card is read;
 //! BIZ-052), the "check it yourself" line, WORD-014's "Independent business" line, "Gets emergency requests
 //! at night" for a business that ticked after-hours emergencies (BIZ-007), the six quote facts in
 //! their fixed order, the format's plain definition (and "Free estimate" for no trip fee, never on
@@ -12,7 +12,7 @@
 //! setting is on and the summary passed [`check_summary`], the summary with its label. Nothing
 //! here holds a phone, an address or the "minutes this quote took" field.
 //!
-//! T384 (PICK-051): [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
+//! PICK-051: [`ShownCard`] (read by [`shown_card`]) adds "Updated <time>" in Arizona time
 //! after the business's own words for an edited quote, on the homeowner's card and the preview.
 
 use jiff::Timestamp;
@@ -33,7 +33,7 @@ pub enum TripFee {
     Counts,
     /// It does not.
     DoesNotCount,
-    /// There is no trip fee: the card adds the "Free estimate" definition (D-283).
+    /// There is no trip fee: the card adds the "Free estimate" definition.
     None,
 }
 
@@ -89,7 +89,7 @@ pub struct QuoteFacts {
     pub spanish: Spanish,
 }
 
-/// The "AI quote summaries" owner-portal setting: off by default and at launch (PICK-003, D-373).
+/// The "AI quote summaries" owner-portal setting: off by default and at launch (PICK-003).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SummarySetting {
     /// No summary is made, stored or shown.
@@ -106,13 +106,13 @@ pub const POLICY_SUMMARY_SENTENCE: &str =
 /// Why the setting stays off (PICK-003).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchRefused {
-    /// No recorded decision of Casey's (a `D-<n>` id) was given.
+    /// No recorded decision of the owner's (a `D-<n>` id) was given.
     NoDecision,
     /// The policy version in force today lacks the summary sentence, or is not yet published.
     PolicyLacksSentence,
 }
 
-/// PICK-003, D-373: switches summaries on only with Casey's recorded `decision` (`D-<n>`) and on a
+/// PICK-003: switches summaries on only with the owner's recorded `decision` (`D-<n>`) and on a
 /// `today` when the published policy version (`policy_text`, published on `published_on`) holds
 /// [`POLICY_SUMMARY_SENTENCE`].
 ///
@@ -141,15 +141,15 @@ pub fn switch_on(
 pub struct Summary(String);
 
 /// Words a summary may use that the business did not write: they carry no price, scope or claim, so
-/// "or" and "will" are not among them (L-3020).
+/// "or" and "will" are not among them.
 const LINKING_WORDS: &[&str] = &[
     "a", "an", "and", "the", "of", "to", "for", "in", "on", "at", "with", "is", "it", "this", "be",
     "by", "y", "el", "la", "los", "las", "de", "del", "en", "un", "una", "con", "por", "para",
     "es",
 ];
 
-/// Words that carry a "no" or a limit: a summary may not drop one from a clause it uses (PICK-004,
-/// L-3023).
+/// Words that carry a "no" or a limit: a summary may
+/// not drop one from a clause it uses (PICK-004).
 const NEGATIONS: &[&str] = &[
     "no",
     "not",
@@ -247,10 +247,10 @@ fn push_piece(out: &mut Vec<Word>, clause: usize, piece: &str) {
     }
 }
 
-/// PICK-004, D-1112: the summary's words, linking words aside, appear in the original in the same
+/// PICK-004: the summary's words, linking words aside, appear in the original in the same
 /// order, and in every clause it draws on it keeps the clause's last word and every number and
 /// negation, so it can't move a price to another item or turn "not included" into "included".
-/// L-3022: each word stands in the same unbroken piece ("$1,200", "10%"), and two words share a
+/// Each word stands in the same unbroken piece ("$1,200", "10%"), and two words share a
 /// clause in the summary exactly when they do in the original.
 fn adds_nothing(original: &str, summary: &str) -> bool {
     let own = clause_words(original);
@@ -281,10 +281,10 @@ fn adds_nothing(original: &str, summary: &str) -> bool {
 
 /// PICK-003, PICK-004: the summary to show, or none: none while the setting is off, and none when
 /// it adds a word or number the business did not write beyond [`LINKING_WORDS`], reorders the
-/// business's words, or drops a number, a negation or a clause's last word from a clause it uses
-/// (D-1112), or that changes a number's sign or punctuation or a clause break (L-3022). A summary
+/// business's words, or drops a number, a negation or a clause's last word from a clause it uses,
+/// or that changes a number's sign or punctuation or a clause break. A summary
 /// holding an invisible or text-direction mark is refused too, since what she
-/// reads would not be the words checked (D-7425, L-3021).
+/// reads would not be the words checked.
 #[must_use]
 pub fn check_summary(setting: SummarySetting, original: &str, summary: &str) -> Option<Summary> {
     if setting == SummarySetting::Off || summary.trim().is_empty() {
@@ -350,7 +350,7 @@ impl QuoteCard {
 }
 
 /// What the caller brings to a stored quote's card: the business's public name and license lines
-/// (`businesses`, `licensing`, T165) and its quote facts (T148's form, D-1049). A stored earliest
+/// (`businesses`, `licensing`) and its quote facts (the form). A stored earliest
 /// visit replaces `facts.earliest_visit`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardSource {
@@ -364,7 +364,7 @@ pub struct CardSource {
 
 /// PICK-003, PICK-005, PICK-044: the card of `business`'s shown quote on `job`, or none when it has
 /// no confirmed, unwithdrawn quote. The original wording is read from the stored quote; no summary
-/// is stored, so none is shown while summaries are off (D-373); the after-hours tick is read from
+/// is stored, so none is shown while summaries are off; the after-hours tick is read from
 /// `businesses::api` (BIZ-007).
 ///
 /// # Errors
@@ -462,7 +462,7 @@ pub async fn shown_card(
     Ok(shown.pop().map(|(_, card)| card))
 }
 
-/// PICK-003, PICK-051, D-7660: [`shown_card`] of each business of `sources` on `job`, in that order,
+/// PICK-003, PICK-051: [`shown_card`] of each business of `sources` on `job`, in that order,
 /// the quotes, businesses and links each read once for all of them; a business with no confirmed,
 /// unwithdrawn quote is left out.
 ///
@@ -497,7 +497,7 @@ pub async fn shown_cards(
 }
 
 /// `text` with its `{brand}` token filled from the brand file, Spanish names when `spanish`
-/// (WORD-001, WORD-014, D-1932). The card words hold only `{brand}`, so `fill` never refuses
+/// (WORD-001, WORD-014). The card words hold only `{brand}`, so `fill` never refuses
 /// them (`src/tests/quote_card.rs`); a refusal would leave the words as written.
 fn branded(text: &str, spanish: bool) -> String {
     brand()
@@ -532,7 +532,7 @@ fn fact_lines(w: &Words, f: &QuoteFacts) -> [String; 6] {
     ]
 }
 
-/// One language's card words (D-1113).
+/// One language's card words.
 struct Words {
     check_yourself: &'static str,
     independent: &'static str,
@@ -566,7 +566,7 @@ impl Words {
     }
 }
 
-/// PICK-053 (T164): the English plain definition of `format`, the same line the quote card shows,
+/// PICK-053: the English plain definition of `format`, the same line the quote card shows,
 /// set beside the quote form's price fields so every business reads what the homeowner reads.
 #[must_use]
 pub fn format_definition(format: Format) -> &'static str {

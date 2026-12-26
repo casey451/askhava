@@ -1,4 +1,4 @@
-//! The outbox sender's business phone reader (BIZ-037, TXT-035, SEC-047, PRIV-003; D-4913, T573).
+//! The outbox sender's business phone reader (BIZ-037, TXT-035, SEC-047, PRIV-003).
 //!
 //! `messaging` never names the vault's business reads, so [`BusinessTextPhone`] is the production
 //! `messaging::api::LinePhones`: it opens a linked phone's number through
@@ -27,7 +27,7 @@ impl BusinessTextPhone {
 }
 
 impl LinePhones for BusinessTextPhone {
-    /// BIZ-037, D-4913: a line with no number, or one that will not open, can never be texted
+    /// BIZ-037: a line with no number, or one that will not open, can never be texted
     /// (`Never`: the row expires, as D-3149 does for a homeowner); any other failed read may pass
     /// (`Later`: the row is held).
     async fn phone(
@@ -62,7 +62,7 @@ mod tests {
         Vault::new(&key(0x53), &key(0x63), &url).expect("vault")
     }
 
-    /// BIZ-037, D-4913: a stored line's fake number opens, a line with none can never be read,
+    /// BIZ-037: a stored line's fake number opens, a line with none can never be read,
     /// and a read refused inside a transaction may pass later. The audit row of each read is
     /// counted in `tests/integration/tests/outbox_business_rows.rs` (SEC-047).
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

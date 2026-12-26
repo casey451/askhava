@@ -1,5 +1,5 @@
-//! A Stripe customer's PaymentIntents, read back to find one a pick already owns (FEE-047,
-//! D-7671; Hermes L-0620).
+//! A Stripe customer's PaymentIntents, read back
+//! to find one a pick already owns (FEE-047).
 //!
 //! [`StripePayments::list_customer_intents`] pages `GET /v1/payment_intents?customer=`. It is the
 //! list, never `GET /v1/payment_intents/search`: Stripe says not to search right after a write,
@@ -49,7 +49,7 @@ struct RawMetadata {
 const INTENT_PAGES_MAX: usize = 50;
 
 impl StripePayments {
-    /// FEE-047, D-7671: every PaymentIntent of `customer` created at or after `created_gte` (Unix
+    /// FEE-047: every PaymentIntent of `customer` created at or after `created_gte` (Unix
     /// seconds; an earlier time reads from 0), of any status, newest first as Stripe lists them.
     /// All pages are read: an answer is the whole list or an error, never part of it, because the
     /// caller makes a new intent when it finds none.
@@ -105,7 +105,7 @@ impl From<RawIntent> for ListedIntent {
 
 #[cfg(test)]
 mod tests {
-    //! FEE-047, D-7671: the paged list against a scripted vendor that answers one request per
+    //! FEE-047: the paged list against a scripted vendor that answers one request per
     //! scripted page and records each request line. Fake data only.
 
     use std::io::{BufRead, BufReader, Write};

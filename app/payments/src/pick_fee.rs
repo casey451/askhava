@@ -1,5 +1,5 @@
 //! The fee terms in force and the introduction fee by job size fixed at each pick (FEE-005,
-//! FEE-007, FEE-016, FEE-047; D-072, D-1415, D-1871).
+//! FEE-007, FEE-016, FEE-047).
 //!
 //! [`fee_terms_in_force`] reads the one `payments.fee_terms` row (the fee mode and the
 //! authorization version a business must have accepted); only `service::switch_fee_mode` writes
@@ -8,12 +8,12 @@
 //! never commits between the terms the fee was computed under and the stored row. [`pick_fee`]
 //! reads it back: `open_intent` and `confirm_and_pay` charge only that amount, `may_confirm` holds
 //! its mode against the terms in force, and `book_success` and `waive_at_confirm` write the ledger
-//! entry (`record_fee_at_confirm` is test-only, D-4052). The
+//! entry (`record_fee_at_confirm` is test-only). The
 //! table is insert-only for the app role, so nothing changes a fee after the pick.
 //!
 //! [`required_version`] lifts the stored version to at least [`AUTHORIZATION_VERSION`], so a
 //! fee-mode switch always lands above every version a card save stored; [`authorized`] is the pure
-//! Confirm gate: the version the terms need and the current wording, checked by its text (D-3397).
+//! Confirm gate: the version the terms need and the current wording, checked by its text.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -38,7 +38,7 @@ pub enum PickFeeError {
     Database,
 }
 
-/// The fee fixed at one pick, as stored (FEE-005, D-1871).
+/// The fee fixed at one pick, as stored (FEE-005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoredPickFee {
     /// The picked business, the only one a press may come from.
@@ -55,7 +55,7 @@ pub struct StoredPickFee {
     pub terms_version: i32,
 }
 
-/// FEE-007, FEE-015, D-072, D-3397: the authorization version the terms need, from the `stored`
+/// FEE-007, FEE-015: the authorization version the terms need, from the `stored`
 /// `payments.fee_terms` number: the larger of it and [`AUTHORIZATION_VERSION`] (the version a card
 /// save stores), so a fee-mode switch from it always rises above every version a business holds.
 #[must_use]
@@ -67,7 +67,7 @@ pub const fn required_version(stored: i32) -> i32 {
     }
 }
 
-/// FEE-007, FEE-015, D-072, D-3397: whether a business with the `accepted` (version, text) rows
+/// FEE-007, FEE-015: whether a business with the `accepted` (version, text) rows
 /// may be charged: its highest accepted version is at least `required` and at least one row's
 /// text equals `current_text` byte for byte. A version alone misses a wording change that reuses
 /// a number a mode switch already handed out, so the wording is checked by its text.
@@ -85,7 +85,7 @@ fn mode_of(code: &str) -> Result<FeeMode, PickFeeError> {
         .ok_or(PickFeeError::Database)
 }
 
-/// FEE-007, D-072, D-1871, D-3397: the fee terms in force, from the one `payments.fee_terms` row,
+/// FEE-007: the fee terms in force, from the one `payments.fee_terms` row,
 /// its version lifted by [`required_version`]; `picks`, the Confirm page and the owner switch read
 /// the terms only here.
 ///
@@ -116,7 +116,7 @@ async fn terms_locked(conn: &mut PgConnection) -> Result<FeeTerms, PickFeeError>
     ))
 }
 
-/// FEE-005, FEE-007, D-1415, D-1871: stores `fee`, fixed by `fee_at_pick` for `pick` of `business`
+/// FEE-005, FEE-007: stores `fee`, fixed by `fee_at_pick` for `pick` of `business`
 /// on `job`, in the pick's transaction `tx`, with the authorization version of the terms in force.
 /// Returns `true` when it wrote the row; a repeat with the same values writes nothing and returns
 /// `false`.
@@ -175,7 +175,7 @@ pub async fn fix_fee_at_pick(
     }
 }
 
-/// FEE-005, FEE-016, D-1871: the fee fixed at `pick`, or none when no fee was fixed for it.
+/// FEE-005, FEE-016: the fee fixed at `pick`, or none when no fee was fixed for it.
 ///
 /// # Errors
 ///
@@ -205,7 +205,7 @@ pub async fn pick_fee(
     }))
 }
 
-/// FEE-016, FEE-017, PICK-050, D-1871 (3), D-3722: in the caller's transaction, ends pick `pick`'s
+/// FEE-016, FEE-017, PICK-050: in the caller's transaction, ends pick `pick`'s
 /// PaymentIntent record at `at` unless a charge of it may still succeed. It first locks the
 /// `payments.pick_intent` row (`SELECT ... FOR UPDATE`, the lock a press's `begin_attempt` takes),
 /// and only then, in a separate statement that sees what a press committed while this call waited,
@@ -251,7 +251,7 @@ pub async fn end_intent_unless_charging(
 }
 
 /// Sets pick `pick`'s intent `ended_at` to `at` if not set and ends its open pay timers of every
-/// kind at `at`, as `payments`' own pick end does (FEE-018, FEE-020, D-3722).
+/// kind at `at`, as `payments`' own pick end does (FEE-018, FEE-020).
 async fn end_intent(
     conn: &mut PgConnection,
     pick: Uuid,

@@ -1,4 +1,4 @@
-//! TXT-011, TXT-014, CON-014, L-2309: recover a known non-delivery by claim.
+//! TXT-011, TXT-014, CON-014: recover a known non-delivery by claim.
 //! The carrier is never called here. Unknown outcomes stay on the separate
 //! stale-claim path. An unreachable database can prevent even the marker or
 //! alert, so a failed write also emits an ID-only operational error.
@@ -14,7 +14,7 @@ use crate::models::{self, Due, OutboxError};
 use crate::outbox_sender::{self, FAILED, OutboxSender};
 use crate::retries::{self, Step};
 
-/// The outbox ID and its monotonically increasing claim count (D-7417).
+/// The outbox ID and its monotonically increasing claim count.
 pub(crate) type Key = (Uuid, i32);
 
 /// Only known dispositions. No provider body or destination is recorded.

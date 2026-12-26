@@ -1,6 +1,6 @@
 //! The every-window-ended check: the `core.task` that fires when a job's last card's 24-hour quote
-//! window ends and hands the counts to `jobs::api::all_windows_ended` (PICK-001, TXT-042, JOB-025,
-//! D-491).
+//! window ends and hands the counts to
+//! `jobs::api::all_windows_ended` (PICK-001, TXT-042, JOB-025).
 //!
 //! [`crate::intake::submit_quote`] schedules it for the last card's window end. When it runs, a
 //! card sent later (CARD-018) may have moved that end on: it then schedules itself again for the
@@ -53,7 +53,7 @@ pub(crate) async fn schedule(db: &mut PgConnection, job: Uuid) -> Result<(), Quo
 }
 
 /// Queues the check for `job` at `end`, its last window end. The key keeps the stored
-/// microseconds, so a later end within the same second is its own task (L-2971).
+/// microseconds, so a later end within the same second is its own task.
 async fn enqueue_at(db: &mut PgConnection, job: Uuid, end: Timestamp) -> Result<(), QuotesError> {
     let payload = json!({"job": job, "at": end.to_string()});
     let mut task = NewTask::new(WINDOWS_KIND, payload, end);
@@ -64,12 +64,12 @@ async fn enqueue_at(db: &mut PgConnection, job: Uuid, end: Timestamp) -> Result<
     Ok(())
 }
 
-/// TXT-042, JOB-025, PICK-001, D-491: once every card's 24 hours have ended by `at`, passes the
+/// TXT-042, JOB-025, PICK-001: once every card's 24 hours have ended by `at`, passes the
 /// job's counts (`quoted` and `sent` for the text, `choosable` for the close) to
 /// `jobs::api::all_windows_ended`, stamped at the last window's end; while one is still open it
 /// schedules itself for that end instead. It takes the job's row lock before it counts, as
-/// `submit_quote` does, so a quote sent just inside the window and still being stored is counted
-/// (L-2974). Call it in a transaction.
+/// `submit_quote` does, so a quote sent just inside the window and still being stored is counted.
+/// Call it in a transaction.
 ///
 /// # Errors
 ///

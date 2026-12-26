@@ -3,7 +3,7 @@
 //!
 //! Every `match` on a status lives here and names every variant, so a new status does not build
 //! until each place handles it (`docs/architecture.md` section 4 rule 5). Insurance never appears
-//! in an event, so it can never pause or activate a business (BIZ-008, D-061).
+//! in an event, so it can never pause or activate a business (BIZ-008).
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants
@@ -23,7 +23,7 @@ pub enum AccountStatus {
     Paused,
     /// Signed up only for coming-later categories (BIZ-021).
     Waitlist,
-    /// Flagged at sign-up; waits for Casey (BIZ-016).
+    /// Flagged at sign-up; waits for the owner (BIZ-016).
     NeedsReview,
     /// Gone for good (final).
     Removed,
@@ -60,7 +60,7 @@ impl AccountStatus {
     }
 
     /// Whether a business in this status counts toward its towns' and trades' OPS-006 coverage:
-    /// only `Active` (T105). `service` asks this instead of comparing a status (SEC-031).
+    /// only `Active`. `service` asks this instead of comparing a status (SEC-031).
     #[must_use]
     pub const fn counts_for_coverage(self) -> bool {
         match self {
@@ -83,8 +83,8 @@ impl AccountStatus {
         }
     }
     /// Whether a long stay in this status, paused for `reason`, asks the optional BIZ-054 reason:
-    /// only the business's own pause (BIZ-010); a pause by Casey or a rule (complaints, the
-    /// license, no covered job type) is not the business's choice, so it is never asked (T228).
+    /// only the business's own pause (BIZ-010); a pause by the owner or a rule (complaints, the
+    /// license, no covered job type) is not the business's choice, so it is never asked.
     #[must_use]
     pub fn asks_pause_reason(self, reason: Option<PauseReason>) -> bool {
         match self {
@@ -96,7 +96,7 @@ impl AccountStatus {
     }
 
     /// Whether the sign-up is still `Pending`, not in review, so the same form posted again may
-    /// record its match (BIZ-001, BIZ-016, L-3318, D-7642).
+    /// record its match (BIZ-001, BIZ-016).
     #[must_use]
     pub const fn sign_up_open(self) -> bool {
         match self {
@@ -107,8 +107,8 @@ impl AccountStatus {
         }
     }
 
-    /// Whether an identity code may be sent or checked in this status (BIZ-002, D-1703): only a
-    /// sign-up still waiting, `Pending` or `NeedsReview` (Casey's approval needs the code too).
+    /// Whether an identity code may be sent or checked in this status (BIZ-002): only a
+    /// sign-up still waiting, `Pending` or `NeedsReview` (the owner's approval needs the code too).
     #[must_use]
     pub const fn takes_identity_code(self) -> bool {
         match self {
@@ -123,7 +123,7 @@ impl AccountStatus {
 pub enum PauseReason {
     /// The business paused itself in the portal (BIZ-010).
     SelfPaused,
-    /// Casey paused it (BIZ-016).
+    /// The owner paused it (BIZ-016).
     Owner,
     /// Three complaints in 90 days (BIZ-012).
     Complaints,
@@ -170,7 +170,7 @@ pub struct Refused;
 /// The status `event` moves a business in `from` to (BIZ-009, BIZ-003, BIZ-016).
 ///
 /// Sign-up activates only with the code and the match and no flag; a flag (even before the code,
-/// as when no record contact can get one, BIZ-002) sends it to needs review, where only Casey's
+/// as when no record contact can get one, BIZ-002) sends it to needs review, where only the owner's
 /// approval, with the code and the match, activates. Only an active business pauses and only a
 /// paused one resumes; removed is final.
 ///
@@ -202,12 +202,12 @@ pub fn next(from: AccountStatus, event: Event) -> Result<AccountStatus, Refused>
 }
 
 /// The rule reason that replaces a business's own pause, when `event` is a pause for another
-/// reason and the business is paused only by itself (BIZ-009, BIZ-010, D-970).
+/// reason and the business is paused only by itself (BIZ-009, BIZ-010).
 ///
 /// [`next`] refuses a pause on a paused business, so without this a self-pause would block a later
-/// pause for complaints, the license, no covered job type or by Casey, and a self-resume would
+/// pause for complaints, the license, no covered job type or by the owner, and a self-resume would
 /// then reactivate a business its rules had paused. The status stays paused; only the reason
-/// changes, and a self-resume is then refused (D-969). A pause for another reason is never
+/// changes, and a self-resume is then refused. A pause for another reason is never
 /// replaced (`None`).
 #[must_use]
 pub fn replaces_self_pause(

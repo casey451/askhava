@@ -1,8 +1,8 @@
-//! A job's business of record at a time (JOB-016, BIZ-011, D-4423, D-7421): [`settled_pick`]
+//! A job's business of record at a time (JOB-016, BIZ-011): [`settled_pick`]
 //! answers the job's newest pick picked at or before a given time, by `picked_at`, whose status is
 //! `paid`, `free` or `no_show`, ended or not, so the business a PROBLEM report is about is found
 //! also after the pick became a no-show, and a later re-pick of the job (a no-show sends it back
-//! to Quotes ready) never takes the report (L-0445). A `fraud_refunded` pick was never released,
+//! to Quotes ready) never takes the report. A `fraud_refunded` pick was never released,
 //! so it is never the business of record. `settle::accepted_pick` answers only an unended `paid` or
 //! `free` pick and so misses the no-show case.
 
@@ -23,10 +23,10 @@ pub struct SettledPick {
     pub business: Uuid,
 }
 
-/// The statuses of a pick that settled and was released (D-4423).
+/// The statuses of a pick that settled and was released.
 const SETTLED: [PickStatus; 3] = [PickStatus::Paid, PickStatus::Free, PickStatus::NoShow];
 
-/// JOB-016, BIZ-011, D-4423, D-7421: `job`'s newest pick picked at or before `at`, by
+/// JOB-016, BIZ-011: `job`'s newest pick picked at or before `at`, by
 /// `picked_at` (ties by ID), that is `paid`, `free` or `no_show`, ended or not; `None` when the
 /// job has none by then. Reads only.
 ///
@@ -40,7 +40,7 @@ pub async fn settled_pick(
     Ok(settled_picks(db, &[(job, at)]).await?.pop().flatten())
 }
 
-/// JOB-016, D-7421, D-7660: [`settled_pick`] of each `(job, at)` of `asked`, in that order, read in
+/// JOB-016: [`settled_pick`] of each `(job, at)` of `asked`, in that order, read in
 /// one statement. Reads only.
 ///
 /// # Errors

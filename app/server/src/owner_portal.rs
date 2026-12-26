@@ -1,22 +1,22 @@
 //! The served owner home and settings pages and their switches (SEC-006, SEC-034, SEC-042,
-//! SEC-043, SEC-048, OPS-001, OPS-003; T310, D-2128, D-2440, D-3155, D-3753, D-3890).
+//! SEC-043, SEC-048, OPS-001, OPS-003).
 //!
-//! [`routes`] serves `portals`' owner tools (T108, T484) over the pool: `GET` [`OWNER_HOME_ROUTE`]
+//! [`routes`] serves `portals`' owner tools over the pool: `GET` [`OWNER_HOME_ROUTE`]
 //! and [`OWNER_SETTINGS_ROUTE`]; the change `POST`s [`OWNER_PAUSE_ROUTE`],
 //! [`OWNER_FEE_MODE_ROUTE`], [`OWNER_CATEGORY_ROUTE`], [`OWNER_TEXTING_ROUTE`],
 //! [`OWNER_BANNER_ROUTE`] and [`OWNER_ALERT_ACK_ROUTE`] (each read by `parse_change` for its own
 //! route and made by `apply_owner_change`); the bridge press [`OWNER_BRIDGE_ROUTE`] (it only
 //! queues `calls.owner_bridge`); the owner-recorded opt-out [`OWNER_OPT_OUT_ROUTE`] (through the
 //! vault), the Stripe-answer record [`OWNER_STRIPE_ANSWER_ROUTE`] and the safety voice call
-//! switch [`OWNER_SAFETY_CALL_ROUTE`] (T407, CALL-019, CALL-022: `portals::owner_safety_call`
+//! switch [`OWNER_SAFETY_CALL_ROUTE`] (CALL-019, CALL-022: `portals::owner_safety_call`
 //! with `calls::api::SAFETY_CONDITIONS`, its fresh factor `SafetyCallSwitch`; a refusal naming
 //! what is missing is a 400 with the settings page) and the "Spanish conversations" switch
-//! [`OWNER_SPANISH_ROUTE`] (T480, TXT-039, TXT-043: `portals::owner_spanish`, its fresh factor
+//! [`OWNER_SPANISH_ROUTE`] (TXT-039, TXT-043: `portals::owner_spanish`, its fresh factor
 //! `Settings`; a refusal naming each missing record is a 400 with the settings page) and the
-//! business texting route [`OWNER_BUSINESS_TEXTING_ROUTE`] (T527, TXT-035: the provider-answer
+//! business texting route [`OWNER_BUSINESS_TEXTING_ROUTE`] (TXT-035: the provider-answer
 //! filing and the switch, `portals::owner_business_texting`, fresh factor `Settings`; a refused
 //! turn-on is a 400 with the settings page saying why). Every path is fixed under
-//! `/owner/`, record IDs travel in the form body (D-3890). Every response is `no-store`, a
+//! `/owner/`, record IDs travel in the form body. Every response is `no-store`, a
 //! cross-site refusal too (the `no_store` layer is outermost); every
 //! `POST` passes `refuse_cross_site` and then the CSRF form check before the owner-session check
 //! (`owner_signin::require_owner`), so a cross-site or wrong-token `POST` is a 403 with one
@@ -24,15 +24,15 @@
 //! `owner_signed_out`, the 401 linking to `/owner/sign-in`. `portals` asks for the SEC-043 fresh
 //! factor (fee mode, settings, the bridge press, the opt-out, the Stripe answer; a pause or an
 //! alert acknowledgement needs none) and logs a stale one as an `authz_denied` event; here that
-//! refusal is a 401 showing the step-up form, which links to no sign-in page (D-3878); a 403 is
+//! refusal is a 401 showing the step-up form, which links to no sign-in page; a 403 is
 //! kept for the cross-site and CSRF refusals, as the door probe reads it (`door_matrix.rs:480`). A change
 //! the rules refuse is a 400 with its page again; a made change is a 303 back to its page, the
-//! opt-out and Stripe answer show the settings page with `portals`' confirmation line. T540
-//! (PICK-022, PICK-023, D-3890, D-3892): `GET` and `POST` [`OWNER_RELEASE_ROUTE`] serve the
+//! opt-out and Stripe answer show the settings page with `portals`' confirmation line.
+//! PICK-022, PICK-023: `GET` and `POST` [`OWNER_RELEASE_ROUTE`] serve the
 //! release button, which passes `owner_power` with `OwnerPower::Release` (no fresh factor,
 //! SEC-043) and only re-sends a standing release (`picks::api::resend_release`); a refusal is a
-//! 400 with the page and its error summary, a re-send a 200 with its line. T712 (JOB-016,
-//! BIZ-012, D-4423): `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`] lists the PROBLEM reports and `POST`
+//! 400 with the page and its error summary, a re-send a 200 with its line. JOB-016,
+//! BIZ-012: `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`] lists the PROBLEM reports and `POST`
 //! [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (alert ID and kind in the body, no fresh factor) counts one
 //! through `portals::count_problem_as_complaint` with the session's owner proof: a 303 to the
 //! list, a second press too; a refusal is a 400 with the list and its line. Each change
@@ -112,7 +112,7 @@ impl FromRef<Tools> for WebSecurity {
 }
 
 /// A change form with its CSRF token; every field may be missing, so a bare CSRF post reaches the
-/// CSRF and owner checks (D-3878).
+/// CSRF and owner checks.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeBody {
@@ -234,7 +234,7 @@ impl CsrfField for SpanishBody {
     }
 }
 
-/// The business texting form with its CSRF token (TXT-035, T527).
+/// The business texting form with its CSRF token (TXT-035).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BusinessBody {
@@ -260,7 +260,7 @@ impl CsrfField for BusinessBody {
     }
 }
 
-/// The release press with its CSRF token (D-3892).
+/// The release press with its CSRF token.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReleaseBody {
@@ -278,8 +278,8 @@ impl CsrfField for ReleaseBody {
     }
 }
 
-/// The "Count as a complaint" press with its CSRF token; the alert ID and kind in the body
-/// (D-3890).
+/// The "Count as a complaint" press with its
+/// CSRF token; the alert ID and kind in the body.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProblemBody {
@@ -392,11 +392,11 @@ async fn page_answer(
     }
 }
 
-/// The answer to a change `portals` did not make (SEC-043, D-3878): a stale factor is a 401 with
+/// The answer to a change `portals` did not make (SEC-043): a stale factor is a 401 with
 /// the step-up form (its `authz_denied` event already recorded by `portals`), a refusal a 400 with
 /// `page` again, a database failure a 500. None links to the sign-in page. The caller gives its
-/// connection back first, since the page takes its own (Hermes L-0155). A refusal with `kept`
-/// shows the settings page's A11Y-030 error form, the typed values kept and never logged (D-4727).
+/// connection back first, since the page takes its own. A refusal with `kept`
+/// shows the settings page's A11Y-030 error form, the typed values kept and never logged.
 async fn not_made(
     tools: &Tools,
     jar: &CookieJar,
@@ -413,7 +413,7 @@ async fn not_made(
     }
 }
 
-/// A11Y-030, D-4727: the settings page for a refused opt-out or Stripe answer, a 400 naming the
+/// A11Y-030: the settings page for a refused opt-out or Stripe answer, a 400 naming the
 /// field `kept` names, its typed values kept.
 async fn settings_refused(tools: &Tools, jar: &CookieJar, kept: &SettingsError) -> Response {
     let Some(csrf) = csrf_token(jar) else {
@@ -492,7 +492,7 @@ async fn change(
     }
 }
 
-/// `POST` [`OWNER_BRIDGE_ROUTE`] (OPS-028, SEC-043, D-3155, D-3753): after the fresh factor,
+/// `POST` [`OWNER_BRIDGE_ROUTE`] (OPS-028, SEC-043): after the fresh factor,
 /// queues one `calls.owner_bridge` task for the alert and press; nothing is dialled here. Then a
 /// 303 to the home page.
 async fn bridge(
@@ -520,7 +520,7 @@ async fn bridge(
     }
 }
 
-/// `POST` [`OWNER_OPT_OUT_ROUTE`] (CON-035, SEC-043, D-3753): after the fresh factor, lists the
+/// `POST` [`OWNER_OPT_OUT_ROUTE`] (CON-035, SEC-043): after the fresh factor, lists the
 /// number through the vault and shows the settings page with the confirmation; no vault is a 500
 /// that lists nothing. The number is never logged.
 async fn opt_out(
@@ -554,7 +554,7 @@ async fn opt_out(
     }
 }
 
-/// `POST` [`OWNER_STRIPE_ANSWER_ROUTE`] (PICK-048, SEC-043, D-3753): after the fresh factor, files
+/// `POST` [`OWNER_STRIPE_ANSWER_ROUTE`] (PICK-048, SEC-043): after the fresh factor, files
 /// Stripe's written answer and shows the settings page with it.
 async fn stripe_answer(
     State(tools): State<Tools>,
@@ -588,7 +588,7 @@ async fn stripe_answer(
     }
 }
 
-/// `POST` [`OWNER_SAFETY_CALL_ROUTE`] (CALL-019, CALL-022, SEC-043, D-3134): after the fresh
+/// `POST` [`OWNER_SAFETY_CALL_ROUTE`] (CALL-019, CALL-022, SEC-043): after the fresh
 /// factor, turns the safety voice call on or off with `calls::api::SAFETY_CONDITIONS` and shows
 /// the settings page with the outcome: 200 when made, 400 naming what is missing when refused.
 async fn safety_call(
@@ -625,7 +625,7 @@ async fn safety_call(
     }
 }
 
-/// TXT-039, TXT-043, SEC-043, D-427 (T480): the "Spanish conversations" switch press; a refusal
+/// TXT-039, TXT-043, SEC-043: the "Spanish conversations" switch press; a refusal
 /// naming each missing record is a 400 with the settings page, a change a 200 with its line.
 async fn spanish(
     State(tools): State<Tools>,
@@ -664,7 +664,7 @@ async fn spanish(
     }
 }
 
-/// TXT-035, TERMS-014, SEC-043 (T527): the business texting filing or switch press; a refused
+/// TXT-035, TERMS-014, SEC-043: the business texting filing or switch press; a refused
 /// turn-on is a 400 with the settings page saying why, a change a 200 with its line.
 async fn business_texting(
     State(tools): State<Tools>,
@@ -731,7 +731,7 @@ async fn release_page(
     release_answer(&jar, ReleaseScreen::Ask, "")
 }
 
-/// `POST` [`OWNER_RELEASE_ROUTE`] (PICK-022, PICK-023, SEC-006, D-074, D-3892): re-sends the typed
+/// `POST` [`OWNER_RELEASE_ROUTE`] (PICK-022, PICK-023, SEC-006): re-sends the typed
 /// job's standing release through `portals`' `owner_release_resend`; it never makes a release.
 async fn release_press(
     State(tools): State<Tools>,
@@ -804,7 +804,7 @@ async fn reports_answer(
 }
 
 /// `GET` [`OWNER_PROBLEM_REPORTS_ROUTE`]: the last 30 days' PROBLEM reports, for the owner only,
-/// with no fresh factor (SEC-043 does not list it; JOB-016, SEC-006, PRIV-006, D-4423).
+/// with no fresh factor (SEC-043 does not list it; JOB-016, SEC-006, PRIV-006).
 async fn problem_page(
     State(tools): State<Tools>,
     Extension(site): Extension<OwnerSite>,
@@ -817,7 +817,7 @@ async fn problem_page(
     reports_answer(&tools, &jar, now, None).await
 }
 
-/// `POST` [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (JOB-016, BIZ-012, SEC-006, D-4423): counts the
+/// `POST` [`OWNER_PROBLEM_COMPLAINT_ROUTE`] (JOB-016, BIZ-012, SEC-006): counts the
 /// posted alert's PROBLEM report as one complaint of the posted kind through `portals`'
 /// `count_problem_as_complaint` (which writes the audit row), then a 303 to the list, a second
 /// press too. A refusal records nothing and shows the list again with its line.
@@ -860,7 +860,7 @@ async fn problem_press(
 
 #[cfg(test)]
 mod tests {
-    //! SEC-010, D-5410: each owner form refuses a field its served page does not post.
+    //! SEC-010: each owner form refuses a field its served page does not post.
 
     use super::*;
     use crate::owner_tools::tests::{check, parses};

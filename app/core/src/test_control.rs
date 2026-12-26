@@ -1,23 +1,23 @@
 //! The test-control router: clock advance and delivered-message reads, for e2e runs only (SEC-035, SEC-002).
 //!
 //! The routes exist only when `laftly-core` is built with the Cargo feature
-//! `test-control`, the one feature the architecture test allows (D-491). The
+//! `test-control`, the one feature the architecture test allows. The
 //! production Docker build never turns it on, so the release binary carries no
 //! `/__test/*` handler and every such path is 404 whatever `APP_ENV` says. With
 //! the feature on, [`TestControl::from_settings`] still refuses the `test` and
 //! `live` environments and needs a per-run random bearer secret
 //! (`LAFTLY_TEST_CONTROL_SECRET`, at least 32 characters); a request without
-//! it gets the same 404 as an absent route (D-480, D-739).
+//! it gets the same 404 as an absent route.
 //!
 //! The clock is the system clock plus an offset that only moves forward. When
 //! `LAFTLY_TEST_CONTROL_CLOCK_FILE` is set the offset lives in that file, so
 //! the `web` process that serves the router and the `worker` that runs timers
-//! read the same "now" (D-740). Delivered messages are read from the Twilio
-//! stand-in's own sent log (`GET .../Messages.json`, T167), never from the
-//! `messaging` tables, so a test sees what the carrier received (D-491).
+//! read the same "now". Delivered messages are read from the Twilio
+//! stand-in's own sent log (`GET .../Messages.json`), never from the
+//! `messaging` tables, so a test sees what the carrier received.
 //! `GET /__test/perf/db` answers the process's database metrics snapshot, numbers only
-//! (statements, acquire waits and buckets, pool size), for the route benchmark and the war games
-//! (D-3292, D-3298).
+//! (statements, acquire waits and buckets, pool
+//! size), for the route benchmark and the war games.
 
 use std::sync::Arc;
 
@@ -77,7 +77,7 @@ impl TestControl {
     }
 
     /// [`TestControl::router`] over the queue in `pool`: a clock advance waits until no task is
-    /// running (SEC-035, JOB-006, D-7585). A jump past a handler's lease would cancel it mid-send,
+    /// running (SEC-035, JOB-006). A jump past a handler's lease would cancel it mid-send,
     /// which no real clock does, and leave its message `unknown`. Empty in the release build.
     pub fn router_for(&self, pool: sqlx::PgPool) -> Router {
         self.router().layer(axum::Extension(pool))
@@ -146,7 +146,7 @@ mod enabled {
     const TWILIO_BASE: &str = "LAFTLY_TWILIO_BASE_URL";
     const TWILIO_TOKEN: &str = "LAFTLY_TWILIO_AUTH_TOKEN";
     const KEYS: [&str; 4] = [SECRET, CLOCK_FILE, TWILIO_BASE, TWILIO_TOKEN];
-    /// The stand-in server's Twilio prefix (`stand_ins/server.py`, T167).
+    /// The stand-in server's Twilio prefix (`stand_ins/server.py`).
     const STAND_IN_TWILIO: &str = "http://127.0.0.1:4010/twilio";
     /// A per-run random secret is long; a short one is a hand-typed one (SEC-035).
     const MIN_SECRET_LEN: usize = 32;
@@ -208,7 +208,7 @@ mod enabled {
         })
     }
 
-    /// A bounded client that ignores `HTTP(S)_PROXY` and `ALL_PROXY` (D-727).
+    /// A bounded client that ignores `HTTP(S)_PROXY` and `ALL_PROXY`.
     fn client() -> Result<reqwest::Client, TestControlError> {
         reqwest::Client::builder()
             .timeout(SENT_LOG_TIMEOUT)
@@ -361,7 +361,7 @@ mod enabled {
         Ok(!running)
     }
 
-    /// The stand-in's sent log, filtered by `to` and the app's derived `key` (OPS-017, D-491).
+    /// The stand-in's sent log, filtered by `to` and the app's derived `key` (OPS-017).
     async fn messages(
         State(control): State<Arc<Control>>,
         Query(query): Query<SentQuery>,
@@ -386,7 +386,7 @@ mod enabled {
         Ok(Json(json!({ "messages": sent })))
     }
 
-    /// The database metrics snapshot, numbers only; a caller takes two and subtracts (D-3292, D-3298).
+    /// The database metrics snapshot, numbers only; a caller takes two and subtracts.
     async fn perf_db() -> Json<DbSnapshot> {
         Json(crate::db_metrics::global().snapshot())
     }
@@ -405,9 +405,9 @@ mod enabled {
     }
 
     /// System time plus a forward-only offset in seconds, shared through a
-    /// file when one is set (D-740). The file read is a few bytes and runs only
+    /// file when one is set. The file read is a few bytes and runs only
     /// in test-control builds. `offset` is the largest offset seen, so an
-    /// unreadable or garbled file never moves the clock back (D-742).
+    /// unreadable or garbled file never moves the clock back.
     struct OffsetClock {
         file: Option<PathBuf>,
         offset: AtomicI64,
@@ -469,7 +469,7 @@ mod enabled {
         }
 
         /// System time, whatever the offset, so a clock advance never stales a signature or
-        /// opens a rate-limit window (D-5836).
+        /// opens a rate-limit window.
         fn real_now(&self) -> Timestamp {
             Timestamp::now()
         }
@@ -477,7 +477,7 @@ mod enabled {
 
     #[cfg(test)]
     mod tests {
-        //! The offset clock's two readings (D-5836).
+        //! The offset clock's two readings.
 
         use std::sync::atomic::AtomicI64;
 

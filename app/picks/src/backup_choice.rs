@@ -1,13 +1,13 @@
-//! The homeowner's backup choice at the pick (PICK-047, PICK-046; D-400, D-446, D-491, D-492;
-//! T157).
+//! The homeowner's backup choice at
+//! the pick (PICK-047, PICK-046).
 //!
 //! On the quote page's pick review step she may name one other quote to go to if the business
 //! she picks can't take it; "No backup" is the default and Laftly never fills it in.
 //! [`choose_backup`] stores what the final Pick asked for, tied to her browser (the SHA256 of the
 //! page's CSRF token); it counts for nothing until [`bind_backup`] binds it to the pick in the
 //! transaction that stores the pick after her 6-digit code passed, so a forwarded link alone can
-//! neither set nor change it, and a pick made another way (a text "<n> YES") never inherits it
-//! (D-2661). [`backup_changed`] tells the code step that pressing Pick again on the waiting quote
+//! neither set nor change it, and a pick made another way (a text "<n> YES") never inherits it.
+//! [`backup_changed`] tells the code step that pressing Pick again on the waiting quote
 //! asks for a different backup, so a code is needed. Each row is new
 //! (`migrations/0153_picks_backup_choice.sql`); the pick's latest bound row counts.
 //! [`backup_choice`] runs whenever a pick ends without an acceptance (the lapse,
@@ -19,14 +19,14 @@
 //! [`backup_text`] is her text when it moved; with no backup the caller sends PICK-046's
 //! [`crate::confirm_reminders::lapse_text`].
 //!
-//! Hermes L-3103, L-3105 (PICK-008, D-2632): callers still name quotes by page place, but the rows
+//! PICK-008: callers still name quotes by page place, but the rows
 //! hold the quotes' kept shown numbers (`quotes::api::shown_numbers`), which never change: a page
 //! place moves when a quote received earlier is confirmed later, and would name another business.
 //!
-//! Hermes L-3104 (PICK-047, SEC-014, D-7665): a final Pick that asks again for what this browser
+//! PICK-047, SEC-014: a final Pick that asks again for what this browser
 //! last asked for that quote stores no row; any other choice is a new row, so the newest wins.
 //! [`ask_backup`] tells `portals` which it is, `portals` counts new ones per address, and
-//! [`store_backup`] then stores it with no second read of the page's quotes (L-0488).
+//! [`store_backup`] then stores it with no second read of the page's quotes.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -78,7 +78,7 @@ fn at_place(quotes: &[PageQuote], place: usize) -> Option<&PageQuote> {
     quotes.get(place.checked_sub(1)?)
 }
 
-/// PICK-008, D-2632: `business`'s kept shown number on `job`; `None` when it was never shown.
+/// PICK-008: `business`'s kept shown number on `job`; `None` when it was never shown.
 pub(crate) async fn shown_number(
     db: &mut PgConnection,
     job: Uuid,
@@ -134,7 +134,7 @@ async fn wanted(
     }))
 }
 
-/// PICK-047, SEC-014, L-3104: what [`choose_backup`] with the same arguments would keep, for
+/// PICK-047, SEC-014: what [`choose_backup`] with the same arguments would keep, for
 /// [`store_backup`], and whether that is a new choice: `false` when `browser` last asked for the same
 /// backup for that quote. `None` when the picked quote is not on the page: nothing to store.
 ///
@@ -153,11 +153,11 @@ pub async fn ask_backup(
     Ok(Some((want, new)))
 }
 
-/// PICK-047, PICK-008, D-400, D-2661: stores the backup asked for by `browser` with the final Pick
+/// PICK-047, PICK-008: stores the backup asked for by `browser` with the final Pick
 /// of the quote at page place `for_quote` on `job`; `None` is "No backup". A backup that is the
 /// same quote or not an available quote on the page is stored as "No backup". Both quotes are
 /// stored by shown number; the answer is the kept backup's page place. A `for_quote` no longer on
-/// the page stores nothing, nor does the choice this browser last made for that quote (L-3104). It
+/// the page stores nothing, nor does the choice this browser last made for that quote. It
 /// counts for nothing until [`bind_backup`] binds it after her code passed.
 ///
 /// # Errors
@@ -177,7 +177,7 @@ pub async fn choose_backup(
 }
 
 /// [`choose_backup`]'s write of `want`, which [`ask_backup`] read: one row, unless `browser` last
-/// asked for the same; the check and the write run under one lock (L-3104).
+/// asked for the same; the check and the write run under one lock.
 ///
 /// # Errors
 ///
@@ -247,7 +247,7 @@ async fn bound(
     Ok(row.and_then(|r| r.backup_quote))
 }
 
-/// PICK-047, D-2661: inside the transaction that stores (or keeps) waiting pick `pick` after her
+/// PICK-047: inside the transaction that stores (or keeps) waiting pick `pick` after her
 /// code passed, binds the latest backup `browser` asked for with the final Pick of that pick's
 /// quote, found by the pick's business; returns the bound backup's shown number. A pick no longer
 /// waiting, or nothing asked by this browser for that quote, binds nothing (`None`).
@@ -287,7 +287,7 @@ pub async fn bind_backup(
     Ok(backup.and_then(|n| usize::try_from(n).ok()))
 }
 
-/// PICK-047, D-2661: whether pressing Pick again on page place `quote` of `job`, already the
+/// PICK-047: whether pressing Pick again on page place `quote` of `job`, already the
 /// waiting pick, asked from `browser` for a backup other than the one bound to it: then the code step
 /// sends a code instead of showing the result, and the change counts only after it passes.
 ///
@@ -315,13 +315,13 @@ pub async fn backup_changed(
     Ok(wanted != bound(db, pick, false).await?)
 }
 
-/// PICK-047, PICK-046, D-400, D-446, D-2662: after pick `pick` ended without an acceptance,
+/// PICK-047, PICK-046: after pick `pick` ended without an acceptance,
 /// moves it at once to the backup bound to it (only after her code, [`bind_backup`]) when still
 /// pickable, inside the caller's transaction, once per pick. `paused` is the job's homeowner pause
 /// (CON-029), read by the caller: a paused job gets [`Backup::Done`] and no text. The new pick is
 /// a page pick with its fee, audit row and pick notice (PICK-037), so its business gets its own
 /// window; on an emergency job the job's 60 clock minutes restart from `at` and again
-/// at that notice's send (PICK-044, D-7580).
+/// at that notice's send (PICK-044).
 ///
 /// The caller's contract: the pick is ended first with `ended_at` set, as `expired`, `cancelled`
 /// (other than `replaced` or `paused`, her own acts), or by `payments` as `payment_failed` or
@@ -366,7 +366,7 @@ pub async fn backup_choice(
 
 /// PICK-044, PICK-047: on an emergency job still in Awaiting confirm, restarts `jobs`' 60 clock
 /// minutes from `at`, so the backup is not lapsed on the ended pick's time before its notice goes;
-/// its window, as any pick's, then starts at that notice's send (`handlers::notice_sent`, D-7580),
+/// its window, as any pick's, then starts at that notice's send (`handlers::notice_sent`),
 /// from 8 a.m. at the earliest for a move at night to a business that doesn't get emergency
 /// requests then (`handlers::run_pick_notice`). A job just moved
 /// from Quotes ready already counts from `at`.
@@ -402,7 +402,7 @@ async fn ended_pick(tx: &mut PgConnection, pick: Uuid) -> Result<Option<(Uuid, U
     Ok(row.map(|r| (r.job_id, r.business_id)))
 }
 
-/// PICK-047, PICK-008, D-2632: the page place now of the backup bound to `pick` of `business`
+/// PICK-047, PICK-008: the page place now of the backup bound to `pick` of `business`
 /// before it ended (a change after the end never counts), when [`backup_target`] says it is still
 /// pickable. The bound shown number names the backup's business, whatever place it holds now.
 async fn backup_place(
@@ -459,7 +459,7 @@ async fn record(
 }
 
 /// PICK-047: the homeowner's text when her pick moved from `name` to her backup `backup`, in
-/// English or Spanish, built from the brand file (D-1971).
+/// English or Spanish, built from the brand file.
 #[must_use]
 pub fn backup_text(name: &str, backup: &str, language: Language) -> String {
     let b = short_name(language);

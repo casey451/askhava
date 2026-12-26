@@ -1,13 +1,13 @@
 //! Businesses (`laftly-businesses`, layer 4): each business account and the records matching
-//! reads (D-112).
+//! reads.
 //!
 //! T041 added the account status (BIZ-009) with its moves in `status`, the towns, the job-type
 //! checklist within the license (BIZ-004), the overflow switch (BIZ-005), the Spanish tick
 //! (BIZ-006), the business-reported insurance answer (BIZ-008) and the after-hours tick with
-//! `night_count` (BIZ-007, D-491) in `models`, `rules` and `service`.
+//! `night_count` (BIZ-007) in `models`, `rules` and `service`.
 //!
 //! T220 added the team members with their roles, the staff phones they link and the notice-address
-//! lookup in `team` (BIZ-023, CALL-012, D-491, D-492).
+//! lookup in `team` (BIZ-023, CALL-012).
 //!
 //! T081 added sign-up in `signup` (BIZ-001, BIZ-019 to BIZ-021, BIZ-053, FEE-011, TERMS-033), the
 //! identity chain and activation in `identity` (BIZ-002, BIZ-003, BIZ-016) and the About us screen
@@ -24,12 +24,12 @@
 //! `deliverability_check` (BIZ-042) and each person's backup notice address, which
 //! `notice_addresses` now adds, in `backup_address` (BIZ-043).
 //!
-//! T374 added the licensing holder read in `holding` (LIC-019, BIZ-049, CARD-001, D-2712).
+//! T374 added the licensing holder read in `holding` (LIC-019, BIZ-049, CARD-001).
 //!
-//! T316 added the public business name read in `public_name` (PICK-041, BIZ-022, D-2943).
+//! T316 added the public business name read in `public_name` (PICK-041, BIZ-022).
 //!
 //! T372 added the daily license-map re-apply over the recorded ROC lists and the way back from
-//! a `no_covered_job_type` pause in `license_reapply` (BIZ-050, LIC-043, D-2705, D-2730).
+//! a `no_covered_job_type` pause in `license_reapply` (BIZ-050, LIC-043).
 //!
 //! Other crates reach it only through [`api`].
 

@@ -1,4 +1,4 @@
-//! The business sign-in link email (SEC-004, SEC-025, SEC-026; T280, D-1724, D-1844).
+//! The business sign-in link email (SEC-004, SEC-025, SEC-026).
 //!
 //! [`SignInLinkSender::send`] queues one business email to a member's sign-in mailbox through
 //! the shared account-email layout (`business_signin_link` in the shared templates, the business
@@ -23,7 +23,7 @@ use crate::api::{
 
 use crate::email::{EmailConnection, send_email_on};
 
-/// The sign-in link email's template ID (en, draft es; D-491).
+/// The sign-in link email's template ID (en, draft es).
 pub const SIGNIN_LINK_TEMPLATE: &str = "business_signin_link";
 /// What the stored copy shows in place of the link (SEC-026).
 pub const LINK_MARK: &str = "[sign-in link]";
@@ -240,7 +240,7 @@ mod tests {
         );
     }
 
-    /// L-0200: verify the committed claim from outside the sending connection.
+    /// Verify the committed claim from outside the sending connection.
     struct ObserveClaim(PgPool);
 
     impl EmailAdapter for ObserveClaim {
@@ -273,7 +273,7 @@ mod tests {
         }
     }
 
-    /// L-0200, SEC-026: only the placeholder is stored until the provider responds.
+    /// SEC-026: only the placeholder is stored until the provider responds.
     #[sqlx::test(migrator = "MIGRATOR")]
     async fn pooled_signin_keeps_only_the_placeholder_until_sent(pool: PgPool) {
         let secret = SecretString::from("fake-id-secret-for-tests".to_owned());

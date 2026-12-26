@@ -1,5 +1,5 @@
 //! The outcomes of `payments`' recorded Stripe calls in a window, for the Stripe-or-webhook-errors
-//! alert (T518; OPS-004, OPS-023, D-3877, D-4280, D-5670).
+//! alert (OPS-004, OPS-023).
 //!
 //! [`stripe_calls`] reads, in one query, `payments.charge_attempt`
 //! (`migrations/0096_payments_charge.sql`) and `payments.refund`
@@ -11,7 +11,7 @@
 //! still `sent`, Stripe's answer unknown (at its start), or a refund stored `failed` (at its
 //! `decided_at`, else its request). A successful call is a charge attempt with `decided_at` set and
 //! status `succeeded`, `declined`, `needs_action` or `processing`, or a refund `succeeded` at its
-//! `decided_at` (D-5670). Calls that leave no row are not seen: a customer or intent creation, the
+//! `decided_at`. Calls that leave no row are not seen: a customer or intent creation, the
 //! 4-hour timer's read that settles nothing and the nightly reconcile's reads. Rows are judged by
 //! their current status, so an attempt later decided again moves to its new time and outcome.
 
@@ -27,7 +27,7 @@ pub enum StripeCallError {
     Database,
 }
 
-/// One recorded Stripe call: when it was decided and whether it failed (OPS-004, D-5670).
+/// One recorded Stripe call: when it was decided and whether it failed (OPS-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StripeCall {
     /// When the call's outcome was recorded.
@@ -36,7 +36,7 @@ pub struct StripeCall {
     pub failed: bool,
 }
 
-/// OPS-004, D-3877, D-5670: every recorded Stripe call timed at or after `from` and before `to`,
+/// OPS-004: every recorded Stripe call timed at or after `from` and before `to`,
 /// oldest first (a failure before a success at the same time).
 ///
 /// # Errors

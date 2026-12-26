@@ -1,5 +1,5 @@
-//! The business sign-up screens (BIZ-024, BIZ-026, BIZ-027, BIZ-030, BIZ-031, LIC-047, WEB-024;
-//! D-179, D-254, D-288, D-312, D-366, D-417, D-462, D-493).
+//! The business sign-up screens (BIZ-024, BIZ-026,
+//! BIZ-027, BIZ-030, BIZ-031, LIC-047, WEB-024).
 //!
 //! [`signup_page`] renders `templates/business_signup.html` for one [`Screen`]: the form (the
 //! category list with the pest attestation, and the plain-words fee box above the Terms link), the
@@ -8,42 +8,42 @@
 //! line for the business-texting switch and BIZ-024's "Someone else filling this in?" line: anyone
 //! may fill in the form, the code still goes only to the record contact. [`done_facts`] reads the
 //! done screen's trade count through `businesses::api` and the open jobs through `quotes::api`
-//! (`businesses` cannot call `quotes`, D-491). The fee box's numbers come from the fee settings
+//! (`businesses` cannot call `quotes`). The fee box's numbers come from the fee settings
 //! ([`fee_numbers`]). The routes that read the sign-up and post its steps are wired with the
-//! business portal (D-1709).
+//! business portal.
 //!
 //! T165 added the business name and trade name, the license numbers (ROC, Board of Technical
 //! Registration, a no-license business's city license number) and the Google and Yelp links to
 //! the form; [`Screen::FormAgain`] shows the form again with what was typed ([`Entered`]) and the
-//! refused field's reason (BIZ-022, BIZ-052, LIC-011, PICK-041; D-2943, D-2954). The checks are
+//! refused field's reason (BIZ-022, BIZ-052, LIC-011, PICK-041). The checks are
 //! `businesses::api::save_business_name` and `check_links`; the `POST` is T302's.
 //!
-//! T155 added the capability step (BIZ-049, BIZ-004, CARD-001; D-393, D-492): [`capability_page`]
+//! T155 added the capability step (BIZ-049, BIZ-004, CARD-001): [`capability_page`]
 //! over `templates/capability_setup.html` shows the checklist `businesses::api::checklist_offer`
 //! builds from the license map (pre-ticked, untick any, no-license extras only), then towns,
 //! largest job, recurring work and after-hours, as checkboxes on one page ([`CapabilityStep::All`])
 //! or one question per guided screen; [`CapabilityValues`] reads either post the same way and
 //! [`capability_summary`] reads the answers back on the check screen. Saving is
-//! `businesses::api::save_capability`; the route waits with the rest of sign-up (D-1709).
+//! `businesses::api::save_capability`; the route waits with the rest of sign-up.
 //!
-//! T248 added the service area beside towns served (BIZ-058, BIZ-049, A11Y-010 to A11Y-013;
-//! D-1518, D-3116): [`Screen::ServiceArea`] asks the base ZIP and [`RADIUS_QUESTION`] on their own
+//! T248 added the service area beside towns served (BIZ-058, BIZ-049, A11Y-010 to A11Y-013):
+//! [`Screen::ServiceArea`] asks the base ZIP and [`RADIUS_QUESTION`] on their own
 //! screen after the towns question, with every typed value kept and a focused error summary;
 //! `businesses::api::ServiceArea::parse` checks them. [`CapabilityValues`] carries both as hidden
 //! fields, so the check screen reads them back ([`service_area_lines`], BIZ-030), and
 //! [`signup_can_finish`] is false until a business has towns and a service area.
 //!
-//! T268 added the E-SIGN consent box (CON-019, PICK-049; D-1715, D-3187): the form shows
+//! T268 added the E-SIGN consent box (CON-019, PICK-049): the form shows
 //! `businesses::api::consent_box` for [`signup_channels`] (email, and texts when the business chose
 //! them), never ticked; [`submit_signup`] refuses a form without the tick before anything is stored
 //! ([`SignupRefusal::NoConsent`], shown as [`CONSENT_MISSING`] by the box through
 //! [`Entered::problem`] on the `consent` field, [`refusal_problem`]) and a text box with no phone
 //! ([`SignupRefusal::NoTextPhone`], [`TEXT_PHONE_MISSING`]), then, in one transaction with the
 //! sign-up itself, records the owner, links a chosen text phone, stores one consent row per
-//! channel, the checked review links and the email check (D-7423).
+//! channel, the checked review links and the email check.
 //!
 //! T450 added the code screens and the notice-channel choice (BIZ-002, BIZ-036, BIZ-040, BIZ-042,
-//! CON-019, TXT-035, A11Y-030; D-3602): one route constant per sign-up `POST` step, every form's
+//! CON-019, TXT-035, A11Y-030): one route constant per sign-up `POST` step, every form's
 //! `action` taken from them; [`Screen::IdentityCode`] and [`Screen::EmailCode`] with one
 //! one-time-code input and the refusal beside it ([`CodeProblem`]); while texting is on, the email,
 //! text or both choice and the text phone field, always rendered, never shown or hidden by script.
@@ -54,12 +54,12 @@
 //! [`ChannelPost::consent_channels`] is `None` unless they cover the choice, so `FormAgain` comes
 //! back with the wording naming texts and nothing is stored. The `POST` routes are T302's.
 //!
-//! T488 (WEB-019, D-180, D-3144, D-4561): with `Parts.language` Spanish, every [`Screen`] step is
+//! WEB-019: with `Parts.language` Spanish, every [`Screen`] step is
 //! rendered through `to_spanish` and `EsSignupView` over `templates/es_business_signup.html`, the
 //! same fields in Spanish (a draft for native-speaker review); the consent wording stays
 //! `consent_box`'s, since that is what the consent record stores ([`es_words`]).
 //!
-//! T588 (A11Y-012, CON-019, D-4052): a refused post comes back with the email, the text phone and
+//! A11Y-012, CON-019: a refused post comes back with the email, the text phone and
 //! the ticked categories bound in [`Entered`]; the pest attestation and the E-SIGN box show ticked
 //! again only when ticked in that same post, never on a fresh form, from anything stored, or under
 //! [`CONSENT_AGAIN`]. A fresh form's tags are unchanged.
@@ -108,31 +108,31 @@ pub use words::{PHONE_ON_SIGN_UP, ROC_MISSING};
 
 /// The sign-up's path on laftly.com; each step posts to a path under it.
 pub const SIGNUP_ROUTE: &str = "/b/signup";
-/// BIZ-024, CON-019, D-3602: the form posts here.
+/// BIZ-024, CON-019: the form posts here.
 pub const SIGNUP_FORM_ROUTE: &str = "/b/signup/start";
-/// BIZ-026, D-3602: "Send the code" on the contact screen and "Send a new code" by the identity code.
+/// BIZ-026: "Send the code" on the contact screen and "Send a new code" by the identity code.
 pub const CODE_SEND_ROUTE: &str = "/b/signup/send";
-/// BIZ-026, D-288: "That number is old" and "Stop, I'll fix my record first".
+/// BIZ-026: "That number is old" and "Stop, I'll fix my record first".
 pub const NUMBER_OLD_ROUTE: &str = "/b/signup/old";
 /// BIZ-026: "Mail the letter".
 pub const LETTER_ROUTE: &str = "/b/signup/letter";
-/// BIZ-002, BIZ-026, D-3602: the identity code sent to the record contact.
+/// BIZ-002, BIZ-026: the identity code sent to the record contact.
 pub const IDENTITY_CHECK_ROUTE: &str = "/b/signup/identity-code";
-/// BIZ-040, BIZ-042, D-3602: the code emailed to the sign-up address.
+/// BIZ-040, BIZ-042: the code emailed to the sign-up address.
 pub const EMAIL_CHECK_ROUTE: &str = "/b/signup/email-code";
-/// BIZ-042, D-3602: the email code's resend button.
+/// BIZ-042: the email code's resend button.
 pub const EMAIL_RESEND_ROUTE: &str = "/b/signup/email-code/resend";
 
-/// WEB-024, D-307, D-344: the notice line while business texting is off, English and Spanish.
+/// WEB-024: the notice line while business texting is off, English and Spanish.
 /// Both Spanish lines here are drafts until a native speaker reviews them, as the Spanish text
-/// templates are (`messaging/templates/es.json`, `"draft": true`; D-1709).
+/// templates are (`messaging/templates/es.json`, `"draft": true`).
 pub const NOTICE_OFF: [&str; 2] = [
     "Job requests and picks come by email. We don't text or call businesses.",
     "Las solicitudes de trabajo y las selecciones llegan por correo electrónico. No enviamos \
 mensajes de texto ni llamamos a los negocios.",
 ];
 /// WEB-024, TXT-035, WORD-001: the notice line while business texting is on, English and Spanish,
-/// with the brand file's display name and its Spanish form (D-1932, T294).
+/// with the brand file's display name and its Spanish form.
 #[must_use]
 pub fn notice_on() -> [String; 2] {
     let brand = laftly_core::api::brand();
@@ -150,11 +150,11 @@ texto o ambos. {} nunca le llama con una grabación.",
     ]
 }
 
-/// LIC-047, D-417: the pest-control attestation and its record categories.
+/// LIC-047: the pest-control attestation and its record categories.
 pub const PEST_ATTESTATION: &str =
     "I hold an active Arizona Department of Agriculture pest-management business license";
 
-/// WEB-024, TXT-035, D-493: the notice line for the business-texting switch, in `language`, with
+/// WEB-024, TXT-035: the notice line for the business-texting switch, in `language`, with
 /// its `lang` code: the sign-up page is English, so a Spanish line is marked `lang="es"` (A11Y).
 #[must_use]
 pub fn notice_line(texting_on: bool, language: PageLanguage) -> (String, &'static str) {
@@ -169,7 +169,7 @@ pub fn notice_line(texting_on: bool, language: PageLanguage) -> (String, &'stati
     }
 }
 
-/// BIZ-030, D-173: the fee box's numbers from the fee settings: the three tiers
+/// BIZ-030: the fee box's numbers from the fee settings: the three tiers
 /// (`payments::api::Tier::cents`), the Confirm window and the emergency window.
 #[must_use]
 pub fn fee_numbers(confirm: ConfirmSettings, rules: WindowRules) -> FeeNumbers {
@@ -199,7 +199,7 @@ pub struct DoneFacts {
 #[error("the sign-up done screen could not be read")]
 pub struct DoneError;
 
-/// BIZ-031, CARD-018, D-462: the done screen's facts for `business` in trade `(code, name)`; the
+/// BIZ-031, CARD-018: the done screen's facts for `business` in trade `(code, name)`; the
 /// open jobs are read only when `active` (`quotes::api::open_card_jobs`).
 ///
 /// # Errors
@@ -225,8 +225,8 @@ pub async fn done_facts(
     })
 }
 
-/// BIZ-031, D-187, D-261, D-312, D-462: the done screen's lines and job links. One business so
-/// far reads "the first", since "one of 1" is not plain English (D-1710).
+/// BIZ-031: the done screen's lines and job links. One business so
+/// far reads "the first", since "one of 1" is not plain English.
 #[must_use]
 pub fn done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
     let (n, t) = (f.count, &f.trade);
@@ -275,7 +275,7 @@ pub enum Screen<'a> {
     /// The done screen.
     Done(&'a DoneFacts),
     /// The form again after a refused name, license number or link, with what was typed and the
-    /// reason by its field (BIZ-022, BIZ-052, D-2943).
+    /// reason by its field (BIZ-022, BIZ-052).
     FormAgain(&'a [(String, &'static str)], &'a Entered<'a>),
     /// The base ZIP and service radius, after the towns question (BIZ-058, BIZ-049).
     ServiceArea(&'a AreaEntered<'a>),
@@ -285,7 +285,7 @@ pub enum Screen<'a> {
     /// The code emailed to the sign-up address, with the resend button (BIZ-040, BIZ-042).
     EmailCode(Option<CodeProblem>),
     /// After the email code, a flagged sign-up waits in needs review: no facts, no date, no code
-    /// (BIZ-016, BIZ-020, D-3830).
+    /// (BIZ-016, BIZ-020).
     Review,
 }
 
@@ -309,19 +309,19 @@ impl CodeProblem {
     }
 }
 
-/// BIZ-016, D-3830: the review screen's title.
+/// BIZ-016: the review screen's title.
 const REVIEW_TITLE: &str = "We're checking your sign-up by hand";
-/// BIZ-016, BIZ-020, D-349, D-3830: the review screen's one line: it waits for review and its
+/// BIZ-016, BIZ-020: the review screen's one line: it waits for review and its
 /// status comes by email; no decision time, code, start date or name.
 const REVIEW_LINE: &str = "Some sign-ups wait for a review by hand before they go live. We'll email you to say where yours stands.";
 
 /// BIZ-042: the email code's hint, word for word.
 pub const NO_EMAIL_HINT: &str = "No email? Check your Spam or Junk folder.";
 
-/// BIZ-058: the service-area screen posts here; the route waits with the rest of sign-up (D-1709).
+/// BIZ-058: the service-area screen posts here; the route waits with the rest of sign-up.
 pub const SERVICE_AREA_ROUTE: &str = "/b/signup/service-area";
 /// BIZ-058, WORD-028: the radius question, draft copy for the copy panel; its Spanish draft is in
-/// `docs/for-casey-review.md` (D-3116).
+/// `docs/for-casey-review.md`.
 pub const RADIUS_QUESTION: &str = "How many miles will you travel for a job?";
 
 /// BIZ-058, A11Y-030: the form field a service-area problem links to.
@@ -400,13 +400,13 @@ pub async fn signup_can_finish(
 }
 
 /// What the business typed into the form, shown again with the reason when one field is refused
-/// (BIZ-022, BIZ-052, LIC-011, A11Y-012, D-2943, D-2954, D-4052). The fields post as
+/// (BIZ-022, BIZ-052, LIC-011, A11Y-012). The fields post as
 /// `business_name`, `trade_name`, `roc_number`, `btr_number`, `city_license_number`,
 /// `google_link`, `yelp_link`, `email`, `text_phone`, `category`, `pest_license` and `consent`;
 /// the server checks them, so none carries `required`. Its `Debug` never shows the email or phone.
 #[derive(Clone, Copy, Default)]
 pub struct Entered<'a> {
-    /// The business name (required by the server, D-2943).
+    /// The business name (required by the server).
     pub business_name: &'a str,
     /// The trade name or DBA.
     pub trade_name: &'a str,
@@ -538,7 +538,7 @@ pub fn signup_channels(text_chosen: bool, texting_on: bool) -> Vec<ConsentChanne
     channels
 }
 
-/// CON-019, A11Y-030, D-3602: the error by the box when the posted choice is not covered by the
+/// CON-019, A11Y-030: the error by the box when the posted choice is not covered by the
 /// wording she saw (or its seal failed); the box comes back unticked with the right wording.
 pub const CONSENT_AGAIN: &str = "You changed how you get job requests, so the agreement below changed too. Read it, then tick \
 the box to agree.";
@@ -561,7 +561,7 @@ fn channels_from(value: &str) -> Option<Vec<ConsentChannel>> {
         .find(|c| channels_value(c) == value)
 }
 
-/// CON-019, SEC-037, D-3602: the seal over the shown channels, the wording `version` and the
+/// CON-019, SEC-037: the seal over the shown channels, the wording `version` and the
 /// page's CSRF token: `link_token` keyed by `ID_SECRET`, its record and salt the two halves of the
 /// SHA256 of the length-prefixed fields.
 pub(crate) fn seal_for(
@@ -583,7 +583,7 @@ pub(crate) fn seal_for(
     Some(link_token(secret, LinkKind::Action, record, &salt))
 }
 
-/// CON-019, D-3602: the posted channels, only when the posted seal is theirs for this CSRF token
+/// CON-019: the posted channels, only when the posted seal is theirs for this CSRF token
 /// and [`CONSENT_VERSION`], compared in constant time.
 fn verify_seal(
     (secret, csrf): (&IdSecret, &str),
@@ -596,7 +596,7 @@ fn verify_seal(
     same.then_some(channels)
 }
 
-/// BIZ-036, CON-019, TXT-035, D-3602: the form's channel, shown-wording and phone fields as
+/// BIZ-036, CON-019, TXT-035: the form's channel, shown-wording and phone fields as
 /// posted. Its `Debug` never shows the phone.
 #[derive(Debug)]
 pub struct ChannelPost {
@@ -711,13 +711,13 @@ pub enum SignupRefusal {
     EmailCheck(EmailCheckError),
 }
 
-/// CON-019, BIZ-001, BIZ-040, BIZ-052, CALL-012, D-1715, D-7423: the form's post. Without the
+/// CON-019, BIZ-001, BIZ-040, BIZ-052, CALL-012: the form's post. Without the
 /// tick, or with a text box and no phone, it stores nothing. Else one transaction holds the
 /// business (`businesses::api::record_sign_up`), its owner, the text phone when chosen, one
 /// consent row per channel with its version and time, the checked review links when any, and the
 /// sign-up email's check opened unsent (its code is dropped; the email step opens a new one), so
-/// a refusal at any step (a taken phone, a failed write) leaves no business behind (L-0223,
-/// L-0052). [`OpenSignUp::commit`] keeps it.
+/// a refusal at any step (a taken phone, a failed write) leaves no business behind.
+/// [`OpenSignUp::commit`] keeps it.
 ///
 /// # Errors
 /// [`SignupRefusal`].
@@ -749,7 +749,7 @@ async fn submit_signup_on<L: SenderLink>(
     Ok(OpenSignUp { tx, recorded })
 }
 
-/// L-3451, D-7642: a sign-up stored on its transaction and not yet committed, so the caller adds
+/// A sign-up stored on its transaction and not yet committed, so the caller adds
 /// its names and licenses to the same transaction; dropped, nothing of it is stored.
 pub struct OpenSignUp {
     tx: SignupTx,
@@ -811,7 +811,7 @@ async fn store_team<L: SenderLink>(
         .map_err(SignupRefusal::Consent)
 }
 
-/// BIZ-052, BIZ-040, D-3641: the checked review links (both blank saves nothing) and the sign-up
+/// BIZ-052, BIZ-040: the checked review links (both blank saves nothing) and the sign-up
 /// email's check, opened unsent, on the sign-up's transaction.
 async fn store_checks(
     tx: &mut PgConnection,
@@ -828,7 +828,7 @@ async fn store_checks(
         .map_err(SignupRefusal::EmailCheck)
 }
 
-/// BIZ-052, D-439 (T916): saves `links` for `business` through `save_review_links` (one row, one
+/// BIZ-052: saves `links` for `business` through `save_review_links` (one row, one
 /// field-only audit); both blank saves nothing and passes.
 ///
 /// # Errors
@@ -924,7 +924,7 @@ impl SignupView<'_> {
         self.entered.problem.filter(shown).map(|(_, r)| r)
     }
 
-    /// A11Y-012, CON-019, D-4052: a box (the pest attestation or the E-SIGN box) ticked again
+    /// A11Y-012, CON-019: a box (the pest attestation or the E-SIGN box) ticked again
     /// only when ticked in this same post, and never when [`CONSENT_AGAIN`] says its wording
     /// changed.
     fn ticked_again(&self, ticked: bool) -> bool {
@@ -1047,7 +1047,7 @@ fn fill_area<'a>(v: &mut SignupView<'a>, area: &AreaEntered<'a>) {
 
 /// BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047, WEB-024: the page for `screen`; see the module
 /// docs. The fee box (form only) sits above the Terms link. Its form carries no consent seal, so
-/// a post of it stores no consent: serve a form through [`sealed_signup_page`] (D-3602).
+/// a post of it stores no consent: serve a form through [`sealed_signup_page`].
 ///
 /// # Errors
 /// The template's render error.
@@ -1055,7 +1055,7 @@ pub fn signup_page(screen: Screen<'_>, parts: &Parts<'_>) -> Result<String, aska
     render_signup(screen, parts, None)
 }
 
-/// CON-019, D-3602: [`signup_page`] with the form's shown channels sealed with `secret`
+/// CON-019: [`signup_page`] with the form's shown channels sealed with `secret`
 /// (`ID_SECRET`) for `parts.csrf`, so [`ChannelPost::parse`] can verify them.
 ///
 /// # Errors
@@ -1145,7 +1145,7 @@ fn fill_record(v: &mut SignupView<'_>, screen: Screen<'_>) {
     }
 }
 
-/// WEB-019, D-180, D-3144: the Spanish sign-up page, `templates/es_business_signup.html`, over the
+/// WEB-019: the Spanish sign-up page, `templates/es_business_signup.html`, over the
 /// same fields as [`SignupView`] (reached through `Deref`); [`to_spanish`] fills them in Spanish.
 /// All its Spanish is a draft marked for native-speaker review.
 #[derive(Template)]
@@ -1162,7 +1162,7 @@ impl<'a> Deref for EsSignupView<'a> {
     }
 }
 
-/// WEB-019, D-180: the sign-up's fixed English words beside their Spanish drafts (titles, buttons,
+/// WEB-019: the sign-up's fixed English words beside their Spanish drafts (titles, buttons,
 /// hints, choices, category labels and the messages the form shows), for native-speaker review.
 const ES_WORDS: [(&str, &str); 33] = [
     ("Sign up your business", "Registre su negocio"),
@@ -1245,7 +1245,7 @@ const ES_WORDS: [(&str, &str); 33] = [
     ),
 ];
 
-/// WEB-019, D-180: more fixed words, the pest attestation, the name refusals and the service-area
+/// WEB-019: more fixed words, the pest attestation, the name refusals and the service-area
 /// messages, beside their Spanish drafts.
 const ES_MORE: [(&str, &str); 5] = [
     (
@@ -1270,7 +1270,7 @@ const ES_MORE: [(&str, &str); 5] = [
     ),
 ];
 
-/// WEB-019, D-180: the Spanish draft of the sign-up words `en`, or `None` when it has none (a
+/// WEB-019: the Spanish draft of the sign-up words `en`, or `None` when it has none (a
 /// refusal from another crate's check stays as written).
 #[must_use]
 pub fn es_words(en: &str) -> Option<&'static str> {
@@ -1283,7 +1283,7 @@ fn es_area_message(p: ServiceAreaProblem) -> &'static str {
     es_words(area_message(p)).unwrap_or(area_message(p))
 }
 
-/// WEB-019, BIZ-024 to BIZ-031, D-3144: the English view's words in Spanish for `screen`. The
+/// WEB-019, BIZ-024 to BIZ-031: the English view's words in Spanish for `screen`. The
 /// consent wording and the notice line are left as they are: the wording is what the consent
 /// record stores (CON-019), and the notice line is already in the page language.
 fn to_spanish(v: &mut SignupView<'_>, screen: Screen<'_>, fees: &FeeNumbers) {
@@ -1338,7 +1338,7 @@ fn es_lines(v: &mut SignupView<'_>, screen: Screen<'_>) {
     }
 }
 
-/// BIZ-026, D-366, WEB-019: `MaskedContact::line` in Spanish.
+/// BIZ-026, WEB-019: `MaskedContact::line` in Spanish.
 fn es_contact_line(to: &MaskedContact) -> String {
     let s = to.shown();
     match to.kind() {
@@ -1357,7 +1357,7 @@ fn es_contact_line(to: &MaskedContact) -> String {
     }
 }
 
-/// BIZ-026, D-288, WEB-019: `businesses::api::fix_record_lines` in Spanish.
+/// BIZ-026, WEB-019: `businesses::api::fix_record_lines` in Spanish.
 fn es_fix_lines(delay_days: u32) -> [String; 3] {
     [
         "Para cambiarlo, actualice sus datos de contacto en el Registro de Contratistas de Arizona (ROC). Si solo tiene una licencia de negocio de la ciudad, pida el cambio en la ciudad.".to_owned(),
@@ -1366,7 +1366,7 @@ fn es_fix_lines(delay_days: u32) -> [String; 3] {
     ]
 }
 
-/// BIZ-031, D-1710, WEB-019: [`done_lines`] in Spanish; the trade's name stays as the catalog
+/// BIZ-031, WEB-019: [`done_lines`] in Spanish; the trade's name stays as the catalog
 /// writes it.
 fn es_done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
     let (n, t) = (f.count, &f.trade);
@@ -1409,7 +1409,7 @@ fn es_done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
     (vec![open, one_of], links.collect())
 }
 
-/// BIZ-030, D-173, WEB-019, WORD-013: `businesses::api::fee_summary` in Spanish over the same
+/// BIZ-030, WEB-019, WORD-013: `businesses::api::fee_summary` in Spanish over the same
 /// numbers, less the business statement, which the Spanish page writes as template text.
 fn es_fee_lines(n: &FeeNumbers) -> Vec<String> {
     let [s, m, l] = n.tier_cents.map(whole_dollars);
@@ -1443,7 +1443,7 @@ fn es_fee_lines(n: &FeeNumbers) -> Vec<String> {
 /// BIZ-049: the capability step's path; `?step=<slug>` picks one guided screen.
 pub const CAPABILITY_ROUTE: &str = "/b/signup/capability";
 
-/// BIZ-049, D-393: one screen of the capability step. `All` is every question as checkboxes on
+/// BIZ-049: one screen of the capability step. `All` is every question as checkboxes on
 /// one page; the others are the guided sequence, one question per screen, in [`Self::GUIDED`]
 /// order, ending with `Check`, which reads the answers back (BIZ-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1799,7 +1799,7 @@ fn check_summary(page: &CapabilityPage<'_>, answers: &CapabilityAnswers) -> Vec<
 /// over `templates/capability_setup.html`: the checklist pre-ticked from the license, the
 /// no-license extras, towns, largest job, recurring work and after-hours, all on one page or one
 /// per guided screen; the check screen reads the answers back. The form posts to
-/// [`CAPABILITY_ROUTE`] with `step` set to the next screen. D-2511: a check screen whose answers
+/// [`CAPABILITY_ROUTE`] with `step` set to the next screen. A check screen whose answers
 /// are incomplete offers no "Save and continue"; it shows the one-page form with the missing
 /// answers as problems.
 ///

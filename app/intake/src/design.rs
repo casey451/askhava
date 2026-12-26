@@ -1,5 +1,5 @@
 //! Design categories: the look pictures, the project file and the concept image's rounds
-//! (INT-045, INT-046; D-433, D-492).
+//! (INT-045, INT-046).
 //!
 //! [`is_design_category`] reads `design: true` from `docs/catalog/categories.yaml` (compiled in),
 //! for range categories only. There the request asks [`LOOK_ASK_TEMPLATE`] after the photos; her
@@ -41,7 +41,7 @@ struct Row {
     design: bool,
 }
 
-/// INT-045, D-433: whether `category` is marked `design: true` with range quotes; an unknown code
+/// INT-045: whether `category` is marked `design: true` with range quotes; an unknown code
 /// or an unreadable file is not.
 #[must_use]
 pub fn is_design_category(category: &str) -> bool {

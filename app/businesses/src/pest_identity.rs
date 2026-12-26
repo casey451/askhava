@@ -1,5 +1,5 @@
 //! A pest-control business's identity: the city business-license list match plus its Department
-//! of Agriculture attestation (LIC-048; T215, D-446, D-3335).
+//! of Agriculture attestation (LIC-048).
 //!
 //! A pest business has no state record Laftly checks (LIC-047: the license is self-reported),
 //! so its identity match is the city list (LIC-011) together with the sign-up attestation, and it
@@ -9,7 +9,7 @@
 //! the city list stays pending and a later list showing its name activates it with its code. The
 //! daily state license check (CARD-015) never applies to it: `licensing::api::eligibility` gives a
 //! pest card from the attestation alone, termite and pre-emergent jobs only with the attested
-//! category (LIC-043, LIC-012), and a reported license pauses its pest jobs (LIC-047, T389).
+//! category (LIC-043, LIC-012), and a reported license pauses its pest jobs (LIC-047).
 
 use jiff::Timestamp;
 use sqlx::PgConnection;
@@ -32,7 +32,7 @@ pub enum PestIdentity {
     NoAttestation,
     /// Its attested license was reported wrong and waits for a found number (LIC-047).
     Paused,
-    /// It attested, but no daily city list has matched its names yet (LIC-011, D-177).
+    /// It attested, but no daily city list has matched its names yet (LIC-011).
     CityListPending,
 }
 

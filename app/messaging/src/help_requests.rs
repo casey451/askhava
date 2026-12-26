@@ -1,5 +1,5 @@
-//! The owner's HELP notification email (OPS-036, OPS-035, PRIV-030, WORD-021; T151, D-348, D-349,
-//! D-3881).
+//! The owner's HELP notification email
+//! (OPS-036, OPS-035, PRIV-030, WORD-021).
 //!
 //! `intake` opens or joins a help request (`ops::api::open_help_request`) and, for a request
 //! notified now, queues one [`HELP_NOTICE_KIND`] task holding a [`HelpNotice`]: the job facts it
@@ -32,7 +32,7 @@ use crate::email::{EmailConnection, send_email_on};
 pub const HELP_NOTICE_KIND: &str = "messaging.help_notice";
 /// The email key template of a HELP notification.
 pub const HELP_EMAIL_TEMPLATE: &str = "owner_help_notice";
-/// The owner's page for one request (T200's route), followed by the request ID.
+/// The owner's page for one request (the route), followed by the request ID.
 pub const HELP_PAGE_PATH: &str = "/owner/help/";
 const FAILED: HandlerError = HandlerError("the help notification failed");
 
@@ -81,7 +81,7 @@ pub async fn queue_help_notice(
     enqueue(db, &task).await.map(drop)
 }
 
-/// OPS-036, D-4276: the newest text or email template queued to this asker, if known.
+/// OPS-036: the newest text or email template queued to this asker, if known.
 ///
 /// # Errors
 ///
@@ -237,12 +237,12 @@ pub fn register_help_notices<E>(
 }
 
 /// The [`HELP_NOTICE_KIND`] handler: parses the event and sends its one email; a held email makes
-/// the task wait until its hold ends, its attempt kept (D-7418).
+/// the task wait until its hold ends, its attempt kept.
 ///
 /// # Errors
 ///
 /// [`HandlerError`] for a bad payload, a database error or a retryable delivery failure.
-/// A permanent provider refusal ends this task, including on replay (L-2156).
+/// A permanent provider refusal ends this task, including on replay.
 pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: Option<&HelpSender<E>>,
@@ -264,7 +264,7 @@ pub async fn run_help_notice<E: EmailAdapter + Send + Sync>(
 }
 
 /// OPS-036, OPS-035: emails `notice` to the alert address at once, keyed by its request, so a
-/// rerun sends it once; [`Ran::WaitUntil`] while the provider holds it (D-7418).
+/// rerun sends it once; [`Ran::WaitUntil`] while the provider holds it.
 ///
 /// # Errors
 ///
@@ -278,7 +278,7 @@ pub async fn send_help_notice<E: EmailAdapter + Send + Sync>(
     send_help_notice_on(EmailConnection::Borrowed(db), sender, notice, now).await
 }
 
-/// L-2153: only the template, with text first for identical queue times and
+/// Only the template, with text first for identical queue times and
 /// the largest row ID breaking ties within a channel.
 async fn latest_queued(db: &mut PgConnection, contact: Uuid) -> Result<Option<String>, EmailError> {
     sqlx::query_scalar!(

@@ -85,10 +85,10 @@ pub(crate) async fn page_steps(
     Ok(replies)
 }
 
-/// INT-043, D-6091, INT-021, D-7602: the open question for LIST and a retried post: [`page_steps`]
+/// INT-043, INT-021: the open question for LIST and a retried post: [`page_steps`]
 /// with `again` in a savepoint rolled back, so nothing is applied; nothing while the reading of her
 /// description is still out. Once that hand-off is overdue (its process stopped) the step it left is
-/// taken for good, on the AI-off path; a request already past that step only previews (D-7609).
+/// taken for good, on the AI-off path; a request already past that step only previews.
 pub(crate) async fn page_preview(
     tx: &mut PgConnection,
     session: Uuid,
@@ -148,7 +148,7 @@ async fn page_open_again(
     ])
 }
 
-/// INT-049, D-6091: re-show the open ZIP prompt without resetting its single re-ask.
+/// INT-049: re-show the open ZIP prompt without resetting its single re-ask.
 async fn page_zip_again(
     tx: &mut PgConnection,
     sink: &PageSink,

@@ -9,14 +9,14 @@
 //! its consent record, emergency event and audit rows, the 911 text on a match and then the
 //! consent text, each under a key derived from the request (TXT-011). A reply in an open request
 //! gets the 911 text on a match, the INT-037 question on a beeping alarm, or ends the SAFE hold
-//! (INT-005, INT-025); nothing waits for a consent reply (CON-004, D-419). The urgency, choice and
+//! (INT-005, INT-025); nothing waits for a consent reply (CON-004). The urgency, choice and
 //! release steps follow: [`ask_how_soon`], [`answer_how_soon`] (with the INT-033 night count),
 //! [`answer_choice`] and [`release_emergency`], which enqueues the event `quotes` turns into cards.
 //! A would-be first message the D-132 phrase list reads as business intent gets only
-//! `business_signup_reply` and opens nothing (INT-020, [`business_reply`]; T103).
+//! `business_signup_reply` and opens nothing (INT-020, [`business_reply`]).
 //! [`on_opt_out`] runs after `messaging` has listed an opted-out number: it changes no job status
-//! (CON-012, JOB-020, D-005), marks the live jobs paused by the homeowner on a sole-word CANCEL or
-//! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice (D-129, D-372).
+//! (CON-012, JOB-020), marks the live jobs paused by the homeowner on a sole-word CANCEL or
+//! CANCELAR (CON-029) and enqueues [`OPTED_OUT_LIVE_KIND`] for the CON-028 notice.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -70,7 +70,7 @@ pub const BEEP_TEMPLATE: &str = "beep_question";
 const BEEP_QUESTION: &str = "emergency_beep";
 /// The `intake.emergency_event.matched` code of an INT-037 question asked.
 const BEEP_EVENT: &str = "beep_question";
-/// The banner cause subject of a web chat page message, not a task kind (TXT-024, WEB-007, D-6784).
+/// The banner cause subject of a web chat page message, not a task kind (TXT-024, WEB-007).
 const PAGE_MESSAGE_SUBJECT: &str = "intake.web_chat_message";
 
 /// One inbound text from a homeowner's number, as `messaging` passes it on (IDs and flags only).
@@ -100,7 +100,7 @@ pub struct Queued {
 pub struct Handled {
     /// The open request, if there is one.
     pub conversation: Option<Uuid>,
-    /// The texts queued now, in the order they must be sent (D-908).
+    /// The texts queued now, in the order they must be sent.
     pub texts: Vec<Queued>,
     /// What the conversation does next (CON-027).
     pub then: Then,
@@ -114,7 +114,7 @@ pub enum Screened {
     /// Nothing on the list.
     Clear,
     /// A 911-list match: the INT-004 warning is issued (by text, on the page, or refused and the
-    /// call-back alert raised, D-5989) and cards wait for SAFE (INT-004, INT-005).
+    /// call-back alert raised) and cards wait for SAFE (INT-004, INT-005).
     Matched(Hazard),
     /// A smoke or CO alarm said only to beep: the INT-037 question is queued.
     BeepAsked,
@@ -123,7 +123,7 @@ pub enum Screened {
     Safe,
 }
 
-/// Which question a reply answers, as the conversation knows it (INT-002, D-165).
+/// Which question a reply answers, as the conversation knows it (INT-002).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asked {
     /// Any question but the name-and-address one, or none.
@@ -150,8 +150,8 @@ pub async fn on_text(
     handle(db, secret, msg, settings, Asked::Other).await
 }
 
-/// Where a step's words go (D-5989): queued as texts, or shown on the web chat page of a chat
-/// session, through `handlers::page_reply` (no outbox or email row, TXT-034, D-5997).
+/// Where a step's words go: queued as texts, or shown on the web chat page of a chat
+/// session, through `handlers::page_reply` (no outbox or email row, TXT-034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Out {
     /// Queued in the outbox, as before.
@@ -160,7 +160,7 @@ enum Out {
     Page(Uuid),
 }
 
-/// One reply a step made: a queued text or words for the page (D-5989).
+/// One reply a step made: a queued text or words for the page.
 enum Said {
     Text(Queued),
     Page(PageReply),
@@ -178,11 +178,11 @@ struct Step<'s, 'm> {
     safety: TextKind,
 }
 
-/// The screen and first reply (INT-002, INT-003, CON-001, D-008): the 911-list stem match runs
+/// The screen and first reply (INT-002, INT-003, CON-001): the 911-list stem match runs
 /// first and alone decides the 911 text (the caller's `emergency` flag is replaced, INT-026); a new
 /// request gets the 911 text on a match, then the consent text; a reply in an open request goes
 /// to [`screen_reply`]. Opt-outs and HELP were answered by `messaging` and get nothing. The plan's
-/// consent input is [`consent_sent`] (D-5848): a carrier text into a request with no `sms` record
+/// consent input is [`consent_sent`]: a carrier text into a request with no `sms` record
 /// of its own goes to [`first_text_in`].
 async fn handle(
     db: &mut PgConnection,
@@ -223,7 +223,7 @@ async fn handle(
         return Ok(done);
     }
     // Lost the race to open one: the winner's request takes this text as any open request does,
-    // a first carrier text into a web-opened one included (CON-001; Hermes L-1890).
+    // a first carrier text into a web-opened one included (CON-001).
     let id = models::open_conversation(db, msg.contact)
         .await?
         .ok_or(IntakeError::Database)?;
@@ -235,11 +235,11 @@ async fn handle(
     Ok(done)
 }
 
-/// `rules::plan`'s consent input (CON-001, CON-005, CON-027, D-5848): whether the open request has
+/// `rules::plan`'s consent input (CON-001, CON-005, CON-027): whether the open request has
 /// an `sms` record of its own ([`may_text_request`]), so a web-opened request (`web_chat` records
 /// only) gets the consent text and its record from her first text. A request with no record at
 /// all, which only this crate's tests' [`on_text`] opens (every other opening writes its record in
-/// its own transaction), keeps "consent sent" (D-5891).
+/// its own transaction), keeps "consent sent".
 async fn consent_sent(db: &mut PgConnection, open: Option<Uuid>) -> Result<bool, IntakeError> {
     match open {
         None => Ok(false),
@@ -249,12 +249,12 @@ async fn consent_sent(db: &mut PgConnection, open: Option<Uuid>) -> Result<bool,
 }
 
 /// Her first carrier text into an open request with no `sms` record, a web-opened one (CON-001,
-/// CON-005, INT-004, D-5848, Fable's b): the conversation row is locked (`SELECT ... FOR UPDATE`)
+/// CON-005, INT-004, Fable's b): the conversation row is locked (`SELECT ... FOR UPDATE`)
 /// and the record checked again, so of two racing first texts only one queues the consent text
 /// (under this text's ID, after the INT-004 text on a 911-list match) and gets the `sms` record
 /// [`receive_answer`] appends; then the text goes on as a reply. The loser is a plain reply.
 /// Its INT-004 text (a match, or alarm answer 2 to an INT-037 question) is screened before the
-/// `sms` record exists, so it asks the guard as `TextKind::CarrierSafety` (D-5989, D-6101).
+/// `sms` record exists, so it asks the guard as `TextKind::CarrierSafety`.
 async fn first_text_in(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -303,7 +303,7 @@ fn handled(conversation: Option<Uuid>, texts: Vec<Queued>, then: Then, s: Screen
 
 /// Handles one inbound homeowner text: [`on_text`] and, when this text opened the request, its
 /// consent record (this text's ID and time, channel `sms`, the consent-text version), in one
-/// transaction (CON-005, D-419). A reply in an open request, an opt-out and a HELP keyword record
+/// transaction (CON-005). A reply in an open request, an opt-out and a HELP keyword record
 /// nothing, so no reply is ever a consent event. The entry point for every inbound text whose
 /// open question is not the name-and-address one.
 ///
@@ -320,7 +320,7 @@ pub async fn receive_text(
 }
 
 /// As [`receive_text`], for a reply to question `asked`: the answer to the name-and-address
-/// question is never checked against the 911 list (INT-002, D-165).
+/// question is never checked against the 911 list (INT-002).
 ///
 /// # Errors
 ///
@@ -342,7 +342,7 @@ pub async fn receive_answer(
     Ok(handled)
 }
 
-/// The `sms` consent record of carrier text `msg` in request `id` (CON-005, D-419): this text's ID
+/// The `sms` consent record of carrier text `msg` in request `id` (CON-005): this text's ID
 /// and time and the version of the queued SMS. Its language can differ from the web chat's.
 async fn record_sms(
     tx: &mut PgConnection,
@@ -361,10 +361,10 @@ async fn record_sms(
 }
 
 /// Her first carrier text into web-opened request `id` that a reply step answers before the
-/// screen (a LIST, an under-18 stop, a close, a "<n> YES" pick, a check-in or HELP-window answer;
-/// D-5893): as [`first_text_in`], with the row locked and the record checked again, the consent
+/// screen (a LIST, an under-18 stop, a close, a "<n> YES" pick, a check-in or HELP-window answer):
+/// as [`first_text_in`], with the row locked and the record checked again, the consent
 /// text is queued under this text's ID and the `sms` record appended, so the request can be texted
-/// from then on. `None` when the request has its `sms` record (or no record at all, D-5891), is
+/// from then on. `None` when the request has its `sms` record (or no record at all), is
 /// closed, or another text won the race. The caller skips opt-outs, HELP and 911-list matches,
 /// which keep their own order (INT-002, INT-004).
 ///
@@ -395,7 +395,7 @@ pub(crate) async fn consent_on_first_reply(
     Ok(Some(queued))
 }
 
-/// INT-020, CON-001, D-132: a would-be first message showing business intent gets one text, the
+/// INT-020, CON-001: a would-be first message showing business intent gets one text, the
 /// sign-up link with the brand and the STOP/HELP line, and opens no request, queues no consent
 /// text and records no consent (`Then::Nothing`).
 async fn business_reply(
@@ -466,7 +466,7 @@ async fn open_request(
     Ok(Some(handled(Some(id), texts, decided.then, screened)))
 }
 
-/// The 911 text of what the screen found (INT-004, D-7690).
+/// The 911 text of what the screen found (INT-004).
 fn check_template(found: Check) -> &'static str {
     match found {
         Check::Match(hazard) => hazard.template(),
@@ -474,7 +474,7 @@ fn check_template(found: Check) -> &'static str {
     }
 }
 
-/// CON-001, QH-004, D-6192 TR-08: the consent text that opens a request is a direct reply to her
+/// CON-001, QH-004: the consent text that opens a request is a direct reply to her
 /// own first text, so it goes at any hour for 15 minutes from `inbound_at`, right after a night
 /// 911 text instead of the next morning; every other text of the plan is stored as before.
 fn consent_exemption(template: &str, inbound_at: Timestamp) -> Option<Exemption> {
@@ -493,7 +493,7 @@ async fn queue(
 }
 
 /// [`queue`] with the QH-004 exemption `exemption` stored on the row when set
-/// (`messaging::api::enqueue_exempt`), as for the consent text of a new request (D-6192 TR-08).
+/// (`messaging::api::enqueue_exempt`), as for the consent text of a new request.
 async fn queue_as(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -525,7 +525,7 @@ async fn queue_as(
 
 /// Renders one reply to the message's sender in request `conversation` under the subject
 /// `[conversation, inbox]` (TXT-011): queued as a text, or for the page through
-/// `handlers::page_reply`, which shows it only on this session's web request (D-5989).
+/// `handlers::page_reply`, which shows it only on this session's web request.
 async fn say(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -570,7 +570,7 @@ fn shown(said: Vec<Said>) -> Vec<PageReply> {
 }
 
 /// Records a 911-list match that starts a SAFE hold (INT-004, INT-005): the event, stamped now
-/// with how the INT-004 warning went (`warned`, D-5989), and its audit row (JOB-005, IDs only);
+/// with how the INT-004 warning went (`warned`), and its audit row (JOB-005, IDs only);
 /// a hold whose text the guard refused (`Warned::None`) also raises the call-back alert.
 async fn record_match(
     tx: &mut PgConnection,
@@ -585,7 +585,7 @@ async fn record_match(
     Ok(Screened::Matched(hazard))
 }
 
-/// INT-004, INT-005, TXT-023 (D-5989, D-5997, D-6101): starts the SAFE hold of inbound text
+/// INT-004, INT-005, TXT-023: starts the SAFE hold of inbound text
 /// `inbox` in `conversation`: the event stamped at `at` with `warned`, the
 /// `intake.emergency_matched` audit row and, for `Warned::None`, the High call-back alert on her
 /// contact ([`call_back`]); `order_dispatch`'s gas or burning answer shares it.
@@ -604,10 +604,10 @@ pub(crate) async fn start_hold(
 }
 
 /// The `core.task` kind that raises the call-back alert of a refused INT-004 text again when
-/// raising it with the hold failed (TXT-023, D-5989, D-6101); payload `{"inbox": <event inbox>}`.
+/// raising it with the hold failed (TXT-023); payload `{"inbox": <event inbox>}`.
 pub const SAFETY_CALL_BACK_KIND: &str = "intake.safety_call_back";
 
-/// TXT-023, D-5989, D-6101: raises the High [`CALL_BACK_ALERT`] on her contact once
+/// TXT-023: raises the High [`CALL_BACK_ALERT`] on her contact once
 /// (`ops::api::raise_alert_once`) in a savepoint; when that fails only the savepoint rolls back,
 /// one fixed line with the event's inbox ID is logged and one [`SAFETY_CALL_BACK_KIND`] task,
 /// keyed by that inbox ID, is queued in the hold's transaction so the queue retries it.
@@ -635,7 +635,7 @@ async fn call_back(
         .map_err(|_| IntakeError::Database)
 }
 
-/// The [`SAFETY_CALL_BACK_KIND`] handler (TXT-023, D-6101): raises the High call-back alert on
+/// The [`SAFETY_CALL_BACK_KIND`] handler (TXT-023): raises the High call-back alert on
 /// the contact of the request whose hold is the payload's inbox ID, once per open alert.
 ///
 /// # Errors
@@ -691,7 +691,7 @@ async fn screen_reply(
     Ok(handled(Some(id), queued(said), then, screened))
 }
 
-/// [`screen_reply`]'s screen, whichever way its replies go (D-5989, D-5997 (a)).
+/// [`screen_reply`]'s screen, whichever way its replies go.
 async fn screen(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -713,7 +713,7 @@ async fn screen(
 }
 
 /// A reply with no 911-list words: the safe reply while a 911 text waits for it (INT-025), or the
-/// answer to an open INT-037 question (D-361).
+/// answer to an open INT-037 question.
 async fn clear_reply(
     tx: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -738,13 +738,13 @@ async fn clear_reply(
     match_reply(tx, step, id, Hazard::CoAlarm, said).await
 }
 
-/// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 warning goes once per hold,
+/// A 911-list match in a reply (INT-004, INT-005): the INT-004 warning goes once per hold,
 /// so while an earlier one still waits for SAFE (by text, on the page or refused) the match is
 /// recorded unstamped and the hold stays ("we're safe outside but still smell gas" keeps the cards
 /// held and gets nothing more), except that gas, fire and the like after the person-hurt text alone
-/// still get the general text (D-7690); otherwise the warning goes and the new hold is recorded. On the
-/// page it is shown (`warned_by` 'page'); a text first asks the guard with the step's kind
-/// (D-5989, D-6101), and a refusal is a value, not an error: the hold, its audit row and the
+/// still get the general text; otherwise the warning goes and the new hold is recorded. On the
+/// page it is shown (`warned_by` 'page'); a text first asks the guard with the step's kind,
+/// and a refusal is a value, not an error: the hold, its audit row and the
 /// call-back alert are kept with `warned_by` 'none' and no text.
 async fn match_reply(
     tx: &mut PgConnection,
@@ -775,7 +775,7 @@ async fn match_reply(
     record_match(tx, step, id, hazard, warned).await
 }
 
-/// INT-004, D-7690: whether `hazard` needs the general text though request `id` waits for SAFE: the
+/// INT-004: whether `hazard` needs the general text though request `id` waits for SAFE: the
 /// hold has only sent the person-hurt text, which does not say to get everyone out.
 async fn needs_general_text(
     tx: &mut PgConnection,
@@ -790,7 +790,7 @@ async fn needs_general_text(
     Ok(hazard != Hazard::PersonHurt && !told)
 }
 
-/// The guard's answer for an INT-004 text of `kind` in request `id` (CON-021, D-5989):
+/// The guard's answer for an INT-004 text of `kind` in request `id` (CON-021):
 /// `Warned::Text` when it may be queued, `Warned::None` on `NoConsent`; other errors are kept.
 pub(crate) async fn warning(
     tx: &mut PgConnection,
@@ -804,7 +804,7 @@ pub(crate) async fn warning(
     }
 }
 
-/// What the page screen did with one page turn (D-5989, D-5997 (a)).
+/// What the page screen did with one page turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageScreened {
     /// What the 911-list screen did.
@@ -814,14 +814,14 @@ pub struct PageScreened {
 }
 
 /// The 911-list screen of a web chat page turn in web request `conversation` of chat session
-/// `session` (INT-002, INT-004, INT-005, INT-025, INT-037, TXT-034; D-5989, D-5997 (a)): every
+/// `session` (INT-002, INT-004, INT-005, INT-025, INT-037, TXT-034): every
 /// `Check` outcome as a text reply gets it, its words shown on the page. A match starts the SAFE
 /// hold stamped `warned_by` 'page' with the INT-004 words, in this transaction, and no outbox or
 /// email row (a match while a hold waits records an unstamped event and shows nothing more); a
 /// beeping alarm gets the INT-037 question, whose answer 2 holds as a match does and 1 or any
 /// other answer goes on; SAFE ends the hold. `asked` as for [`receive_answer`]. A 911-list match
 /// while the homeowner line is paused also gets, in this transaction, what a text gets
-/// ([`paused_page_emergency`], TXT-024, WEB-007, D-6774).
+/// ([`paused_page_emergency`], TXT-024, WEB-007).
 ///
 /// # Errors
 ///
@@ -851,7 +851,7 @@ pub async fn screen_for_page(
     })
 }
 
-/// TXT-024, WEB-007, INT-004, CALL-019, CALL-022, D-6774, D-6784: a web chat page message `msg`
+/// TXT-024, WEB-007, INT-004, CALL-019, CALL-022: a web chat page message `msg`
 /// that matched the 911 list while the homeowner line is paused ([`paused_line`]) gets, in the
 /// caller's transaction, what `server`'s `paused_emergency` gives a text: `messaging`'s
 /// `emergency_plan`, `raise_emergency` (one critical `messaging.paused_emergency` alert, claimed
@@ -859,7 +859,7 @@ pub async fn screen_for_page(
 /// `BannerBy::System`, the INT-004 email or call-list follow-up (`queue_paused_safety`) and the
 /// safety call only when the plan keeps it. The page cannot read her number's listing inside this
 /// transaction (`send_window` reads the vault outside one), so `opted_out` is false here and the
-/// call's own `automated_call_gate` refuses a listed number before dialing (CON-035, D-6785). An
+/// call's own `automated_call_gate` refuses a listed number before dialing (CON-035). An
 /// open line changes nothing.
 async fn paused_page_emergency(
     tx: &mut PgConnection,
@@ -917,8 +917,8 @@ async fn paused_page_emergency(
 }
 
 /// TXT-021, TXT-024, OPS-003: the homeowner line when it is paused (switched off, suspended,
-/// restored and waiting for Casey, or the `ops` `texting` or `all` pause on), else `None`. A page
-/// message has no `To` number, so only the switch, the number's state and the pause decide.
+/// restored and waiting for the owner, or the `ops` `texting` or `all` pause on), else `None`. A
+/// page message has no `To` number, so only the switch, the number's state and the pause decide.
 async fn paused_line(tx: &mut PgConnection) -> Result<Option<Line>, IntakeError> {
     let mut line = load_lines(tx, (None, None))
         .await
@@ -933,7 +933,7 @@ async fn paused_line(tx: &mut PgConnection) -> Result<Option<Line>, IntakeError>
 }
 
 /// Whether web request `conversation` has a SAFE hold whose INT-004 warning was shown on the page
-/// and still waits for SAFE (`warned_by` 'page', D-5989, D-6036): T858 then leads every page
+/// and still waits for SAFE (`warned_by` 'page'): T858 then leads every page
 /// reply with the INT-004 words.
 ///
 /// # Errors
@@ -943,7 +943,7 @@ pub async fn page_warned(db: &mut PgConnection, conversation: Uuid) -> Result<bo
     models::page_warned(db, conversation).await
 }
 
-/// Refuses a page step for any request but chat session `session`'s web request (D-5989), before
+/// Refuses a page step for any request but chat session `session`'s web request, before
 /// anything is kept: `handlers::page_reply`'s check, its reply unused.
 async fn page_ok(
     db: &mut PgConnection,
@@ -957,7 +957,7 @@ async fn page_ok(
 
 /// Whether the newest INT-037 question asked in `id` is not yet answered: a second beeping-alarm
 /// text asks again, and the reply after that ask is its answer though an earlier ask's answer is
-/// stored (D-7405, L-1901).
+/// stored.
 async fn beep_open(tx: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
     let asked = models::events(tx, id)
         .await?
@@ -1011,11 +1011,11 @@ pub(crate) async fn audit_action(
         .map_err(|_| IntakeError::Audit)
 }
 
-/// The `core.task` kind `quotes` handles: an emergency job released for cards (INT-029, D-491).
+/// The `core.task` kind `quotes` handles: an emergency job released for cards (INT-029).
 pub const EMERGENCY_RELEASED_KIND: &str = "intake.emergency_released";
 /// The "How soon?" question (INT-030).
 pub const HOW_SOON_TEMPLATE: &str = "how_soon";
-/// The question after answer 4, "By a certain day" (INT-030, D-292).
+/// The question after answer 4, "By a certain day" (INT-030).
 pub const NEEDED_BY_TEMPLATE: &str = "needed_by_day";
 const HOW_SOON_QUESTION: &str = "how_soon";
 const CHOICE_QUESTION: &str = "emergency_choice";
@@ -1037,17 +1037,17 @@ pub struct Answered {
     /// The texts queued now, in order.
     pub texts: Vec<Queued>,
     /// The urgency or choice read, `None` when the reply was neither (the question is the
-    /// conversation's to ask again, T040).
+    /// conversation's to ask again).
     pub read: Option<&'static str>,
     /// Whether the job was released for cards now (INT-029).
     pub released: bool,
     /// Whether the choice is due but waits for the SAFE reply: the conversation then calls
-    /// [`offer_emergency_choice`] once SAFE is in (INT-005, INT-006, D-982).
+    /// [`offer_emergency_choice`] once SAFE is in (INT-005, INT-006).
     pub choice_after_safe: bool,
 }
 
 /// Asks "How soon do you need this?" in request `conversation` (INT-030); the conversation asks it
-/// right after the category check (T040).
+/// right after the category check.
 ///
 /// # Errors
 ///
@@ -1065,7 +1065,7 @@ pub async fn ask_how_soon(
     queue(db, &step, (HOW_SOON_TEMPLATE, language), &subject, &[]).await
 }
 
-/// [`ask_how_soon`] on the web chat page of chat session `session` (INT-030, TXT-034, D-5989):
+/// [`ask_how_soon`] on the web chat page of chat session `session` (INT-030, TXT-034):
 /// the same question, shown through `handlers::page_reply`; nothing is queued.
 ///
 /// # Errors
@@ -1090,7 +1090,7 @@ pub async fn ask_how_soon_for_page(
 /// Stores the "How soon?" answer as the urgent flag and card field (INT-030, CARD-007). Answer 4
 /// asks the day, whatever came before; answer 1, or any other answer once a 911 text was answered
 /// SAFE, leads to the emergency-or-regular choice ([`offer_choice`], INT-006); 2 and 3 send
-/// nothing. While a 911 text still waits for SAFE the choice is never offered (INT-005, D-982):
+/// nothing. While a 911 text still waits for SAFE the choice is never offered (INT-005):
 /// `Answered::choice_after_safe` is then true and the conversation calls
 /// [`offer_emergency_choice`] once the safe reply is in.
 ///
@@ -1112,7 +1112,7 @@ pub async fn answer_how_soon(
     })
 }
 
-/// What a page variant of the timing steps showed (INT-030, INT-006, INT-033, D-5989): the
+/// What a page variant of the timing steps showed (INT-030, INT-006, INT-033): the
 /// replies for the page in order, and what was read, as [`Answered`] says it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageAnswered {
@@ -1126,7 +1126,7 @@ pub struct PageAnswered {
 }
 
 /// [`answer_how_soon`] on the web chat page of chat session `session` (INT-030, INT-006, INT-033,
-/// TXT-034, D-5989): the same transitions (urgency, answer 4 and the day question, the night
+/// TXT-034): the same transitions (urgency, answer 4 and the day question, the night
 /// count 0 and above, no choice while a SAFE hold waits), its words shown on the page; nothing is
 /// queued.
 ///
@@ -1150,7 +1150,7 @@ pub async fn answer_how_soon_for_page(
     })
 }
 
-/// [`answer_how_soon`]'s transitions, whichever way the words go (INT-030, INT-006, D-982).
+/// [`answer_how_soon`]'s transitions, whichever way the words go (INT-030, INT-006).
 async fn answer_soon(
     db: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -1188,7 +1188,7 @@ async fn answer_soon(
 
 /// Offers the emergency-or-regular choice (INT-006, INT-033) to a request whose "How soon?" answer
 /// came while a 911 text waited for SAFE (`Answered::choice_after_safe`); the conversation calls
-/// it once the safe reply is in. Nothing is sent while the hold is still on (INT-005, D-982).
+/// it once the safe reply is in. Nothing is sent while the hold is still on (INT-005).
 ///
 /// # Errors
 ///
@@ -1207,7 +1207,7 @@ pub async fn offer_emergency_choice(
 }
 
 /// [`offer_emergency_choice`] on the web chat page of chat session `session` (INT-006, INT-033,
-/// TXT-034, D-5989): nothing while the hold is still on; nothing is queued.
+/// TXT-034): nothing while the hold is still on; nothing is queued.
 ///
 /// # Errors
 ///
@@ -1226,7 +1226,7 @@ pub async fn offer_emergency_choice_for_page(
     ))
 }
 
-/// The choice once no SAFE hold waits (INT-005, INT-006, D-982), whichever way the words go.
+/// The choice once no SAFE hold waits (INT-005, INT-006), whichever way the words go.
 async fn offer_after_safe(
     db: &mut PgConnection,
     step: &Step<'_, '_>,
@@ -1273,7 +1273,7 @@ async fn offer_choice(
 
 /// Stores the emergency-or-regular choice (INT-006); on emergency every job the request has
 /// opened (the first and each ALSO or SPLIT job) is marked one in `jobs` in the same transaction
-/// ([`mark_jobs`], PICK-044, PICK-043, D-4748), and released for cards at once when its other
+/// ([`mark_jobs`], PICK-044, PICK-043), and released for cards at once when its other
 /// conditions are met ([`release_emergency`], INT-029). Regular changes no job.
 ///
 /// # Errors
@@ -1300,10 +1300,10 @@ pub async fn answer_choice(
     Ok(answered(Vec::new(), Some(choice.code()), released))
 }
 
-/// Releases an emergency job for cards (INT-029, D-164): once consent is recorded, no 911 text
+/// Releases an emergency job for cards (INT-029): once consent is recorded, no 911 text
 /// waits for SAFE (INT-005), the homeowner chose emergency and the ZIP and area check stored her
 /// town, it enqueues one [`EMERGENCY_RELEASED_KIND`] event for `quotes` per job with a stored
-/// emergency card (one request-wide event while none is stored; [`enqueue_release`], D-4748),
+/// emergency card (one request-wide event while none is stored; [`enqueue_release`]),
 /// before the trade questions, photos and the name-and-address question. `true` only when released by this call;
 /// the conversation calls it again once the ZIP is in.
 ///
@@ -1338,7 +1338,7 @@ pub async fn release_emergency(
     Ok(released)
 }
 
-/// INT-029, PICK-044, PICK-043, D-4748: marks every job request `conversation` has opened an
+/// INT-029, PICK-044, PICK-043: marks every job request `conversation` has opened an
 /// emergency in `jobs` (false to true only; a final job or one already marked is unchanged).
 async fn mark_jobs(
     tx: &mut PgConnection,
@@ -1353,7 +1353,7 @@ async fn mark_jobs(
     Ok(())
 }
 
-/// Enqueues one [`EMERGENCY_RELEASED_KIND`] event (INT-029, D-4748): for job `job` under a key per
+/// Enqueues one [`EMERGENCY_RELEASED_KIND`] event (INT-029): for job `job` under a key per
 /// job, so each emergency job of a request (a SPLIT's two) is released once; with no job (the
 /// request has no stored emergency card yet) the request-wide event and key used before T747.
 /// `true` when queued by this call.
@@ -1439,7 +1439,7 @@ fn plain_step<'s, 'm>(
     }
 }
 
-/// A step whose words go to the page of chat session `session` (D-5989). `none` is an empty
+/// A step whose words go to the page of chat session `session`. `none` is an empty
 /// outbox key: a page step queues nothing, so it is never used.
 fn page_step<'s, 'm>(
     none: &'s SecretString,
@@ -1492,7 +1492,7 @@ pub async fn conversation(
 }
 
 /// The stored rows of the requests `ids` ([`conversation`]), oldest first, read in one statement;
-/// an unknown ID is left out (PRIV-031, D-7660).
+/// an unknown ID is left out (PRIV-031).
 ///
 /// # Errors
 ///
@@ -1517,7 +1517,7 @@ pub async fn consent_records(
 }
 
 /// The consent records of every request of `conversations`, oldest first, read in one statement
-/// (CON-005, CON-022, PRIV-031, D-7660).
+/// (CON-005, CON-022, PRIV-031).
 ///
 /// # Errors
 ///
@@ -1532,7 +1532,7 @@ pub async fn consent_records_of(
 /// Whether a job card may go out for a request: only once its consent is recorded (CON-007). The
 /// caller sending a card checks this first. This gates text-delivered cards only; CON-007's
 /// web-chat request with no verified mobile number (no texts needed) has no consent record and
-/// is the card task's to allow (T103), not this gate's.
+/// is the card task's to allow, not this gate's.
 ///
 /// # Errors
 ///
@@ -1555,7 +1555,7 @@ pub async fn may_text(db: &mut PgConnection, contact: Uuid) -> Result<bool, Inta
     models::contact_consented(db, contact).await
 }
 
-/// Whether request `conversation` may be texted (CON-005, CON-007, CON-021, D-5848): only with an
+/// Whether request `conversation` may be texted (CON-005, CON-007, CON-021): only with an
 /// `sms` consent record of its own, from her own inbound text; a `web_chat` record never counts.
 /// It decides `rules::plan`'s consent input.
 ///
@@ -1606,7 +1606,7 @@ pub struct TermsAcceptance<'a> {
 
 /// Records a homeowner terms acceptance at a pick: one row holding the document, version, SHA256
 /// of the published text, language, channel, assent line, time, request and pick, and the inbound
-/// text for a text pick (TERMS-001, TERMS-016, TERMS-033, D-492). Only a pick calls this; no
+/// text for a text pick (TERMS-001, TERMS-016, TERMS-033). Only a pick calls this; no
 /// consent text or reply does. Returns `false` when this pick's acceptance is already stored.
 ///
 /// # Errors
@@ -1655,9 +1655,9 @@ pub async fn terms_acceptances(
     models::acceptances(db, conversation).await
 }
 
-/// The event an opt-out from a number with a live job enqueues (CON-028, CON-029, D-129, D-372):
-/// its handlers send the "still open" line by email (T094), show it on the quote page (T052) and
-/// withdraw a paused job's waiting pick (T054). Payload: `conversation`, `jobs`, `paused`, `inbox`.
+/// The event an opt-out from a number with a live job enqueues (CON-028, CON-029):
+/// its handlers send the "still open" line by email, show it on the quote page and
+/// withdraw a paused job's waiting pick. Payload: `conversation`, `jobs`, `paused`, `inbox`.
 pub const OPTED_OUT_LIVE_KIND: &str = "intake.opted_out_live_job";
 
 /// What [`on_opt_out`] did for an opt-out from a number with a live job.
@@ -1673,10 +1673,10 @@ pub struct OptOutJobs {
     pub task: Option<i64>,
 }
 
-/// Whether `words` is only CANCEL or CANCELAR, in any case or punctuation (CON-029, D-129), read
+/// Whether `words` is only CANCEL or CANCELAR, in any case or punctuation (CON-029), read
 /// by `messaging`'s own opt-out detector, so every text it lists as the sole word CANCEL or
 /// CANCELAR ("C A N C E L", a hidden character inside the word) also pauses her jobs: one
-/// normalization, never a second one that drifts from the listing (CON-008, D-6192 TR-13).
+/// normalization, never a second one that drifts from the listing (CON-008).
 #[must_use]
 pub fn sole_cancel(words: &str) -> bool {
     matches!(
@@ -1686,7 +1686,7 @@ pub fn sole_cancel(words: &str) -> bool {
 }
 
 /// Handles an opt-out text `messaging` has already listed and confirmed (CON-012, CON-028, CON-029,
-/// JOB-020, D-005, D-129). With no open request or no live job it does nothing (`None`). Otherwise,
+/// JOB-020). With no open request or no live job it does nothing (`None`). Otherwise,
 /// in one transaction under the homeowner lock, it changes no job status, sends no text (the
 /// confirmation stays bare, CON-009), marks every live job paused by the homeowner on a sole-word
 /// CANCEL or CANCELAR, and enqueues one [`OPTED_OUT_LIVE_KIND`] task per inbox row. A text that is
@@ -1933,7 +1933,7 @@ async fn read_facts(
 /// Whether the step a reading was asked for is still current (AI-029): the request is open and
 /// has no answer newer than the message.
 ///
-/// AI-028, D-7602: the second opinion on a keyword trade reads her first description, which no later
+/// AI-028: the second opinion on a keyword trade reads her first description, which no later
 /// message replaces, so its reading also stands while its own hand-off waits, untaken, and the trade
 /// is unsettled; `ai_turn::claim` still lets one turn take the step.
 async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<bool, IntakeError> {
@@ -1957,12 +1957,12 @@ async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<b
     .map_err(|_| IntakeError::Database)
 }
 
-/// Reads one inbound message through the gated pool entry (AI-008, AI-021, AI-028, AI-029,
-/// D-2038, D-7244): no AI call before the consent text and the area check; the call is scoped
+/// Reads one inbound message through the gated pool entry (AI-008, AI-021, AI-028, AI-029):
+/// no AI call before the consent text and the area check; the call is scoped
 /// to the request, its job, her vault contact (which a verified web chat shares with her texts)
 /// and the message's reading budget; no connection is held while the AI answers; the reading is
 /// returned only if its step is still current on a new connection, otherwise discarded. Wiring
-/// it into the text and web-chat paths is T299's (IC-23, D-2065).
+/// it into the text and web-chat paths is T299's (IC-23).
 ///
 /// # Errors
 ///
@@ -2014,7 +2014,7 @@ pub async fn read_message<T: Transport>(
     })
 }
 
-/// INT-005 (Hermes L-1621): stores the hold event of [`start_hold`] with request `conversation`'s
+/// INT-005: stores the hold event of [`start_hold`] with request `conversation`'s
 /// row locked for the caller's transaction, the lock `cards_out`'s send takes before it reads the
 /// hold again, so a hold and a card send never pass each other.
 async fn hold_event(
@@ -2027,7 +2027,7 @@ async fn hold_event(
     models::insert_event(tx, (conversation, inbox), matched, Some((at, warned)), at).await
 }
 
-/// CON-001, CON-005, INT-004 (Hermes L-1890): a text into open request `id`, the same choice for
+/// CON-001, CON-005, INT-004: a text into open request `id`, the same choice for
 /// the first try and the retry after losing the race to open one: a first carrier text into a
 /// request with no `sms` record ([`first_text_in`]: the consent text, the record and, on a
 /// 911-list match, the INT-004 text first), otherwise a reply ([`screen_reply`]).

@@ -1,7 +1,7 @@
-//! Casey counts a check-in PROBLEM report as a complaint (JOB-016, BIZ-011, BIZ-012, BIZ-029,
-//! OPS-005, SEC-006; D-4423).
+//! The owner counts a check-in PROBLEM report as a complaint (JOB-016, BIZ-011, BIZ-012, BIZ-029,
+//! OPS-005, SEC-006).
 //!
-//! A PROBLEM reply is not a complaint by itself. [`count_problem`] records one only when Casey
+//! A PROBLEM reply is not a complaint by itself. [`count_problem`] records one only when the owner
 //! presses "Count as a complaint" and picks one of [`PROBLEM_KINDS`]: in one transaction it locks
 //! the business row, answers [`Counted::Already`] when the business already has a complaint for
 //! the job, else runs `complaints::record_complaint` as built (its transaction becomes a savepoint;
@@ -16,9 +16,9 @@ use sqlx::{Connection, PgConnection};
 
 use crate::complaints::{ComplaintError, NewComplaint, Recorded, record_complaint};
 
-/// JOB-016, D-4423: the kinds Casey may pick for a counted PROBLEM report.
+/// JOB-016: the kinds the owner may pick for a counted PROBLEM report.
 pub const PROBLEM_KINDS: [&str; 5] = ["no_show", "conduct", "work_or_price", "safety", "other"];
-/// SEC-006, D-4423: the audit action of a counted PROBLEM, by the owner, naming the complaint.
+/// SEC-006: the audit action of a counted PROBLEM, by the owner, naming the complaint.
 pub const PROBLEM_COUNTED_ACTION: &str = "businesses.problem_counted";
 
 const COMPLAINT: &str = "businesses.complaint";
@@ -36,9 +36,9 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
     r.map_err(|_| ComplaintError::Database)
 }
 
-/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, SEC-006, D-4423: counts a PROBLEM report about
-/// `business` on `job` as one complaint of `kind`, Casey (`owner`) acting at `now`. `words` (the
-/// kept, scrubbed PROBLEM words) go only to the safety check, so a safety word raises
+/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, SEC-006: counts a PROBLEM report about
+/// `business` on `job` as one complaint of `kind`, the owner (`owner`) acting at `now`. `words`
+/// (the kept, scrubbed PROBLEM words) go only to the safety check, so a safety word raises
 /// `businesses.complaint_safety`. The business row is locked before the check, so two counts at
 /// once record one complaint; a job the business already has a complaint for answers
 /// [`Counted::Already`] and writes nothing.
@@ -94,7 +94,7 @@ pub async fn count_problem(
     Ok(Counted::Recorded(recorded))
 }
 
-/// JOB-016, D-4423, D-7421: each job of `jobs` with a business that has a complaint for it, each
+/// JOB-016: each job of `jobs` with a business that has a complaint for it, each
 /// pair once. Reads only.
 ///
 /// # Errors

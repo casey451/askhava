@@ -1,5 +1,5 @@
-//! The `rules_bridge` process: the app's pure rules for the digital twin, JSON lines in and out
-//! (D-453, D-481, D-491, T074).
+//! The `rules_bridge` process: the app's pure rules
+//! for the digital twin, JSON lines in and out.
 //!
 //! One long-lived process. Each stdin line is one request `{"id": n, "call": name, "args": {...}}`;
 //! each answer is one stdout line, `{"ok": {"id": n, "result": {...}}}` or
@@ -89,7 +89,7 @@ fn main() -> io::Result<()> {
     let mut out = io::stdout().lock();
     for line in io::stdin().lock().lines() {
         let line = line?;
-        // D-481, L-0022: a caller may wait for each answer before sending
+        // A caller may wait for each answer before sending
         // another line. Even a blank line needs the malformed JSON reply.
         // EOF already ends the iterator without yielding an extra request.
         writeln!(out, "{}", rules.answer(&line))?;

@@ -1,5 +1,5 @@
-//! The owner digest page (OPS-030, OPS-033, PRIV-006, SEC-005, D-5318, D-5319, T815). `GET`
-//! [`OWNER_DIGEST_ROUTE`] shows T524's [`owner_digest_view`]: the last week's digest as counts and
+//! The owner digest page (OPS-030, OPS-033, PRIV-006, SEC-005). `GET`
+//! [`OWNER_DIGEST_ROUTE`] shows [`owner_digest_view`]: the last week's digest as counts and
 //! job or business numbers, the monthly-review flags, help requests overdue or due in the next 4 days
 //! and the week's PROBLEM reply words, read under the owner session's proof only. The owner's
 //! view marks the newest pre-render digest row opened only after a successful same-origin GET
@@ -61,7 +61,7 @@ struct DigestPage {
 
 /// OPS-030, OPS-033, SEC-005: the digest page's route behind the owner session and `no-store`;
 /// `mint` is the process's session mint, without which no PROBLEM words are read or shown;
-/// `inputs` are the flag settings and the test restore's audit actions (D-4932).
+/// `inputs` are the flag settings and the test restore's audit actions.
 pub fn owner_digest_routes(
     pool: PgPool,
     clock: Arc<dyn Clock>,
@@ -110,7 +110,7 @@ async fn owner_proof(
     }
 }
 
-/// OPS-033, D-5319: only positive same-origin GET metadata with no speculative intent.
+/// OPS-033: only positive same-origin GET metadata with no speculative intent.
 fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
     let mut sites = headers.get_all("sec-fetch-site").iter();
     *method == Method::GET
@@ -121,7 +121,7 @@ fn may_acknowledge(method: &Method, headers: &HeaderMap) -> bool {
             .any(|name| headers.contains_key(*name))
 }
 
-/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033, D-5319): the rolling owner view.
+/// `GET` [`OWNER_DIGEST_ROUTE`] (OPS-030, OPS-033): the rolling owner view.
 async fn show(
     State(route): State<DigestRoute>,
     jar: CookieJar,
@@ -277,7 +277,7 @@ mod tests {
         );
     }
 
-    /// L-0601, OPS-033: overdue and upcoming help share the same section.
+    /// OPS-033: overdue and upcoming help share the same section.
     /// The existing four-day cutoff is exclusive, down to the minute shown.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn overdue_help_is_named_in_the_rendered_digest(pool: PgPool) {

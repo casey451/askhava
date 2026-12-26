@@ -1,6 +1,6 @@
 //! The sign-up form posted again by the browser that made the sign-up.
-//! Requirements: BIZ-001, BIZ-016, BIZ-026, BIZ-058, SEC-019.
-//! Decisions: D-3262, D-7581, D-7642, D-7682.
+//! Requirements: BIZ-001, BIZ-016, BIZ-026, BIZ-058,
+//! SEC-019.
 //!
 //! `Form::minted` mints the typed address's mailbox in the sign-up's transaction, unless the form
 //! is the sign-up this browser's binding cookie names: then nothing new is stored and
@@ -34,10 +34,10 @@ pub(super) type SignupMailbox = (SignupTx, Option<Uuid>);
 /// What the form typed besides its fields: the checked review links and the chosen text phone.
 type Typed<'a> = (&'a ReviewLinks, Option<&'a SecretString>);
 
-/// L-3318, D-7581, D-7642: whether `posted` is the stored sign-up `business`
+/// Whether `posted` is the stored sign-up `business`
 /// ([`same_pending_signup`]) under the same ROC number, pest attestation, agency numbers, review
 /// links and text phone. All are stored with the sign-up or not at all, so anything that differs
-/// is another sign-up and its license is checked. A failed read is an error (D-7412).
+/// is another sign-up and its license is checked. A failed read is an error.
 async fn posted_again(
     db: &mut PgConnection,
     vault: &Vault,
@@ -80,9 +80,9 @@ async fn own_phone(
 }
 
 impl Form {
-    /// D-3262: `form` with the typed address's mailbox, minted in the transaction the sign-up is
+    /// `form` with the typed address's mailbox, minted in the transaction the sign-up is
     /// stored in, unless [`Self::new_only`] answers. A changed form with the earlier sign-up's own
-    /// text phone, which one business holds, is shown again saying so (D-7682).
+    /// text phone, which one business holds, is shown again saying so.
     pub(super) async fn minted(
         &self,
         vault: &Vault,
@@ -118,9 +118,9 @@ impl Form {
         self.new_only(tx, (business, again), (csrf, now)).await
     }
 
-    /// BIZ-016, LIC-007, LIC-008, SEC-019, D-7682: the public record of the cookie's own sign-up
-    /// `business`, once the ROC number its form typed before any list was imported is bound
-    /// (Hermes L-3452). No connection is held during the outside lookup (L-3184).
+    /// BIZ-016, LIC-007, LIC-008, SEC-019: the public record of the cookie's own sign-up
+    /// `business`, once the ROC number its form typed before any list was imported is bound.
+    /// No connection is held during the outside lookup.
     pub(super) async fn own_record(&self, business: Uuid) -> Result<SignupRecord, BusinessesError> {
         let db = self.pool.acquire().await;
         let mut db = db.map_err(|_| BusinessesError::Database)?;
@@ -130,7 +130,7 @@ impl Form {
         signup_record_pooled(&self.pool, &records, business).await
     }
 
-    /// L-3318, D-7581, SEC-019: `tx` back for a new sign-up, else the answer: the stored step of
+    /// SEC-019: `tx` back for a new sign-up, else the answer: the stored step of
     /// the browser's own sign-up `business` when it posted the same form `again`, or the bare
     /// failure when a read failed. Either way `tx` rolls back and nothing new is stored.
     async fn new_only(
@@ -148,10 +148,10 @@ impl Form {
         Err(Box::new(self.resumed(business, csrf, now).await))
     }
 
-    /// BIZ-016, BIZ-026, BIZ-058, D-7581: the screen of the open sign-up `business`'s stored step,
+    /// BIZ-016, BIZ-026, BIZ-058: the screen of the open sign-up `business`'s stored step,
     /// sending nothing. Before any code it is the contact screen as the first post showed it, its
     /// match read from the stored license check and never from a new one. One in review is only
-    /// read (D-7642): the step still open, which the owner's approval needs, or the review screen
+    /// read: the step still open, which the owner's approval needs, or the review screen
     /// when none is.
     async fn resumed(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
         let Ok(mut db) = self.pool.acquire().await else {

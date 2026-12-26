@@ -1,6 +1,6 @@
 //! The stored trade-question answers of a request's jobs, read for one job or for many at once.
-//! Requirements: INT-032, INT-039, CARD-023, PRIV-031.
-//! Decisions: D-5553, D-7660.
+//! Requirements: INT-032, INT-039, CARD-023,
+//! PRIV-031.
 
 use std::collections::HashMap;
 
@@ -12,7 +12,7 @@ use crate::models::IntakeError;
 /// The prefix of a stored trade-question answer's question ID (`bank.<question ID>`).
 pub(crate) const BANK: &str = "bank.";
 
-/// D-5553: the question-ID prefix of `job`'s trade-question answers in request `conversation`:
+/// The question-ID prefix of `job`'s trade-question answers in request `conversation`:
 /// [`BANK`] for the request's first job (`conversation.job_id`, or none yet), `bank.<job, 32
 /// hex>.` for any later job (an INT-032 ALSO or SPLIT reply), so two jobs that both answer a
 /// question (`details`) keep their own answer.
@@ -24,7 +24,7 @@ pub(crate) async fn bank_prefix(
     Ok(prefix.unwrap_or_else(|| BANK.to_owned()))
 }
 
-/// [`bank_prefix`] of each `(conversation, job)` of `asked`, in that order (D-7660).
+/// [`bank_prefix`] of each `(conversation, job)` of `asked`, in that order.
 async fn bank_prefixes(
     db: &mut PgConnection,
     asked: &[(Uuid, Uuid)],
@@ -46,7 +46,7 @@ async fn bank_prefixes(
     Ok(asked.iter().map(prefix).collect())
 }
 
-/// CARD-023, INT-039, D-5553: the stored trade-question answers of `job` in request
+/// CARD-023, INT-039: the stored trade-question answers of `job` in request
 /// `conversation` as (question ID, choice), oldest first, the `bank.` or `bank.<job hex>.` prefix
 /// stripped (the first job's read leaves out every `bank.<hex>.` row). `job_answers`
 /// ([`bank_answers_of`]) and `order::bank_turn`'s replay read the same statement.
@@ -61,7 +61,7 @@ pub(crate) async fn job_bank_answers(
 }
 
 /// [`job_bank_answers`] of each `(conversation, job)` of `asked`, in that order, read once for
-/// all of them (D-7660).
+/// all of them.
 pub(crate) async fn bank_answers_of(
     db: &mut PgConnection,
     asked: &[(Uuid, Uuid)],

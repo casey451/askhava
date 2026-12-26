@@ -1,4 +1,4 @@
-//! A failed text's call-back urgency (INT-023, TXT-015, D-4052): whether the homeowner with a vault
+//! A failed text's call-back urgency (INT-023, TXT-015): whether the homeowner with a vault
 //! contact has an urgent job, for `messaging`'s outbox sender when her texts are given up with no
 //! email on file. The composition passes [`contact_urgent`] to the sender as its urgency source,
 //! since `messaging` never reads `intake`.
@@ -17,7 +17,7 @@ use sqlx::types::Uuid;
 use crate::handlers::{CALL_BACK_DAYS, request_urgent};
 use crate::models::IntakeError;
 
-/// INT-023, TXT-015, D-4052: true when the homeowner with vault contact `contact` has, at `now`, an
+/// INT-023, TXT-015: true when the homeowner with vault contact `contact` has, at `now`, an
 /// open request, or else a latest one closed within [`CALL_BACK_DAYS`] days, that counts as urgent
 /// ([`counts_urgent`](crate::handlers::counts_urgent): emergency, "Today, it's urgent", or a
 /// 911-list keyword before "How soon?").

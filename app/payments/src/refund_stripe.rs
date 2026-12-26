@@ -1,23 +1,23 @@
 //! A Stripe refund as Stripe reports it: pending, requires action, succeeded, failed or canceled,
-//! never "done" on a 200 (FEE-026, FEE-028, D-1753, D-2066).
+//! never "done" on a 200 (FEE-026, FEE-028).
 //!
 //! [`RefundStripe`] is the payments-owned refund call. It is provided for every
 //! [`PaymentsAdapter`] over the adapter's `send_refund` and `read_refund`, which `StripePayments`
 //! answers from Stripe, so `picks`' callers that hold an `impl PaymentsAdapter` reach the typed
-//! refund too (D-2066). Each answer is parsed once here: an unknown status string is
+//! refund too. Each answer is parsed once here: an unknown status string is
 //! [`AdapterError::Decode`], never a success, an ID that is not `re_…` is
 //! [`AdapterError::InvalidId`], and a refund of another PaymentIntent than the one asked for is
 //! `Decode`.
 //!
-//! T333 (D-2303): [`Refund::amount_against`] reads a refund's reported amount and currency against
+//! [`Refund::amount_against`] reads a refund's reported amount and currency against
 //! the charge as a [`RefundAmount`]; every path that books or announces a refund uses it, and
-//! [`Refund::succeeded_against`] reads the state first for a re-read (D-7409).
+//! [`Refund::succeeded_against`] reads the state first for a re-read.
 
 use std::future::Future;
 
 use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripeRefund};
 
-/// Stripe's status of a refund (FEE-026, D-1753).
+/// Stripe's status of a refund (FEE-026).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundState {
     /// Stripe has not finished the refund yet.
@@ -47,7 +47,7 @@ impl RefundState {
     }
 }
 
-/// One checked Stripe refund (FEE-026, D-1753).
+/// One checked Stripe refund (FEE-026).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refund {
     /// `re_…`.
@@ -63,7 +63,7 @@ pub struct Refund {
 }
 
 impl Refund {
-    /// D-1753: parses Stripe's object; `asked` is the PaymentIntent the caller refunded, when it
+    /// Parses Stripe's object; `asked` is the PaymentIntent the caller refunded, when it
     /// knows it, and the refund must name it.
     ///
     /// # Errors
@@ -88,11 +88,11 @@ impl Refund {
     }
 }
 
-/// The one currency Laftly charges and refunds in (D-2303).
+/// The one currency Laftly charges and refunds in.
 pub const REFUND_CURRENCY: &str = "usd";
 
 /// What a refund's reported amount and currency say against the charge it refunds (FEE-026,
-/// FEE-028, D-2303). The app only ever asks for full refunds, so anything but `Full` is Casey's.
+/// FEE-028). The app only ever asks for full refunds, so anything but `Full` is the owner's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundAmount {
     /// `usd` and exactly the charged amount.
@@ -106,9 +106,9 @@ pub enum RefundAmount {
 }
 
 impl Refund {
-    /// FEE-026, FEE-028, D-2303: reads this refund's amount against `charged` cents. A currency
+    /// FEE-026, FEE-028: reads this refund's amount against `charged` cents. A currency
     /// other than `usd` is `Foreign` whatever the amount; a missing currency or amount is `Missing`.
-    /// The request path, the webhook, the check, `refund_in_full` and `reconcile` (T334) share it.
+    /// The request path, the webhook, the check, `refund_in_full` and `reconcile` share it.
     #[must_use]
     pub fn amount_against(&self, charged: i64) -> RefundAmount {
         match (self.currency.as_deref(), self.amount_cents) {
@@ -119,9 +119,9 @@ impl Refund {
         }
     }
 
-    /// FEE-026, FEE-053, D-3018, D-7409: [`Refund::amount_against`] for a refund Stripe reports
+    /// FEE-026, FEE-053: [`Refund::amount_against`] for a refund Stripe reports
     /// `succeeded`, and `None` in any other state whatever amount it reports, so no caller reads a
-    /// failed, canceled or unfinished refund's figure as money returned (L-0742). Every path that
+    /// failed, canceled or unfinished refund's figure as money returned. Every path that
     /// announces a refund from a re-read reads it through here.
     #[must_use]
     pub fn succeeded_against(&self, charged: i64) -> Option<RefundAmount> {
@@ -129,7 +129,7 @@ impl Refund {
     }
 }
 
-/// The typed refund calls `refunds`, `late` and `reconcile` take (FEE-026, FEE-029, D-1753).
+/// The typed refund calls `refunds`, `late` and `reconcile` take (FEE-026, FEE-029).
 pub trait RefundStripe: PaymentsAdapter {
     /// Refunds `payment_intent` in full under `idempotency` and returns Stripe's checked answer.
     fn refund(

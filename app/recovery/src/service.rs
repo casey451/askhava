@@ -1,5 +1,5 @@
 //! The restore drill: an operator-supplied plain dump restored into a fresh database, then the
-//! replay, recorded in `recovery.restore_drill` (OPS-013, OPS-018, OPS-019; D-3889, D-4932).
+//! replay, recorded in `recovery.restore_drill` (OPS-013, OPS-018, OPS-019).
 //!
 //! The app host cannot read an export back (PRIV-029) and holds no private key (PRIV-024), so
 //! nothing here reads storage or decrypts: the operator fetches the object, runs `age -d` with
@@ -10,9 +10,9 @@
 //! recorded, then the replay on the restored database. While a vendor cannot be reached the whole
 //! replay is waited for and run again, never guessed (OPS-018): it is safe to repeat, and a
 //! drill that ran out of rounds is recorded as `failed` with one High `RESTORE_FAILED_ALERT`.
-//! What the replay listed for Casey in `recovery.replay_item` raises one High
+//! What the replay listed for the owner in `recovery.replay_item` raises one High
 //! [`REPLAY_LISTED_ALERT`] about the run (OPS-019); an unmatched charge's refund is the nightly
-//! reconcile's (FEE-032, D-3889). The drill row and its alert commit together.
+//! reconcile's (FEE-032). The drill row and its alert commit together.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -32,7 +32,7 @@ use crate::models::RecoveryError;
 use crate::replay::{ChargeSource, ReplayReport, ReplaySources, Retry, replay};
 use crate::restore::{RESTORE_FAILED_ALERT, RestoreError};
 
-/// The High alert raised once when a replay listed anything for Casey (OPS-019); its subject is
+/// The High alert raised once when a replay listed anything for the owner (OPS-019); its subject is
 /// the `recovery.replay_run` row whose `recovery.replay_item` rows name each one.
 pub const REPLAY_LISTED_ALERT: &str = "recovery.replay_items_listed";
 
@@ -47,7 +47,7 @@ pub enum DrillError {
     Replay(RecoveryError),
 }
 
-/// One drill's input (D-4932): the plain dump, the export's object name, the fresh database and
+/// One drill's input: the plain dump, the export's object name, the fresh database and
 /// how many whole replays are tried while a vendor is unreachable. The URL is never logged.
 #[derive(Debug, Clone)]
 pub struct Drill {
@@ -145,7 +145,7 @@ fn restore(drill: &Drill) -> Result<(), RestoreError> {
     }
 }
 
-/// OPS-013, OPS-018, OPS-019, D-4932: restores the drill's dump into its fresh database, replays
+/// OPS-013, OPS-018, OPS-019: restores the drill's dump into its fresh database, replays
 /// from the vendors' records as of `at`, and records the drill there.
 ///
 /// # Errors
@@ -208,7 +208,7 @@ where
 }
 
 /// OPS-013, OPS-019: one `recovery.restore_drill` row and, in the same transaction, one High
-/// alert: [`REPLAY_LISTED_ALERT`] about the run when it listed anything for Casey, or
+/// alert: [`REPLAY_LISTED_ALERT`] about the run when it listed anything for the owner, or
 /// `RESTORE_FAILED_ALERT` about the drill when no replay passed (`report` is `None`).
 async fn record(
     conn: &mut PgConnection,

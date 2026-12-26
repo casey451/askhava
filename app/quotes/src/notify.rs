@@ -1,16 +1,16 @@
 //! The homeowner texts about quotes: the first-quote text, the quote-count updates and their
 //! 3-hour gap, the LIST text and the cards-out text (TXT-016, TXT-017, TXT-031 to TXT-033,
-//! WORD-011, PICK-002, PICK-003; D-1190 to D-1194).
+//! WORD-011, PICK-002, PICK-003).
 //!
 //! This module only builds words and decides when a quote text is due; it sends nothing and holds
-//! no homeowner detail. `intake` (T048) finds the homeowner, her language and phone zones, fills the
+//! no homeowner detail. `intake` finds the homeowner, her language and phone zones, fills the
 //! private quote-page link (never kept here, SEC-037), applies quiet hours and queues the outbox
 //! row. Every fixed sentence is a `messaging` template (`first_quote`, `quote_update`, `quote_list`,
 //! `quote_list_which`, `request_out` and its `request_out_*` additions), in English and Spanish.
 //!
 //! A quote's amount and period are printed exactly as the business stored them: this module has no
-//! conversion, rounding or suggestion (WORD-011, D-358). The first-quote text carries no amount at
-//! all; the amounts are in the LIST text and on the quote card (D-1191).
+//! conversion, rounding or suggestion (WORD-011). The first-quote text carries no amount at
+//! all; the amounts are in the LIST text and on the quote card.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -23,7 +23,7 @@ use crate::intake::{DayPart, Period, Price};
 use crate::models::{self, ListRow, QuotesError};
 
 /// The least gap between two quote texts on one job, measured from the delivery of the previous
-/// one (TXT-017, D-012). The gap is a setting; this is its default.
+/// one (TXT-017). The gap is a setting; this is its default.
 pub const UPDATE_GAP: SignedDuration = SignedDuration::from_hours(3);
 /// The most quotes in one LIST text (TXT-031).
 pub const LIST_PAGE: usize = 10;
@@ -33,7 +33,7 @@ pub const SLOW_AT_MOST: u32 = 2;
 const ARIZONA: &str = "America/Phoenix";
 
 /// The opening every template in `language` begins with, `<short_name>: ` from the brand file;
-/// a joined text keeps it once (WORD-008, D-1932).
+/// a joined text keeps it once (WORD-008).
 fn prefix(language: Language) -> String {
     let short = match language {
         Language::En => brand().short_name(),
@@ -64,7 +64,7 @@ impl Reader {
     }
 }
 
-/// A job's quotes now (TXT-017, D-7644).
+/// A job's quotes now (TXT-017).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuotesIn {
     /// Those her page shows: confirmed and not withdrawn.
@@ -99,11 +99,11 @@ pub enum Notice {
     },
 }
 
-/// TXT-016, TXT-017, D-012, D-7644: the first quote gets the first-quote text; after it, a new quote
+/// TXT-016, TXT-017: the first quote gets the first-quote text; after it, a new quote
 /// is any rise in the job's confirmed quotes, ones later withdrawn included, so one that replaces
-/// a withdrawn quote is told too (L-3032). Updates go at most once
+/// a withdrawn quote is told too. Updates go at most once
 /// per [`UPDATE_GAP`] from the previous text's delivery (the first-quote text counts as the
-/// previous text, D-1190), 2:59:59 later is held and 3:00:00 later is sent.
+/// previous text), 2:59:59 later is held and 3:00:00 later is sent.
 #[must_use]
 pub fn notice(quotes: QuotesIn, previous: Option<Sent>, now: Timestamp) -> Notice {
     let Some(last) = previous else {
@@ -144,7 +144,7 @@ fn text(id: &str, reader: Reader, values: &[(&str, &str)]) -> Result<Text, Quote
     render(id, reader.wanted, reader.spanish_on, values).map_err(|_| QuotesError::Text)
 }
 
-/// TXT-016, D-290, D-438: "Your first quote for request <n> is in", the free line, the introduction
+/// TXT-016: "Your first quote for request <n> is in", the free line, the introduction
 /// fee line, the LIST line before the link, the private page `link` and "Terms (18+)". No amount.
 ///
 /// # Errors
@@ -166,7 +166,7 @@ pub struct Counts<'a> {
 }
 
 /// TXT-017, TXT-032: "You now have <k> quotes ... <k> of <N> businesses have quoted so far" and the
-/// page `link`; one quote has its own words (D-7644).
+/// page `link`; one quote has its own words.
 ///
 /// # Errors
 ///
@@ -231,7 +231,7 @@ fn per(period: Period, es: bool) -> &'static str {
     if es { sp } else { en }
 }
 
-/// WORD-011, D-358: the amount and period as the business stated them, nothing converted, rounded
+/// WORD-011: the amount and period as the business stated them, nothing converted, rounded
 /// or added. A tier's name is the business's own (it passed the PICK-007 bounce).
 fn amount(price: &Price, es: bool) -> String {
     let (to, setup, site) = if es {
@@ -407,7 +407,7 @@ fn numbered_texts(
         .collect()
 }
 
-/// TXT-031, D-239, D-290, D-358, D-420, D-443, D-446: the pickable quotes in the order given (arrival
+/// TXT-031: the pickable quotes in the order given (arrival
 /// order), numbered from 1, at most [`LIST_PAGE`] to a text; every text ends with the "2 YES" line,
 /// the share sentence and the Terms line (PICK-016). Twelve quotes make two texts, numbered 1 to 10
 /// and 11 to 12. No quotes make no text.
@@ -461,9 +461,9 @@ pub async fn help_quote_summary(db: &mut PgConnection, job: Uuid) -> Result<Stri
     Ok("none available".to_owned())
 }
 
-/// TXT-031, PICK-002, PICK-051, PICK-008, D-084, D-2632: the LIST texts for the job's confirmed
+/// TXT-031, PICK-002, PICK-051, PICK-008: the LIST texts for the job's confirmed
 /// quotes in shown-number order, each line numbered by the quote's shown number, which never
-/// changes (the number "<n> YES" picks, T564):
+/// changes (the number "<n> YES" picks):
 /// a quote marked unavailable is left out with its number skipped, a withdrawn one keeps its line
 /// as "Withdrawn by the business" with no name or price, and each pickable one is named from
 /// `names` (a withdrawn one needs no name). A text whose lines are all withdrawn is not sent, so no
@@ -500,9 +500,9 @@ pub async fn list_texts(
     numbered_texts(reader, job, &lines)
 }
 
-/// TXT-031, PICK-035, PICK-046, PICK-008, D-3579, D-2632: the job's pickable quotes as
+/// TXT-031, PICK-035, PICK-046, PICK-008: the job's pickable quotes as
 /// `(number, line)` pairs in shown-number order, the shown number "<n> YES" picks (as in
-/// [`list_texts`], T564) and the
+/// [`list_texts`]) and the
 /// line the TXT-031 line alone in `language`, with no heading, "2 YES" line or footer; an
 /// unavailable or withdrawn quote gives no pair. `intake`'s PICK-046 text keeps the numbers
 /// `picks::api::lapse_plan` leaves her, so the lapsed business's own line never shows.
@@ -535,8 +535,8 @@ pub async fn list_lines(
     Ok(lines)
 }
 
-/// TXT-031, D-239: with more than one job in Quotes ready the homeowner is first asked which job,
-/// with one of her request numbers (`example`) as the example (D-1192).
+/// TXT-031: with more than one job in Quotes ready the homeowner is first asked which job,
+/// with one of her request numbers (`example`) as the example.
 ///
 /// # Errors
 ///
@@ -574,7 +574,7 @@ fn clock(at: &jiff::Zoned) -> String {
     }
 }
 
-/// TXT-033, D-293: `at` as Arizona time, plus the clock time in each of the recipient's area-code
+/// TXT-033: `at` as Arizona time, plus the clock time in each of the recipient's area-code
 /// `zones` that shows a different one: "5 p.m. Arizona time (6 p.m. Mountain)".
 ///
 /// # Errors
@@ -611,15 +611,15 @@ pub struct CardsOut<'a> {
     pub count: u32,
     /// The trade's name, as the card says it.
     pub trade: &'a str,
-    /// When quiet hours let the cards go, when they hold them (D-241).
+    /// When quiet hours let the cards go, when they hold them.
     pub held_until: Option<Timestamp>,
-    /// The job was answered "Today, it's urgent" (D-292).
+    /// The job was answered "Today, it's urgent".
     pub today: bool,
     /// "Quotes may be slow" shows for 1 up to this many businesses ([`SLOW_AT_MOST`], a setting).
     pub slow_at_most: u32,
 }
 
-/// TXT-032, TXT-033, D-241, D-292, D-435: "Request <n> is out to <N> <trade> businesses ...", then
+/// TXT-032, TXT-033: "Request <n> is out to <N> <trade> businesses ...", then
 /// "It goes out at <time>." when quiet hours hold the cards, the "pick as soon as the first quote
 /// arrives" lines for a "Today" job and "Quotes may be slow with only <N> on Laftly so far." for
 /// a small count. Each time is Arizona time, with the recipient's `zones` clock beside it when it

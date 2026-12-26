@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{#- The owner money view (T434; FEE-046, FEE-028; D-410, D-444, D-3744). T210's figures only:
+{#- The owner money view (FEE-046, FEE-028). The figures only:
     the ledger lines beside collected, set aside, expenses and left, the month's expenses, the
     expense form (kept apart from the ledger) and the monthly CSV link. -#}
 {% block title %}{% if problem.is_some() %}Error: {% endif %}Money, {{ month }}{% endblock %}

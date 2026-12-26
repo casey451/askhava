@@ -1,5 +1,5 @@
-//! The emergency address asked again, and the event once it arrives (INT-027, INT-029, PICK-022;
-//! T255, D-1563, D-1739, D-3431).
+//! The emergency address asked again, and the event
+//! once it arrives (INT-027, INT-029, PICK-022).
 //!
 //! On an emergency job a release that comes before the street address stores one
 //! `picks.address_wait` row and queues one `picks.address_needed` event. [`run_address_needed`]
@@ -10,7 +10,7 @@
 //! contact, it calls [`address_arrived`], which queues one [`ADDRESS_IN_KIND`] event per marked
 //! pick of the request (deduped per pick, so a second address message queues nothing new); an
 //! answer stored before the mark is seen by [`ask_again`] itself, under the same homeowner lock,
-//! which queues the event and asks nothing (L-1585, D-7424);
+//! which queues the event and asks nothing;
 //! `server`'s handler re-clears, settles and releases. No address, name or phone is stored or
 //! queued here: the answer rows hold the pick ID only.
 
@@ -29,7 +29,7 @@ use crate::rules::Inbound;
 use crate::service::TextIn;
 
 /// The event `take_name_address` queues, through [`address_arrived`], for each pick whose release
-/// waited for the address (INT-029, D-1739); payload `{"pick": …}`, the pick ID only.
+/// waited for the address (INT-029); payload `{"pick": …}`, the pick ID only.
 pub const ADDRESS_IN_KIND: &str = "intake.address_in";
 /// The stored question naming a pick whose release waits for the address (INT-029).
 const WAIT_MARK: &str = "address_wait";
@@ -63,7 +63,7 @@ pub async fn run_address_needed(
 }
 
 /// The `picks.address_needed` handler `server` registers on the worker clock (INT-027, INT-029,
-/// TD-INT-34, D-4310): payload `{"job", "pick"}`, [`ask_again`] at `now`. Safe to run twice: the
+/// TD-INT-34): payload `{"job", "pick"}`, [`ask_again`] at `now`. Safe to run twice: the
 /// mark makes the second run ask nothing.
 ///
 /// # Errors
@@ -90,12 +90,12 @@ pub async fn run_address_needed_at(
 }
 
 /// Asks the homeowner of `job`'s request for her first name and street address again at once,
-/// once per `pick` (INT-027, INT-029, D-164): in one transaction, under the homeowner lock
+/// once per `pick` (INT-027, INT-029): in one transaction, under the homeowner lock
 /// `take_name_address` holds, the pick's `address_wait` mark and [`ask_name_address`]'s text (its
 /// outbox subject is the request and the pick), in the request's language. When her answer is
 /// already stored for the request (it came after the release waited, before this run, so
 /// [`address_arrived`] saw no mark), it queues the pick's [`ADDRESS_IN_KIND`] event instead and
-/// asks nothing (L-1585, D-7424). The lock orders the two: whichever commits second sees the
+/// asks nothing. The lock orders the two: whichever commits second sees the
 /// other's row.
 ///
 /// # Errors
@@ -179,7 +179,7 @@ async fn queue_address_in(
 }
 
 /// Queues each waiting pick's event in the same transaction as the contact and
-/// answer (INT-029, D-3431, L-1588). Repeated answers keep one event per pick.
+/// answer (INT-029). Repeated answers keep one event per pick.
 ///
 /// # Errors
 /// [`IntakeError::Database`]. The caller must roll back the address save on error.

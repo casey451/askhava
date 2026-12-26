@@ -1,6 +1,6 @@
-//! The homeowner's voice code call, the safety voice call and Casey's bridge to a homeowner
-//! (CALL-014, CALL-015, CALL-019, CALL-022, OPS-028; D-206, D-275, D-366, D-384, D-385, D-491,
-//! D-1705 to D-1707).
+//! The homeowner's voice code call, the safety voice call and the owner's bridge to a homeowner
+//! (CALL-014, CALL-015, CALL-019, CALL-022,
+//! OPS-028).
 //!
 //! [`may_code_call`] lets the code call go only on the homeowner's own tap and never to a business
 //! (CALL-014, BIZ-046); [`code_call_twiml`] opens "This is Laftly LLC", speaks slowly, says the
@@ -8,18 +8,18 @@
 //! "press 1 to hear it again" (CALL-015). The opted-out case is `service::automated_call_gate`'s.
 //!
 //! The safety voice call is off unless a [`SafetySwitch`] was turned on with a recorded attorney
-//! [`Approval`] and every CALL-022 [`Conditions`] item met; at launch it is off (D-384). Intake
-//! queues a `core.task` [`SAFETY_CALL_KIND`] event (it may not call `calls`, D-491) that
+//! [`Approval`] and every CALL-022 [`Conditions`] item met; at launch it is off. Intake
+//! queues a `core.task` [`SAFETY_CALL_KIND`] event (it may not call `calls`) that
 //! [`place_safety_call`] handles: within 30 minutes of the message, from a pool number other than
 //! the main number, after the suppression-list check, to that contact only, with the
 //! [`safety_script`]; each placed call is audited with its message, script version and time.
-//! [`safety_call_key`] lists the number on "press 9"; [`safety_call_answered`] acknowledges Casey's
-//! critical alert through `ops` when a person answered (OPS-028). [`ring_owner`] and
-//! [`owner_bridge_twiml`] ring Casey's phone and bridge him to the homeowner, a Laftly pool
-//! number shown (not the main number, D-1707), never his own (OPS-028); the owner-portal button is
+//! [`safety_call_key`] lists the number on "press 9"; [`safety_call_answered`] acknowledges the
+//! owner's critical alert through `ops` when a person answered (OPS-028). [`ring_owner`] and
+//! [`owner_bridge_twiml`] ring the owner's phone and bridge him to the homeowner, a Laftly pool
+//! number shown (not the main number), never his own (OPS-028); the owner-portal button is
 //! T108's.
 //!
-//! T378 (D-2762, D-2771, D-3112, D-3231): each call goes with an `adapters` [`CallPlan`]: the safety
+//! Each call goes with an `adapters` [`CallPlan`]: the safety
 //! call runs [`safety_twiml`] inline (its `Gather` posting to [`SAFETY_KEY_PATH`] on the public
 //! base) with Twilio's answering-machine detection, the owner bridge runs [`owner_bridge_twiml`];
 //! both post their progress to [`SAFETY_STATUS_PATH`]. The query of both safety URLs is
@@ -45,7 +45,7 @@ use crate::routing::{Party, xml_escape};
 use crate::rules::AnsweredBy;
 use crate::service::{AutomatedCall, CallGate, automated_call_gate};
 
-/// The `core.task` kind intake queues for a safety voice call (CALL-019, D-491).
+/// The `core.task` kind intake queues for a safety voice call (CALL-019).
 pub const SAFETY_CALL_KIND: &str = "calls.safety_call";
 /// A safety call goes only this soon after the message that asked for it (CALL-022).
 pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(30);
@@ -55,8 +55,8 @@ pub const SAFETY_SCRIPT_VERSION: &str = "safety_script_v1";
 pub const SAFETY_CALL_ACTION: &str = "calls.safety_call_placed";
 /// The audit action of a "press 9" on a safety call (CALL-022, CON-035).
 pub const SAFETY_STOP_ACTION: &str = "calls.safety_call_press_9";
-/// The claim committed before a safety call is dialled; subject Casey's critical alert, so one
-/// emergency gets at most one call however often the task runs (CALL-019, JOB-006, D-1705).
+/// The claim committed before a safety call is dialled; subject the owner's critical alert, so one
+/// emergency gets at most one call however often the task runs (CALL-019, JOB-006).
 pub const SAFETY_CLAIM_ACTION: &str = "calls.safety_call_dialing";
 /// The audit action when the provider refused a claimed safety call; it is not dialled again.
 pub const SAFETY_FAILED_ACTION: &str = "calls.safety_call_failed";
@@ -66,14 +66,14 @@ pub const SAFETY_RESULT_ACTION: &str = "calls.safety_call_result";
 /// The audit action of a key other than 9 pressed on a safety call; `field` names the key
 /// (`key_0` to `key_8`, `key_star`, `key_hash`, `key_other`) (CALL-022).
 pub const SAFETY_KEY_ACTION: &str = "calls.safety_call_key";
-/// The mark, about Casey's alert, that a safety call's result was decided; the first deciding
-/// callback writes it and every later one changes nothing (OPS-028, D-2771).
+/// The mark, about the owner's alert, that a safety call's result was decided; the first deciding
+/// callback writes it and every later one changes nothing (OPS-028).
 pub const SAFETY_DECIDED_ACTION: &str = "calls.safety_call_decided";
-/// The mark, about Casey's alert, that a safety call's key press was taken (CALL-022, D-2771).
+/// The mark, about the owner's alert, that a safety call's key press was taken (CALL-022).
 pub const SAFETY_KEY_TAKEN_ACTION: &str = "calls.safety_call_key_taken";
-/// Where Twilio posts a placed call's progress and detection result (OPS-028, D-2762).
+/// Where Twilio posts a placed call's progress and detection result (OPS-028).
 pub const SAFETY_STATUS_PATH: &str = "/webhooks/twilio/voice/status";
-/// Where the safety call's `Gather` posts the key pressed (CALL-022, CON-035, D-2771).
+/// Where the safety call's `Gather` posts the key pressed (CALL-022, CON-035).
 pub const SAFETY_KEY_PATH: &str = "/webhooks/twilio/voice/safety-key";
 
 /// Why placing a call failed: a `calls` step, or the voice provider.
@@ -85,18 +85,18 @@ pub enum VoiceError {
     /// The adapter did not confirm placement. The audit distinguishes the outcome.
     #[error("the voice provider did not confirm placement")]
     Provider,
-    /// The provider was never reached or refused the call, so none was placed (D-7650).
+    /// The provider was never reached or refused the call, so none was placed.
     #[error("the call was not placed")]
     NotPlaced,
-    /// As many dials as are allowed had unknown outcomes: nothing dialled now (D-7650).
+    /// As many dials as are allowed had unknown outcomes: nothing dialled now.
     #[error("the call was never confirmed and is not dialled again")]
     Unconfirmed,
-    /// The call's script could not be built, so no call was placed (D-2762).
+    /// The call's script could not be built, so no call was placed.
     #[error("the call's script could not be built")]
     Script,
 }
 
-/// CALL-014, BIZ-046, D-366: a code call goes only when she tapped for it, and only to a homeowner.
+/// CALL-014, BIZ-046: a code call goes only when she tapped for it, and only to a homeowner.
 #[must_use]
 pub fn may_code_call(tapped: bool, to: Party) -> bool {
     tapped && matches!(to, Party::Homeowner(_))
@@ -118,14 +118,14 @@ fn spoken(text: &str) -> Option<String> {
 /// `+1` number, else digit by digit), `None` when it is not E.164 or is `from`, the number placing
 /// the call (CALL-014, CALL-022).
 fn callback(main: &str, from: &PoolNumber) -> Option<String> {
-    // No country code starts with 0 (L-2429).
+    // No country code starts with 0.
     if !main.starts_with('+') || main.starts_with("+0") || main == from.as_str() {
         return None;
     }
     let said = spoken(main)?;
     let digits: Vec<&str> = said.split(", ").collect();
     Some(match digits.as_slice() {
-        // Only a +1 number is said in these groups; another country's may have ten digits (L-2430).
+        // Only a +1 number is said in these groups; another country's may have ten digits.
         [a, b, c, d, e, f, g, h, i, j] if main.starts_with("+1") => {
             format!("{a} {b} {c}, {d} {e} {f}, {g} {h} {i} {j}")
         }
@@ -133,9 +133,9 @@ fn callback(main: &str, from: &PoolNumber) -> Option<String> {
     })
 }
 
-/// CALL-014, CALL-015, D-366: the code call's TwiML: "This is Laftly LLC", the code said slowly
+/// CALL-014, CALL-015: the code call's TwiML: "This is Laftly LLC", the code said slowly
 /// twice, the main number as the callback, then "Press 1 to hear it again" (`again` is the app's
-/// own path that replays it); the words and `again` are XML-escaped (D-4052). `None` when the
+/// own path that replays it); the words and `again` are XML-escaped. `None` when the
 /// code is not 4 to 8 digits, `main` is not E.164 or is `from`. It holds the code: send it only as
 /// the webhook's reply, never log it.
 #[must_use]
@@ -162,7 +162,7 @@ pub fn code_call_twiml(
     )))
 }
 
-/// The TCPA attorney's written approval Casey records in the owner portal (CALL-019, D-275).
+/// The TCPA attorney's written approval the owner records in the owner portal (CALL-019).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Approval {
     /// The approval's date.
@@ -171,7 +171,7 @@ pub struct Approval {
     pub reference: String,
 }
 
-/// The CALL-022 items, each true only once built and tested (D-384).
+/// The CALL-022 items, each true only once built and tested.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -196,7 +196,7 @@ pub struct Conditions {
 
 impl Conditions {
     /// Every item met. `logged` may be set only once the voice route records every answer through
-    /// [`safety_call_answered`] and every key through [`safety_call_key`] (T096, D-1705).
+    /// [`safety_call_answered`] and every key through [`safety_call_key`].
     #[must_use]
     pub fn all_met(&self) -> bool {
         let c = self;
@@ -218,13 +218,13 @@ pub struct SafetySwitch {
 }
 
 impl SafetySwitch {
-    /// The switch at launch: off (D-384).
+    /// The switch at launch: off.
     #[must_use]
     pub fn off() -> Self {
         Self { on: false }
     }
 
-    /// CALL-019, CALL-022, D-275, D-384: on only with a recorded approval with a reference and
+    /// CALL-019, CALL-022: on only with a recorded approval with a reference and
     /// every condition met; otherwise `None`, whatever the approval.
     #[must_use]
     pub fn turn_on(approval: Option<&Approval>, met: &Conditions) -> Option<Self> {
@@ -239,7 +239,7 @@ impl SafetySwitch {
     }
 }
 
-/// CALL-019, CALL-022, D-206: the safety call's words, under 30 seconds: the identity opening,
+/// CALL-019, CALL-022: the safety call's words, under 30 seconds: the identity opening,
 /// leave and call 911, "Laftly is not an emergency service", the main number as the callback and
 /// "press 9". No job, quote or request detail. `None` when `main` is not E.164 or is `from`.
 #[must_use]
@@ -255,7 +255,7 @@ pub fn safety_script(main: &str, from: &PoolNumber) -> Option<String> {
 
 /// The safety call's TwiML: [`safety_script`] in a one-digit `Gather` posting to `stop` (the app's
 /// own path that takes "press 9"), then a hang-up; the words and `stop` are XML-escaped here, so a
-/// caller passes the plain URL (D-4052). `None` as for [`safety_script`].
+/// caller passes the plain URL. `None` as for [`safety_script`].
 #[must_use]
 pub fn safety_twiml(main: &str, from: &PoolNumber, stop: &str) -> Option<String> {
     let words = xml_escape(&safety_script(main, from)?);
@@ -276,7 +276,7 @@ pub struct SafetyCall {
     pub message: Uuid,
     /// When it arrived.
     pub arrived_at: Timestamp,
-    /// Casey's critical alert about it (OPS-028).
+    /// The owner's critical alert about it (OPS-028).
     pub alert: Uuid,
 }
 
@@ -295,7 +295,7 @@ impl SafetyCall {
     }
 
     /// The query of this call's key and status URLs: record IDs and the arrival second only, never
-    /// a number (PRIV-016, D-3231). Twilio signs it, so nobody can change it.
+    /// a number (PRIV-016). Twilio signs it, so nobody can change it.
     #[must_use]
     pub fn query(&self) -> String {
         format!(
@@ -331,7 +331,7 @@ impl SafetyCall {
 /// What [`place_safety_call`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SafetyOutcome {
-    /// The switch is off: no call; Casey's alert pushes as before (OPS-028).
+    /// The switch is off: no call; the owner's alert pushes as before (OPS-028).
     SwitchOff,
     /// The message is over 30 minutes old (CALL-022).
     TooLate,
@@ -373,16 +373,16 @@ fn precheck(switch: SafetySwitch, from_main: bool, age: SignedDuration) -> Optio
     }
 }
 
-/// [`SAFETY_CALL_KIND`] (CALL-019, CALL-022, D-491, D-1705): checks the switch, age, calling
+/// [`SAFETY_CALL_KIND`] (CALL-019, CALL-022): checks the switch, age, calling
 /// number and suppression, reads the phone under the bridge-call grant and claims the alert
 /// once. Rechecks age just before dialing, records an expired claim as unsent and audits a placed
 /// call with the message, [`SAFETY_SCRIPT_VERSION`] and time, or records refusal, an unsent
 /// request or an unknown result via `dial_error`. No outcome permits another dial. The call runs
 /// [`safety_twiml`] inline with machine detection, its key and status URLs on the public base
-/// ([`safety_plan`], D-2762); a script that cannot be built is logged as unsent and is
+/// ([`safety_plan`]); a script that cannot be built is logged as unsent and is
 /// [`VoiceError::Script`].
 /// Call outside a transaction for the vault read. The dial holds no pooled connection
-/// while waiting on the provider (D-2349, D-3041, L-1465).
+/// while waiting on the provider.
 ///
 /// # Errors
 ///
@@ -456,7 +456,7 @@ async fn log_on(pool: &PgPool, action: &'static str, call: &SafetyCall) -> Resul
     Ok(())
 }
 
-/// The safety call's plan (CALL-022, OPS-028, D-2762, D-2771): [`safety_twiml`] with its `Gather`
+/// The safety call's plan (CALL-022, OPS-028): [`safety_twiml`] with its `Gather`
 /// posting to the absolute [`SAFETY_KEY_PATH`] URL (inline TwiML has no URL to resolve a relative
 /// one against; [`safety_twiml`] writes its `&` as `&amp;` in the attribute), progress and detection to
 /// [`SAFETY_STATUS_PATH`], both with [`SafetyCall::query`]. `None` as for [`safety_twiml`].
@@ -569,10 +569,10 @@ fn key_name(pressed: &str) -> &'static str {
     }
 }
 
-/// CALL-022, OPS-028, D-1706: logs the call's result ([`SAFETY_RESULT_ACTION`], `to_status`
+/// CALL-022, OPS-028: logs the call's result ([`SAFETY_RESULT_ACTION`], `to_status`
 /// `person`, `machine`, `unknown` or `nobody`) about the message; a person answering also
-/// acknowledges Casey's critical alert through `ops` (audited, listed in the weekly digest); any
-/// other answer leaves it pushing. Returns whether it was acknowledged now.
+/// acknowledges the owner's critical alert through `ops` (audited, listed in the weekly digest);
+/// any other answer leaves it pushing. Returns whether it was acknowledged now.
 ///
 /// # Errors
 ///
@@ -599,7 +599,7 @@ pub async fn safety_call_answered(
         .map_err(|_| CallsError::Ops)
 }
 
-/// OPS-028, D-2771: who answered a safety call, from one Twilio callback: the detection result
+/// OPS-028: who answered a safety call, from one Twilio callback: the detection result
 /// (`AnsweredBy` `human` a person, `machine_…` or `fax` a machine, anything else unknown) or a final
 /// `CallStatus` of `no-answer`, `busy`, `failed` or `canceled` (nobody). `None` for every other
 /// callback: with asynchronous detection `answered` comes before the result and without it.
@@ -615,7 +615,7 @@ pub fn safety_answer(call_status: Option<&str>, detected: Option<&str>) -> Optio
     .then_some(AnsweredBy::Nobody)
 }
 
-/// CALL-022, OPS-028, D-2771: one safety-call callback. A deciding one ([`safety_answer`]) runs
+/// CALL-022, OPS-028: one safety-call callback. A deciding one ([`safety_answer`]) runs
 /// [`safety_call_answered`] once per call: the [`SAFETY_DECIDED_ACTION`] mark on the alert and the
 /// result commit together. A signed progress callback can also confirm a pending placement.
 /// Returns whether the alert was acknowledged now or `None` if no new decision was made.
@@ -641,7 +641,7 @@ pub async fn safety_call_status(
     Ok(acknowledged)
 }
 
-/// CALL-022, CON-035, D-2771, L-2441: the fast check avoids a repeat vault read.
+/// CALL-022, CON-035: the fast check avoids a repeat vault read.
 /// After preparing the key outside the transaction, `mark` serializes callbacks
 /// and retries on the alert. Its mark, audit and any opt-out commit together.
 /// Returns `None` for a repeat, otherwise whether her number was newly listed.
@@ -684,7 +684,7 @@ async fn mark(
     audit_once(db, &entry).await.map_err(|_| CallsError::Ops)
 }
 
-/// OPS-028, D-1707, D-2762: rings Casey's phone from the Laftly pool number `from` for the alert
+/// OPS-028: rings the owner's phone from the Laftly pool number `from` for the alert
 /// `alert` and the press `press` (each run is a real call; `bridge_owner` counts them); the call runs [`owner_bridge_twiml`] for
 /// `homeowner` and `safety_words` inline, so her number is never in a URL, and posts its progress to
 /// [`SAFETY_STATUS_PATH`]`?bridge=<alert>` on `public_base`, which changes nothing.
@@ -714,9 +714,9 @@ pub async fn ring_owner<V: VoiceAdapter>(
     Ok(state.sid)
 }
 
-/// OPS-028, CALL-006: Casey's leg's TwiML: reads `safety_words` (the INT-004 text, no job detail)
-/// to him, then dials the homeowner with the pool number `from` shown (not the main number,
-/// D-1707), never his own, never recorded and with nothing played to her. `None` when her number is not E.164.
+/// OPS-028, CALL-006: the owner's leg's TwiML: reads `safety_words` (the INT-004 text, no job
+/// detail) to him, then dials the homeowner with the pool number `from` shown (not the main
+/// number), never his own, never recorded and with nothing played to her. `None` when her number is not E.164.
 #[must_use]
 pub fn owner_bridge_twiml(
     from: &PoolNumber,
@@ -737,7 +737,7 @@ pub fn owner_bridge_twiml(
     )))
 }
 
-/// CALL-022, L-2438: a receipt means the caller asked to stop. It never
+/// CALL-022: a receipt means the caller asked to stop. It never
 /// claims suppression succeeded or prevents another attempt. A receipt
 /// outage must not prevent the opt-out or the durable retry. The applied
 /// audit still commits with suppression, and retries repeat this write.

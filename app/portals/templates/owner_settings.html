@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{#- The owner settings page (T108; LIC-002, SEC-043; D-3744, D-3890): one switch per category.
+{#- The owner settings page (LIC-002, SEC-043): one switch per category.
     A change needs a code from the last 5 minutes. The category code goes in the form body.
-    T484 (CON-035, PICK-048, D-3753): the owner-recorded opt-out and Stripe's written answer,
+    CON-035, PICK-048: the owner-recorded opt-out and Stripe's written answer,
     with the newest filing; a change is confirmed here on screen, never by text.
-    T407 (CALL-019, CALL-022, SEC-043, D-3134): the safety voice call switch, off at launch; on
+    CALL-019, CALL-022, SEC-043: the safety voice call switch, off at launch; on
     needs the attorney approval's date and reference; a refusal lists the unmet CALL-022 items.
-    T480 (TXT-039, TXT-043, D-427, D-3844): the Spanish conversations switch, off at launch; on
+    TXT-039, TXT-043: the Spanish conversations switch, off at launch; on
     needs the professional review (date, reviewer, every Spanish text's version), the campaign
     update and a Spanish sample; a refusal lists what is missing.
-    T527 (TXT-035, TERMS-014, D-303, D-305): the business texting switch, off by default; on needs
+    TXT-035, TERMS-014: the business texting switch, off by default; on needs
     a saved provider answer that says yes with a business campaign reference, and the page says
     why while there is none.
-    T738 (A11Y-030, CON-035, PICK-048, D-4727, D-5657): a refusal puts "Error: " in the title and a
+    A11Y-030, CON-035, PICK-048: a refusal puts "Error: " in the title and a
     focused summary first, linked to the control, with the message by it; a refused opt-out or
     Stripe answer keeps every typed value. -#}
 {% block title %}{% if error.is_some() %}Error: {% endif %}Owner settings{% endblock %}

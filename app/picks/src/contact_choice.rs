@@ -1,5 +1,5 @@
-//! How the homeowner chose to be reached at the page pick (PICK-018, PICK-042; T266, D-1264,
-//! D-1761).
+//! How the homeowner chose to be reached
+//! at the page pick (PICK-018, PICK-042).
 //!
 //! At the page pick she chooses a call through the masked number or an email she shares.
 //! [`record_contact_choice`] stores the choice in `picks.contact_choice`
@@ -35,14 +35,14 @@ impl ContactChoice {
         }
     }
 
-    /// Whether the release opens her email (`email_chosen`, PICK-024, D-1761).
+    /// Whether the release opens her email (`email_chosen`, PICK-024).
     #[must_use]
     pub const fn email_chosen(self) -> bool {
         matches!(self, Self::Email)
     }
 }
 
-/// PICK-018, D-1761: stores `choice` for page pick `pick` at `at`, inside the transaction that
+/// PICK-018: stores `choice` for page pick `pick` at `at`, inside the transaction that
 /// stores (or keeps) the pick. `true` when this call stored it; `false` when the pick already had
 /// a choice, which stays (a re-pick of the waiting quote keeps her first answer).
 ///
@@ -68,7 +68,7 @@ pub async fn record_contact_choice(
     Ok(stored.rows_affected() == 1)
 }
 
-/// PICK-018, PICK-024, D-1761: pick `pick`'s contact choice for the release; `Call` when none was
+/// PICK-018, PICK-024: pick `pick`'s contact choice for the release; `Call` when none was
 /// stored (a text pick).
 ///
 /// # Errors

@@ -1,4 +1,4 @@
-//! The web chat's code limits around its challenge (SEC-014, SEC-020, SEC-055, D-7638, L-1935): a
+//! The web chat's code limits around its challenge (SEC-014, SEC-020, SEC-055): a
 //! send is admitted for the client's address before her number is looked up or stored, then for the
 //! number, and a try is counted on the number across every chat.
 
@@ -11,7 +11,7 @@ use super::{ChatError, CodeStep, Session, live, same_contact, verify_to};
 use crate::limits::{Admission, CODE_TRIES_PER_NUMBER, Key, admit_with};
 use crate::models::IntakeError;
 
-/// SEC-014, D-7638: goes on when the code step admits a send for the address (no `contact`) or for
+/// SEC-014: goes on when the code step admits a send for the address (no `contact`) or for
 /// her `contact`. A refusal says whether the session's last code to this number still works, so the
 /// page can leave its code box open.
 pub(super) async fn admit_send<C: CodeStep>(
@@ -30,7 +30,7 @@ pub(super) async fn admit_send<C: CodeStep>(
     Err(ChatError::SendLimit)
 }
 
-/// SEC-020, SEC-055, D-7638: counts one try on the session's number across every chat. It runs only
+/// SEC-020, SEC-055: counts one try on the session's number across every chat. It runs only
 /// after `reserve` took a try of a live challenge, so nobody spends her tries without a code sent
 /// to her number; a refused try stays spent on its own session.
 pub(super) async fn number_has_tries(

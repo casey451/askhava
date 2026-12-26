@@ -135,10 +135,10 @@ impl JobStatus {
     }
 
     /// The homeowner text, by template ID, that this status's timeout sends with its move: the
-    /// "no quotes yet" text at 6 p.m. (JOB-010, D-030) and the two closing notes (JOB-011,
-    /// JOB-012, D-461). The Intake close text is INT-019's own task's, and a return to Quotes
+    /// "no quotes yet" text at 6 p.m. (JOB-010) and the two closing notes (JOB-011,
+    /// JOB-012). The Intake close text is INT-019's own task's, and a return to Quotes
     /// ready is told by `picks` (PICK-045); Connected closes with no text and no review request
-    /// (JOB-026, D-046).
+    /// (JOB-026).
     #[must_use]
     pub const fn timeout_text(self) -> Option<&'static str> {
         match self {
@@ -165,14 +165,14 @@ impl JobStatus {
     }
 
     /// True for Open and No quotes yet, the statuses in which a business that becomes eligible
-    /// still gets the job card, with its own 24 hours (CARD-018, D-042).
+    /// still gets the job card, with its own 24 hours (CARD-018).
     #[must_use]
     pub const fn takes_late_cards(self) -> bool {
         matches!(self, Self::Open | Self::NoQuotesYet)
     }
 
     /// True for Open and No quotes yet, the statuses the first confirmed quote moves to Quotes
-    /// ready (JOB-009, JOB-011, D-1517); a quote in any other status moves nothing.
+    /// ready (JOB-009, JOB-011); a quote in any other status moves nothing.
     #[must_use]
     pub const fn moves_on_first_quote(self) -> bool {
         matches!(self, Self::Open | Self::NoQuotesYet)
@@ -180,7 +180,7 @@ impl JobStatus {
 
     /// True for Open, No quotes yet, Quotes ready and Awaiting confirm, the statuses in which a
     /// business may still quote inside its own 24 hours; once the picked business taps Confirm the
-    /// job has left them (PICK-001, D-043).
+    /// job has left them (PICK-001).
     #[must_use]
     pub const fn takes_quotes(self) -> bool {
         matches!(
@@ -190,7 +190,7 @@ impl JobStatus {
     }
 
     /// True for Open, No quotes yet and Quotes ready, the statuses in which a business may still
-    /// edit its quote: from Awaiting confirm on the job has had a pick (PICK-051, D-043). A job
+    /// edit its quote: from Awaiting confirm on the job has had a pick (PICK-051). A job
     /// back in Quotes ready after a failed pick is caught by `quotes`' unavailable quote.
     #[must_use]
     pub const fn takes_quote_edits(self) -> bool {
@@ -198,7 +198,7 @@ impl JobStatus {
     }
 
     /// True for Quotes ready only, the status in which a newly shown quote asks for the
-    /// quote-count update text (TXT-017, D-4052): the first quote's text is TXT-016's, and no
+    /// quote-count update text (TXT-017): the first quote's text is TXT-016's, and no
     /// update follows a pick (Awaiting confirm, TXT-042).
     #[must_use]
     pub const fn gets_count_updates(self) -> bool {
@@ -207,7 +207,7 @@ impl JobStatus {
 
     /// True for Quotes ready and Awaiting confirm, the statuses in which the homeowner may pick or
     /// re-pick a quote, on the page or by text, until the picked business taps Confirm (PICK-012,
-    /// PICK-032, PICK-045, D-1516). The quote page's Pick buttons, the review step and the final
+    /// PICK-032, PICK-045). The quote page's Pick buttons, the review step and the final
     /// Pick all read it; `picks`' text stage (Ready or Waiting) equals it.
     #[must_use]
     pub const fn takes_pick(self) -> bool {
@@ -215,14 +215,14 @@ impl JobStatus {
     }
 
     /// True for Connected, the only status that gets the day-3 and day-14 check-ins and takes
-    /// their replies (JOB-015, JOB-028, T097).
+    /// their replies (JOB-015, JOB-028).
     #[must_use]
     pub const fn takes_check_ins(self) -> bool {
         matches!(self, Self::Connected)
     }
 
     /// True for Done, the only status whose feedback page takes private feedback: the request is
-    /// sent only after Done (JOB-017, T230).
+    /// sent only after Done (JOB-017).
     #[must_use]
     pub const fn takes_feedback(self) -> bool {
         matches!(self, Self::Done)
@@ -234,7 +234,7 @@ impl JobStatus {
         self.targets().is_empty()
     }
 
-    /// JOB-014, D-4349: true only for Payment pending, whose timer moves nothing and hands the
+    /// JOB-014: true only for Payment pending, whose timer moves nothing and hands the
     /// wait's end to `picks` (`payment_wait`), since `payments` may still hold the pick.
     #[must_use]
     pub const fn timer_defers_to_payments(self) -> bool {
@@ -254,9 +254,9 @@ impl JobStatus {
         }
     }
 
-    /// D-250, D-143: the "Your numbers" figure a move out of Connected into this status counts
+    /// The "Your numbers" figure a move out of Connected into this status counts
     /// in, as `rules::connected_move` maps the replies: Done is DONE, Quotes ready is NO, Closed
-    /// the third figure; any other status none (BIZ-025, T451).
+    /// the third figure; any other status none (BIZ-025).
     #[must_use]
     pub const fn finished_figure(self) -> Option<Figure> {
         match self {

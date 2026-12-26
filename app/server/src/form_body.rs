@@ -2,7 +2,7 @@
 //! handler does.
 //!
 //! A body over the limit is a 413; one that stops early or cannot be read is a 400, so a dropped
-//! upload is never reported as a file that is too big (Hermes L-0061, L-0126).
+//! upload is never reported as a file that is too big.
 //! Requirements: SEC-010, SEC-014, SEC-042.
 
 use axum::body::{Body, Bytes};
@@ -41,7 +41,7 @@ pub(crate) fn still_open<'a>(
 }
 
 /// Marks an upload whose body ended early: `over` past the body limit; for any other reason refused
-/// like a part that is not `known`, never called too big (SEC-010, PRIV-025, Hermes L-0126).
+/// like a part that is not `known`, never called too big (SEC-010, PRIV-025).
 pub(crate) fn broke_off(error: &MultipartError, (over, known): (&mut bool, &mut bool)) {
     if error.status() == StatusCode::PAYLOAD_TOO_LARGE {
         *over = true;
@@ -52,7 +52,7 @@ pub(crate) fn broke_off(error: &MultipartError, (over, known): (&mut bool, &mut 
 
 #[cfg(test)]
 mod tests {
-    //! L-0061: the two refusals of a posted body are told apart.
+    //! The two refusals of a posted body are told apart.
 
     use axum::Router;
     use axum::body::{Body, Bytes};

@@ -1,11 +1,11 @@
-//! The liveness exits of `web` and `worker` (OPS-049, TD-OPS-24, D-492, D-3881).
+//! The liveness exits of `web` and `worker` (OPS-049, TD-OPS-24).
 //!
 //! The host restarts a service only when its process exits, so each process watches itself: every
 //! 10 seconds `web` checks a database round trip and `worker` that round trip and a new pass of its
 //! claim loop (`core::api::ClaimTick`). When the check has failed without a break for
 //! `LAFTLY_LIVENESS_LIMIT_SECS` (180 by default), the watch ends with an error and the binary
 //! exits non-zero, so the On Failure policy restarts it. One good check resets the clock
-//! ([`FailClock`]). `web`'s start-up steps run beside the same check ([`watched_start`], L-3413). The error and its one log line name no value.
+//! ([`FailClock`]). `web`'s start-up steps run beside the same check ([`watched_start`]). The error and its one log line name no value.
 
 use std::future::Future;
 use std::io;
@@ -38,7 +38,7 @@ impl Default for LivenessLimit {
 
 impl LivenessLimit {
     /// Reads `LAFTLY_LIVENESS_LIMIT_SECS` (150 to 3,600; unset is 180) from `pairs` (OPS-049).
-    /// The floor outlasts one 120-second handler run plus a check, when no tick moves (D-4224).
+    /// The floor outlasts one 120-second handler run plus a check, when no tick moves.
     ///
     /// # Errors
     /// A bad value, naming the key, never the value.
@@ -87,7 +87,7 @@ pub async fn watch_web(pool: PgPool, limit: LivenessLimit) -> io::Error {
     watch(&pool, limit, || true).await
 }
 
-/// OPS-049, L-3413: runs one start-up `step` of `web` beside a liveness check, so a database that
+/// OPS-049: runs one start-up `step` of `web` beside a liveness check, so a database that
 /// stops answering before the server serves ends the process too. Only that ends it: a step that is
 /// slow while the database answers runs to its end.
 ///
@@ -127,7 +127,7 @@ pub async fn watch_worker(pool: PgPool, tick: Arc<ClaimTick>, limit: LivenessLim
     watch(&pool, limit, moved).await
 }
 
-/// OPS-049, L-0026: runs the worker beside its liveness watch. A watchdog failure signals the
+/// OPS-049: runs the worker beside its liveness watch. A watchdog failure signals the
 /// worker to stop claiming, drains within `drain`, releases its leases, and returns the original
 /// liveness error; `cleanup_deadline` bounds that cleanup.
 ///

@@ -22,11 +22,11 @@ use super::{AllowList, Environment, OwnerFlagLimits, SettingsError, Vendor};
 
 /// Checks a vendor base URL for its environment (SEC-002, SEC-032; TD-SEC-13):
 /// live accepts only `https://` to a non-local host; all environments refuse an
-/// `http://` URL to a non-local host (L-0032). Elsewhere `https://`, a loopback
-/// `http://` stand-in and a `file://` stand-in directory are allowed (D-493). The
+/// `http://` URL to a non-local host. Elsewhere `https://`, a loopback
+/// `http://` stand-in and a `file://` stand-in directory are allowed. The
 /// host is read as the HTTP client's WHATWG parser reads it (`web_host`), so a
-/// local host in any spelling counts as local (D-690, Hermes L-2649). White space or a
-/// control character anywhere is refused, since the client drops some of them (L-2651);
+/// local host in any spelling counts as local. White space or a
+/// control character anywhere is refused, since the client drops some of them;
 /// only the path of a stand-in directory may hold a space.
 ///
 /// # Errors
@@ -64,7 +64,7 @@ pub fn check_base_url(
 }
 
 /// Whether `url` is an `http` or `https` URL whose host the HTTP client reads as this machine, in
-/// any spelling (SEC-002, SEC-032, D-7650): the only place a stand-in with no sandbox may be.
+/// any spelling (SEC-002, SEC-032): the only place a stand-in with no sandbox may be.
 #[must_use]
 pub fn is_local_base_url(url: &str) -> bool {
     let read = url
@@ -88,7 +88,7 @@ fn url_host(rest: &str) -> String {
     host.trim_end_matches('.').to_ascii_lowercase()
 }
 
-/// The license-lookup base URL, when set, trimmed, passes [`check_base_url`] (L-2651).
+/// The license-lookup base URL, when set, trimmed, passes [`check_base_url`].
 pub(super) fn license_base_url(
     environment: Environment,
     raw: Option<String>,
@@ -101,9 +101,9 @@ pub(super) fn license_base_url(
 }
 
 /// `LAFTLY_PUBLIC_BASE_URL`, if set: an `http` or `https` origin passing [`check_base_url`]
-/// (`https` to a non-local host in live), with no user info (L-2652), path, query or fragment; a
+/// (`https` to a non-local host in live), with no user info, path, query or fragment; a
 /// trailing slash is dropped. The routes are served at the root and Twilio signs this base plus the route path, so a
-/// path here would break every signature check (SEC-016, D-2208).
+/// path here would break every signature check (SEC-016).
 pub(super) fn public_base_url(
     environment: Environment,
     raw: Option<String>,
@@ -122,7 +122,7 @@ pub(super) fn public_base_url(
     Ok(Some(url))
 }
 
-/// PRIV-024, D-4707: the export recipient and the backup role's URL; the recipient is refused at
+/// PRIV-024: the export recipient and the backup role's URL; the recipient is refused at
 /// load unless it is an X25519 `age1` key, so an `ssh-` recipient or a passphrase never reaches
 /// the export.
 pub(super) fn export_keys(
@@ -225,7 +225,7 @@ pub(super) fn check_accounts(
     Ok(accounts)
 }
 
-/// Comma-separated code names, each trimmed, empty ones dropped (OPS-047, D-5318).
+/// Comma-separated code names, each trimmed, empty ones dropped (OPS-047).
 pub(super) fn code_names(raw: Option<String>) -> Vec<String> {
     raw.unwrap_or_default()
         .split(',')
@@ -269,7 +269,7 @@ pub(super) fn request_timeout_secs(raw: Option<String>) -> Result<u64, SettingsE
 }
 
 /// OPS-052: the volume size is a whole number of bytes above 0, `None` when unset; a bad value
-/// names only the key (T525).
+/// names only the key.
 pub(super) fn volume_bytes(raw: Option<String>) -> Result<Option<u64>, SettingsError> {
     let Some(raw) = raw else {
         return Ok(None);
@@ -328,7 +328,7 @@ pub(super) fn log_level(raw: Option<String>) -> Result<tracing::Level, SettingsE
 
 /// SEC-002: the Stripe secret key without the white space a paste leaves around it; only a live
 /// key in live. A key with anything but printable ASCII inside fits no request header, so it
-/// stops startup here instead of failing every Stripe call (L-2645).
+/// stops startup here instead of failing every Stripe call.
 pub(super) fn stripe_key(
     environment: Environment,
     raw: Option<String>,
@@ -364,7 +364,7 @@ pub(super) fn publishable_key(raw: Option<String>) -> Result<Option<String>, Set
     Ok(Some(key.to_owned()))
 }
 
-/// D-019: the launch is one RFC 3339 instant with its offset; a bad value names only the key.
+/// The launch is one RFC 3339 instant with its offset; a bad value names only the key.
 pub(super) fn launch_date(raw: Option<String>) -> Result<Option<jiff::Timestamp>, SettingsError> {
     raw.map(|raw| {
         raw.trim()
@@ -374,7 +374,7 @@ pub(super) fn launch_date(raw: Option<String>) -> Result<Option<jiff::Timestamp>
     .transpose()
 }
 
-/// FEE-046, D-3844: the set-aside is a whole number of basis points from 0 to 10,000, 860 when
+/// FEE-046: the set-aside is a whole number of basis points from 0 to 10,000, 860 when
 /// unset; a bad value names only the key.
 pub(super) fn set_aside(raw: Option<String>) -> Result<u16, SettingsError> {
     let Some(raw) = raw else {
@@ -386,13 +386,13 @@ pub(super) fn set_aside(raw: Option<String>) -> Result<u16, SettingsError> {
     }
 }
 
-/// OPS-009, L-0352: days from PostgreSQL's earliest timestamp (Julian day 0)
+/// OPS-009: days from PostgreSQL's earliest timestamp (Julian day 0)
 /// to the Unix epoch (Julian day 2,440,588). Any later report date supports
 /// this full lookback in both PostgreSQL and Jiff.
 pub const MAX_SPOT_CHECK_EVERY_DAYS: u32 = 2_440_588;
 
 /// OPS-009's spot-check cadence (days above 0) and OPS-040's golden-set target (a whole percent
-/// from 1 to 100), each its default when unset (D-4280, D-3890).
+/// from 1 to 100), each its default when unset.
 pub(super) fn owner_reports(
     raw: &mut HashMap<&'static str, String>,
 ) -> Result<(u32, u32), SettingsError> {
@@ -406,7 +406,7 @@ pub(super) fn owner_reports(
     }
 }
 
-/// OPS-027, OPS-031, OPS-034 (T524): each flag number above 0, its default when unset; the
+/// OPS-027, OPS-031, OPS-034: each flag number above 0, its default when unset; the
 /// percent is at most 100.
 pub(super) fn owner_flags(
     raw: &mut HashMap<&'static str, String>,
@@ -444,8 +444,8 @@ pub(super) fn above_zero(
     }
 }
 
-/// OPS-039, D-4448: each scorecard line is a whole number, its default when unset, and at most 100
-/// for a [`SCORECARD_PERCENTS`] measure (L-2654); a bad value names only the key.
+/// OPS-039: each scorecard line is a whole number, its default when unset, and at most 100
+/// for a [`SCORECARD_PERCENTS`] measure; a bad value names only the key.
 pub(super) fn scorecard(
     raw: &mut HashMap<&'static str, String>,
 ) -> Result<[u32; SCORECARD_DEFAULTS.len()], SettingsError> {
@@ -461,7 +461,7 @@ pub(super) fn scorecard(
     Ok(lines)
 }
 
-/// Whether scorecard line `key` is a go or stop line of a [`SCORECARD_PERCENTS`] measure (D-4448).
+/// Whether scorecard line `key` is a go or stop line of a [`SCORECARD_PERCENTS`] measure.
 fn is_percent(key: &str) -> bool {
     let line = key.trim_start_matches("LAFTLY_SCORECARD_");
     let measure = line.strip_suffix("_GO").or(line.strip_suffix("_STOP"));

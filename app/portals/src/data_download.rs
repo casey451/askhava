@@ -1,5 +1,5 @@
 //! "Download my data" and the code-checked delete or copy request of the homeowner portal
-//! (PRIV-031, D-492; T087, D-1936, D-1939).
+//! (PRIV-031).
 //!
 //! [`download_file`] builds the file a signed-in homeowner downloads: her own requests, quotes,
 //! messages and consent records still held, as JSON, keeping only the items whose contact is hers
@@ -10,19 +10,19 @@
 //! [`confirm_request`] acts only on a stored, unanswered request of hers younger than
 //! [`ANSWER_WITHIN`] and a correct code, so a code alone (the sign-in one included) acts on
 //! nothing; each code is bound to its own request by a local challenge with a try cap
-//! (`crate::code_challenge`, SEC-055, T346), [`resend_request_code`] texts it again, and all
+//! (`crate::code_challenge`, SEC-055), [`resend_request_code`] texts it again, and all
 //! three take the pool and hold no connection across Verify. A delete ([`delete_her_data`]) clears only her own jobs' photos
 //! (`intake::api::jobs_of_contact`) and the job text and cards stored under every request of hers
-//! (`quotes::api::forget_requests`, T411, PRIV-008, PRIV-011) and blanks those jobs' feedback
-//! words (`jobs::api::purge_feedback`, T315, JOB-017, D-2205), in one transaction with its
+//! (`quotes::api::forget_requests`, PRIV-008, PRIV-011) and blanks those jobs' feedback
+//! words (`jobs::api::purge_feedback`, JOB-017), in one transaction with its
 //! confirmed audit row (R11). The masking also catches a bare domain and a phone number split
-//! across lines (T315, D-3265). Each request is due [`ANSWER_WITHIN`] (30 days)
+//! across lines. Each request is due [`ANSWER_WITHIN`] (30 days)
 //! after its stored received time ([`DataRequest::due_at`]). The number on file comes only from a
 //! realm-checked vault read ([`OnFile`], SEC-046). For a number on the suppression list the
 //! portal request is stored with no code ([`open_link_request`]) and confirmed by an email link
-//! (`crate::data_request_link`, T804, D-5281, D-5339); both paths act through [`act_once`], so a
-//! code and a link together act once. Requests by email or the help form are T200's
-//! (D-493). The routes wait on homeowner sign-in being served (D-1934).
+//! (`crate::data_request_link`); both paths act through [`act_once`], so a
+//! code and a link together act once. Requests by email or the help form are T200's.
+//! The routes wait on homeowner sign-in being served.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -53,13 +53,13 @@ use sqlx::{PgConnection, PgPool};
 use crate::code_challenge::{Purpose, open_challenge, reserve_try, use_challenge};
 use crate::homeowner_portal::OnFile;
 
-/// The download's path in the homeowner portal (not served yet, D-1934).
+/// The download's path in the homeowner portal (not served yet).
 pub const DOWNLOAD_ROUTE: &str = "/h/my-data";
 
-/// The path that opens a delete or copy request (not served yet, D-1934).
+/// The path that opens a delete or copy request (not served yet).
 pub const DATA_REQUEST_ROUTE: &str = "/h/my-data/request";
 
-/// The path of a request's code step (not served yet, D-1934).
+/// The path of a request's code step (not served yet).
 pub const DATA_CODE_ROUTE: &str = "/h/my-data/code";
 
 /// How long Laftly has to answer a delete or copy request (PRIV-031).
@@ -186,7 +186,7 @@ pub async fn open_request<V: VerifyAdapter>(
     Ok(request)
 }
 
-/// PRIV-031, D-5281, D-5339: the link path's sibling of [`open_request`]: stores `kind` as
+/// PRIV-031: the link path's sibling of [`open_request`]: stores `kind` as
 /// received on the caller's connection (its audit row, whose time is the received time) and sends
 /// no Verify code; `crate::data_request_link` emails the link that confirms it.
 ///
@@ -395,13 +395,13 @@ pub(crate) async fn act_once(
     }))
 }
 
-/// PRIV-011, PRIV-008, D-3189: "Delete my data" on the caller's transaction: the stored job text
-/// and cards of every request of hers (open or closed, `intake::api::conversations_of_contact`;
-/// T411), then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
-/// her, JOB-017, T315), then `privacy::api::delete_my_data` over her jobs
+/// PRIV-011, PRIV-008: "Delete my data" on the caller's transaction: the stored job text
+/// and cards of every request of hers (open or closed, `intake::api::conversations_of_contact`),
+/// then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
+/// her, JOB-017), then `privacy::api::delete_my_data` over her jobs
 /// (`intake::api::jobs_of_contact`) and every job those rows named, so a later job's photos go
 /// too. Her homeowner lock is taken first, so a turn in flight commits before the rows are read
-/// and what it stored goes too (L-3052). Returns the confirmation sentence.
+/// and what it stored goes too. Returns the confirmation sentence.
 ///
 /// # Errors
 /// [`DeleteError`] naming the step that failed.
@@ -451,7 +451,7 @@ pub enum DeleteError {
     Privacy,
 }
 
-/// The seven parts of the download (PRIV-031, D-5399).
+/// The seven parts of the download (PRIV-031).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     /// Her requests.
@@ -462,13 +462,13 @@ pub enum Section {
     /// Her messages still held (bodies are cut at 30 days, TXT-020); contact details masked.
     Messages,
     /// Her consent and opt-out records: consent, STOP, START, the other channels' opt-outs and
-    /// restarts, and HELP (CON-022, D-5399).
+    /// restarts, and HELP (CON-022).
     Consent,
-    /// Each job's scrubbed description (D-5399).
+    /// Each job's scrubbed description.
     Jobs,
-    /// Her intake answers, never a contact answer (D-5399).
+    /// Her intake answers, never a contact answer.
     Answers,
-    /// Her feedback words with its share tick (D-5399).
+    /// Her feedback words with its share tick.
     Feedback,
 }
 
@@ -560,7 +560,7 @@ impl DownloadOwner {
     }
 }
 
-/// PRIV-031, SEC-046 (D-5972, D-6311): one audited own-record conversation-address read on
+/// PRIV-031, SEC-046: one audited own-record conversation-address read on
 /// a bare connection, with no fallback. The item represents the current value at export time,
 /// not its capture time (the vault reader does not return that timestamp).
 ///
@@ -587,7 +587,7 @@ pub async fn own_conversation_item(
 }
 
 impl HeldItem {
-    /// PRIV-031, L-0262: append the stored price range to a quote, using
+    /// PRIV-031: append the stored price range to a quote, using
     /// grouped dollars at each end. Both the original words and the result
     /// still pass through the usual masking when the file is written.
     #[must_use]
@@ -605,10 +605,10 @@ const MASKED: &str = "[removed]";
 
 /// PRIV-031: `words` with every run of 7 or more digits (joined by [`RUN_SEPARATORS`], any
 /// whitespace, a Unicode dash or an invisible character), every word holding `@`, every web
-/// address and every bare domain masked (T315, T448, D-3265, D-3266, D-3592). Each check reads
+/// address and every bare domain masked. Each check reads
 /// through `core`'s one normalization (`unify_text`), so a phone in any script's digits, a
 /// fullwidth `@`, an ideographic full stop and a domain ending in another script or punycode are
-/// masked too; her other words stay exactly as written (D-7425, Hermes L-0265).
+/// masked too; her other words stay exactly as written.
 pub(crate) fn mask_contact_details(words: &str) -> String {
     let (mut out, mut run) = (String::new(), String::new());
     for ch in words.chars() {
@@ -635,14 +635,14 @@ pub(crate) fn mask_contact_details(words: &str) -> String {
 }
 
 /// Whether one word, read through `core`'s `unify_text`, is an email, a web address or a bare
-/// domain (D-7425) in one of its [`sentences`].
+/// domain in one of its [`sentences`].
 fn is_web(word: &str) -> bool {
     let read = laftly_core::api::unify_text(word);
     read.contains('@') || read.contains("://") || sentences(word).iter().any(|s| is_domain(s))
 }
 
 /// The Chinese, Japanese and Korean top labels in common use, so a host ending in one is a host
-/// even after an ideographic full stop (L-3215).
+/// even after an ideographic full stop.
 const CJK_TOP_LABELS: &[&str] = &[
     "中国",
     "中國",
@@ -671,7 +671,7 @@ fn is_cjk(c: char) -> bool {
         || matches!(c, '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{3FFFF}')
 }
 
-/// PRIV-031, L-3215: `word` as `unify_text` reads it, cut where an ideographic full stop ends a
+/// PRIV-031: `word` as `unify_text` reads it, cut where an ideographic full stop ends a
 /// sentence. Chinese and Japanese put no space after that stop, so a whole passage is one word.
 /// The stop still joins a host's labels unless the label after it is in those scripts and is no
 /// top label ([`CJK_TOP_LABELS`]).
@@ -695,10 +695,10 @@ fn sentences(word: &str) -> Vec<String> {
     out
 }
 
-/// PRIV-031, D-3265, D-3266: some piece of the word, cut at every character a host name can't hold
-/// (a scheme, port, path, comma, bracket, quote or any other mark) and at an ellipsis (L-0264), is
+/// PRIV-031: some piece of the word, cut at every character a host name can't hold
+/// (a scheme, port, path, comma, bracket, quote or any other mark) and at an ellipsis, is
 /// two or more dot-separated labels of letters, digits or dashes (any script) whose last is 2 to 24
-/// letters of any script or a punycode label (`core`'s `is_top_label`, D-7425); "3.5",
+/// letters of any script or a punycode label (`core`'s `is_top_label`); "3.5",
 /// "$1,250.00", "Dr.", "e.g." and "p.m." are not.
 fn is_domain(word: &str) -> bool {
     word.split(|c: char| !(c.is_alphanumeric() || c == '-' || c == '.'))
@@ -707,7 +707,7 @@ fn is_domain(word: &str) -> bool {
 }
 
 /// Whether `piece`, without wrapping punctuation, is a host name of two or more labels, also with
-/// words joined after it by a dash of any kind, each of which `unify_text` reads as `-` (L-0264).
+/// words joined after it by a dash of any kind, each of which `unify_text` reads as `-`.
 fn is_host(piece: &str) -> bool {
     let host = piece.trim_matches(|c: char| !c.is_alphanumeric());
     let labels: Vec<&str> = host.split('.').collect();
@@ -722,21 +722,21 @@ fn is_host(piece: &str) -> bool {
             .any(laftly_core::api::is_top_label)
 }
 
-/// The punctuation that continues a digit run (D-3592); `,`, `:`, `$` and every other character
+/// The punctuation that continues a digit run; `,`, `:`, `$` and every other character
 /// not named here or in [`joins_run`] end one, so money and durations are never joined.
 const RUN_SEPARATORS: &[char] = &['(', ')', '+', '-', '.', '/', '_'];
 
-/// PRIV-031, D-3592: whether `ch` may sit inside a digit run: [`RUN_SEPARATORS`], any whitespace
+/// PRIV-031: whether `ch` may sit inside a digit run: [`RUN_SEPARATORS`], any whitespace
 /// (tab, non-breaking space and line breaks included), any dash or minus sign and any invisible
-/// character (`core`'s `is_dash` and `is_invisible`, D-7425).
+/// character (`core`'s `is_dash` and `is_invisible`).
 fn joins_run(ch: char) -> bool {
     let (dash, invisible) = (laftly_core::api::is_dash, laftly_core::api::is_invisible);
     RUN_SEPARATORS.contains(&ch) || ch.is_whitespace() || dash(ch) || invisible(ch)
 }
 
-/// PRIV-031, D-3592, D-7425: the decimal digits `ch` stands for as `core`'s `unify_text` reads it:
+/// PRIV-031: the decimal digits `ch` stands for as `core`'s `unify_text` reads it:
 /// one for a digit of any script, fullwidth, circled or superscript, two for a circled ten and so
-/// on (L-3216), none for anything else, a fraction or a Han numeral included.
+/// on, none for anything else, a fraction or a Han numeral included.
 fn digits_in(ch: char) -> usize {
     if ch.is_ascii() || ch.is_alphabetic() {
         return usize::from(ch.is_ascii_digit());
@@ -763,7 +763,7 @@ fn flush_run(out: &mut String, run: &mut String) {
     run.clear();
 }
 
-/// PRIV-031, CON-022, D-5399: the items T820 added to her file: each of her jobs' scrubbed
+/// PRIV-031, CON-022: the items T820 added to her file: each of her jobs' scrubbed
 /// description ([`Section::Jobs`]), its intake answers ([`Section::Answers`], never a contact
 /// answer) and its feedback ([`Section::Feedback`]), then her opt-out, START and HELP records
 /// ([`Section::Consent`]). Each job's items carry the opening time of the request it opened with,
@@ -810,7 +810,7 @@ async fn job_times(
     Ok(times)
 }
 
-/// What is held on her jobs, each kind read once for all of them (L-0307, D-7660).
+/// What is held on her jobs, each kind read once for all of them.
 struct JobsHeld {
     told: HashMap<Uuid, JobDescription>,
     answers: HashMap<Uuid, Vec<JobAnswer>>,
@@ -859,7 +859,7 @@ impl JobsHeld {
     }
 }
 
-/// PRIV-031, D-5399: each answer as its question and the option she chose, from the bank set that
+/// PRIV-031: each answer as its question and the option she chose, from the bank set that
 /// holds the most of the answered questions; a question no set holds is left out.
 fn answer_words(bank: &QuestionBank, answers: &[JobAnswer]) -> Vec<String> {
     let held = |set: &&QuestionSet| {
@@ -890,7 +890,7 @@ fn chosen(question: &Question, code: &str) -> String {
     }
 }
 
-/// CON-022, D-5399: her opt-out and START records (`messaging::api::optout_records`) and her HELP
+/// CON-022: her opt-out and START records (`messaging::api::optout_records`) and her HELP
 /// record (`ops::api::help_keyword_of`), each with its time.
 async fn record_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldItem>, &'static str> {
     let held = |at, words| HeldItem {
@@ -909,7 +909,7 @@ async fn record_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIt
     Ok(items)
 }
 
-/// CON-035, D-5399: an opt-out or START in plain words: "You texted STOP" or "You texted START"
+/// CON-035: an opt-out or START in plain words: "You texted STOP" or "You texted START"
 /// for a text, otherwise "Texts turned off" or "Texts turned on" and the channel.
 fn optout_words(start: bool, channel: &str) -> String {
     let (word, turned) = if start {
@@ -939,7 +939,7 @@ pub fn download_file(on_file: &OnFile, items: &[HeldItem]) -> String {
     download_file_for_contact(on_file.contact(), items)
 }
 
-/// PRIV-031, L-0114: the same file for `contact` alone, for a deployment with no webhook vault.
+/// PRIV-031: the same file for `contact` alone, for a deployment with no webhook vault.
 #[must_use]
 pub fn download_file_for_contact(contact: Uuid, items: &[HeldItem]) -> String {
     let mut file = Map::new();
@@ -1120,7 +1120,7 @@ mod tests {
             let refused = confirm_request(&pool, &FakeVerify, &her(), try_wrong).await;
             assert_eq!(refused, Err(RequestError::WrongCode));
         }
-        // L-0270 (D-3295): only the six-digit code spent a try.
+        // Only the six-digit code spent a try.
         assert_eq!(challenges(&pool).await[0].1, 1);
         assert_eq!(actions(&mut db).await, ["portals.data_delete_requested"]);
         let done = confirm_request(&pool, &FakeVerify, &her(), (request.id, CODE, now)).await;
@@ -1239,7 +1239,7 @@ mod tests {
         assert_eq!(challenges(&pool).await, rows);
     }
 
-    /// TD-SEC-60 (AVAIL-01, D-2349): with Verify hanging, an open, a re-send and a check of a
+    /// TD-SEC-60 (AVAIL-01): with Verify hanging, an open, a re-send and a check of a
     /// request leave a pool of one connection free.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_60_request_steps_hold_no_connection_across_verify(pool: PgPool) {
@@ -1323,7 +1323,7 @@ mod tests {
         }
     }
 
-    /// CON-035, D-5399: a text reads "You texted ..."; every other channel names itself.
+    /// CON-035: a text reads "You texted ..."; every other channel names itself.
     #[test]
     fn td_priv_15_optout_words_name_the_channel() {
         assert_eq!(optout_words(false, "text"), "You texted STOP");
@@ -1347,7 +1347,7 @@ mod tests {
         }
     }
 
-    /// PRIV-031, D-5399: a stored code reads as the option, "Not sure" or a note; never a guess.
+    /// PRIV-031: a stored code reads as the option, "Not sure" or a note; never a guess.
     #[test]
     fn td_priv_15_chosen_reads_the_stored_code() {
         let pick = question("fixture", "Which fixture?", Some(&["Sink", "Toilet"]));
@@ -1360,7 +1360,7 @@ mod tests {
         assert_eq!(chosen(&free, "1"), "You answered in your own words.");
     }
 
-    /// PRIV-031, D-5399: the set holding most of her answers is used; a question no set holds,
+    /// PRIV-031: the set holding most of her answers is used; a question no set holds,
     /// and so the address row, is left out.
     #[test]
     fn td_priv_15_answer_words_use_the_best_set() {

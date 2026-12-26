@@ -1,5 +1,5 @@
-//! The Confirm reminders' run (PICK-037, PICK-043, PICK-044, BIZ-037, QH-004; T682, D-4361,
-//! D-5034).
+//! The Confirm reminders' run (PICK-037,
+//! PICK-043, PICK-044, BIZ-037, QH-004).
 //!
 //! `handlers::notice_sent` calls [`remind`] at the pick notice's send, which queues one
 //! [`CONFIRM_REMINDER_KIND`] task `{pick, start}` at the first reminder's time. Each run
@@ -43,12 +43,12 @@ use crate::status::awaits_confirm;
 /// The `core.task` kind of a waiting pick's reminder run (PICK-037).
 pub const CONFIRM_REMINDER_KIND: &str = "picks.confirm_reminder";
 
-/// QH-005, PICK-037, D-5035: a non-emergency reminder is queued only when this much time is left
+/// QH-005, PICK-037: a non-emergency reminder is queued only when this much time is left
 /// before 8 p.m., because `messaging` sends it without its own quiet-hours hold; a later one
 /// waits for 8 a.m.
 pub(crate) const QUIET_MARGIN: SignedDuration = SignedDuration::from_mins(15);
 
-/// QH-005, D-5035: when a non-emergency reminder may next be queued, at or after `now`: `None`
+/// QH-005: when a non-emergency reminder may next be queued, at or after `now`: `None`
 /// when that is `now` itself (8 a.m. to 8 p.m. with [`QUIET_MARGIN`] to spare), else the next
 /// 8 a.m.
 fn quiet_until(now: Timestamp) -> Option<Timestamp> {
@@ -146,7 +146,7 @@ async fn window(
         .map(|due| (due, reminders(start, due, hold_offered, rules))))
 }
 
-/// PICK-037, PICK-044, BIZ-037, D-5034: queues reminder `r` of `pick` as one
+/// PICK-037, PICK-044, BIZ-037: queues reminder `r` of `pick` as one
 /// `BUSINESS_NOTICE_KIND` task at `now`, to the owner and every "Confirm and billing" member; an
 /// emergency one sent between 8 p.m. and 8 a.m. only to the people [`emergency_pick_plan`] names
 /// then (switched on, at an after-hours business not suspended), and nothing to nobody. It carries `emergency: true` with its own `subject` and `first_line`

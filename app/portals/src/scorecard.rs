@@ -1,24 +1,24 @@
 //! The owner's pilot scorecard page and its weekly minutes form (OPS-039, CALL-024, OPS-046,
-//! OPS-047; T158, D-396, D-458, D-468, D-3753, D-3877, D-3890, D-4202, D-4280).
+//! OPS-047).
 //!
 //! [`owner_scorecard_page`] computes no input itself: every count comes from another crate's
 //! scorecard reader (`quotes`, `picks`, `payments`, `jobs`, `intake`, `calls`, `businesses`,
 //! `ops`), and this module only combines them (shares, per-introduction ratios, per-week averages,
-//! the ladder) and colors them with T621's judge (`scorecard_lines`). No `payments` or `picks`
+//! the ladder) and colors them with the judge (`scorecard_lines`). No `payments` or `picks`
 //! table stores a trade, so each trade's job IDs come from `quotes::api::jobs_by_trade` and go to
 //! every per-job reader; the total is all those jobs. Two windows: the Arizona week holding `now`
 //! (from Monday 00:00) and the pilot to date (from [`ScorecardInputs::pilot_start`]); the ladder
 //! counts the Arizona month. Requests and sign-ups by source, intake completion, minutes per paid
 //! introduction and the BIZ-054 leaving and pause answers are total only (their readers take no
-//! job IDs). T622's panels (`scorecard_panels`) add OPS-046's email panel and OPS-047's figures
+//! job IDs). The panels (`scorecard_panels`) add OPS-046's email panel and OPS-047's figures
 //! for the pushed trades. Refunds and bank disputes are rates over the window's own charges, never
-//! over 100%, and a window with none shows its plain counts (D-5081). A color is also written as a word, never shown by color alone. The page
-//! decides nothing: a GET reads only, and no color raises an alert, a task or a change (D-396,
-//! D-446). The one write is [`owner_record_minutes`], the weekly minutes form, through
-//! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route (T305,
-//! D-2128) passes [`ScorecardInputs`]. Counts, code names and record IDs only. Before
+//! over 100%, and a window with none shows its plain counts. A color is also written as a word, never shown by color alone. The page
+//! decides nothing: a GET reads only, and no color raises an alert, a task or a change.
+//! The one write is [`owner_record_minutes`], the weekly minutes form, through
+//! `ops::api::record_minutes`. `portals` cannot read `Settings`, so the serving route
+//! passes [`ScorecardInputs`]. Counts, code names and record IDs only. Before
 //! [`ScorecardInputs::pilot_start`] the page is pre-launch: it skips the reversed pilot window
-//! and every color (L-0530, D-7556).
+//! and every color.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -45,7 +45,7 @@ use crate::owner_portal::OwnerToolError;
 use crate::scorecard_lines::{Color, LadderRung, Measure as M, ScorecardLines, color, ladder_rung};
 use crate::scorecard_panels::{EmailPanel, TradeFigures, email_panel, trade_figures};
 
-/// OPS-039, D-3890: the scorecard page's fixed path (served by T305).
+/// OPS-039: the scorecard page's fixed path (served by T305).
 pub const OWNER_SCORECARD_ROUTE: &str = "/owner/scorecard";
 /// OPS-039: where the weekly minutes form posts.
 pub const OWNER_SCORECARD_MINUTES_ROUTE: &str = "/owner/scorecard/minutes";
@@ -72,7 +72,7 @@ pub struct ScorecardInputs {
     /// `Settings::sales_tax_set_aside_basis_points()`, for net per paid introduction.
     pub set_aside_basis_points: u16,
     /// The pilot's first instant; pilot week 1 starts here. Before this instant the page is
-    /// pre-launch (L-0530).
+    /// pre-launch.
     pub pilot_start: Timestamp,
     /// The pushed trades' code names, for OPS-047's figures.
     pub pushed: Vec<String>,
@@ -184,7 +184,7 @@ struct ScorecardView<'a> {
     refused: Option<&'a MinutesForm>,
 }
 
-/// OPS-039, CALL-024, D-458, D-468: each measure's row label.
+/// OPS-039, CALL-024: each measure's row label.
 fn label(m: M) -> &'static str {
     match m {
         M::QuotedWithin24h => "Requests with 1 or more quotes within 24 hours",
@@ -248,7 +248,7 @@ fn share(measure: M, s: Option<Share>) -> Fig {
     })
 }
 
-/// OPS-039, D-5081: a refund or dispute rate over the window's charges; with no charge, "No data
+/// OPS-039: a refund or dispute rate over the window's charges; with no charge, "No data
 /// yet" uncolored and, when any were recorded in the window, their plain count beside it.
 fn rate(measure: M, s: Option<Share>, in_window: i64) -> Fig {
     let mut f = share(measure, s);
@@ -278,8 +278,8 @@ fn dollars(measure: M, cents: Option<i64>) -> Fig {
     fig(measure, cents.and_then(|c| ratio(c, 100)), |_| text)
 }
 
-/// OPS-039, D-468: request, first-quote and pick figures of `jobs` in `w`; the request-level ones
-/// read only `carded`, those of `jobs` carded in `w` (L-3040).
+/// OPS-039: request, first-quote and pick figures of `jobs` in `w`; the request-level ones
+/// read only `carded`, those of `jobs` carded in `w`.
 async fn quote_figs(
     c: &mut PgConnection,
     (jobs, carded): (&[Uuid], &[Uuid]),
@@ -315,7 +315,7 @@ async fn quote_figs(
     ])
 }
 
-/// OPS-039, D-468: confirmations, active businesses, quotes per win (a win is a confirmed pick)
+/// OPS-039: confirmations, active businesses, quotes per win (a win is a confirmed pick)
 /// and returned notes (PICK-052) of `jobs` in `w`.
 async fn pick_figs(
     c: &mut PgConnection,
@@ -340,7 +340,7 @@ async fn pick_figs(
     ])
 }
 
-/// OPS-039, FEE-046, D-458, D-5081: the money figures of `jobs` in `w`, and the paid
+/// OPS-039, FEE-046: the money figures of `jobs` in `w`, and the paid
 /// introductions; refunds and disputes are rates over the window's own charges.
 async fn money_figs(
     c: &mut PgConnection,
@@ -378,7 +378,7 @@ async fn money_figs(
 }
 
 /// A window's routable jobs and requests started, each trade with its count, and the jobs carded in
-/// it, read once for every scope (L-0528, D-7660).
+/// it, read once for every scope.
 struct Asked {
     carded: Vec<TradeJobs>,
     routable: Vec<(String, usize)>,
@@ -449,7 +449,7 @@ async fn people_figs(
 }
 
 /// Every figure of one scope (a trade's jobs, or all with `None`) in `w`; the total adds intake
-/// completion and Casey's minutes per paid introduction.
+/// completion and the owner's minutes per paid introduction.
 async fn scope_figs(
     c: &mut PgConnection,
     (jobs, trade): (&[Uuid], Option<&str>),
@@ -492,7 +492,7 @@ async fn minutes_fig(c: &mut PgConnection, w: Window, paid: i64) -> Result<Fig, 
     ))
 }
 
-/// OPS-039, D-4280: a figure with its color word from T621's judge.
+/// OPS-039: a figure with its color word from the judge.
 fn cell(f: Fig, pilot_week: u32, lines: &ScorecardLines) -> Cell {
     let judged = f
         .value
@@ -509,7 +509,7 @@ fn cell(f: Fig, pilot_week: u32, lines: &ScorecardLines) -> Cell {
     }
 }
 
-/// OPS-039, INT-047, BIZ-053, BIZ-054 (D-4202): the source, step and answer counts of `w`, in
+/// OPS-039, INT-047, BIZ-053, BIZ-054: the source, step and answer counts of `w`, in
 /// [`LISTS`] order; total only.
 async fn counts(c: &mut PgConnection, w: Window) -> Result<[Counts; 4], OwnerToolError> {
     let requests = read!(requests_by_source(c, w))
@@ -550,7 +550,7 @@ async fn counts(c: &mut PgConnection, w: Window) -> Result<[Counts; 4], OwnerToo
     ])
 }
 
-/// OPS-047: T622's figures as the page words them.
+/// OPS-047: the figures as the page words them.
 fn panel_trade(f: TradeFigures) -> PanelTrade {
     let per_pick = f.quotes_per_pick.iter().map(|b| {
         let words = b.quotes_per_pick_tenths().map_or_else(
@@ -580,7 +580,7 @@ fn arizona_monday(t: Timestamp) -> Result<Timestamp, OwnerToolError> {
 }
 
 /// The page's week and pilot windows, the Arizona month's start and the pilot week at `now`.
-/// The caller takes the pre-launch path when `start` is after `now` (L-0530).
+/// The caller takes the pre-launch path when `start` is after `now`.
 fn windows(
     now: Timestamp,
     start: Timestamp,
@@ -596,7 +596,7 @@ fn windows(
     Ok((week, (start, now), month.timestamp(), pilot_week))
 }
 
-/// L-0530: the minutes notice fields shared by the launched and pre-launch pages.
+/// The minutes notice fields shared by the launched and pre-launch pages.
 fn notice_fields(notice: Option<&MinutesNotice>) -> (bool, Option<&MinutesForm>) {
     let saved = notice == Some(&MinutesNotice::Saved);
     let refused = match notice {
@@ -606,7 +606,7 @@ fn notice_fields(notice: Option<&MinutesNotice>) -> (bool, Option<&MinutesForm>)
     (saved, refused)
 }
 
-/// OPS-039, L-0530: the pre-launch scorecard. No scorecard read and no color; the minutes form
+/// OPS-039: the pre-launch scorecard. No scorecard read and no color; the minutes form
 /// stays so the owner can still record this week's minutes.
 fn pre_launch_page(
     (csrf, notice): (&str, Option<&MinutesNotice>),
@@ -669,7 +669,7 @@ async fn scopes(
     Ok(scopes)
 }
 
-/// OPS-039, D-458: this month's paid introductions with their color, and the ladder rung.
+/// OPS-039: this month's paid introductions with their color, and the ladder rung.
 async fn ladder(
     c: &mut PgConnection,
     all: &[Uuid],
@@ -691,7 +691,7 @@ async fn ladder(
 /// OPS-039, CALL-024, OPS-046, OPS-047: the owner's pilot scorecard at `now`, every measure per
 /// trade and in total for the week and the pilot to date, colored against `inputs.lines`, with
 /// the minutes form (`csrf` its token) and what `notice` says of the last form sent. Reads only.
-/// Before `inputs.pilot_start` the page is pre-launch and ungraded (L-0530).
+/// Before `inputs.pilot_start` the page is pre-launch and ungraded.
 ///
 /// # Errors
 ///

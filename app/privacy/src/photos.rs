@@ -1,6 +1,6 @@
 //! Homeowner photos: checked by their bytes, decoded under limits, re-encoded with no metadata,
 //! sealed under the vault key and served only through short-lived links (PRIV-013, PRIV-014,
-//! PRIV-023, PRIV-025, PRIV-028; D-383, D-454, D-480).
+//! PRIV-023, PRIV-025, PRIV-028).
 //!
 //! The one way in is [`clean`]: [`sniff`] reads the type and size from the bytes (never the name)
 //! and refuses HEIC (by the `ftyp` box's major or compatible brands) before any decoder runs; the
@@ -16,7 +16,7 @@
 //! Key rotation: [`rotate_photos`] re-seals photos under an older `VAULT_KEY` version as new
 //! objects and moves each row in a fenced update, deleting the old object only after it commits, so
 //! the drill (run `rotate_batch` and `rotate_photos` until both return 0, then drop the old key)
-//! leaves every photo readable (PRIV-023, PRIV-024, D-2626, D-3542).
+//! leaves every photo readable (PRIV-023, PRIV-024).
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -63,7 +63,7 @@ pub const DECODE_PERMITS: usize = 2;
 /// How long the wait for a decode permit plus the decode and re-encode may take before the upload is
 /// refused as [`PhotoError::Busy`] (PRIV-025).
 pub const DECODE_TIMEOUT: Duration = Duration::from_secs(20);
-/// How long a photo link works after it is issued, in seconds (PRIV-014, D-454).
+/// How long a photo link works after it is issued, in seconds (PRIV-014).
 pub const LINK_TTL_SECS: i64 = 600;
 
 const JPEG_QUALITY: u8 = 85;
@@ -269,8 +269,8 @@ pub struct PhotoSeal {
 
 impl PhotoSeal {
     /// Builds the cipher from `VAULT_KEY` (`<version>:<base64 of 32 bytes>`, comma-separated), the
-    /// same value [`crate::api::Vault::new`] reads (PRIV-023, D-454). It does not repeat
-    /// `Vault::new`'s key-separation checks (D-752), so build it only from the `VAULT_KEY` value a
+    /// same value [`crate::api::Vault::new`] reads (PRIV-023). It does not repeat
+    /// `Vault::new`'s key-separation checks, so build it only from the `VAULT_KEY` value a
     /// `Vault` has already accepted.
     ///
     /// # Errors
@@ -300,8 +300,8 @@ impl PhotoSeal {
     }
 
     /// Opens `sealed` for `photo` of `job` only when its header names `key_version`, the version its
-    /// `privacy.photo` row records, so the row's version binds the object as the AAD does (PRIV-023,
-    /// D-3542).
+    /// `privacy.photo` row records, so the row's version
+    /// binds the object as the AAD does (PRIV-023).
     fn open_as_row(
         &self,
         (job, photo, key_version): (Uuid, Uuid, i32),
@@ -368,7 +368,7 @@ fn associated_data(job: Uuid, photo: Uuid, version: u16) -> String {
 /// audit row, and returns the ID. The bucket never holds a readable photo (PRIV-014, PRIV-023).
 /// The object is written before the row, so a failed insert leaves an orphan `photos/<id>`
 /// ciphertext with no `privacy.photo` row; the photo purge (PRIV-007) must sweep objects by
-/// listing the bucket, not only by the table (D-1793).
+/// listing the bucket, not only by the table.
 ///
 /// # Errors
 ///
@@ -455,10 +455,10 @@ pub fn photo_path(token: &LinkToken) -> String {
 
 /// The photo a live link opens at `now`, read from storage and opened, with an audit row; an
 /// unknown or expired token is [`PhotoError::LinkDead`], which the route answers with 404
-/// (PRIV-014, PRIV-023, D-454). A connection inside a transaction (sqlx's or a raw `BEGIN`) is
+/// (PRIV-014, PRIV-023). A connection inside a transaction (sqlx's or a raw `BEGIN`) is
 /// refused first, and the `privacy.photo_opened` row is written in its own transaction that has
 /// committed before the bytes are returned, so no caller can hold the plaintext and roll the
-/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028, D-753, D-1838).
+/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028).
 ///
 /// # Errors
 ///
@@ -532,7 +532,7 @@ async fn lock_live_link(
 /// The tries the queued object delete of a removed photo gets, as the purge's (PRIV-009).
 const DELETE_ATTEMPTS: i32 = 10;
 
-/// INT-044, CARD-013 (T674, D-4360): the IDs of `job`'s stored photos, newest first, for the
+/// INT-044, CARD-013: the IDs of `job`'s stored photos, newest first, for the
 /// homeowner's answer about the newest one she has not confirmed.
 ///
 /// # Errors
@@ -548,12 +548,12 @@ pub async fn job_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, P
     .map_err(db_err)
 }
 
-/// INT-044, PRIV-009, PRIV-028 (T674, D-4360): the homeowner's "Take it off". In one transaction
+/// INT-044, PRIV-009, PRIV-028: the homeowner's "Take it off". In one transaction
 /// it deletes `photo` only while it is a photo of `job` (its `photo_link` rows cascade, so every
 /// link is dead at once), writes one `privacy.photo_removed` audit row naming the photo ID only
 /// and queues the [`PHOTO_DELETE_KIND`] task for the sealed object, as `purge_photos` does; the
 /// object is deleted by that task after the commit and retried there (the orphan sweep covers
-/// the rest, D-1793), so a failure never leaves a row whose object is gone. `false`, changing
+/// the rest), so a failure never leaves a row whose object is gone. `false`, changing
 /// nothing, for an unknown photo or a photo of another job.
 ///
 /// # Errors
@@ -587,15 +587,15 @@ pub async fn delete_photo(
 
 /// Re-seals up to `limit` photos whose `key_version` is below the active `VAULT_KEY` version and
 /// returns how many rows moved; run it with `rotate_batch` until both return 0 before the old key
-/// is dropped (PRIV-023, PRIV-024, D-2626, D-3542). Each photo is read, opened under its row's
+/// is dropped (PRIV-023, PRIV-024). Each photo is read, opened under its row's
 /// version and AAD, sealed under the active version and AAD and written as a new `photos/<random>`
 /// object; then one statement moves the row to that object and version only while it still holds
 /// the version and object it was read with, with a `privacy.photo_resealed` audit row, and the old
 /// object is deleted only after that commits. A row moved meanwhile is left alone and the new
 /// object is an orphan; a crash at any step leaves a readable photo and at most one orphan, which
-/// the orphan sweep removes (D-1793). No plaintext is logged or kept, and no open audit is written:
+/// the orphan sweep removes. No plaintext is logged or kept, and no open audit is written:
 /// nothing reaches a reader. A connection inside a transaction is refused first: the old object is
-/// deleted after the move commits, so an outer rollback must never undo the move (D-3545).
+/// deleted after the move commits, so an outer rollback must never undo the move.
 ///
 /// # Errors
 ///
@@ -638,7 +638,7 @@ struct OldPhoto {
 }
 
 /// Re-seals one photo as a new object and moves its row if it still holds what was read; `false`
-/// when it had moved meanwhile (PRIV-023, PRIV-024, D-3542).
+/// when it had moved meanwhile (PRIV-023, PRIV-024).
 async fn reseal_photo<S: StorageDelete + Sync>(
     db: &mut PgConnection,
     (seal, storage, id_secret): (&PhotoSeal, &S, &SecretString),

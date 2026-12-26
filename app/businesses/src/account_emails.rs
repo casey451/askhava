@@ -1,17 +1,17 @@
-//! The welcome and phone-stopped emails (CON-020, BIZ-017; T268, D-1715, D-3112, D-3185).
+//! The welcome and phone-stopped emails (CON-020, BIZ-017).
 //!
 //! [`run_welcome`] handles `businesses.welcome` ([`crate::consent::request_welcome`]'s task): it
 //! queues one email to the owner's account address whose body is
-//! [`crate::consent::welcome_lines`] (ending with the contact-card link, D-2411) in `messaging`'s
+//! [`crate::consent::welcome_lines`] (ending with the contact-card link) in `messaging`'s
 //! shared layout, sends it through the email provider and only then calls
 //! [`crate::consent::welcome_sent`], so a job card waits for it (`may_get_cards`). An email the
 //! provider holds (OPS-038) makes the task wait until the hold ends ([`Ran::WaitUntil`]) with no
 //! attempt spent, so a hold to the daily reset never dead-letters the welcome and the next run
-//! marks it (D-7418, L-2691). It is an email,
+//! marks it. It is an email,
 //! never a text, so it goes while the business-texting switch is off (TXT-035). [`run_phone_stopped`]
 //! handles `businesses.phone_stopped`: one email to the owner with
 //! [`crate::consent::stopped_email_line`] naming only the phone's last 4 digits. The handlers live
-//! here, not in `messaging`, which may not call `businesses` (D-3112). The owner's address and the
+//! here, not in `messaging`, which may not call `businesses`. The owner's address and the
 //! last 4 digits come through [`AccountDirectory`], which the composition implements, since
 //! `businesses` may not name `privacy` (as `team.rs`'s [`crate::team::SenderLink`]). Each email is
 //! keyed by its template, the owner's mailbox and the business (and the STOP's inbox row), so a
@@ -36,7 +36,7 @@ use crate::team::NoticePurpose;
 pub const WELCOME_EMAIL: &str = "business_welcome";
 /// The email template ID of the BIZ-017 phone-stopped email.
 pub const PHONE_STOPPED_EMAIL: &str = "business_phone_stopped";
-/// The handler error while the composition has no account email sender (D-3186): the task fails
+/// The handler error while the composition has no account email sender: the task fails
 /// and is tried again, so the welcome is never marked sent without an email.
 pub const NO_ACCOUNT_SENDER: &str = "no business account email sender is configured";
 const FAILED: HandlerError = HandlerError("business account email failed");
@@ -83,8 +83,8 @@ fn id(task: &Claimed, field: &str) -> Result<Uuid, HandlerError> {
         .ok_or(HandlerError("business account email payload is malformed"))
 }
 
-/// CON-020, D-312: sends the welcome once and marks it sent only after the provider took it; a
-/// held email waits until its hold ends and marks it then (D-7418).
+/// CON-020: sends the welcome once and marks it sent only after the provider took it; a
+/// held email waits until its hold ends and marks it then.
 ///
 /// # Errors
 /// [`NO_ACCOUNT_SENDER`] without a sender; a fixed sentence for a malformed payload, no owner
@@ -115,7 +115,7 @@ pub async fn run_welcome<E: EmailAdapter + Send + Sync, D: AccountDirectory>(
         .map_err(|_| FAILED)
 }
 
-/// BIZ-017, D-311: emails the owner that texts to the phone ending in its last 4 digits are off.
+/// BIZ-017: emails the owner that texts to the phone ending in its last 4 digits are off.
 ///
 /// # Errors
 /// As [`run_welcome`], and when the phone's digits are not known.
@@ -144,7 +144,7 @@ pub async fn run_phone_stopped<E: EmailAdapter + Send + Sync, D: AccountDirector
 
 /// Queues `email` to the owner's account address and sends it; [`Ran::Done`] once the provider
 /// took it now or earlier (SEC-018: one row and one provider key per template, mailbox and
-/// subjects), [`Ran::WaitUntil`] while the provider's hold lasts (D-7418).
+/// subjects), [`Ran::WaitUntil`] while the provider's hold lasts.
 async fn send_to_owner<E: EmailAdapter + Send + Sync, D: AccountDirectory, const N: usize>(
     (pool, mut db): (&PgPool, PoolConnection<Postgres>),
     mailer: &AccountMailer<E, D>,

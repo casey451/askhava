@@ -3,26 +3,26 @@
 //! Installs the TLS provider, refuses to start on bad settings (SEC-002),
 //! starts the JSON log, builds the router over the app pool (with the test-control routes only in a
 //! `test-control` build, SEC-035; its clock, taken once, times the router's business pages and
-//! webhooks, D-5836) (each request queues its request-log
+//! webhooks) (each request queues its request-log
 //! line, OPS-011; Twilio's inbound-text and status webhooks once `LAFTLY_PUBLIC_BASE_URL` is
-//! set, SEC-016, T241; the page pick's code keys once the vault keys are set, D-1516; Stripe's
-//! webhook and the release once `LAFTLY_STRIPE_WEBHOOK_SECRET` is set, T254; every request under
-//! the `LAFTLY_REQUEST_TIMEOUT_SECS` limit, D-1870; the business sign-in pages, which refuse to
-//! start without the new-device code settings in test and live, T280) and serves it, with
+//! set, SEC-016; the page pick's code keys once the vault keys are set; Stripe's
+//! webhook and the release once `LAFTLY_STRIPE_WEBHOOK_SECRET` is set; every request under
+//! the `LAFTLY_REQUEST_TIMEOUT_SECS` limit; the business sign-in pages, which refuse to
+//! start without the new-device code settings in test and live) and serves it, with
 //! the socket peer as connect info (SEC-040), on `0.0.0.0:$PORT` (the host sets `PORT`) until SIGINT or SIGTERM, then
 //! finishes the requests in flight and exits 0; it exits non-zero once its database round trip
-//! has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049, T106). `server migrate` instead
+//! has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049). `server migrate` instead
 //! applies the pending migrations as the migration role and exits: the
-//! release step of the `migrate` service (D-092, SEC-052). `server bootstrap-owner` creates the
+//! release step of the `migrate` service (SEC-052). `server bootstrap-owner` creates the
 //! one owner once, as the migration role, from the token in `LAFTLY_OWNER_BOOTSTRAP_TOKEN` and
 //! a password read from standard input, and prints the first authenticator's secret and the
-//! recovery codes once to the operator's own terminal (SEC-044, SEC-007, D-1918).
-//! `server new-recovery-codes` replaces the paper codes there too (D-7686), and
-//! `server reset-owner-password` a forgotten password (D-7687). `server replay`
+//! recovery codes once to the operator's own terminal (SEC-044, SEC-007).
+//! `server new-recovery-codes` replaces the paper codes there too, and
+//! `server reset-owner-password` a forgotten password. `server replay`
 //! restores an operator's decrypted export into the fresh database and replays from the vendors'
-//! records (`laftly_server::replay_drill`; OPS-013, OPS-018, OPS-019, T206). `server rotate-keys`
+//! records (`laftly_server::replay_drill`; OPS-013, OPS-018, OPS-019). `server rotate-keys`
 //! runs the vault key rotation batches to 0 and `server retire-index-version <version>` retires an
-//! index key version (`laftly_server::rotate_keys`; PRIV-024, T830).
+//! index key version (`laftly_server::rotate_keys`; PRIV-024).
 
 mod reset_owner_password;
 
@@ -52,7 +52,7 @@ async fn main() -> io::Result<()> {
     if let Some(done) = run_command(&settings, &pairs).await {
         return done;
     }
-    // The security-event cap and the SEC-040 client address, once per process (T319, D-3134).
+    // The security-event cap and the SEC-040 client address, once per process.
     let client_ip =
         laftly_core::api::ClientIpPolicy::from_pairs(pairs.clone()).map_err(io::Error::other)?;
     laftly_portals::api::configure_security_events(
@@ -62,7 +62,7 @@ async fn main() -> io::Result<()> {
     let port = port_from_env()?;
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await?;
     let pool = laftly_core::api::app_pool(&settings).map_err(io::Error::other)?;
-    // Nothing is served under a key set missing a held index version (D-4418, D-4473).
+    // Nothing is served under a key set missing a held index version.
     let vault = laftly_server::business_portal::vault_from_settings(&settings, pairs.clone())?;
     let alive = liveness_limit(&pairs)?;
     let ready = ready_database(&settings, pool.clone(), vault.as_ref(), &pairs);
@@ -109,8 +109,8 @@ async fn run_command(
 }
 
 /// Refuses, before anything starts, a command this binary does not have or one with words it does not
-/// take, so a mistyped `migrate` never serves and `migrate --dry-run` never migrates (OPS-013,
-/// Hermes L-1487). The message holds none of the words given. No word at all serves.
+/// take, so a mistyped `migrate` never serves and `migrate --dry-run` never migrates (OPS-013).
+/// The message holds none of the words given. No word at all serves.
 fn check_command(args: &[String]) -> io::Result<()> {
     let words: Vec<&str> = args.iter().map(String::as_str).collect();
     match words[..] {
@@ -131,8 +131,8 @@ fn check_command(args: &[String]) -> io::Result<()> {
     }
 }
 
-/// The start-up steps that need the database before anything else is built: the index key check
-/// (D-4418), the update footer beside it, and the stored catalog (LIC-001).
+/// The start-up steps that need the database before anything else is built: the index key check,
+/// the update footer beside it, and the stored catalog (LIC-001).
 async fn ready_database(
     settings: &laftly_core::api::Settings,
     pool: sqlx::PgPool,
@@ -162,8 +162,8 @@ async fn serve_until_stop(
     }
 }
 
-/// The one AI client of this process, built once and shared by the routes (T299, D-2065), and
-/// `parts` with it given to the web chat's keys (T1000, AI-029).
+/// The one AI client of this process, built once and shared by the routes, and
+/// `parts` with it given to the web chat's keys (AI-029).
 async fn shared_ai(
     settings: &laftly_core::api::Settings,
     pool: &sqlx::PgPool,
@@ -180,7 +180,7 @@ async fn shared_ai(
 /// The webhooks, voice hooks, pick code keys and Stripe hooks, the webhooks and Stripe hooks on
 /// `clock`, `control.clock()` taken once: the test-control clock in a `test-control` build, the
 /// system clock in the release build, so inbound texts, calls, picks and releases there keep
-/// business time with the worker (SEC-035, D-5836).
+/// business time with the worker (SEC-035).
 fn served_hooks(
     settings: &laftly_core::api::Settings,
     pool: &sqlx::PgPool,
@@ -201,7 +201,7 @@ fn served_hooks(
 }
 
 /// `server rotate-keys` or `server retire-index-version <version>` over one app-role connection,
-/// before anything binds or serves; counts go to standard output (PRIV-024, T830, D-5412).
+/// before anything binds or serves; counts go to standard output (PRIV-024).
 async fn rotate_keys(
     settings: &laftly_core::api::Settings,
     pairs: Vec<(String, String)>,
@@ -216,8 +216,8 @@ async fn rotate_keys(
     laftly_server::rotate_keys::run(settings, pairs, &mut conn, &args, &mut out).await
 }
 
-/// The liveness limit (OPS-049) and the `/healthz` thresholds (OPS-007), read once at start
-/// (T106); a bad value stops start-up, naming its key.
+/// The liveness limit (OPS-049) and the `/healthz` thresholds (OPS-007), read once at start;
+/// a bad value stops start-up, naming its key.
 fn liveness_limit(
     pairs: &[(String, String)],
 ) -> io::Result<laftly_server::liveness::LivenessLimit> {
@@ -226,12 +226,12 @@ fn liveness_limit(
     laftly_server::liveness::LivenessLimit::from_pairs(pairs.to_vec())
 }
 
-/// `parts` with the served business sign-in, sign-up, portal `vault` (built and checked at start,
-/// D-4418) and Confirm settings from `settings` and the process environment (T280, T302, T300,
-/// T261), the step-up page's Verify part (T364), the quote page's update keys (T729), the homeowner sign-in's Verify part (T307), the web chat's code-step keys (T489) and the
-/// site pages' settings (T102) with the business number for the business page's WEB-024 line
-/// (T769, D-4931) and the homeowner number with the Gate C launch date for the home pages' texting
-/// number (T725, WEB-017, D-4709) and the owner reports' settings (T305, D-5775) and the Get help answer email's key (T309) and the main number its callers' greeting needs (T688, CALL-020), with [`with_report_and_detach`]'s two parts; each errors as its own builder does, naming a key, never a value.
+/// `parts` with the served business sign-in, sign-up, portal `vault` (built and checked at start)
+/// and Confirm settings from `settings` and the process environment,
+/// the step-up page's Verify part, the quote page's update keys, the homeowner sign-in's Verify part, the web chat's code-step keys and the
+/// site pages' settings with the business number for the business page's WEB-024 line
+/// and the homeowner number with the Gate C launch date for the home pages' texting
+/// number (WEB-017) and the owner reports' settings and the Get help answer email's key and the main number its callers' greeting needs (CALL-020), with [`with_report_and_detach`]'s two parts; each errors as its own builder does, naming a key, never a value.
 fn business_parts(
     settings: &laftly_core::api::Settings,
     pool: &sqlx::PgPool,
@@ -299,8 +299,8 @@ fn signup_review_days(pairs: &[(String, String)]) -> io::Result<u32> {
     )
 }
 
-/// `parts` with the owner health page's secret report (T304, OPS-008) and the leave button's
-/// Stripe card detach (T734, BIZ-051, D-5930).
+/// `parts` with the owner health page's secret report (OPS-008) and the leave button's
+/// Stripe card detach (BIZ-051).
 fn with_report_and_detach(
     settings: &laftly_core::api::Settings,
     parts: laftly_server::RouterParts,
@@ -312,7 +312,7 @@ fn with_report_and_detach(
 }
 
 /// Applies every pending migration over `LAFTLY_MIGRATION_DATABASE_URL`, never the app
-/// role's URL, so the app role owns nothing (D-092, SEC-052). Errors name no value.
+/// role's URL, so the app role owns nothing (SEC-052). Errors name no value.
 async fn run_migrations(settings: &laftly_core::api::Settings) -> io::Result<()> {
     let url = settings
         .migration_database_url()
@@ -322,11 +322,11 @@ async fn run_migrations(settings: &laftly_core::api::Settings) -> io::Result<()>
         .map_err(io::Error::other)
 }
 
-/// Creates the one owner (SEC-044, D-1918): the token from the host variable, the password as one
+/// Creates the one owner (SEC-044): the token from the host variable, the password as one
 /// line on standard input (not echoed on a terminal), over the migration role's URL (the app role
-/// cannot insert an owner). It needs the server's vault keys, which seal the authenticator secret
-/// (L-0393). A second run fails once an owner is stored. The enrolment secrets go to standard output
-/// once, for Casey's own terminal; errors name no value. SIGINT or SIGTERM ends it.
+/// cannot insert an owner). It needs the server's vault keys, which seal the authenticator secret.
+/// A second run fails once an owner is stored. The enrolment secrets go to standard output
+/// once, for the owner's own terminal; errors name no value. SIGINT or SIGTERM ends it.
 async fn bootstrap_owner(
     settings: &laftly_core::api::Settings,
     pairs: Vec<(String, String)>,
@@ -348,7 +348,7 @@ const STOPPED: &str = "stopped; run it again, and if it then says there is an ow
 
 /// Stores the owner only once the secrets are written out: the rows, their audit row included, are
 /// committed after the write, so a run whose output failed leaves nothing and can be repeated
-/// (SEC-044, L-1493).
+/// (SEC-044).
 async fn create_owner(
     settings: &laftly_core::api::Settings,
     vault: &laftly_privacy::api::Vault,
@@ -384,10 +384,10 @@ async fn create_owner(
     Ok(())
 }
 
-/// Replaces the owner's paper recovery codes (SEC-007, D-7686): the owner's password as one line on
-/// standard input, over the migration role's URL (the app role can insert no code, D-1917). Holding
+/// Replaces the owner's paper recovery codes (SEC-007): the owner's password as one line on
+/// standard input, over the migration role's URL (the app role can insert no code). Holding
 /// that URL is the real guard; the password stops a mistake. The new codes go to standard output
-/// once and are committed only after, so a run whose output failed leaves the old ones (L-1493).
+/// once and are committed only after, so a run whose output failed leaves the old ones.
 /// SIGINT or SIGTERM ends it.
 async fn new_recovery_codes(settings: &laftly_core::api::Settings) -> io::Result<()> {
     let warning = b"This makes 10 new recovery codes. Your old codes stop working.\n";
@@ -445,7 +445,7 @@ async fn replace_codes(settings: &laftly_core::api::Settings, password: &str) ->
     Ok(())
 }
 
-/// The line of a command that found a method added with recovery codes still waiting (D-7680).
+/// The line of a command that found a method added with recovery codes still waiting.
 const WAITING: &str = "A sign-in method added with recovery codes is still waiting. \
                        If that wasn't you, remove it.\n";
 
@@ -492,7 +492,7 @@ fn show_once(enrolment: &laftly_portals::api::OwnerEnrolment) -> io::Result<()> 
 }
 
 /// Whether standard output is `/dev/null`, where every write succeeds and nothing is kept: Rust's
-/// start-up opens a closed standard output (`>&-`) there too, so this covers both (L-1493).
+/// start-up opens a closed standard output (`>&-`) there too, so this covers both.
 fn output_is_discarded() -> io::Result<bool> {
     use std::os::{fd::AsFd, unix::fs::MetadataExt};
     let out = std::fs::File::from(io::stdout().as_fd().try_clone_to_owned()?).metadata()?;
@@ -509,8 +509,8 @@ fn read_password() -> io::Result<String> {
 }
 
 /// Reads one line of standard input after `prompt`. On a terminal the typing is not echoed: `stty -echo` before
-/// the read and `stty echo` after, with std alone (no new crate, D-1918); a pipe is read as is. Ctrl-C
-/// and SIGTERM end the wait instead of the process, so the echo comes back then too (L-1495), and the
+/// the read and `stty echo` after, with std alone (no new crate); a pipe is read as is. Ctrl-C
+/// and SIGTERM end the wait instead of the process, so the echo comes back then too, and the
 /// error is `stopped_words`.
 fn read_line(prompt: &str, stopped_words: &'static str) -> io::Result<String> {
     use std::io::IsTerminal;
@@ -650,7 +650,7 @@ mod l1496_echo {
         }
     }
 
-    /// L-1496: a failed `stty -echo` and a failed `stty echo` name different operations, and the
+    /// A failed `stty -echo` and a failed `stty echo` name different operations, and the
     /// restore failure tells the operator the terminal may still be silent. Messages stay value-free.
     #[test]
     fn l1496_failed_stty_names_each_direction() {
@@ -714,7 +714,7 @@ mod l1496_echo {
 
 #[cfg(test)]
 mod command_tests {
-    //! OPS-013, L-1487: only a command this binary has goes on; anything else serves nothing.
+    //! OPS-013: only a command this binary has goes on; anything else serves nothing.
 
     use super::check_command;
 

@@ -18,7 +18,7 @@ pub const PHOTO_ASK_TEMPLATE: &str = "photo_ask";
 pub const PHOTO_REASK_TEMPLATE: &str = "photo_reask";
 /// The preview: the link shows the photo as it will appear on the card (INT-044, CARD-013).
 pub const PHOTO_CHECK_TEMPLATE: &str = "photo_check";
-/// The PRIV-025 reply to a HEIC photo, asking for a JPEG or PNG (D-1792).
+/// The PRIV-025 reply to a HEIC photo, asking for a JPEG or PNG.
 pub const PHOTO_HEIC_TEMPLATE: &str = "photo_heic";
 /// INT-044's words in the photo ask.
 pub const NO_PHOTO_LINE: &str = "A photo or two helps businesses quote. No photo is fine too.";
@@ -58,7 +58,7 @@ pub enum PhotoText<'a> {
     },
 }
 
-/// The note shown with her card when a photo is left off (INT-044, D-432).
+/// The note shown with her card when a photo is left off (INT-044).
 #[must_use]
 pub const fn left_off_note(why: LeftOff) -> &'static str {
     match why {
@@ -72,7 +72,7 @@ pub const fn left_off_note(why: LeftOff) -> &'static str {
 
 /// The English and draft Spanish words of each photo and design text after the opening, as
 /// (template ID, English, Spanish); `{asks}` and `{link}` are filled by [`photo_body`]. These
-/// texts are fixed here, like the question bank's (D-2871).
+/// texts are fixed here, like the question bank's.
 const TEXTS: [(&str, &str, &str); 7] = [
     (
         PHOTO_ASK_TEMPLATE,
@@ -112,7 +112,7 @@ const TEXTS: [(&str, &str, &str); 7] = [
 ];
 
 /// The whole text of `text` in `language` (Spanish only while Spanish conversations are on,
-/// TXT-039), opening with the brand's short name (WORD-008, D-1932), with its template ID.
+/// TXT-039), opening with the brand's short name (WORD-008), with its template ID.
 #[must_use]
 pub fn photo_body(
     text: PhotoText<'_>,
@@ -145,7 +145,7 @@ pub fn photo_body(
     (id, format!("{opening}: {words}"))
 }
 
-/// INT-044, TXT-034 (D-6520): the page-only photo ask, with no carrier or portal link.
+/// INT-044, TXT-034: the page-only photo ask, with no carrier or portal link.
 pub(crate) fn page_photo_body(about: &PhotoJob<'_>, language: Language) -> (&'static str, String) {
     let spanish = about.spanish_on && language == Language::Es;
     let (opening, template, asks) = if spanish {

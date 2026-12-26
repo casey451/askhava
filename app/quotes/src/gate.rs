@@ -1,20 +1,20 @@
-//! The final plain-code gate every job card passes last (CARD-008; CARD-005, PRIV-006, D-202).
+//! The final plain-code gate every job card passes last (CARD-008; CARD-005, PRIV-006).
 //!
 //! The text was already scrubbed (AI-002) or written by the AI from scrubbed words (AI-019); this
 //! gate is the last, plain-code check before a business sees it. In each sentence, the first word
 //! shaped like a contact removes that word and the rest of the sentence: a name after "ask for",
 //! "talk to", "I'm", "this is" or a contact verb; a contact phrase ("text me", "my number"); an
 //! email, link, domain or spelled email; a street number; three number words in a row; 7 or
-//! more digits, however spaced, a Spanish teen or ten counting two (D-7653); or a code cue ("gate code", "pin") with a run of 3 or more digits
-//! within three words after it, however spaced ("Gate code is 4 4 1 2", D-2622). Lines stay
+//! more digits, however spaced, a Spanish teen or ten counting two; or a code cue ("gate code", "pin") with a run of 3 or more digits
+//! within three words after it, however spaced ("Gate code is 4 4 1 2"). Lines stay
 //! lines, so each card field is gated on its own line.
 //! The gate repeats until nothing changes, so running it twice changes nothing (TD-CARD-11).
 //!
 //! Each pass then removes every phrase on `catalog`'s carrier-restricted list (whole words, any
-//! case, read through `catalog::api`, CARD-010, D-492) and logs each removal with the list entry
-//! that matched, never the text around it (D-485). The contact cut runs first, so a domain holding
+//! case, read through `catalog::api`, CARD-010) and logs each removal with the list entry
+//! that matched, never the text around it. The contact cut runs first, so a domain holding
 //! a listed word ("joes.beer.biz") is cut whole before the list could split it. Words are matched
-//! as a reader sees them, through `core`'s `visible_text` (D-7425); the text kept is as written.
+//! as a reader sees them, through `core`'s `visible_text`; the text kept is as written.
 
 use laftly_catalog::api::{RESTRICTED_WORDS, same_phrase};
 use laftly_core::api::{fold_text, is_invisible, spoken_digits, visible_text};
@@ -46,18 +46,18 @@ const ROLES: &str =
     "owner manager tenant husband wife son daughter neighbor neighbour roommate landlord caretaker";
 const STREET_WORDS: &str = "st street ave avenue dr drive rd road ln lane blvd way ct court pl place cir circle pkwy hwy highway trl trail ter loop box calle avenida camino";
 const NUMBER_WORDS: &str = "zero oh o one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand double triple cero uno dos tres cuatro cinco seis siete ocho nueve diez";
-/// Words that put a gate or door code next (CARD-008, D-2622).
+/// Words that put a gate or door code next (CARD-008).
 const CODE_CUES: &str = "code codigo código gate pin clave portón porton";
-/// The cues that also name the thing itself: "New gate 1,500 plus tax" (D-7641).
+/// The cues that also name the thing itself: "New gate 1,500 plus tax".
 const GATES: &str = "gate portón porton";
 /// Words after a [`CODE_CUES`] cue within which the code's digits may start.
 const CODE_REACH: usize = 3;
 /// Words that may stand between a cue and a code with a comma ("clave del portón 4,412"); so
-/// may a lone sign ("gate code # 4,412"); after any other word it is an amount (D-7641).
+/// may a lone sign ("gate code # 4,412"); after any other word it is an amount.
 const CODE_LINKS: &str =
     "is es number número numero no the to for del de la el door puerta be now will";
-/// Domain endings hardly any sentence starts with, so after a full stop they still spell a domain
-/// (D-3021, D-7641).
+/// Domain endings hardly any sentence starts with,
+/// so after a full stop they still spell a domain.
 pub(crate) const HOST_ENDINGS: [&str; 9] =
     ["com", "org", "biz", "io", "edu", "xyz", "dev", "ly", "gg"];
 /// Words after which a `.` never ends a sentence: titles, street directions ("1234 N. Lake"), "P.O.".
@@ -95,9 +95,9 @@ fn gate_once(text: &str) -> String {
 }
 
 /// Removes every carrier-restricted phrase from `line` as whole words, any case, logging each
-/// removal with the list entry only (CARD-010, D-485). A line holding none comes back unchanged.
+/// removal with the list entry only (CARD-010). A line holding none comes back unchanged.
 /// An invisible mark is read first as a break between words, then as nothing at all, so it hides
-/// a listed word neither beside another word nor inside itself (D-7425, L-2951).
+/// a listed word neither beside another word nor inside itself.
 fn strip_restricted(line: &str) -> String {
     let split = strip_spans(line, &word_spans(line, false));
     strip_spans(&split, &word_spans(&split, true))
@@ -141,7 +141,7 @@ fn strip_spans(line: &str, spans: &[(usize, usize)]) -> String {
 }
 
 /// `line` with only the stretch around each removal in `places` tidied ([`tidy`]): from the word
-/// before it to the word after it; all other text stays as written (CARD-010, L-2952).
+/// before it to the word after it; all other text stays as written (CARD-010).
 fn tidy_places(line: &str, places: &[usize]) -> String {
     let tokens = token_spans(line);
     let word = |t: &&(usize, usize)| line[t.0..t.1].contains(char::is_alphanumeric);
@@ -233,7 +233,7 @@ pub fn word_count(text: &str) -> usize {
 }
 
 /// Splits a line after `!`, `?` or a `.` followed by a space, except inside a number run or a
-/// spelled email ([`mid_contact`], L-2957), and a `.` also after a digit, a single letter, a title
+/// spelled email ([`mid_contact`]), and a `.` also after a digit, a single letter, a title
 /// or a street direction.
 fn sentences(line: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -271,7 +271,7 @@ fn no_stop_before(before: &str) -> bool {
 
 /// Whether a stop between `before` and `after` stands inside a number run ("928! 555", "nine.
 /// two") or right after a spelled email's "at" or "dot", so it never splits one into pieces each
-/// too short to see (CARD-008, L-2957). A number that ends its sentence still ends it.
+/// too short to see (CARD-008). A number that ends its sentence still ends it.
 fn mid_contact(before: &str, after: &str) -> bool {
     let last = before.split_whitespace().last().map(key);
     let next = after.split_whitespace().next().map(key);
@@ -285,7 +285,7 @@ fn mid_contact(before: &str, after: &str) -> bool {
         || (last.as_ref().is_some_and(number) && next.as_ref().is_some_and(number))
 }
 
-/// Whether `word` starts with a capital letter behind any quote mark or bracket (L-2959).
+/// Whether `word` starts with a capital letter behind any quote mark or bracket.
 fn capitalised(word: &str) -> bool {
     let word = word.trim_matches(|c: char| !c.is_alphanumeric());
     word != "I" && word.starts_with(char::is_uppercase)
@@ -350,7 +350,7 @@ fn hit(words: &[&str], keys: &[String], i: usize) -> bool {
 /// A code cue at word `i` followed, within [`CODE_REACH`] words, by a run of code words
 /// ([`code_digits`]) holding 3 or more digits ("gate code 44 12"; "error code 41" and "code E4"
 /// stay). One number word and one 2-digit word are a count and a size ("two 10 foot panels")
-/// (CARD-008, D-2622, D-7641). A word with a comma is an amount and ends the run after a bare
+/// (CARD-008). A word with a comma is an amount and ends the run after a bare
 /// gate, after "to code" (building rules, [`rules_cue`]) and after any word that is no
 /// [`CODE_LINKS`] ("Code upgrade 1,200"). A number of up to 3 digits before a measure ends it
 /// after a bare gate ("Porton corredizo 600 kg"); 4 digits are a code's size, and so is a number
@@ -383,8 +383,8 @@ fn code_run(words: &[&str], keys: &[String], i: usize) -> bool {
 
 /// Whether the "code" at word `i` is the building rules: "to code", "per code", "según código".
 /// "A code" is a gate's, but "a código" is "to code". So is any "code" that ends its clause with a
-/// comma ("to city code, 1,500 extra"), unless a gate or a door comes right before it
-/// (D-7641, L-2958).
+/// comma ("to city code, 1,500 extra"), unless
+/// a gate or a door comes right before it.
 fn rules_cue(words: &[&str], keys: &[String], i: usize) -> bool {
     let before = match keys[i].as_str() {
         "code" => "to per",
@@ -396,14 +396,14 @@ fn rules_cue(words: &[&str], keys: &[String], i: usize) -> bool {
     last.is_some_and(|k| listed(before, k)) || (words[i].ends_with(',') && !door)
 }
 
-/// The [`MEASURES`] of time: "gate 412 hours 8 to 5" is a code and its hours (D-7641).
+/// The [`MEASURES`] of time: "gate 412 hours 8 to 5" is a code and its hours.
 const TIMES: &str = "hour hours hr hrs min minutes day days week weeks month months year years hora horas día días dia dias semana semanas mes meses";
 
 /// Words that make the number before them a measure, not a code or a house number.
 const MEASURES: &str = "ft feet foot sq square yd yds yard yards inch inches mile miles lb lbs kg gal gallon gallons hour hours hr hrs min minutes day days week weeks month months year years amp amps volt volts watt watts vatio vatios btu psi pie pies pulgada pulgadas metro metros yarda yardas libra libras galón galones milla millas hora horas día días dia dias semana semanas mes meses total dollars dólares";
 
 /// The digits word `n` adds to a code: digits joined by `-./#,`, a number word counting one, or
-/// none for any other word, which ends the code (D-3316, D-7641, L-2958). An amount with a
+/// none for any other word, which ends the code. An amount with a
 /// comma is no code after a "$" or before a measure ("$1,200", "code 4,000 sq ft"). "o", also
 /// Spanish for "or", adds nothing and is passed over only between single digits, so "4 o 1 2" is
 /// a code and "41 o 42" is not.
@@ -450,13 +450,13 @@ fn named(words: &[&str], keys: &[String], i: usize) -> bool {
 }
 
 /// Words after an ROC license number that are its class or say what the license is; a class with
-/// a digit ("K-11", "CR-37") needs no entry (D-7641).
+/// a digit ("K-11", "CR-37") needs no entry.
 const LICENSE_WORDS: &str = "a b class clase licensed bonded insured";
 
 /// A street number: up to 6 digits before a street word, or 3 to 6 before a capitalised word. A
 /// price with "$" that ends its clause is none before a capitalised word ("$150. City
 /// inspection"), but before a street word it is one ("$4521 Test Street"). A license number right
-/// after "ROC" is none before its class ("ROC #312345 K-11") (D-7641).
+/// after "ROC" is none before its class ("ROC #312345 K-11").
 fn street(words: &[&str], keys: &[String], i: usize) -> bool {
     let k = keys[i].as_str();
     let digits = !k.is_empty() && k.len() <= 6 && k.chars().all(|c| c.is_ascii_digit());
@@ -495,7 +495,7 @@ fn surely_house((number, letter): (&str, char)) -> bool {
 /// A house number with a unit letter ("4521A Test St") or written as a range ("120-122 Test St")
 /// from word `i`, with a named street within 4 words. Amps, days and prices have these shapes too
 /// ("a 208V feed from the street", "2-3 days"), so those need their street in capitals, and
-/// none goes before a measure or a "box" (CARD-005, D-7641, L-2962).
+/// none goes before a measure or a "box" (CARD-005).
 fn odd_street(words: &[&str], keys: &[String], i: usize) -> bool {
     let k = keys[i].as_str();
     let digits = |p: &str| (1..=6).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit());
@@ -536,9 +536,9 @@ const NOT_A_STREET_NAME: &str = "con hay tiene tengo son hace que y";
 
 /// An address written word first, from word `i`: a mail box and its number ("PO Box 4521"), or a
 /// Spanish street word with a number of up to 6 digits within 4 words ("Calle de la Luna 45",
-/// "Avenida Juarez 1200"); "breaker box 3" and "la calle con 3 metros" stay (CARD-008, L-2968).
+/// "Avenida Juarez 1200"); "breaker box 3" and "la calle con 3 metros" stay (CARD-008).
 /// A number with a unit's letter needs the street and its name in capitals ("Calle Luna 4521K",
-/// never "en la calle luces 3000K", D-7641).
+/// never "en la calle luces 3000K").
 fn word_first_street(words: &[&str], keys: &[String], i: usize) -> bool {
     let number = |n: usize| {
         let k = keys[n].as_str();
@@ -559,11 +559,11 @@ fn word_first_street(words: &[&str], keys: &[String], i: usize) -> bool {
 }
 
 /// A domain-shaped word ("x.com", "example.com", "pat.lee"): 1 or more letters or digits, a dot,
-/// then 2 or more letters; "a.m.", "e.g." and "3.5" are not domains (CARD-008, D-1025, D-7641).
+/// then 2 or more letters; "a.m.", "e.g." and "3.5" are not domains (CARD-008).
 /// One character before the dot is a host only as the word's first letter ("a.m.to" and "A.C.unit"
 /// are abbreviations, "p.ej." is Spanish for "e.g.", "1.Remove" a step) or before one of
-/// [`HOST_ENDINGS`] (L-2963). Every part between slashes is read, but after a slash only a listed ending counts ("photos/example.com",
-/// never "3/4in.PVC", L-2967).
+/// [`HOST_ENDINGS`]. Every part between slashes is read, but after a slash only a listed ending counts ("photos/example.com",
+/// never "3/4in.PVC").
 fn domain(key: &str) -> bool {
     key.split('/')
         .enumerate()
@@ -597,11 +597,11 @@ fn digit_like(c: char) -> bool {
 
 /// Three number words in a row, or 7 or more digits and number words, from word `i` (CARD-008).
 /// A word is read part by part ([`number_parts`]), so "nine,two,eight" is three words and
-/// "five-5-five-0142" seven digits (D-7426, Hermes L-2672, L-2961). Spanish teens and tens add
+/// "five-5-five-0142" seven digits. Spanish teens and tens add
 /// their digits and no word ([`spanish_pair`]); beside one, "o" is "or" and ends the run when no number follows the range
-/// ([`range_ends`]), and so does a "%" after it ("treinta o cuarenta", "veinte %, treinta %", D-7653).
+/// ([`range_ends`]), and so does a "%" after it ("treinta o cuarenta", "veinte %, treinta %").
 fn number_run(raw: &[&str], keys: &[String], i: usize) -> bool {
-    // A lone sign starts no run: the run of the next word is the same one (L-2964).
+    // A lone sign starts no run: the run of the next word is the same one.
     if keys[i].is_empty() {
         return false;
     }
@@ -635,8 +635,8 @@ fn number_run(raw: &[&str], keys: &[String], i: usize) -> bool {
 }
 
 /// Whether the number at word `at` ends its clause or no number follows it ("treinta o cuarenta y
-/// cinco minutos"): a range stops there, while "cinco o catorce dos" goes on spelling a phone number with "o" for zero
-/// (D-7653).
+/// cinco minutos"): a range stops there, while "cinco o catorce
+/// dos" goes on spelling a phone number with "o" for zero.
 fn range_ends(raw: &[&str], keys: &[String], at: usize) -> bool {
     if raw.get(at).is_some_and(|w| w.ends_with([',', ';', '.'])) {
         return true;
@@ -652,7 +652,7 @@ fn range_ends(raw: &[&str], keys: &[String], at: usize) -> bool {
 }
 
 /// What Spanish number word `n` adds to a run, as words and digits, where [`NUMBER_WORDS`] alone
-/// would miss it (PICK-007, D-7653, amends D-7641): the two digits `core`'s `spoken_digits` gives
+/// would miss it (PICK-007, amends D-7641): the two digits `core`'s `spoken_digits` gives
 /// a teen or a ten ("doce", "treinta"), nothing for the "y" and the unit of "treinta y cinco", and
 /// a second digit for "diez". Words joined by a mark ("noventa-y-dos") are read together. `None`
 /// for any other word.
@@ -690,7 +690,7 @@ const MEASURE_SIGNS: &str = "$%'\"\u{201d}\u{2032}\u{2033}\u{d7}\u{b0}=";
 
 /// The number words and the digits in `k`, cut at any punctuation, or none when a part is neither
 /// or `k` is an amount or a time ([`amount_or_time`]). `next` is the word after it: "555,123" is
-/// a thousands amount until 4 digits follow ("555,123 4567") (D-1025, D-7641, L-2966).
+/// a thousands amount until 4 digits follow ("555,123 4567").
 fn number_parts(k: &str, next: Option<&String>) -> Option<(usize, usize)> {
     let typed = k.chars().any(|c| c.is_ascii_digit());
     let phone = || {

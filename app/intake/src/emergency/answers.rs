@@ -1,20 +1,20 @@
-//! Reads her answers in the emergency flow: how soon, emergency or regular, and the beep. SAFE is
-//! `safe_reply`'s (D-7635).
+//! Reads her answers in the emergency flow: how soon,
+//! emergency or regular, and the beep. SAFE is `safe_reply`'s.
 //! Requirements: INT-006, INT-015, INT-030, INT-037.
 //!
-//! The tests for an unclear, questioned or negated answer are `reply_words`' (D-7406).
+//! The tests for an unclear, questioned or negated answer are `reply_words`'.
 
 use super::{Folded, GOING_OFF};
 use crate::reply_words;
 
-/// An answer to "How soon do you need this?" (INT-030, D-208, D-292).
+/// An answer to "How soon do you need this?" (INT-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Urgency {
     /// 1) Today, it's urgent: the urgent flag, then the emergency-or-regular choice (INT-006).
     Today,
     /// 2) In the next few days.
     FewDays,
-    /// INT-030, D-5400: timing is uncertain; handled like answer 2.
+    /// INT-030: timing is uncertain; handled like answer 2.
     NotSure,
     /// 3) No rush.
     NoRush,
@@ -36,8 +36,8 @@ impl Urgency {
     }
 }
 
-/// Negated answers removed before "How soon?" is read, so "not urgent" is not "Today" (D-982);
-/// the choice reads its negations with [`reply_words::emergency_negated`] instead (D-7406).
+/// Negated answers removed before "How soon?" is read, so "not urgent" is not "Today";
+/// the choice reads its negations with [`reply_words::emergency_negated`] instead.
 const NEGATED: &[&str] = &[
     "not urgent",
     "not that urgent",
@@ -65,8 +65,8 @@ const NEGATED: &[&str] = &[
 ];
 /// The words of answer 1, each also the start of a longer one ("urgently").
 const TODAY_WORDS: &[&str] = &["today", "urgent", "hoy", "urgente"];
-/// Complete weekday and month names, plus the abbreviations people type (INT-030, D-292, D-982).
-/// Whole-word match only: "maybe" is not May (L-1663).
+/// Complete weekday and month names, plus the abbreviations people type (INT-030).
+/// Whole-word match only: "maybe" is not May.
 const DAY_NAMES: &[&str] = &[
     "monday",
     "tuesday",
@@ -126,12 +126,12 @@ const DAY_NAMES: &[&str] = &[
     "octubre",
     "noviembre",
 ];
-/// Relative dates named after "by", "para" or "antes" (INT-030, D-982).
+/// Relative dates named after "by", "para" or "antes" (INT-030).
 const RELATIVE_DAYS: &[&str] = &["tomorrow", "next", "end", "manana"];
 
 /// The reply folded with its negated answers removed, and its first word (an option number counts
 /// only as the first word, so "by 12/1" is not answer 1). An answer 1 word goes where a negation
-/// stands on it in its own clause ("not very urgent", D-7632), and the [`NEGATED`] phrases go too.
+/// stands on it in its own clause ("not very urgent"), and the [`NEGATED`] phrases go too.
 fn answer_text(words: &str) -> (Folded, String) {
     let owned = reply_words::fold_words(words);
     let all: Vec<&str> = owned.iter().map(String::as_str).collect();
@@ -153,8 +153,8 @@ fn answer_text(words: &str) -> (Folded, String) {
     (text, first)
 }
 
-/// Whether a reply names a day to be done by: "by" then a number, day or month (D-292, D-982).
-/// Named days match complete names or explicit abbreviations; relative dates are separate (L-1663).
+/// Whether a reply names a day to be done by: "by" then a number, day or month.
+/// Named days match complete names or explicit abbreviations; relative dates are separate.
 fn names_a_day(text: &Folded) -> bool {
     let all: Vec<&str> = text.words().collect();
     all.windows(2).any(|pair| {
@@ -167,7 +167,7 @@ fn names_a_day(text: &Folded) -> bool {
 
 /// The "How soon?" answer in a reply: its number as the first word, a "by <day>", or the option's
 /// own words, a negated option ("not urgent", "not today") never counting; `None` otherwise
-/// (INT-030, D-982). Other word answers are T040's.
+/// (INT-030). Other word answers are T040's.
 #[must_use]
 pub fn urgency(words: &str) -> Option<Urgency> {
     let (text, first) = answer_text(words);
@@ -195,7 +195,7 @@ pub fn urgency(words: &str) -> Option<Urgency> {
 /// The emergency-or-regular choice (INT-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
-    /// Cards go at once, at night to after-hours businesses (INT-029, D-054).
+    /// Cards go at once, at night to after-hours businesses (INT-029).
     Emergency,
     /// The job runs as a regular one.
     Regular,
@@ -215,12 +215,12 @@ impl Choice {
 /// The words of answer 2 to the INT-006 choice.
 const REGULAR_WORDS: &[&str] = &["regular", "normal"];
 
-/// The choice in a reply to the INT-006 text (INT-006, INT-015, D-982, D-7406): 1 or "emergency",
+/// The choice in a reply to the INT-006 text (INT-006, INT-015): 1 or "emergency",
 /// 2 or "regular" or "normal", a number counting only as the first word. A negated answer word
 /// ("not an emergency", "this isn't normal", "no es normal") never counts, in either order
 /// ("emergency, not regular" is an emergency). A not-sure reply, one that still names both, or a
 /// questioned or hedged "regular" is `None`, so the choice is asked again (INT-015); a questioned
-/// or hedged emergency stays an emergency, since a second miss is stored as regular (L-3402).
+/// or hedged emergency stays an emergency, since a second miss is stored as regular.
 #[must_use]
 pub fn choice(words: &str) -> Option<Choice> {
     let owned = reply_words::fold_words(words);
@@ -245,7 +245,7 @@ pub fn choice(words: &str) -> Option<Choice> {
 }
 
 /// The answer-2 phrases of the INT-037 question beyond [`GOING_OFF`], the 911 list's own
-/// going-off words, which all count too (D-7406).
+/// going-off words, which all count too.
 const BEEP_TWO: &[&str] = &[
     "keeps going",
     "keep going",
@@ -267,13 +267,13 @@ const BEEP_TWO: &[&str] = &[
 const BEEP_TWO_FIRST: &[&str] = &["2", "two", "dos"];
 
 #[cfg(test)]
-/// Every answer-2 phrase list, so a test can check that each phrase reads as answer 2 (D-7406).
+/// Every answer-2 phrase list, so a test can check that each phrase reads as answer 2.
 pub(crate) const BEEP_TWO_LISTS: &[&[&str]] = &[GOING_OFF, BEEP_TWO];
 
 /// Whether a reply to the INT-037 question says an alarm that keeps going off (answer 2): 2, two
 /// or dos as the first word, or any [`GOING_OFF`] or [`BEEP_TWO`] phrase with no negation on it
 /// ("it won't stop", "keeps beeping", "sigue sonando"); any other answer is a chirp and the job
-/// continues as regular (INT-037, D-361, D-7406). The word "alarm" alone is not answer 2, and a
+/// continues as regular (INT-037). The word "alarm" alone is not answer 2, and a
 /// negated phrase ("it's not going off") never is.
 #[must_use]
 pub fn beep_is_alarm(words: &str) -> bool {

@@ -13,7 +13,7 @@ use sqlx::types::Uuid;
 use super::{BURNING, ELECTRIC_PARTS, Folded, Hazard, hazards, strip_addresses};
 use crate::models::IntakeError;
 
-/// The `core.task` kind `calls` handles to place the safety voice call (CALL-019, D-491); equal
+/// The `core.task` kind `calls` handles to place the safety voice call (CALL-019); equal
 /// to `calls::api::SAFETY_CALL_KIND`, which intake may not name (`tests/integration/tests/voice_calls.rs`).
 pub const SAFETY_CALL_KIND: &str = "calls.safety_call";
 /// CALL-022's spark, burning and electrocution words beyond the 911 list's own matches, English
@@ -40,7 +40,7 @@ const CALL_WORDS: &[&str] = &[
 /// CALL-022's electrical-shock words: they count only beside an electric word or part, so
 /// "shocked by the price" or "la descarga del inodoro" never call.
 const SHOCK_WORDS: &[&str] = &["shock", "shocks", "shocked", "descarga", "descargas"];
-/// CALL-022, L-1671: complete electrical words and inflections beyond the
+/// CALL-022: complete electrical words and inflections beyond the
 /// singular ELECTRIC_PARTS. Prefixes would include "wireless" and "cordless".
 const ELECTRIC_WORDS: &[&str] = &[
     "electric",
@@ -78,7 +78,7 @@ const NOT_CALL: &[&str] = &[
     "shock absorber",
     "shock absorbers",
 ];
-/// CALL-022, L-1670: keep compounds together before folding turns "co-op" into "co op".
+/// CALL-022: keep compounds together before folding turns "co-op" into "co op".
 /// A hyphen may join CO to the device itself in either language.
 fn names_co(words: &str) -> bool {
     // Sentence dashes separate reports, as in "going off—CO detected".
@@ -108,14 +108,14 @@ fn alarm_qualifies(words: &str, text: &Folded) -> bool {
         || names_co(words)
 }
 
-/// CALL-022, D-384, D-1705, D-7414: whether `words` may trigger the safety voice call. Only a
-/// 911-list match ([`check`] gives `Match`, so the INT-004 text and Casey's critical alert exist)
-/// may call, and then for a gas phrase (INT-004), smoke, fire or electrical match, or a CO, smoke
-/// or fire alarm or detector going off, wherever it stands in the message (each entry is read on
-/// its own, so "the alarm is going off and the kitchen is on fire" calls); a match with none of
+/// CALL-022: whether `words` may trigger the safety voice call. Only a
+/// 911-list match ([`check`] gives `Match`, so the INT-004 text and the owner's critical alert
+/// exist) may call, and then for a gas phrase (INT-004), smoke, fire or electrical match, or a CO,
+/// smoke or fire alarm or detector going off, wherever it stands in the message (each entry is read
+/// on its own, so "the alarm is going off and the kitchen is on fire" calls); a match with none of
 /// those calls only with whole spark, burning, electrocution or electrical-shock words, English
 /// or Spanish. Never a bare smell, odor, buzz, hot, alarm, flood, dizzy or heat-only message, and
-/// never a street name (D-165).
+/// never a street name.
 #[must_use]
 pub fn safety_call_trigger(words: &str) -> bool {
     let stripped = strip_addresses(words);
@@ -124,7 +124,7 @@ pub fn safety_call_trigger(words: &str) -> bool {
     let always = found.iter().any(|entry| match entry {
         Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical => true,
         Hazard::CoAlarm => alarm_qualifies(&stripped, &text),
-        // `hazards` never gives a person hurt, whose text is all she gets (D-7690).
+        // `hazards` never gives a person hurt, whose text is all she gets.
         Hazard::PowerLine | Hazard::PersonHurt => false,
     });
     let own = Folded::new(&text.without(NOT_CALL));
@@ -143,14 +143,14 @@ pub struct SafetyCallAsk {
     pub message: Uuid,
     /// When it arrived; the call goes only within 30 minutes of it (CALL-022).
     pub arrived_at: Timestamp,
-    /// Casey's critical alert about it, acknowledged when a person answers (OPS-028).
+    /// The owner's critical alert about it, acknowledged when a person answers (OPS-028).
     pub alert: Uuid,
 }
 
-/// CALL-019, CALL-022, D-491, D-1705: enqueues one [`SAFETY_CALL_KIND`] task in the caller's
+/// CALL-019, CALL-022: enqueues one [`SAFETY_CALL_KIND`] task in the caller's
 /// transaction when the safety voice call is on (`switch_on`) and `words` pass
 /// [`safety_call_trigger`]; deduped on the critical alert, so a second message about the same
-/// emergency queues no second call. Returns whether a task was queued. The caller (T096's
+/// emergency queues no second call. Returns whether a task was queued. The caller (the
 /// suspension path, TXT-024) decides that texting cannot reach her.
 ///
 /// # Errors

@@ -1,4 +1,4 @@
-//! The hold on a phone waiting for the owner's approval (BIZ-033, CALL-012; D-3081, T396).
+//! The hold on a phone waiting for the owner's approval (BIZ-033, CALL-012).
 //!
 //! A phone a member other than the owner links or changes is filed in the sender directory as
 //! usual, then [`sender_hold`] moves its digests into `messaging.sender_held`, so neither
@@ -22,7 +22,7 @@ fn taken_or_database(e: &sqlx::Error) -> OutboxError {
 }
 
 /// Moves phone `line`'s sender-directory digests into the held list, so no lookup finds it until
-/// [`sender_release`] (BIZ-033, CALL-012, D-3081). A line with no digests holds nothing.
+/// [`sender_release`] (BIZ-033, CALL-012). A line with no digests holds nothing.
 ///
 /// # Errors
 ///
@@ -49,8 +49,8 @@ pub async fn sender_hold(db: &mut PgConnection, line: Uuid) -> Result<(), Outbox
     sp.commit().await.map_err(|_| OutboxError::Database)
 }
 
-/// Moves phone `line`'s held digests back into the sender directory, so the phone works (BIZ-033,
-/// D-3081). A line with nothing held releases nothing.
+/// Moves phone `line`'s held digests back into the sender directory, so the phone works (BIZ-033).
+/// A line with nothing held releases nothing.
 ///
 /// # Errors
 ///
@@ -71,7 +71,7 @@ pub async fn sender_release(db: &mut PgConnection, line: Uuid) -> Result<(), Out
     sp.commit().await.map_err(|_| OutboxError::Database)
 }
 
-/// Deletes phone `line`'s held digests, if any (BIZ-033, D-3081): a declined, unlinked or
+/// Deletes phone `line`'s held digests, if any (BIZ-033): a declined, unlinked or
 /// renumbered phone, or one whose member was removed, leaves nothing held.
 ///
 /// # Errors

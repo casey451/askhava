@@ -1,5 +1,5 @@
 //! The nightly encrypted export and the PostgreSQL tool path helper (OPS-013, OPS-051, PRIV-018,
-//! PRIV-024, PRIV-029; T109, D-492, D-3155, D-3883, D-4293, D-4707, D-4708).
+//! PRIV-024, PRIV-029).
 //!
 //! [`EXPORT_KIND`] runs nightly at 10:00 UTC (3 a.m. in Arizona): it queues the next night's run
 //! first, then runs `pg_dump -Fc` as the read-only `laftly_backup` role (its password passed in
@@ -9,7 +9,7 @@
 //! Phase 2; a local folder now). Each run, stored or failed, is one `recovery.backup_check` row and
 //! one `ops` audit entry in one transaction. Missing export settings fail the run closed in dev and
 //! CI; in test and live [`register_export`] refuses to start. [`pg_tool`] finds `pg_dump`,
-//! `pg_restore`, `psql`, `initdb` or `pg_ctl` by name on `PATH`, PostgreSQL 16 only (T206 and T648
+//! `pg_restore`, `psql`, `initdb` or `pg_ctl` by name on `PATH`, PostgreSQL 16 only (T648
 //! reuse it). The worker drops a handler unrecorded at its 2-minute lease, so each export has its
 //! own [`EXPORT_DEADLINE`] under it: past that the export is dropped, its `pg_dump` killed and
 //! reaped (the [`Dump`] guard), and the run recorded as a `timeout` failure. `pg_dump` starts with
@@ -17,7 +17,7 @@
 //! ends not `ok` (failed or `timeout`) also raises one High [`EXPORT_FAILED_ALERT`] through
 //! `ops::api::raise_alert`, in the row's transaction, unless an earlier failed export started the
 //! same Arizona day (by the injected clock); it names no path, key or size and is not a safe-mode
-//! kind (D-5081).
+//! kind.
 
 use std::ffi::{OsStr, OsString};
 use std::io::Read;
@@ -48,11 +48,11 @@ pub const EXPORT_KIND: &str = "recovery.nightly_export";
 /// The storage prefix of every export object, `exports/<date>/<task>.age` (PRIV-029).
 pub const EXPORT_PREFIX: &str = "exports";
 
-/// OPS-013, PRIV-029, D-5081: the High alert a failed or timed-out export raises, at most once per
+/// OPS-013, PRIV-029: the High alert a failed or timed-out export raises, at most once per
 /// Arizona day, with no subject (so it names no path, key or size); never a safe-mode kind.
 pub const EXPORT_FAILED_ALERT: &str = "recovery.export_failed";
 
-/// The PostgreSQL major version of the tools and the server (D-4708); never a newer one.
+/// The PostgreSQL major version of the tools and the server; never a newer one.
 pub const PG_MAJOR: u32 = 16;
 
 /// OPS-013: the export's hour in UTC, 3 a.m. in Arizona (a fixed UTC-7), outside business hours.
@@ -65,7 +65,7 @@ const ARIZONA_OFFSET_SECS: i64 = -7 * 3_600;
 /// recorded (as `timeout`) rather than dropped by the worker unrecorded.
 pub const EXPORT_DEADLINE: Duration = Duration::from_secs(100);
 
-/// A PostgreSQL 16 binary found on `PATH` (D-4708).
+/// A PostgreSQL 16 binary found on `PATH`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PgTool {
     /// The binary's full path.
@@ -74,7 +74,7 @@ pub struct PgTool {
     pub major: u32,
 }
 
-/// D-4708: the first `tool` on this process's `PATH` whose `--version` major is [`PG_MAJOR`];
+/// The first `tool` on this process's `PATH` whose `--version` major is [`PG_MAJOR`];
 /// another major is skipped, never used. Blocking: call it off the async runtime.
 ///
 /// # Errors
@@ -214,7 +214,7 @@ async fn dump_encrypted(tool: &PgTool, export: ExportSettings) -> Result<Vec<u8>
     Ok(encrypted)
 }
 
-/// D-3155 (b): refuses a `pg_dump` whose major is not the server's.
+/// Refuses a `pg_dump` whose major is not the server's.
 async fn check_server_major(pool: &PgPool, tool: &PgTool) -> Result<(), RecoveryError> {
     let server = sqlx::query_scalar!(
         r#"SELECT current_setting('server_version_num')::int / 10000 AS "major!""#
@@ -269,7 +269,7 @@ async fn export_once<S: StorageAdapter>(
 }
 
 /// OPS-013, PRIV-028: one `recovery.backup_check` row for `result` and its audit entry, and for a
-/// failure the day's one High [`EXPORT_FAILED_ALERT`] (D-5081), in one transaction; returns the
+/// failure the day's one High [`EXPORT_FAILED_ALERT`], in one transaction; returns the
 /// row's ID.
 async fn record(
     pool: &PgPool,
@@ -313,7 +313,7 @@ async fn record(
     Ok(id)
 }
 
-/// OPS-013, PRIV-029, D-5081: raises the High [`EXPORT_FAILED_ALERT`], with no subject, unless a
+/// OPS-013, PRIV-029: raises the High [`EXPORT_FAILED_ALERT`], with no subject, unless a
 /// failed export other than row `id` started the same Arizona day as `started`.
 async fn alert_first_failure(
     tx: &mut PgConnection,
@@ -386,7 +386,7 @@ async fn run_export<S: StorageAdapter>(
     run_export_on(pool, parts, export, run, search).await
 }
 
-/// OPS-013, PRIV-018, PRIV-029, D-5081: one nightly run with the `pg_dump` found on `search`:
+/// OPS-013, PRIV-018, PRIV-029: one nightly run with the `pg_dump` found on `search`:
 /// queue the next, export within `deadline` (past it the dump is killed and the run is a
 /// `timeout` failure), record the result (a failure alerts once a day).
 pub(crate) async fn run_export_on<S: StorageAdapter>(
@@ -418,7 +418,7 @@ pub(crate) async fn run_export_on<S: StorageAdapter>(
     result.map(|_| ()).map_err(|e| HandlerError(e.code()))
 }
 
-/// OPS-013, PRIV-024, D-3883, D-4293: registers [`EXPORT_KIND`] (always) over `store`, deriving
+/// OPS-013, PRIV-024: registers [`EXPORT_KIND`] (always) over `store`, deriving
 /// each upload's idempotency key from `secret`, timed by `clock`.
 ///
 /// # Errors
@@ -456,7 +456,7 @@ where
 #[cfg(test)]
 mod tests {
     //! TD-PRIV-09 (export half), TD-PRIV-14, TD-OPS-19 (export half) and the backup-role dump
-    //! (PRIV-018, PRIV-024, PRIV-029, OPS-013, OPS-051; D-4293, D-4707, D-4708). Fake data only.
+    //! (PRIV-018, PRIV-024, PRIV-029, OPS-013, OPS-051). Fake data only.
 
     use std::str::FromStr;
 
@@ -486,7 +486,7 @@ mod tests {
     }
 
     /// Writes an executable script through a child shell, so this process never holds a write
-    /// descriptor a concurrent fork could inherit (ETXTBSY on exec; D-4864).
+    /// descriptor a concurrent fork could inherit (ETXTBSY on exec).
     fn write_script(path: &Path, text: &str) {
         let status = std::process::Command::new("/bin/sh")
             .args(["-c", r#"printf %s "$2" > "$1" && chmod 755 "$1""#, "sh"])
@@ -632,7 +632,7 @@ mod tests {
         SecretString::from(String::from(url))
     }
 
-    /// OPS-051, D-4293: runs `scripts/bootstrap_roles.sql` as the superuser, `laftly_backup` with
+    /// OPS-051: runs `scripts/bootstrap_roles.sql` as the superuser, `laftly_backup` with
     /// a fake password, and returns that URL.
     async fn bootstrap_backup_role(pool: &PgPool) -> SecretString {
         let db = current_db(pool).await;

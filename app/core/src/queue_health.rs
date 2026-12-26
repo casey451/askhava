@@ -1,5 +1,5 @@
-//! The worker's health as the task queue shows it, for `/healthz` (OPS-007, TD-OPS-02, D-3144,
-//! D-3881).
+//! The worker's health as the task queue shows
+//! it, for `/healthz` (OPS-007, TD-OPS-02).
 //!
 //! No table records the worker's heartbeat: the queue itself shows whether work is being done.
 //! [`queue_health`] reads, from `core.task` alone, the oldest task that is due and waiting (no
@@ -13,7 +13,7 @@ use sqlx::PgPool;
 
 use crate::tasks::{Lease, TaskError};
 
-/// What the queue shows about the worker at one moment (OPS-007, D-3144). Holds times only.
+/// What the queue shows about the worker at one moment (OPS-007). Holds times only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QueueHealth {
     /// When the oldest task that is due with no `done_at`, `dead_at` or live lease, and with
@@ -23,7 +23,7 @@ pub struct QueueHealth {
     pub newest_activity: Option<Timestamp>,
 }
 
-/// OPS-007, D-3144, D-5081: reads [`QueueHealth`] at `now`. A lease's start is its end less
+/// OPS-007: reads [`QueueHealth`] at `now`. A lease's start is its end less
 /// [`Lease::WORKER`]'s length, the only lease the claim loop takes.
 ///
 /// # Errors

@@ -5,8 +5,8 @@
 //! PICK-055 send caps) and the "<number> YES" text pick: the Terms line first, one job in Quotes
 //! ready, a second YES replacing a waiting pick, the status reply, and the CANCEL pause's
 //! withdrawal (PICK-013 to PICK-016, PICK-031, PICK-032, PICK-036, PICK-055, CON-029).
-//! T062 added the money notices: the FEE-020 card-fix notice to the business's money recipients
-//! (D-492). T063 added the Confirm window (4 business hours from the pick notice's send, a setting),
+//! T062 added the money notices: the FEE-020 card-fix notice to the business's money recipients.
+//! T063 added the Confirm window (4 business hours from the pick notice's send, a setting),
 //! the license checks at the pick and at Confirm, the recurring fee line, the business's YES and
 //! CONFIRM reply and the pick notice to the owner and every "Confirm and billing" member (PICK-019,
 //! PICK-020, PICK-033 to PICK-035, PICK-037). T190 added the pure HOLD, Away and emergency-window
@@ -24,7 +24,7 @@
 //! the lapse text and the BIZ-033 owner email (PICK-019, PICK-037, PICK-046, BIZ-033).
 //! T198 added the open-cards email's words and the missed-cards line (CARD-022, BIZ-044).
 //! T254 added the settle to paid or free on `payments`' clearance and the masked-line retry
-//! (PICK-022, CALL-001, D-1688, D-1739).
+//! (PICK-022, CALL-001).
 //! T157 added the homeowner's backup choice at the pick and the move to it when a pick ends
 //! without an acceptance (PICK-046, PICK-047).
 //! T209 added the PICK-048 auto-confirm: one off-session charge for a Verify-proven pick of a

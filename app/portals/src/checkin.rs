@@ -1,5 +1,5 @@
 //! The homeowner's check-in answer page at `/c/{token}/{answer}` (TXT-034, SEC-026, JOB-015,
-//! JOB-028, T231, D-493, D-2414 to D-2417).
+//! JOB-028).
 //!
 //! Each button of the emailed check-in (`messaging::api::render_check_in`) opens this page with the
 //! job's quote-page link token and an answer code (`messaging::api::parse_check_in_code`, for
@@ -187,7 +187,7 @@ async fn show(
 
 /// `POST /c/{token}/{answer}`: the CSRF token is checked first (`CsrfForm`), then the link and the
 /// code; records the answer once through `answer_check_in` and shows the thanks, or the closed
-/// line when the job is no longer Connected (TXT-034, JOB-015, D-2416).
+/// line when the job is no longer Connected (TXT-034, JOB-015).
 async fn send(
     State(page): State<CheckInPage>,
     Path((raw, code)): Path<(String, String)>,
@@ -205,7 +205,7 @@ async fn send(
     let Ok(mut db) = page.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // Read only for PROBLEM, which has no button (D-2415).
+    // Read only for PROBLEM, which has no button.
     let inbound = Inbound {
         inbox: Uuid::nil(),
         safety: false,

@@ -1,5 +1,5 @@
 //! What `intake` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-022, CON-025. Decisions: D-7676.
+//! Requirements: PRIV-032, CON-022, CON-025.
 //!
 //! A right code in the web chat ends the contact's mark as a typed number at once
 //! (`web_chat::finish_check`), before the request opens. The chat's own row says so only when a
@@ -13,7 +13,7 @@ use sqlx::types::Uuid;
 use crate::models::IntakeError;
 
 /// How long after its start or its code a web chat counts as open: past any binding (an hour before
-/// the code, 24 hours after it, D-6342).
+/// the code, 24 hours after it).
 const OPEN_CHAT: SignedDuration = SignedDuration::from_hours(24);
 
 /// PRIV-032: whether `contact` has a request, consent record or property (each belongs to a

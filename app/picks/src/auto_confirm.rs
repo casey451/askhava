@@ -1,5 +1,5 @@
-//! The PICK-048 auto-confirm of a pick whose quote's box was ticked (T209; PICK-048, PICK-056,
-//! FEE-014, FEE-016, D-401, D-480, D-491).
+//! The PICK-048 auto-confirm of a pick whose quote's box was ticked (PICK-048, PICK-056,
+//! FEE-014, FEE-016).
 //!
 //! [`auto_confirm_plan`] is the pure rule: only a pick proven by the homeowner's Verify code on
 //! the quote page or by her signed-in portal session ([`PickProof`]) may auto-confirm, never a
@@ -10,7 +10,7 @@
 //! saved card and the fee fixed at the pick through `payments::api`, the members through
 //! `businesses::api`) and either makes the one off-session charge through
 //! `payments::api::charge_off_session`, or voids the tick and queues the
-//! [`AUTO_CONFIRM_VOID_KIND`] event the business's notice is built from (D-2785). Anything but a
+//! [`AUTO_CONFIRM_VOID_KIND`] event the business's notice is built from. Anything but a
 //! charge leaves the pick waiting for the normal Confirm step and window (PICK-019) with the pick
 //! notice `place` already queued, and so does a pick no fee is due for: a free first win or repeat
 //! work (FEE-010, FEE-013) is never charged here, its tick is kept, and the business's own Confirm
@@ -37,7 +37,7 @@ use crate::models::PicksError;
 use crate::status::PickStatus;
 
 /// The `core.task` kind of the event that a tick was voided at a pick (IDs and the reason only);
-/// the business's notice is built from it once its template exists (D-2785).
+/// the business's notice is built from it once its template exists.
 pub const AUTO_CONFIRM_VOID_KIND: &str = "picks.auto_confirm_voided";
 
 /// How the homeowner proved the pick (PICK-056).
@@ -93,7 +93,7 @@ pub enum Skip {
 
 /// What decides whether the pick's fee is waived; `picks` cannot read it (`catalog`, `intake`), so
 /// the caller builds it as the Confirm step does and may not leave it out: an empty job list or a
-/// late join date would charge a business for a free introduction (D-491).
+/// late join date would charge a business for a free introduction.
 #[derive(Debug, Clone, Copy)]
 pub struct WaiverFacts<'a> {
     /// The dates FEE-010 judges the business by (`portals::confirm_waiver::join_dates`).
@@ -159,7 +159,7 @@ pub enum AutoPlan {
     Void(Void),
 }
 
-/// PICK-048, PICK-056, FEE-014, D-401, D-480: the pure auto-confirm rule, in this order: the
+/// PICK-048, PICK-056, FEE-014: the pure auto-confirm rule, in this order: the
 /// proof, the filed answer, the tick, a fee to charge, then each void condition.
 #[must_use]
 pub const fn auto_confirm_plan(f: AutoFacts) -> AutoPlan {
@@ -269,7 +269,7 @@ async fn facts(
     Ok((facts, fee))
 }
 
-/// PICK-048, PICK-056, FEE-014, FEE-016, D-401, D-480: runs the auto-confirm for `pick` right
+/// PICK-048, PICK-056, FEE-014, FEE-016: runs the auto-confirm for `pick` right
 /// after the pick that `proof` proved committed: the one off-session charge when
 /// [`auto_confirm_plan`] says so, the void and its notice when the tick is void, else nothing.
 /// `emergency` is the job's emergency flag (PICK-044). A text pick never charges: a pick stored
@@ -326,9 +326,9 @@ pub async fn auto_confirm(
     Ok(AutoConfirmed::Tried(outcome))
 }
 
-/// PICK-056, D-2785: voids the business's tick on `job` and queues one [`AUTO_CONFIRM_VOID_KIND`]
+/// PICK-056: voids the business's tick on `job` and queues one [`AUTO_CONFIRM_VOID_KIND`]
 /// event (IDs and the reason only), in one transaction, once per pick: the business is told from it
-/// once a notice template exists (D-2785).
+/// once a notice template exists.
 async fn void(
     pool: &PgPool,
     (pick, job, business): (Uuid, Uuid, Uuid),

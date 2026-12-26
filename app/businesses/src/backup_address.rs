@@ -1,4 +1,4 @@
-//! Each person's backup notice address (BIZ-043, SEC-024, SEC-038; T149, D-329, D-492).
+//! Each person's backup notice address (BIZ-043, SEC-024, SEC-038).
 //!
 //! A person (the owner or a team member) may add one backup address. Only that person or the
 //! owner may add, change or remove it, and only within [`STEP_UP_LIFE`] of passing a Verify code;
@@ -29,7 +29,7 @@ use crate::team::{Acting, NoticePurpose, TeamError, lock_mailbox, members};
 /// The task whose sender emails [`backup_changed_words`] to a person's main address (SEC-024).
 pub const BACKUP_CHANGED_KIND: &str = "businesses.backup_changed";
 
-/// SEC-024, D-1987: the subject and body telling the main address its backup changed, in English
+/// SEC-024: the subject and body telling the main address its backup changed, in English
 /// or the Spanish draft.
 #[must_use]
 pub fn backup_changed_words(spanish: bool) -> [String; 2] {
@@ -190,7 +190,7 @@ pub async fn request_backup(
     Ok(code_of(secret, id, now))
 }
 
-/// SEC-048, BIZ-040, D-7645: the wrong tries that count against `mailbox`'s backup codes at `now`:
+/// SEC-048, BIZ-040: the wrong tries that count against `mailbox`'s backup codes at `now`:
 /// those on every request in the business sent within [`CODE_LIFE`], replaced and removed ones too,
 /// except the ones a member made before their own right code for it. So a new code never brings new
 /// tries, a teammate's right code clears only the teammate's, and the count ends by itself
@@ -252,12 +252,12 @@ async fn verify(
 }
 
 /// BIZ-043, BIZ-040: takes the code emailed to `member`'s newest backup request. Right, within
-/// [`CODE_LIFE`] and [`CHECK_TRIES`] over all the mailbox's codes (D-7645), while the member is
+/// [`CODE_LIFE`] and [`CHECK_TRIES`] over all the mailbox's codes, while the member is
 /// current: the backup is verified, an earlier verified one is removed, the change is audit-logged
 /// and the main address told, in one transaction. Returns whether the code was taken. A right code
 /// is refused, nothing written, when the mailbox has meanwhile become the main address of a
-/// current member (checked again under `team::lock_mailbox`, so a racing `add_member` waits;
-/// D-3175).
+/// current member (checked again under
+/// `team::lock_mailbox`, so a racing `add_member` waits).
 ///
 /// # Errors
 /// [`EmailCheckError::NotAllowed`] or `Database`.
@@ -338,7 +338,7 @@ pub async fn remove_backup(
 
 /// One mailbox a notice goes to, with the team member it belongs to: the member's own main
 /// address or their verified backup (BIZ-043, SEC-025). The composition binds a per-person action
-/// link to the mailbox only through this pairing, never by list position (PICK-037, D-6494).
+/// link to the mailbox only through this pairing, never by list position (PICK-037).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoticeMailbox {
     /// The opaque email ID.
@@ -347,7 +347,7 @@ pub struct NoticeMailbox {
     pub member: Uuid,
 }
 
-/// BIZ-043, PICK-037, D-3176: each mailbox a notice of `purpose` goes to, paired with its member:
+/// BIZ-043, PICK-037: each mailbox a notice of `purpose` goes to, paired with its member:
 /// the owner plus every current member whose roles fit it, the owner first, each followed by that
 /// person's verified backup except for account notices. Each mailbox is listed once, where it
 /// first comes, with the member of that first place. [`notice_addresses`] is its projection.
@@ -391,12 +391,12 @@ pub async fn notice_mailboxes(
     Ok(out)
 }
 
-/// The opaque email IDs a notice of `purpose` goes to (D-492): the mailboxes of
+/// The opaque email IDs a notice of `purpose` goes to: the mailboxes of
 /// [`notice_mailboxes`], in its order: the owner plus every current member whose roles fit it,
 /// the owner first, each followed by that person's verified backup (BIZ-043) except for account
 /// notices. The release (`PicksAndRelease`) therefore reaches a backup only for the owner or a
-/// "Confirm and billing" member (D-329). Each mailbox is listed once, where it first comes
-/// (BIZ-043, D-3176). `quotes`, `picks` and `businesses` call it before enqueuing a notice.
+/// "Confirm and billing" member. Each mailbox is listed once, where it first comes
+/// (BIZ-043). `quotes`, `picks` and `businesses` call it before enqueuing a notice.
 ///
 /// # Errors
 ///
@@ -423,7 +423,7 @@ async fn may_request(
 ) -> Result<bool, EmailCheckError> {
     hold_business(tx, by.business).await?;
     allowed(tx, by, member, now).await?;
-    // L-2706: self changes already hold the member. For another member,
+    // Self changes already hold the member. For another member,
     // follow team management's owner-then-member order. Take the lock in
     // a separate statement so the pending-row update sees the prior commit.
     if by.member != member {

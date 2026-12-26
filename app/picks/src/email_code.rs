@@ -1,11 +1,11 @@
 //! The pick code by email when Laftly can't text the homeowner, and the "<number> YES" text from
-//! an opted-out homeowner's own phone (PICK-029, PICK-030, D-050, D-477, D-478; T095, D-1612 to
-//! D-1614).
+//! an opted-out homeowner's own phone (PICK-029,
+//! PICK-030).
 //!
 //! [`code_route`] says where a code goes: by text while texting is open, else by email only to an
 //! address from her own text or web-chat conversation, never one typed on the quote page (TXT-018).
 //! [`ConversationEmail::new`] refuses an address labelled [`EmailFrom::QuotePage`], but the label
-//! is the caller's: until `privacy` stores a source flag for each address (D-1612), the caller
+//! is the caller's: until `privacy` stores a source flag for each address, the caller
 //! must say truthfully where the address came from. The email code keeps PICK-013's limits
 //! (6 digits, 10 minutes, 5 tries, 15-minute cooldown) and PICK-055's caps on the same
 //! `picks.code_attempt` rows, counted by vault contact, never the address. [`opted_out_yes`]
@@ -43,12 +43,12 @@ pub enum Texting {
     Off,
 }
 
-/// Where an email address came from (PICK-029, TXT-018, D-050).
+/// Where an email address came from (PICK-029, TXT-018).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmailFrom {
     /// She gave it in her own text or web-chat conversation.
     Conversation,
-    /// She typed it on the quote page for updates: never gets a code (D-477).
+    /// She typed it on the quote page for updates: never gets a code.
     QuotePage,
 }
 
@@ -63,7 +63,7 @@ pub enum CodeRoute {
     Nowhere,
 }
 
-/// PICK-029, D-050: by text while texting is open; otherwise by email only when the address came
+/// PICK-029: by text while texting is open; otherwise by email only when the address came
 /// from her own conversation; a quote-page address or none gets nothing.
 #[must_use]
 pub fn code_route(texting: Texting, email: Option<EmailFrom>) -> CodeRoute {
@@ -80,8 +80,8 @@ pub struct ConversationEmail(pub(crate) SecretString);
 
 impl ConversationEmail {
     /// `address` when the caller says it came from her own conversation; `None` for a quote-page
-    /// address (D-050). The source is the caller's rule, not checked here, until `privacy` stores a
-    /// source flag (D-1612).
+    /// address. The source is the caller's rule, not checked here, until `privacy` stores a
+    /// source flag.
     #[must_use]
     pub fn new(address: SecretString, from: EmailFrom) -> Option<Self> {
         (from == EmailFrom::Conversation).then_some(Self(address))
@@ -105,7 +105,7 @@ fn arizona_day(at: Timestamp) -> Result<(String, Timestamp), PicksError> {
 /// Sends a 6-digit pick code by Verify's email channel to `to` for `(job, contact)` (PICK-029,
 /// PICK-013, PICK-055): the cooldown and the caps are checked and the send recorded, keeping a live
 /// code's wrong tries ([`tries_carried`]), in one short
-/// transaction (the row's channel is `email`, with a keyed digest, D-6325); a global cap hit raises
+/// transaction (the row's channel is `email`, with a keyed digest); a global cap hit raises
 /// the one High alert a day. Verify is called after the commit, keyed by the row (SEC-018).
 ///
 /// # Errors
@@ -181,7 +181,7 @@ pub async fn check_email_code<V: VerifyAdapter>(
     check_bound_code(pool, (verify, secret), &to, (input, at), (true, None)).await
 }
 
-/// PICK-029, D-6325: the v1 ID_SECRET digest, scoped to this exact attempt and address.
+/// PICK-029: the v1 ID_SECRET digest, scoped to this exact attempt and address.
 pub(crate) fn destination_mac(
     secret: &SecretString,
     id: Uuid,
@@ -223,26 +223,26 @@ pub async fn conversation_address<V>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OptedOutYes {
     /// The pick is stored and waits for Confirm; the caller must send its confirmation by email and
-    /// show it on the page (no sender exists yet, D-1612).
+    /// show it on the page (no sender exists yet).
     Picked(Uuid),
     /// That quote already waits for Confirm: nothing new.
     Same(Uuid),
     /// No Terms line was sent for this request: nothing is picked; the caller must put the Terms
-    /// line and a one-time Pick button on her quote page and in her conversation email (D-478; no
-    /// sender exists yet, D-1612).
+    /// line and a one-time Pick button on her quote page and in her conversation email (no
+    /// sender exists yet).
     TermsFirst(Uuid),
     /// Nothing to pick: more than one request, a paused one, no such quote, or none takes a pick.
     Nothing,
 }
 
-/// PICK-030, D-050, D-478: a "<number> YES" from an opted-out homeowner's own phone, inside the
+/// PICK-030: a "<number> YES" from an opted-out homeowner's own phone, inside the
 /// caller's transaction, over her live `jobs` (each with its CON-029 pause, which the caller must
-/// read in the same transaction with `intake::api::paused_under_lock`, under the homeowner lock,
-/// D-1605). The text-pick rule chooses the job over the text pick's own view, numbered by shown
+/// read in the same transaction with `intake::api::paused_under_lock`, under the homeowner lock).
+/// The text-pick rule chooses the job over the text pick's own view, numbered by shown
 /// number (the number came from a LIST or lapse text); a pick goes through `bound_pick` with that
 /// job's own pause and the business the number was shown for (no text queued; stored with channel
-/// `page`, D-1614); a number that no longer maps to that business is `Nothing` (PICK-008,
-/// D-2632, D-3999). `None` when the words are not a text pick.
+/// `page`); a number that no longer maps to that business is `Nothing` (PICK-008).
+/// `None` when the words are not a text pick.
 ///
 /// # Errors
 ///

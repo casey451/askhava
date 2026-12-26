@@ -3,15 +3,15 @@
 //!
 //! `ops` only enqueues an `ops.offdb_stream` task in the writing transaction
 //! (`ops::api::stream_event`); this `server` handler copies it to the storage adapter, since `ops`
-//! may call nothing (D-491, D-734). Audit row `n` becomes `audit/<n>.json` holding the row's JSON
+//! may call nothing. Audit row `n` becomes `audit/<n>.json` holding the row's JSON
 //! line, the ID of the row before it and the sha256 of that row's line, so editing, removing or
 //! inserting an object breaks a link that [`verify_audit_chain`] finds, as does a deleted row's
-//! object (L-1507, D-7404); the nightly `ops.offdb_verify` task queues the next night's run first,
+//! object; the nightly `ops.offdb_verify` task queues the next night's run first,
 //! then runs it, purges request lines older than 30 days on the local stand-in (the bucket lifecycle
 //! rule in Phase 2) and raises a High alert on a break last, once while one is open. Only a not-found answer or a mismatch is a break;
-//! any other storage error fails the run, which retries, and raises nothing (T779, D-5081, F33). Request lines go to `request/<date>/<task id>.json`, through
+//! any other storage error fails the run, which retries, and raises nothing (F33). Request lines go to `request/<date>/<task id>.json`, through
 //! [`RequestLog`]'s background writer so no response waits on the database; AI readings go to
-//! `ai_reading/<id>.json` (D-734, D-735, D-737).
+//! `ai_reading/<id>.json`.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -74,7 +74,7 @@ pub struct OffDbStream<S> {
 }
 
 impl OffDbStream<LocalStorage> {
-    /// Reads `LAFTLY_STORAGE_BASE_URL` (a `file://` stand-in directory in Phase 1, D-726) and
+    /// Reads `LAFTLY_STORAGE_BASE_URL` (a `file://` stand-in directory in Phase 1) and
     /// `LAFTLY_ID_SECRET` from the pairs `Settings::from_pairs` took (SEC-002, SEC-032).
     ///
     /// # Errors
@@ -110,7 +110,7 @@ impl OffDbStream<LocalStorage> {
     }
 }
 
-/// Registers the stream writer and the nightly check on `registry` (OPS-011, PRIV-029, D-491).
+/// Registers the stream writer and the nightly check on `registry` (OPS-011, PRIV-029).
 pub fn register<S>(registry: &mut Registry, stream: Arc<OffDbStream<S>>)
 where
     S: StorageAdapter + StorageList + Send + Sync + 'static,
@@ -156,7 +156,7 @@ impl<S: StorageAdapter + StorageList + Send + Sync> OffDbStream<S> {
 
     /// The chain object of audit row `id`: its line, and the ID and line hash of the row before
     /// it (PRIV-029). While the row before is missing and `id` is younger than [`SETTLE`], it
-    /// fails so the task retries: identity IDs can commit out of order (D-729, D-735).
+    /// fails so the task retries: identity IDs can commit out of order.
     async fn chain_link(&self, conn: &mut PgConnection, id: i64) -> Result<Value, HandlerError> {
         let row = audit_row(conn, id)
             .await?
@@ -175,7 +175,7 @@ impl<S: StorageAdapter + StorageList + Send + Sync> OffDbStream<S> {
         Ok(link(&row, prev.as_ref()))
     }
 
-    /// The nightly run (PRIV-029, D-737, D-5081): first queues tomorrow's run, so a run that
+    /// The nightly run (PRIV-029): first queues tomorrow's run, so a run that
     /// fails for good never ends the schedule; then checks the audit chain (a database or storage
     /// error fails the run, raising nothing) and purges request lines older than 30 days from the
     /// stand-in; the High alert on a break comes last and is raised once while one is open, so
@@ -191,7 +191,7 @@ impl<S: StorageAdapter + StorageList + Send + Sync> OffDbStream<S> {
     }
 }
 
-/// PRIV-029, L-1506: only a confirmed break raises an alert. Keep D-737's
+/// PRIV-029: only a confirmed break raises an alert. Keep D-737's
 /// cleanup-before-alert order but defer any purge failure until the alert has
 /// been attempted. Both failures leave the nightly task eligible for retry.
 pub(crate) async fn finish_verify(
@@ -259,11 +259,11 @@ pub enum ChainError {
     /// The database could not be read.
     Database,
     /// The storage answered with an error other than not found, so nothing is known about the
-    /// object (D-5081): the run fails and retries, and no alert is raised.
+    /// object: the run fails and retries, and no alert is raised.
     Storage,
 }
 
-/// The IDs of every audit object the store holds, from one listing (PRIV-029, L-3343); a listing that
+/// The IDs of every audit object the store holds, from one listing (PRIV-029); a listing that
 /// failed is [`ChainError::Storage`], never an empty store.
 async fn stored_ids<S: StorageList>(storage: &S) -> Result<BTreeSet<i64>, ChainError> {
     let names = storage.list_names("audit/").await;
@@ -279,10 +279,10 @@ async fn stored_ids<S: StorageList>(storage: &S) -> Result<BTreeSet<i64>, ChainE
 /// must hold exactly the row's line and link to the row before it by ID and line hash (PRIV-029,
 /// TD-OPS-19). It also looks for an object of every ID with no row, inside gaps up to the first
 /// unchecked row and everywhere past the highest row, since no audit row is ever deleted: an object
-/// there is a deleted row's copy, a break (L-1507, D-7404). The names are listed once, first, so a
-/// gap costs no read however wide it is (L-3343, D-7664), and a checked row's object that the listing
+/// there is a deleted row's copy, a break. The names are listed once, first, so a
+/// gap costs no read however wide it is, and a checked row's object that the listing
 /// lacks makes the listing itself untrusted. Returns how many rows passed. The Phase 2 run reads and
-/// lists with its own read key, never the app's write-only token (D-735).
+/// lists with its own read key, never the app's write-only token.
 ///
 /// # Errors
 ///
@@ -325,9 +325,9 @@ pub async fn verify_audit_chain<S: StorageAdapter + StorageList>(
     }
 }
 
-/// PRIV-029, L-1507: `ids`, the stored objects whose IDs had no audit row when the walk passed them,
+/// PRIV-029: `ids`, the stored objects whose IDs had no audit row when the walk passed them,
 /// must be none. A found object is a break unless its row has committed since (a late identity
-/// value, D-729), which is asked again so a race never raises a false alarm.
+/// value), which is asked again so a race never raises a false alarm.
 async fn no_orphan(
     db: &mut PgConnection,
     ids: impl Iterator<Item = &i64> + Send,
@@ -343,7 +343,7 @@ async fn no_orphan(
     Ok(())
 }
 
-/// PRIV-029, L-1507: [`no_orphan`] for every stored ID past the highest audit row, where the objects
+/// PRIV-029: [`no_orphan`] for every stored ID past the highest audit row, where the objects
 /// of deleted newest rows would be.
 async fn no_orphan_past_end(
     db: &mut PgConnection,
@@ -356,7 +356,7 @@ async fn no_orphan_past_end(
     no_orphan(db, stored.range(last.saturating_add(1)..)).await
 }
 
-/// PRIV-029, D-5081: a read's bytes, `None` for the storage's not-found answer, or
+/// PRIV-029: a read's bytes, `None` for the storage's not-found answer, or
 /// [`ChainError::Storage`] for any other error (an outage is not a broken chain).
 fn stored_object(read: Result<Vec<u8>, AdapterError>) -> Result<Option<Vec<u8>>, ChainError> {
     match read {
@@ -398,7 +398,7 @@ pub fn purge_request_log(root: &Path, now: Timestamp) -> std::io::Result<usize> 
 /// Queues the nightly check for 3 a.m. Arizona time on `now`'s day and on the day after, once per
 /// day (dedupe key by date, so calling it again is a no-op). The worker calls it at start and each
 /// run calls it before its work, so tomorrow's run is queued even when today's dead-letters
-/// (PRIV-029, D-737).
+/// (PRIV-029).
 ///
 /// # Errors
 ///
@@ -431,7 +431,7 @@ struct RequestLine {
 /// The request log's hand-off: the middleware puts each line on a bounded channel and never waits;
 /// one background task queues the lines on `core.task`, at most [`REQUEST_TIMEOUT`] each. A line
 /// that finds the channel full, or that cannot be queued in time, is dropped and counted
-/// (OPS-011, D-737). Lines still waiting when the process stops are lost.
+/// (OPS-011). Lines still waiting when the process stops are lost.
 #[derive(Clone)]
 pub struct RequestLog {
     lines: mpsc::Sender<RequestLine>,
@@ -492,7 +492,7 @@ async fn write_lines(
 
 /// Middleware: hands one request-log line per request, with its request ID, route template and
 /// status and never the path or a header value, to [`RequestLog`] without waiting (OPS-011,
-/// PRIV-016, rust brain R15, D-737). A full channel drops and counts the line; the response goes
+/// PRIV-016, rust brain R15). A full channel drops and counts the line; the response goes
 /// out either way.
 pub async fn log_request(State(log): State<RequestLog>, request: Request, next: Next) -> Response {
     let request_id = request

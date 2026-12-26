@@ -1,11 +1,11 @@
 //! The daily missed-cards email run, `picks.missed_cards_email` (BIZ-044, BIZ-025, OPS-038,
-//! CON-019; T685, D-331, D-1994, D-4361, D-7247).
+//! CON-019).
 //!
 //! The worker seeds one run at start ([`schedule_missed_cards`], one per Arizona day by dedupe
 //! key) and each run queues the next day's at 9 a.m. Arizona time first. A run acts only when
 //! `messaging::api::first_of_month` holds (the Arizona date): for every business with a job card
 //! last month (`quotes::api::last_month_cards`), it reads the owner's switch
-//! (`businesses::api::missed_cards_email_on`, `false` for a business that left, BIZ-051, D-7263)
+//! (`businesses::api::missed_cards_email_on`, `false` for a business that left, BIZ-051)
 //! and asks `messaging::api::missed_email_due`; when it
 //! says so, `missed_cards_line` (the spec's sentence with the inbox-steps and backup-address links
 //! the composition gives) is stored once with `queue_email` as `EmailClass::Bulk` to the owner's
@@ -50,7 +50,7 @@ pub struct MissedCardsParts {
     pub secret: SecretString,
     /// The SEC-028 footer postal line.
     pub postal: Option<PostalAddress>,
-    /// The fewest cards and the share ended without a quote (3 and 50%, D-1994).
+    /// The fewest cards and the share ended without a quote (3 and 50%).
     pub settings: MissedSettings,
     /// The absolute link to the inbox steps (BIZ-042).
     pub fix_link: String,
@@ -113,10 +113,10 @@ pub async fn run_missed_cards_email(
     Ok(())
 }
 
-/// BIZ-044, BIZ-051, D-1994, D-7263, CON-019: stores `business`'s email to its owner when the
+/// BIZ-044, BIZ-051, CON-019: stores `business`'s email to its owner when the
 /// switch is on (never for a business that left) and
 /// `missed_email_due` says so. A business ID with no business row (a card's `business_id` has no
-/// foreign key) is skipped after one log line naming only the ID (D-6850).
+/// foreign key) is skipped after one log line naming only the ID.
 async fn email_business(
     db: &mut PgConnection,
     (parts, keys): (&MissedCardsParts, (&SecretString, &PostalAddress)),

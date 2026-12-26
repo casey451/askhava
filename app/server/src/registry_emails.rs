@@ -14,11 +14,11 @@ use super::registry_calls::register_unreachable_step;
 use super::startup_parts::vault_from;
 use super::{digest_email, email_due, email_provider};
 
-/// The OPS-035 alert address key, a secret never logged (T204, D-3882).
+/// The OPS-035 alert address key, a secret never logged.
 const ALERT_EMAIL: &str = "LAFTLY_ALERT_EMAIL";
 
-/// OPS-029, OPS-032, OPS-035, SEC-051 (T204, D-2207, D-3144, D-4044): `messaging`'s every-minute
-/// alert push and hourly checks, and OPS-036's HELP notification email (T151), always registered. The sender is built from T469's
+/// OPS-029, OPS-032, OPS-035, SEC-051: `messaging`'s every-minute
+/// alert push and hourly checks, and OPS-036's HELP notification email, always registered. The sender is built from
 /// [`email_provider::email_provider`] and [`ALERT_EMAIL`], sending as `EmailTo::Business` to that
 /// address; with no provider or no address in dev and Ci it is `None` and sends nothing, and a
 /// missing address in test and live is an error naming the key, never its value.
@@ -72,7 +72,7 @@ pub(super) fn register_alert_emails(
 }
 
 /// The footer postal line with its mailbox kind (a P.O. box when it reads as one, else a private
-/// mailbox) and the vault, for the opt-out emails' senders (CON-028, CON-030, D-3463); `None`
+/// mailbox) and the vault, for the opt-out emails' senders (CON-028, CON-030); `None`
 /// unless `LAFTLY_POSTAL_ADDRESS` and both vault keys are set.
 pub(super) fn email_parts(
     settings: &Settings,
@@ -97,8 +97,8 @@ pub(super) fn bad_postal() -> io::Error {
     io::Error::other("setting LAFTLY_POSTAL_ADDRESS has an invalid value")
 }
 
-/// T281 (FEE-022, FEE-052, TXT-030, D-1845, D-3490): `picks.unreachable_step`,
-/// `picks.fraud_warning` and T314's `picks.dispute_opened` (FEE-050, D-2204), always registered, over `picks::api::StepParts`: the worker's Stripe client
+/// FEE-022, FEE-052, TXT-030: `picks.unreachable_step`,
+/// `picks.fraud_warning` and T314's `picks.dispute_opened` (FEE-050), always registered, over `picks::api::StepParts`: the worker's Stripe client
 /// ([`stripe_client`]: unset in dev and CI, required in test and live), `ID_SECRET`, the vault and the footer postal line when set; a step
 /// that needs a missing part fails and is retried, then dead-lettered with its alert.
 pub(super) fn register_unreachable(
@@ -139,7 +139,7 @@ pub(super) fn register_unreachable(
     Ok(())
 }
 
-/// T685 (BIZ-044, OPS-038, D-4361, D-7247): `picks.missed_cards_email`, the daily run that on
+/// BIZ-044, OPS-038: `picks.missed_cards_email`, the daily run that on
 /// the first of the month queues the missed-cards email to each due owner, always registered, at
 /// the worker clock's now, with D-1994's settings; its inbox-steps link is the business help page
 /// (`portals::api::GET_HELP_ROUTE`) and its backup link the address page
@@ -166,7 +166,7 @@ fn register_missed_cards(
     });
 }
 
-/// T684 (CARD-022, BIZ-038, OPS-038, D-4361, D-5017): `picks.open_cards_email`, the hourly
+/// CARD-022, BIZ-038, OPS-038: `picks.open_cards_email`, the hourly
 /// open-cards email run at the worker clock's now, always registered; without the footer postal
 /// line (dev and CI) a run queues only the next one.
 fn register_open_cards(
@@ -186,7 +186,7 @@ fn register_open_cards(
     });
 }
 
-/// The open-cards email's signed Quote and Confirm links (BIZ-038, SEC-025, T684, D-5017):
+/// The open-cards email's signed Quote and Confirm links (BIZ-038, SEC-025):
 /// `portals::api::mint_action_link`'s, each for one person and one job or pick, working only
 /// until that card's quote window or that pick's Confirm window ends.
 struct PortalDigestLinks;
@@ -217,14 +217,14 @@ impl laftly_picks::api::OpenCardsLinks for PortalDigestLinks {
     }
 }
 
-/// The coverage notice's owner-inbox address key, a secret never logged (OPS-041, T490, D-3882).
+/// The coverage notice's owner-inbox address key, a secret never logged (OPS-041).
 const OWNER_INBOX_EMAIL: &str = "LAFTLY_OWNER_INBOX_EMAIL";
 
-/// SEC-025, OPS-038, D-3750 (T470): `messaging.email_due`, always registered: with T469's
+/// SEC-025, OPS-038: `messaging.email_due`, always registered: with the
 /// provider and the vault the drain sends queued emails, its business addresses through
 /// [`email_due::NoticeAddresses`] and its coverage rows to [`OWNER_INBOX_EMAIL`]; without either
 /// (dev and CI without the Resend key) a run does nothing and queues no next run.
-/// It also registers the weekly digest check ([`digest_email::register`], T524, OPS-030).
+/// It also registers the weekly digest check ([`digest_email::register`], OPS-030).
 pub(super) fn register_email_due(
     registry: &mut Registry,
     settings: &Settings,
@@ -248,7 +248,7 @@ pub(super) fn register_email_due(
     Ok(())
 }
 
-/// D-3750 (T470): whether the worker has what `messaging.email_due` sends with (the email
+/// Whether the worker has what `messaging.email_due` sends with (the email
 /// provider and the vault), so its first run is queued at start only then.
 ///
 /// # Errors
@@ -263,7 +263,7 @@ where
     Ok(provider.is_some() && vault_from(settings, pairs)?.is_some())
 }
 
-/// TXT-018, SEC-028 (T730): sets the update emails' footer postal line from the email provider's
+/// TXT-018, SEC-028: sets the update emails' footer postal line from the email provider's
 /// settings once the provider and the vault are both set, so a homeowner who chose email gets her
 /// updates by email; otherwise they stay text. Returns whether it was set.
 ///
@@ -278,7 +278,7 @@ where
     Ok(postal.is_some_and(laftly_messaging::api::set_update_footer))
 }
 
-/// PRIV-031, SEC-028 (T804, D-5339): the footer postal line of the data-request link email, the
+/// PRIV-031, SEC-028: the footer postal line of the data-request link email, the
 /// update emails' own ([`set_update_footer_from`]'s rule); `None` while those stay text, and
 /// then a listed number's portal request gets no link.
 ///
@@ -306,7 +306,7 @@ where
 }
 
 /// An account mailer over provider `p`'s client, email key, postal line and shared daily limit,
-/// reading addresses through `directory` (SEC-025, OPS-038, T490).
+/// reading addresses through `directory` (SEC-025, OPS-038).
 pub(super) fn account_mailer<D>(
     p: &email_provider::EmailProvider,
     directory: D,
@@ -323,7 +323,7 @@ pub(super) fn account_mailer<D>(
     }
 }
 
-/// OPS-041, D-3882: the not-covered email's mailer over `provider` and [`OWNER_INBOX_EMAIL`];
+/// OPS-041: the not-covered email's mailer over `provider` and [`OWNER_INBOX_EMAIL`];
 /// `None` without either in dev and CI, and a missing address in test and live is an error naming
 /// the key, never its value.
 pub(super) fn coverage_mailer(
@@ -355,9 +355,9 @@ pub(super) fn coverage_mailer(
     }))
 }
 
-/// `intake`'s accepted-quote email after a Confirm (PICK-042, T388, T490, D-3882), its sender
+/// `intake`'s accepted-quote email after a Confirm (PICK-042), its sender
 /// built from `provider`'s email key and postal line and the vault; with no provider or vault (dev
-/// and CI) each task ends done with nothing sent (D-3077).
+/// and CI) each task ends done with nothing sent.
 pub(super) fn register_accepted_quote(
     registry: &mut Registry,
     settings: &Settings,

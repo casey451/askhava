@@ -4,20 +4,20 @@
 //! `api` and passes them in; this records one `quotes.job_card` row per recipient, safe to run
 //! twice. Sending the card email is a later task's.
 //!
-//! T184: [`send_job_cards`] records the full match (owner pauses, "jobs nobody else covers"),
+//! [`send_job_cards`] records the full match (owner pauses, "jobs nobody else covers"),
 //! [`send_late_cards`] gives a business that became eligible its card while the job is Open or No
-//! quotes yet (CARD-018, D-042) and [`coverage`] counts it for intake (INT-017, INT-032).
+//! quotes yet (CARD-018) and [`coverage`] counts it for intake (INT-017, INT-032).
 //!
-//! T677 (CARD-018, D-4360): `late_cards` matches and records the card itself, under the
-//! job's lock with the holders read apart (D-7644), for each job a business that became eligible may now get (the `businesses.became_eligible` task).
+//! CARD-018: `late_cards` matches and records the card itself, under the
+//! job's lock with the holders read apart, for each job a business that became eligible may now get (the `businesses.became_eligible` task).
 //!
-//! T249 (CARD-024, D-1519): [`send_job_cards_in_reach`], [`send_late_cards_in_reach`] and
+//! CARD-024: [`send_job_cards_in_reach`], [`send_late_cards_in_reach`] and
 //! [`coverage_in_reach`] carry a [`Reach`], so a business whose radius reaches the job's ZIP
 //! centroid is matched too; the functions without the suffix pass the empty `Reach` (towns only).
 //!
-//! T679 (LIC-046, INT-017, OPS-006, D-4360): [`request_coverage`] is the coverage intake asks for
+//! LIC-046, INT-017, OPS-006: [`request_coverage`] is the coverage intake asks for
 //! a new request: a category that is not "Open now", or a launch-open one with fewer than
-//! [`MIN_ACTIVE_BUSINESSES`] (1, D-4421) active businesses category-wide
+//! [`MIN_ACTIVE_BUSINESSES`] (1) active businesses category-wide
 //! (`businesses::api::active_in_category`), is [`Coverage::NotCovered`]; otherwise it loads the
 //! job's pool and counts as [`coverage_in_reach`] does.
 
@@ -34,7 +34,7 @@ use crate::models::{self, CardBusiness, CardJob, Coverage, Pool, QuotesError, Re
 use crate::rules;
 
 /// Active businesses a launch-open category needs, category-wide, before it takes homeowner
-/// requests: at least 1 (LIC-046, OPS-006; the setting's default, D-4360; 1 since D-4421, was 2).
+/// requests: at least 1 (LIC-046, OPS-006; the setting's default; 1 since D-4421, was 2).
 pub const MIN_ACTIVE_BUSINESSES: u32 = 1;
 
 /// CARD-001, CARD-002, CARD-003: chooses every business that receives the job's card, with no cap,
@@ -67,7 +67,7 @@ pub async fn card_holders(db: &mut PgConnection, job_id: Uuid) -> Result<Vec<Uui
 
 /// CARD-001, CARD-003, CARD-004, CARD-016: records a card for every business the full match
 /// (`rules::match_job_held`, given the job's current card holders, so a rerun never turns
-/// overflow on for a job a holder's checklist covers, D-1018) reaches that holds none yet, each
+/// overflow on for a job a holder's checklist covers) reaches that holds none yet, each
 /// sent `now`. Returns only the new ones.
 ///
 /// # Errors
@@ -84,7 +84,7 @@ pub async fn send_job_cards(
     send_job_cards_in_reach(db, map, job_id, (job, pool, &Reach::default()), now).await
 }
 
-/// CARD-024, CARD-001, CARD-004, CARD-016, D-1519: [`send_job_cards`] with the job's location and
+/// CARD-024, CARD-001, CARD-004, CARD-016: [`send_job_cards`] with the job's location and
 /// the businesses' reach, so a business in reach by its radius gets its card too.
 ///
 /// # Errors
@@ -106,12 +106,12 @@ pub async fn send_job_cards_in_reach(
     Ok(new)
 }
 
-/// CARD-018, D-042: once a business becomes eligible (newly active, unpaused or newly ticked),
+/// CARD-018: once a business becomes eligible (newly active, unpaused or newly ticked),
 /// the caller runs this; while the job is Open or No quotes yet each business newly reached gets
 /// its card now, so its 24 hours start now. Any other status sends nothing. The status read and
 /// the inserts share one transaction; a move committed between them orders as a card sent just
-/// before the move (D-1021). `now` is recorded as `sent_at`, as in [`send_cards`]; a quiet-hours
-/// hold is the delivery's, not this step's (D-1021).
+/// before the move. `now` is recorded as `sent_at`, as in [`send_cards`]; a quiet-hours
+/// hold is the delivery's, not this step's.
 ///
 /// # Errors
 ///
@@ -127,7 +127,7 @@ pub async fn send_late_cards(
     send_late_cards_in_reach(db, map, job_id, (job, pool, &Reach::default()), now).await
 }
 
-/// CARD-024, CARD-018, D-042, D-1519: [`send_late_cards`] with the job's location and the
+/// CARD-024, CARD-018: [`send_late_cards`] with the job's location and the
 /// businesses' reach.
 ///
 /// # Errors
@@ -163,7 +163,7 @@ pub fn coverage(job: &CardJob, pool: &Pool<'_>) -> Result<Coverage, QuotesError>
     coverage_in_reach(job, pool, &Reach::default())
 }
 
-/// CARD-024, INT-017, INT-032, D-1519: [`coverage`] by the same in-reach test as
+/// CARD-024, INT-017, INT-032: [`coverage`] by the same in-reach test as
 /// [`send_job_cards_in_reach`], so the count and the recipients agree.
 ///
 /// # Errors
@@ -178,7 +178,7 @@ pub fn coverage_in_reach(
     Ok(rules::coverage_in_reach(map, job, pool, reach))
 }
 
-/// LIC-046, INT-017, OPS-006, D-4360: the coverage for a new request in `town` at `zip` with the
+/// LIC-046, INT-017, OPS-006: the coverage for a new request in `town` at `zip` with the
 /// stored card's `facts` and the homeowner's band floor. `map`'s opening for the category and the
 /// category-wide active count go through `licensing::api::request_intake` with
 /// [`MIN_ACTIVE_BUSINESSES`]: only [`RequestIntake::Open`] loads the job's pool and counts as

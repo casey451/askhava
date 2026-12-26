@@ -1,13 +1,13 @@
-//! The business team page (BIZ-023, FEE-041, SEC-038, SEC-019; T544, D-3890, D-3892, D-5567).
+//! The business team page (BIZ-023, FEE-041, SEC-038, SEC-019).
 //!
 //! [`team_page`] renders `templates/business_team.html` (on `business_layout.html`): the
 //! business's current members, owner first, each with their roles and their sign-in address
 //! (read from the vault by the `server` composition and handed in; `None` shows a numbered fixed
 //! line), and the monthly-limit form. Only the owner gets a role-change form and a removal button
 //! per member other than the owner, since `guarded_changes`' role change and removal are the
-//! owner's alone (D-5567); a "Confirm and billing" member sees the list and the monthly-limit form
+//! owner's alone; a "Confirm and billing" member sees the list and the monthly-limit form
 //! only. Every form carries the CSRF token and, for a member's change, the member's ID in the body,
-//! and posts to T565's routes, which send the person to the step-up page first. [`may_see_team`] is
+//! and posts to the routes, which send the person to the step-up page first. [`may_see_team`] is
 //! the page's door: the owner or a "Confirm and billing" member; anyone else gets the one
 //! not-found answer. This module reads nothing from the database or the vault; `server`'s
 //! `business_step_up` serves `GET` [`TEAM_ROUTE`] behind `business_principal`.
@@ -18,7 +18,7 @@ use laftly_businesses::api::TeamMember;
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::guarded_changes::{FEE_LIMIT_ROUTE, TEAM_REMOVE_ROUTE, TEAM_ROLE_ROUTE};
 
-/// The team page (BIZ-023); `/b/billing` links to it (D-3892).
+/// The team page (BIZ-023); `/b/billing` links to it.
 pub const TEAM_ROUTE: &str = "/b/team";
 
 /// One current member as the page shows them: the member and their sign-in address, `None` when
@@ -77,7 +77,7 @@ fn row(index: usize, shown: &ShownMember, viewer: &BusinessPrincipal) -> Row {
     }
 }
 
-/// BIZ-023, FEE-041, SEC-038, D-5567: the team page for `viewer` listing `members`, with the
+/// BIZ-023, FEE-041, SEC-038: the team page for `viewer` listing `members`, with the
 /// role-change and removal forms for the owner only, the monthly-limit form, and `csrf` in each.
 ///
 /// # Errors

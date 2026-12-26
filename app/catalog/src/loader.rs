@@ -24,7 +24,7 @@ pub fn normalize(name: &str) -> String {
     name.trim().to_lowercase().replace('_', " ")
 }
 
-/// Words that mean a warranty, protection plan or guarantee (LIC-042, D-376).
+/// Words that mean a warranty, protection plan or guarantee (LIC-042).
 const WARRANTY_WORDS: [&str; 6] = [
     "warrant",
     "protection plan",

@@ -1,4 +1,4 @@
-//! The pilot scorecard's request inputs from `jobs` (OPS-039; D-3753, D-3883; T478).
+//! The pilot scorecard's request inputs from `jobs` (OPS-039).
 //!
 //! Read-only, counts and IDs only, each over a half-open window (`from` counted, `to` not) on a
 //! job's `created_at`. [`requests_per_week`] counts the requests started in each Arizona week
@@ -7,9 +7,9 @@
 //! job's catalog category in its first `jobs.job_facts` row, written when its cards go out, so a
 //! request with a trade is a routable one (a trade with a business that covers it, D-468's rules
 //! tab). The job IDs are what the readers of schemas that store no trade take (`intake`, `calls`,
-//! `businesses`; D-3883), so the scorecard (T158) puts each input per trade and in total. Nothing
-//! here reaches a card or routing (D-457). OPS-046's email readers and its daily deferral alert
-//! are `messaging`'s (T531, D-3883), not these.
+//! `businesses`), so the scorecard puts each input per trade and in total. Nothing
+//! here reaches a card or routing. OPS-046's email readers and its daily deferral alert
+//! are `messaging`'s, not these.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -29,7 +29,7 @@ pub struct WeekRequests {
     pub requests: i64,
 }
 
-/// One trade's routable requests in the window (OPS-039; D-3883).
+/// One trade's routable requests in the window (OPS-039).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TradeJobs {
     /// The trade code (the job's catalog category).
@@ -71,7 +71,7 @@ pub async fn requests_per_week(
         .collect())
 }
 
-/// OPS-039, D-3883: the jobs created at or after `from` and before `to` that reached their cards,
+/// OPS-039: the jobs created at or after `from` and before `to` that reached their cards,
 /// per trade, trades in code order; a trade with none is absent.
 ///
 /// # Errors

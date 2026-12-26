@@ -1,11 +1,11 @@
 //! The queued-email drain: the `messaging.email_due` worker task that sends every queued email no
-//! handler sends itself (SEC-025, OPS-038, SEC-018, PRIV-016, BIZ-019, BIZ-051, SEC-024; D-3750,
-//! D-3889, D-4196, D-4327).
+//! handler sends itself (SEC-025, OPS-038,
+//! SEC-018, PRIV-016, BIZ-019, BIZ-051, SEC-024).
 //!
 //! At startup and once a minute, configured workers call [`ensure_email_due`]
-//! independently of the task chain, so a final failed schedule can recover (L-2132).
+//! independently of the task chain, so a final failed schedule can recover.
 //! Each run, at the worker clock's now, queues its next run, raises the alert of any refused row
-//! whose alert was lost (`email::refusals`, L-2117), then leases at most [`BATCH`] due
+//! whose alert was lost (`email::refusals`), then leases at most [`BATCH`] due
 //! rows, oldest first, in one committed statement (`models::lease_emails`, `FOR UPDATE SKIP
 //! LOCKED`, queued with `claimed_at` until provider admission): `queued` rows past `not_before`
 //! and `sending` rows whose lease is older than [`STALE_AFTER`], never a template of
@@ -19,7 +19,7 @@
 //! row's address comes from the composition's [`BusinessAddresses`] (`Gone`: `dropped`, it holds
 //! that person's sign-in link), a homeowner's from the vault; then delivery via the shared
 //! provider, key and `DailyLimit` (OPS-038's bulk hold and the quota). A missing homeowner
-//! address is `dropped` (D-3889); a 400 or 422 is dropped on completion; any other failure puts
+//! address is `dropped`; a 400 or 422 is dropped on completion; any other failure puts
 //! the row back with a doubling back-off (`models::back_off_email`). A run stops leasing work after
 //! [`RUN_BUDGET`] or at UTC midnight and gives back the leases it did not reach.
 //! With no drain handed in, a run does nothing and queues no next run. No checkout is held
@@ -57,7 +57,7 @@ pub const DUE_EVERY: SignedDuration = SignedDuration::from_mins(1);
 /// How long a lease holds before another run may take the row again (as `outbox_sender`'s).
 pub const STALE_AFTER: SignedDuration = SignedDuration::from_mins(5);
 /// A row whose first unsure provider call began this long ago is never handed over again: inside
-/// the provider's 24-hour idempotency window (SEC-018, D-4327).
+/// the provider's 24-hour idempotency window (SEC-018).
 pub const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(23);
 /// A row with no unsure call queued this long ago is dropped: its links and facts are stale.
 pub const EXPIRE_AFTER: SignedDuration = SignedDuration::from_hours(72);
@@ -73,9 +73,9 @@ pub const GIVEN_UP_ALERT: &str = "messaging.email_given_up";
 /// The High alert opened once (while open) for rows dropped 72 hours after queueing.
 pub const EXPIRED_ALERT: &str = "messaging.email_expired";
 
-/// Every template whose own handler calls `send_email` (D-3750, D-4196): the sign-in link, the
+/// Every template whose own handler calls `send_email`: the sign-in link, the
 /// email code, the welcome and phone-stopped emails, the coverage notice, the business event
-/// emails (T329) and the owner alert and HELP emails. The drain takes one only once held.
+/// emails and the owner alert and HELP emails. The drain takes one only once held.
 pub const SELF_SENDING: [&str; 17] = [
     SIGNIN_LINK_TEMPLATE,
     MAILBOX_CODE_TEMPLATE,
@@ -96,7 +96,7 @@ pub const SELF_SENDING: [&str; 17] = [
     HELP_EMAIL_TEMPLATE,
 ];
 /// The self-sending templates never taken, held or not: they go to the owner alert address, not a
-/// member's mailbox, and their handlers try again themselves (D-4196).
+/// member's mailbox, and their handlers try again themselves.
 pub const OWN_RETRY: [&str; 3] = [
     ALERT_EMAIL_TEMPLATE,
     DAYTIME_EMAIL_TEMPLATE,
@@ -125,7 +125,7 @@ pub struct DueBusiness<'a> {
     pub subjects: &'a [Uuid],
 }
 
-/// The composition's answer for a business row's address (D-3750); read outside a transaction.
+/// The composition's answer for a business row's address; read outside a transaction.
 pub trait BusinessAddresses {
     /// The address `row` goes to, or [`DueAddress::Gone`].
     fn address(
@@ -185,7 +185,7 @@ pub async fn schedule_email_due(db: &mut PgConnection, run_at: Timestamp) -> Res
     enqueue(db, &email_task(run_at)).await.map(|_| ())
 }
 
-/// JOB-006, L-2132: start the enabled drain if its chain is missing. The worker
+/// JOB-006: start the enabled drain if its chain is missing. The worker
 /// repeats this check independently of handler retries. An occupied minute key
 /// is never reused, even for a dead letter. The next check uses a new minute.
 ///
@@ -202,7 +202,7 @@ fn email_task(run_at: Timestamp) -> NewTask {
     task
 }
 
-/// The [`EMAIL_DUE_KIND`] handler (SEC-018, OPS-038, PRIV-016, D-3750, D-4327): with no drain,
+/// The [`EMAIL_DUE_KIND`] handler (SEC-018, OPS-038, PRIV-016): with no drain,
 /// nothing; else the next run, the lease and each leased row at the clock's now, a failed row
 /// logged by ID only and backed off, never aborting the batch. Safe on two workers at once.
 ///
@@ -242,7 +242,7 @@ where
     .map_err(|_| FAILED)?;
     for (done, row) in rows.iter().enumerate() {
         let now = drain.clock.now();
-        // OPS-038, D-4327: never carry a lease across UTC midnight into a
+        // OPS-038: never carry a lease across UTC midnight into a
         // different provider day. Retain its exact start for unsure outcomes.
         if now.duration_since(start) > RUN_BUDGET || now >= next_reset(start) {
             let left: Vec<Uuid> = rows[done..].iter().map(|r| r.id).collect();
@@ -259,7 +259,7 @@ where
     Ok(())
 }
 
-/// One leased row (D-3750, D-3889, D-4196, D-4327): given up, expired, marked, gone or prepared.
+/// One leased row: given up, expired, marked, gone or prepared.
 async fn prepare_one<E, R>(
     db: &mut PgConnection,
     drain: &EmailDrain<E, R>,
@@ -320,7 +320,7 @@ where
 
 type Checkout = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
-/// L-2134: the prepared message owns its address. Only the answer and
+/// The prepared message owns its address. Only the answer and
 /// attempt metadata survive the provider wait. No transaction spans delivery.
 async fn drain_one<E: EmailAdapter + Sync, R: BusinessAddresses + Sync>(
     (pool, mut conn): (&PgPool, Checkout),
@@ -349,7 +349,7 @@ async fn drain_one<E: EmailAdapter + Sync, R: BusinessAddresses + Sync>(
 }
 
 /// The provider or checkout wait may outlive the lease. Lock the exact
-/// lease before applying either its answer or the fallback backoff (D-4327).
+/// lease before applying either its answer or the fallback backoff.
 async fn complete(
     db: &mut PgConnection,
     id: Uuid,
@@ -390,7 +390,7 @@ enum DropAlert {
 
 /// Address resolution may outlive the queued lease. Only the drain that
 /// still owns it may discard the row. Commit the alert and erasure together
-/// so a failed alert leaves the unsent row available for retry (L-2135).
+/// so a failed alert leaves the unsent row available for retry.
 async fn drop_leased(
     db: &mut PgConnection,
     id: Uuid,

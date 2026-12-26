@@ -1,5 +1,5 @@
-//! The daily ROC and city license lists, run by the worker (T371, D-2704; LIC-006, LIC-007,
-//! LIC-008, LIC-010, LIC-039, CARD-015, D-230, D-942).
+//! The daily ROC and city license lists, run by the worker (LIC-006, LIC-007,
+//! LIC-008, LIC-010, LIC-039, CARD-015).
 //!
 //! [`DAILY_LISTS_KIND`] is one task chain per list ([`DailyList`]), seeded by
 //! [`schedule_daily_lists`] only when the list has no task due or running. A new run fetches its
@@ -11,21 +11,21 @@
 //! imports only), or, for a list never recorded, the start carried in the task's payload. A
 //! failing run first commits, in one transaction, the next run (every `retry_every`, with the
 //! failure start, this run's time and the lookup cursor already moved past this run's batch) and,
-//! when that slot is new, `alert_list_failure`'s alerts due since the last run (no new table,
-//! D-3106); only then, and only when the slot was new, it runs `lookup_while_list_fails` (ROC only)
+//! when that slot is new, `alert_list_failure`'s alerts due since the last run (no new table);
+//! only then, and only when the slot was new, it runs `lookup_while_list_fails` (ROC only)
 //! for that batch within `sweep_budget`, so a slow agency site or a handler timeout can never lose
-//! the chain, an alert or the cursor, and a retried run repeats no lookups (D-3416). The pairs come
+//! the chain, an alert or the cursor, and a retried run repeats no lookups. The pairs come
 //! from the caller's [`ActiveLicenses`] (`businesses`, wired by `server`). A good list ends the
 //! failure and queues the next run hour before any active checks. The ROC run checks every
-//! active ROC business (`check_once`, T654, D-4310), a page of `batch` at a time until
-//! `sweep_budget` is spent, counted from the run's start (L-1989); the rest go on in a run at the next `retry_every` slot, whose payload
+//! active ROC business (`check_once`), a page of `batch` at a time until
+//! `sweep_budget` is spent, counted from the run's start; the rest go on in a run at the next `retry_every` slot, whose payload
 //! carries the cursor and its list day. An individual failure gets its own [`ACTIVE_CHECK_KIND`]
-//! task (L-1988). A continuation uses that day's stored ROC import
+//! task. A continuation uses that day's stored ROC import
 //! without fetching it again. Every slot lies on one grid anchored at the run hour and
 //! its dedupe key names the list and the instant, so a retried run lands on its own slot
-//! (JOB-006, R11, D-3412).
+//! (JOB-006, R11).
 //!
-//! T655 (D-4310, LIC-008): [`roc_standing`] gives `businesses` one business's latest check and,
+//! LIC-008: [`roc_standing`] gives `businesses` one business's latest check and,
 //! when that check is not after it, the ROC list's failure start; [`recheck_paused`] is the
 //! database-only daily check of a business the list run skips because it is paused; [`next_slot`]
 //! is the grid `businesses.license_standing` runs on.
@@ -56,21 +56,21 @@ use crate::service::{
 
 /// The `core.task` kind of one list's daily run (LIC-007, LIC-039).
 pub const DAILY_LISTS_KIND: &str = "licensing.daily_lists";
-/// LIC-007, L-1988: recover one active business check independently of the list schedule.
+/// LIC-007: recover one active business check independently of the list schedule.
 pub const ACTIVE_CHECK_KIND: &str = "licensing.retry_active_check";
 /// The Arizona hour the daily run is due, 0 to 23 (default 6, before `businesses`' 7 a.m. re-apply).
 pub const LIST_HOUR_KEY: &str = "LAFTLY_LICENSE_LIST_HOUR";
 /// Minutes between runs while a list fails, 5 to 720 and dividing 24 hours evenly, so one day's slots
-/// go on from the last's (default 60, LIC-039, L-1974).
+/// go on from the last's (default 60, LIC-039).
 pub const LIST_RETRY_KEY: &str = "LAFTLY_LICENSE_LIST_RETRY_MINUTES";
 /// The most live lookups one failing run makes, 1 to 1,000 (default 50, LIC-039).
 pub const LOOKUP_BATCH_KEY: &str = "LAFTLY_LICENSE_LOOKUP_BATCH";
-/// The handler's failure sentences (D-491).
+/// The handler's failure sentences.
 const FAILED: HandlerError = HandlerError("the daily license list database call failed");
 const BAD_PAYLOAD: HandlerError = HandlerError("the daily license list task names no list");
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 
-/// The two daily lists, named as the license source and `licensing.list_import` name them (D-2954).
+/// The two daily lists, named as the license source and `licensing.list_import` name them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DailyList {
     /// The ROC's daily list (LIC-007).
@@ -97,7 +97,7 @@ impl DailyList {
     }
 }
 
-/// The daily run's settings (LIC-039, D-942); `limits` are the LIC-008 and LIC-039 clocks.
+/// The daily run's settings (LIC-039); `limits` are the LIC-008 and LIC-039 clocks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DailyListSettings {
     /// The Arizona hour the daily run is due.
@@ -109,7 +109,7 @@ pub struct DailyListSettings {
     /// The alert clocks and the lookup throttle.
     pub limits: FailureLimits,
     /// The longest one run's lookups may take, well under the worker's two-minute handler timeout
-    /// (`Lease::WORKER`); it also caps the batch at this over the throttle (D-3416). Not a key.
+    /// (`Lease::WORKER`); it also caps the batch at this over the throttle. Not a key.
     pub sweep_budget: SignedDuration,
 }
 
@@ -134,7 +134,7 @@ fn parse_in(
     n.ok_or(SettingsError::Invalid(key))
 }
 
-/// LIC-039, L-1974: a retry must divide the day, or its grid would break at Arizona midnight.
+/// LIC-039: a retry must divide the day, or its grid would break at Arizona midnight.
 fn retry_every(value: &str) -> Result<SignedDuration, SettingsError> {
     let minutes = parse_in(LIST_RETRY_KEY, value, 5..=720)?;
     match 24 * 60 % minutes {
@@ -199,7 +199,7 @@ pub struct ListRun {
     pub next_run: Timestamp,
 }
 
-/// D-3106, L-1981: only times, a date and business IDs travel with the task.
+/// Only times, a date and business IDs travel with the task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ListState {
     list: DailyList,
@@ -251,7 +251,7 @@ fn run_time(day: Date, run_hour: i8) -> Option<Timestamp> {
 }
 
 /// The list day of a run at `now`: the Arizona day of the latest run hour at or before `now`, so a
-/// run between midnight and the run hour records the previous day's list (D-3416).
+/// run between midnight and the run hour records the previous day's list.
 fn list_day(now: Timestamp, run_hour: i8) -> Date {
     let back = SignedDuration::from_hours(i64::from(run_hour));
     arizona_day(now.saturating_sub(back).unwrap_or(now))
@@ -259,8 +259,8 @@ fn list_day(now: Timestamp, run_hour: i8) -> Date {
 
 /// The first instant after `now` on the grid of `every` anchored at today's run hour (Arizona):
 /// the slots of the daily list run and its LIC-039 retries. Uses signed nanosecond Euclidean
-/// division so fractional times select the full-precision slot and exact boundaries stay future
-/// (L-1977).
+/// division so fractional times select the
+/// full-precision slot and exact boundaries stay future.
 #[must_use]
 pub fn next_slot(now: Timestamp, run_hour: i8, every: SignedDuration) -> Option<Timestamp> {
     let anchor = run_time(arizona_day(now), run_hour)?;
@@ -289,7 +289,7 @@ async fn queue(
     Ok(queued.is_some())
 }
 
-/// LIC-007, LIC-039, D-2704, D-3416: queues a run, at the next `retry_every` slot, for each list
+/// LIC-007, LIC-039: queues a run, at the next `retry_every` slot, for each list
 /// with no run due or running, so a start-up never merges into or clobbers a live chain (a failing
 /// one keeps its state) and a chain lost to a dead letter starts again.
 ///
@@ -368,7 +368,7 @@ async fn recorded_failure_start(
     run_time(next, run_hour).map(Some).ok_or(FAILED)
 }
 
-/// One business's latest ROC check, as LIC-008's clocks need it (T655, D-4310).
+/// One business's latest ROC check, as LIC-008's clocks need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RocStanding {
     /// Whether that check showed the license Active.
@@ -380,7 +380,7 @@ pub struct RocStanding {
     pub failing_since: Option<Timestamp>,
 }
 
-/// LIC-008, CARD-015, D-4310: `business`'s latest ROC check of whatever number (the row
+/// LIC-008, CARD-015: `business`'s latest ROC check of whatever number (the row
 /// `latest_check_allows_card` reads) with the list's failure start; `None` for a business with no
 /// check row (no ROC number).
 ///
@@ -414,7 +414,7 @@ pub async fn roc_standing(
     }))
 }
 
-/// LIC-008, D-4310 (Hermes L-2799): of the businesses `among`, by ID, those whose latest ROC check
+/// LIC-008: of the businesses `among`, by ID, those whose latest ROC check
 /// ([`roc_standing`]'s row) is Active and not after the ROC list's failure start; none while the
 /// list is not failing at `now` or was never recorded.
 ///
@@ -444,11 +444,11 @@ pub async fn unknown_since(
     .map_err(|_| ImportError::Database)
 }
 
-/// LIC-008, CARD-015, D-4310: the daily check of a business the list run skips because it is
+/// LIC-008, CARD-015: the daily check of a business the list run skips because it is
 /// paused: `check_once` of its bound ROC number against the latest recorded ROC list, a database
 /// read only, never a lookup. True when it recorded a check; false with no number, no list yet or
 /// a check already dated that list's day. A recorded check carries `now` as `checked_at` when it
-/// is later than database time (D-7021).
+/// is later than database time.
 ///
 /// # Errors
 ///
@@ -468,7 +468,7 @@ pub async fn recheck_paused(
 }
 
 /// The most lookups one run makes: `batch`, and no more than fit in `sweep_budget` at the
-/// throttle (D-3416).
+/// throttle.
 fn batch_cap(settings: DailyListSettings) -> u32 {
     let spacing = settings.limits.lookup_spacing.as_millis();
     let fits = settings.sweep_budget.as_millis().checked_div(spacing);
@@ -476,7 +476,7 @@ fn batch_cap(settings: DailyListSettings) -> u32 {
     fits.min(settings.batch)
 }
 
-/// LIC-039, D-230: picks this run's batch of the ROC list's active businesses (once per business
+/// LIC-039: picks this run's batch of the ROC list's active businesses (once per business
 /// per Arizona day) and returns the state with the cursor past it, before any lookup is made.
 async fn plan_sweep<A: ActiveLicenses + Sync>(
     conn: &mut PgConnection,
@@ -505,7 +505,7 @@ async fn plan_sweep<A: ActiveLicenses + Sync>(
     Ok((next, batch))
 }
 
-/// LIC-039, D-230, D-3416: the planned lookups at the throttle, stopped at `sweep_budget`; returns
+/// LIC-039: the planned lookups at the throttle, stopped at `sweep_budget`; returns
 /// how many finished (the rest wait for tomorrow's sweep).
 async fn look_up<S: LicenseSource + Sync>(
     pool: &PgPool,
@@ -523,7 +523,7 @@ async fn look_up<S: LicenseSource + Sync>(
     Ok(finished)
 }
 
-/// D-4310: splits a payload's cursor by its meaning. With a failure start it is the lookups' own.
+/// Splits a payload's cursor by its meaning. With a failure start it is the lookups' own.
 /// Without one it is the daily check's, used only for the list day `day` it was left on, and the
 /// state a failing run reads starts its lookups afresh.
 fn check_cursor(state: ListState, day: Date) -> (Option<Uuid>, ListState) {
@@ -539,7 +539,7 @@ fn check_cursor(state: ListState, day: Date) -> (Option<Uuid>, ListState) {
     (state.after.filter(|_| state.swept_on == Some(day)), lookups)
 }
 
-/// LIC-007, L-1988: serialize the check and its date guard with retries (L-2800).
+/// LIC-007: serialize the check and its date guard with retries.
 /// A failed statement rolls back before the caller queues the individual retry.
 async fn check_one(
     conn: &mut PgConnection,
@@ -567,12 +567,12 @@ async fn retry_check(
     Ok(())
 }
 
-/// CARD-015, LIC-007, D-4310: the daily check of every active ROC business against the list just
+/// CARD-015, LIC-007: the daily check of every active ROC business against the list just
 /// recorded, by ID from `after`, a page of `batch` at a time until `sweep_budget` is spent, the time
-/// since `began`, the run's start, so a slow fetch or import counts (L-1989; at least one check a
+/// since `began`, the run's start, so a slow fetch or import counts (at least one check a
 /// run, and the rest wait for the next); a business already checked against that list's date is skipped. Returns
 /// the cursor the next run goes on from, or `None` when every business is checked. Each check
-/// carries the run's `now` (D-7021).
+/// carries the run's `now`.
 async fn check_active<A: ActiveLicenses + Sync>(
     conn: &mut PgConnection,
     active: &A,
@@ -600,7 +600,7 @@ async fn check_active<A: ActiveLicenses + Sync>(
     }
 }
 
-/// LIC-007, L-1985: a cursor is valid only for the ROC import that produced it.
+/// LIC-007: a cursor is valid only for the ROC import that produced it.
 /// If the import is absent, fetch normally and check from the beginning.
 async fn resume_or_fetch<S: LicenseSource + Sync>(
     conn: &mut PgConnection,
@@ -620,8 +620,8 @@ async fn resume_or_fetch<S: LicenseSource + Sync>(
     Ok((fetch_and_record(conn, source, list, day).await?, None))
 }
 
-/// The [`DAILY_LISTS_KIND`] handler (LIC-006, LIC-007, LIC-008, LIC-010, LIC-039, CARD-015,
-/// D-2704, D-3416, D-4310): resumes or fetches the task's list, queues the next daily run,
+/// The [`DAILY_LISTS_KIND`] handler (LIC-006, LIC-007, LIC-008, LIC-010, LIC-039, CARD-015):
+/// resumes or fetches the task's list, queues the next daily run,
 /// then runs ROC checks ([`check_active`]). A partial sweep also queues a continuation
 /// before the next run hour. A failed list goes to [`run_failing`].
 ///
@@ -674,7 +674,7 @@ where
     })
 }
 
-/// LIC-039, D-942, D-3416: a failing list's run. One transaction queues the next slot (the failure
+/// LIC-039: a failing list's run. One transaction queues the next slot (the failure
 /// start, this run and the cursor past this batch) and, when that slot is new, raises the alerts
 /// due since the last run (a seed's run, with no last run, counts from the failure start); then,
 /// only when the slot was new, the batch's lookups within the budget, with `conn` given back first.
@@ -724,7 +724,7 @@ where
 /// LIC-008, CARD-015: holds `business`'s ROC-check lock until the caller's transaction ends. Every
 /// `licensing.license_check` insert takes the same lock in its own statement, so a caller that
 /// takes it and then reads [`roc_standing`] decides on a standing no check can change before it
-/// commits (Hermes L-2800).
+/// commits.
 ///
 /// # Errors
 ///
@@ -752,7 +752,7 @@ impl ListState {
     }
 }
 
-/// LIC-039, L-1981: last_run dates the failure cursor, including legacy payloads.
+/// LIC-039: last_run dates the failure cursor, including legacy payloads.
 /// At midnight start after yesterday's last ID so a short day cannot starve the
 /// tail. Wrap once, ending at that same ID. A split page shares one lookup budget.
 async fn sweep_page<A: ActiveLicenses + Sync>(

@@ -1,17 +1,17 @@
-//! Free first wins and repeat customers: the $0 introductions (FEE-010 to FEE-013, D-019, D-069,
-//! D-151, D-152, D-195).
+//! Free first wins and repeat customers: the
+//! $0 introductions (FEE-010 to FEE-013).
 //!
 //! `payments` cannot read `licensing`, `businesses` or `catalog`, so the callers hand it what it
-//! judges by (D-491): T081's sign-up (and the card-save step, for the card fingerprint) records
-//! a business's [`EntityKey`]s with [`record_entity_keys`]; T224's Confirm page calls
+//! judges by: the sign-up (and the card-save step, for the card fingerprint) records
+//! a business's [`EntityKey`]s with [`record_entity_keys`]; the Confirm page calls
 //! [`waive_at_confirm`] before any Stripe charge, with the pick's business, its [`JoinDates`] and
 //! the other jobs of the same customer still on record. That call decides, in this order:
 //!
 //! 1. a fee-free job type ($0 fixed at the pick) is not waived, but when its stored
 //!    `payments.pick_fee` row says fee-free, its $0 `fee-free-job-type` entry is written here, with
-//!    no card and no `may_confirm` proof, so `no_fee_release` clears it (FEE-036, FEE-045, D-2623);
-//! 2. a (business, job) already in the ledger keeps the answer it got then, writing nothing
-//!    (D-1422);
+//!    no card and no `may_confirm` proof, so `no_fee_release` clears it (FEE-036, FEE-045);
+//! 2. a (business, job) already in the ledger
+//!    keeps the answer it got then, writing nothing;
 //! 3. repeat work: the business already had a confirmed introduction on one of those jobs, so a
 //!    $0 `repeat-customer` entry, and the free first win is not touched (FEE-013); a charge whose
 //!    pick was refunded with nothing released (a `late-success`, `fraud-warning` or
@@ -25,7 +25,7 @@
 //! Everything runs on the caller's connection, inside its Confirm transaction, never across a
 //! Stripe call (R11). Ledger keys come from the job and business IDs only (SEC-018, JOB-006).
 //!
-//! T929 (D-6225, CR-MONEY M01): the Confirm card save hands Stripe's card fingerprint to
+//! T929 (CR-MONEY M01): the Confirm card save hands Stripe's card fingerprint to
 //! [`record_card_fingerprint`], which stores it as a `card-fingerprint` key (digest only), so
 //! [`waive_at_confirm`]'s `win_blocked` refuses a second business's win on the same card; a card
 //! saved after this business's win that another winner also saved raises one
@@ -49,13 +49,13 @@ pub const FREE_WIN_WINDOW_DAYS: i64 = 90;
 pub const FREE_WIN_ACTION: &str = "payments.free_first_win";
 /// The idempotency action of a repeat-customer ledger entry (SEC-018, JOB-006).
 pub const REPEAT_ACTION: &str = "payments.repeat_customer";
-/// FEE-011, D-6225: the owner-review alert raised when a business that used its free first win
+/// FEE-011: the owner-review alert raised when a business that used its free first win
 /// saves a card another business that used its win also saved (subject: the saving business).
 pub const SHARED_CARD_ALERT: &str = "payments.shared_card_free_win";
 /// The alert subject kind of [`SHARED_CARD_ALERT`]: the business that saved the card.
 const BUSINESS_SUBJECT: &str = "businesses.business";
 
-/// FEE-010, D-152, D-195: true when the sign-up form was submitted strictly before 90 days after
+/// FEE-010: true when the sign-up form was submitted strictly before 90 days after
 /// launch, or strictly before 90 days after any of the business's categories was switched on
 /// (a business that joined earlier, waitlisted, counts). Exactly 90 days is outside.
 #[must_use]
@@ -70,7 +70,7 @@ pub fn in_free_win_window(dates: &JoinDates) -> bool {
         })
 }
 
-/// FEE-011, D-151, D-1422: records the business's entity keys (digests only); a key already
+/// FEE-011: records the business's entity keys (digests only); a key already
 /// recorded is kept as it is. Keys are never removed, so a later change of ROC number or card
 /// still counts the old one. When the business already used its win, its keys are claimed too, so
 /// a key recorded after the win still blocks another business's win.
@@ -108,7 +108,7 @@ pub async fn record_entity_keys(
     Ok(())
 }
 
-/// FEE-011, FEE-014, D-151, D-6225 (T929, CR-MONEY M01): records a saved card's Stripe
+/// FEE-011, FEE-014, D-151, D-6225 (CR-MONEY M01): records a saved card's Stripe
 /// `fingerprint` as the business's `card-fingerprint` entity key (its keyed digest only; the value
 /// is never stored or logged), through [`record_entity_keys`], in one transaction. When this
 /// business already used its free first win and another business that used its own has the same
@@ -195,7 +195,7 @@ impl<'a> WinCheck<'a> {
 
 /// What a charged pick's Confirm would come to now, nothing written yet.
 enum Ahead {
-    /// The ledger already holds this job's answer (D-1422).
+    /// The ledger already holds this job's answer.
     Decided(Waiver),
     /// Repeat work: $0 (FEE-013).
     Repeat,
@@ -221,12 +221,12 @@ pub enum Waiver {
     },
 }
 
-/// FEE-010 to FEE-013, FEE-045, D-069, D-151: decides at Confirm, before any charge, whether the
+/// FEE-010 to FEE-013, FEE-045: decides at Confirm, before any charge, whether the
 /// pick is a repeat customer or the business's free first win, and writes the $0 entry (see the
 /// module docs for the order); a fee-free job type answers [`Waiver::NotWaived`] after writing
 /// its own $0 entry when its stored fee row says fee-free. A repeated call for the same job
 /// returns the answer the ledger already holds for it and writes nothing new, whatever else
-/// changed meanwhile (D-1422).
+/// changed meanwhile.
 ///
 /// # Errors
 /// [`FreeWinError::Race`] when a shared key or this business's win was used by another Confirm
@@ -284,7 +284,7 @@ async fn ahead(conn: &mut PgConnection, standing: &Standing<'_>) -> Result<Ahead
     Ok(Ahead::FreeWin)
 }
 
-/// D-1422, JOB-006: the answer already in the ledger for this business and job, if any: its
+/// JOB-006: the answer already in the ledger for this business and job, if any: its
 /// free first win or repeat entry, or `NotWaived` for a charge or fee-free entry.
 async fn decided(
     conn: &mut PgConnection,
@@ -312,7 +312,7 @@ async fn decided(
     }))
 }
 
-/// FEE-045, D-1419, D-2623: writes the $0 `fee-free-job-type` entry of the check's business and
+/// FEE-045: writes the $0 `fee-free-job-type` entry of the check's business and
 /// job when a stored `payments.pick_fee` row of theirs says fee-free, under the
 /// `CONFIRM_FEE_ACTION` key of the job and business, which the test-only `record_fee_at_confirm`
 /// shares, so either appends it once; else nothing.
@@ -336,11 +336,11 @@ async fn fee_free_entry(
     Ok(())
 }
 
-/// FEE-013, D-069: the business already had a confirmed introduction (charged, free first win,
+/// FEE-013: the business already had a confirmed introduction (charged, free first win,
 /// repeat or fee-free) on another of the customer's jobs. A charge whose pick was refunded with
 /// nothing released, a `late-success`, `fraud-warning` or `charged-after-cancel` refund, was no
 /// introduction and is not counted; one refunded after a release (unreachable, cancelled before
-/// talking) still is (D-2623, D-3656).
+/// talking) still is.
 async fn is_repeat(conn: &mut PgConnection, check: &Standing<'_>) -> Result<bool, FreeWinError> {
     if check.same_customer_jobs.is_empty() {
         return Ok(false);
@@ -363,7 +363,7 @@ async fn is_repeat(conn: &mut PgConnection, check: &Standing<'_>) -> Result<bool
     Ok(found.unwrap_or(false))
 }
 
-/// FEE-011, D-1422: the business already used its win, or one of its entity keys is claimed, or
+/// FEE-011: the business already used its win, or one of its entity keys is claimed, or
 /// is shared with another business that used its win (a key recorded after that win).
 async fn win_blocked(conn: &mut PgConnection, business: BusinessId) -> Result<bool, FreeWinError> {
     let taken = sqlx::query_scalar!(
@@ -383,7 +383,7 @@ async fn win_blocked(conn: &mut PgConnection, business: BusinessId) -> Result<bo
     Ok(taken.unwrap_or(false))
 }
 
-/// D-1422: a deadlock (40P01) or serialization failure (40001) is a lost race, not a fault.
+/// A deadlock (40P01) or serialization failure (40001) is a lost race, not a fault.
 fn claim_error(err: &sqlx::Error) -> FreeWinError {
     let code = err.as_database_error().and_then(|e| e.code());
     if matches!(code.as_deref(), Some("40P01" | "40001")) {

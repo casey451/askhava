@@ -8,7 +8,7 @@
 //! version stays readable, so rows sealed under v1 open while v2 is active and [`rotate_batch`]
 //! moves them over (PRIV-024). Every plaintext read handed to a reader writes one `ops.audit_log`
 //! row per field in its own transaction and counts toward the SEC-047 check, [`check_read_rates`].
-//! A homeowner's stated names (`privacy.stated_name`, D-1752) are sealed the same way, their
+//! A homeowner's stated names (`privacy.stated_name`) are sealed the same way, their
 //! associated data naming that table and the contact, found by a `stated-name|vN` digest, and
 //! moved to the active versions by [`rotate_batch`] too.
 
@@ -46,9 +46,9 @@ const NONCE_LEN: usize = 12;
 const VERSION_LEN: usize = 2;
 /// The table a contact field is sealed for, named in its associated data (PRIV-002).
 const CONTACT_TABLE: &str = "privacy.contact";
-/// The table a stated name is sealed for, keyed by the contact (AI-020, D-1752).
+/// The table a stated name is sealed for, keyed by the contact (AI-020).
 const STATED_TABLE: &str = "privacy.stated_name";
-/// The blind-index label of a stated name, apart from the contact purposes (PRIV-024, D-1752).
+/// The blind-index label of a stated name, apart from the contact purposes (PRIV-024).
 const STATED_LABEL: &str = "stated-name";
 
 type KeyBytes = Zeroizing<[u8; 32]>;
@@ -132,7 +132,7 @@ impl Vault {
     }
 
     /// As [`Vault::seal`] for `column` of row `id` of `table` (`privacy.contact`, or
-    /// `privacy.stated_name` keyed by the contact, D-1752).
+    /// `privacy.stated_name` keyed by the contact).
     fn seal_at(
         &self,
         (table, column): (&str, &str),
@@ -188,7 +188,7 @@ impl Vault {
     }
 
     /// Seals `plain` for row `id` of the business-contact place `table` under the active key, its
-    /// associated data naming that table, column, row and version (PRIV-002, PRIV-024, D-3262).
+    /// associated data naming that table, column, row and version (PRIV-002, PRIV-024).
     /// The closed [`BusinessTable`] keeps it from sealing a homeowner contact or stated name.
     pub(crate) fn seal_business(
         &self,
@@ -199,7 +199,7 @@ impl Vault {
         self.seal_at(table.place(), id, plain)
     }
 
-    /// Opens a value [`Vault::seal_business`] sealed for row `id` of `table` (PRIV-002, D-3262).
+    /// Opens a value [`Vault::seal_business`] sealed for row `id` of `table` (PRIV-002).
     pub(crate) fn open_business(
         &self,
         table: BusinessTable,
@@ -218,7 +218,7 @@ impl Vault {
     }
 
     /// Seals the stated name `word` of `contact` under the active key, its associated data naming
-    /// `privacy.stated_name`, the contact and the version (AI-020, PRIV-002, D-1752).
+    /// `privacy.stated_name`, the contact and the version (AI-020, PRIV-002).
     pub(crate) fn seal_stated(&self, contact: Uuid, word: &str) -> Result<Vec<u8>, VaultError> {
         self.seal_at((STATED_TABLE, "name"), contact, word)
     }
@@ -234,7 +234,7 @@ impl Vault {
 
     /// Seals the typed address `plain` for row `row` of `contact` in `table` under the active key.
     /// The associated data names the table, the contact and the row, so a row pointed at another
-    /// contact, or copied between the address tables, never opens (PRIV-002, D-7662).
+    /// contact, or copied between the address tables, never opens (PRIV-002).
     pub(crate) fn seal_address(
         &self,
         table: AddressTable,
@@ -254,12 +254,12 @@ impl Vault {
         self.open_at((table.name(), &address_column(contact)), row, sealed)
     }
 
-    /// The active `stated-name|vN` digest of `word` and its index key version (PRIV-024, D-1752).
+    /// The active `stated-name|vN` digest of `word` and its index key version (PRIV-024).
     ///
     /// # Errors
     ///
     /// [`VaultError::Sealed`] if the vault holds no index key, so no digest of version 0 is ever
-    /// stored (D-2090).
+    /// stored.
     pub(crate) fn stated_digest(&self, word: &str) -> Result<(u16, [u8; 32]), VaultError> {
         self.index_for(STATED_LABEL, word)
             .into_iter()
@@ -282,8 +282,8 @@ impl Vault {
     }
 }
 
-/// The tables holding one address a homeowner typed, sealed by [`Vault::seal_address`] (PRIV-002,
-/// D-5340, D-5972, D-7662).
+/// The tables holding one address a homeowner typed,
+/// sealed by [`Vault::seal_address`] (PRIV-002).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AddressTable {
     /// `privacy.conversation_email`: typed in her own conversation.
@@ -310,7 +310,7 @@ fn address_column(contact: Uuid) -> String {
     format!("email|{contact}")
 }
 
-/// The business-contact places the vault seals, apart from the homeowner contact (D-3262): the
+/// The business-contact places the vault seals, apart from the homeowner contact: the
 /// only tables [`Vault::seal_business`] and [`Vault::open_business`] reach (PRIV-002).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BusinessTable {
@@ -332,7 +332,7 @@ impl BusinessTable {
 
 /// Whether the base64 key `b64` sits in the credential `url` as written or percent-encoded (`%2B`,
 /// `%2F`, `%3D`, either case), with or without its `=` padding, in the standard or URL-safe
-/// alphabet (PRIV-002, D-752).
+/// alphabet (PRIV-002).
 fn in_credential(url: &str, b64: &str) -> bool {
     let decoded = percent_decode(url);
     let bare = b64.trim().trim_end_matches('=');
@@ -381,7 +381,7 @@ fn associated_data((table, column): (&str, &str), id: Uuid, version: u16) -> Str
 }
 
 /// The highest key version: the tables keep versions as `smallint`, so a higher one would seal
-/// values and then fail at every write (PRIV-024, Hermes L-2321).
+/// values and then fail at every write (PRIV-024).
 const KEY_VERSION_MAX: u16 = i16::MAX.unsigned_abs();
 
 /// Parses `<version>:<base64>` entries, each a distinct version from 1 to [`KEY_VERSION_MAX`] and a
@@ -481,9 +481,9 @@ pub const SHARED_AT_PICK: &str = "shared_at_pick";
 
 /// Seals `email`, the address the homeowner chose to share at the page pick, into contact
 /// `contact`'s vault `email` field under the active key version, bound to that contact and column,
-/// replacing any earlier one for every job of that contact (D-3459), with one [`SHARED_AT_PICK`]
+/// replacing any earlier one for every job of that contact, with one [`SHARED_AT_PICK`]
 /// audit row naming her as the actor and the `email` field (PICK-018, PICK-042, PRIV-001 to
-/// PRIV-003; T266, D-1761). One transaction (a
+/// PRIV-003). One transaction (a
 /// savepoint inside the caller's, so the page pick's rollback takes it too); nothing is read,
 /// returned, indexed or logged.
 ///
@@ -524,11 +524,11 @@ pub async fn store_shared_email(
     tx.commit().await.map_err(db_err)
 }
 
-/// The configured index key versions (PRIV-024, D-4418).
+/// The configured index key versions (PRIV-024).
 impl Vault {
     /// Every configured `VAULT_INDEX_KEY` version, ascending, read from the vault's own key map:
     /// the versions a homeowner-phone digest is kept under and the ones a held
-    /// `messaging.suppression` row must be under for the process to start (PRIV-024, D-4418).
+    /// `messaging.suppression` row must be under for the process to start (PRIV-024).
     #[must_use]
     pub fn index_versions(&self) -> Vec<u16> {
         self.index_keys.keys().copied().collect()
@@ -540,10 +540,10 @@ impl Vault {
     }
 }
 
-/// TD-PICK-52 vault cases (T266, D-1761): fake data only.
+/// TD-PICK-52 vault cases: fake data only.
 impl Vault {
     /// Opens contact `contact`'s sealed `email` field, for `replaces_shared_email`'s comparison
-    /// only (D-7605): the caller keeps the address inside `privacy`.
+    /// only: the caller keeps the address inside `privacy`.
     pub(crate) fn open_email(
         &self,
         contact: Uuid,
@@ -627,7 +627,7 @@ mod shared_email_tests {
         let unknown = store_shared_email(&mut db, &vault, Uuid::from_u128(0x52), &mail).await;
         assert!(matches!(unknown, Err(VaultError::NotFound)));
         let id = contact(&mut db, &vault, "928-555-0192").await;
-        // The migrator role may update the contact but write no audit row (D-3352).
+        // The migrator role may update the contact but write no audit row.
         sqlx::query!("GRANT USAGE ON SCHEMA privacy TO laftly_migrator")
             .execute(&mut *db)
             .await
@@ -657,8 +657,8 @@ mod shared_email_tests {
     }
 }
 
-/// [`Vault::index_versions`] reads the configured index key versions, ascending (PRIV-024,
-/// D-4418): fake keys only.
+/// [`Vault::index_versions`] reads the configured index key versions, ascending (PRIV-024):
+/// fake keys only.
 #[cfg(test)]
 mod index_versions_tests {
     use base64::Engine as _;

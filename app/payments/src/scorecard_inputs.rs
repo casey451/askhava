@@ -1,11 +1,11 @@
-//! The pilot scorecard's money inputs (OPS-039, OPS-047, FEE-046; D-458, D-3753, D-3877, D-3920),
+//! The pilot scorecard's money inputs (OPS-039, OPS-047, FEE-046),
 //! read-only, from `payments` tables only.
 //!
 //! No `payments` table stores a trade, so every reader takes the job IDs of one trade (or of all)
 //! from `quotes::api::jobs_by_trade` and a window, at or after `from` and before `to`, on the
 //! row's own money time (`ledger_entry.recorded_at`, `refund.requested_at`). Counts, sums in cents
 //! and shares only; a window with no matching row gives `None`. The one exception is
-//! [`charge_outcomes`], the refund and dispute rates as a cohort (D-5081): of the charges recorded
+//! [`charge_outcomes`], the refund and dispute rates as a cohort: of the charges recorded
 //! in the window, those whose job and business have a refund or dispute entry recorded by now, so
 //! no rate passes 100% and a recent window's rate can still rise.
 
@@ -44,7 +44,7 @@ impl LedgerTotals {
         (self.paid_introductions > 0).then(|| self.fees_cents / self.paid_introductions)
     }
 
-    /// OPS-039, FEE-046, D-458: net per paid introduction in cents: the fees less the sales-tax
+    /// OPS-039, FEE-046: net per paid introduction in cents: the fees less the sales-tax
     /// set-aside at `set_aside_basis_points` (`Settings::sales_tax_set_aside_basis_points`, the
     /// set-aside rounded up to the cent), Stripe's fees and refunds, over the paid introductions
     /// (rounded toward zero). Returns `None` without paid introductions or when the
@@ -104,7 +104,7 @@ pub async fn ledger_totals(
     }))
 }
 
-/// OPS-039, D-5081: what has become of one window's charges by now.
+/// OPS-039: what has become of one window's charges by now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChargeOutcomes {
     /// `charge` entries recorded in the window.
@@ -115,7 +115,7 @@ pub struct ChargeOutcomes {
     pub disputed: i64,
 }
 
-/// OPS-039, D-5081: [`ChargeOutcomes`] of `jobs`' charges recorded in the window; a refund or
+/// OPS-039: [`ChargeOutcomes`] of `jobs`' charges recorded in the window; a refund or
 /// dispute counts against its charge's window, never its own, so neither passes `charges`.
 ///
 /// # Errors
@@ -160,7 +160,7 @@ pub struct Share {
     pub whole: i64,
 }
 
-/// OPS-039, D-458: the free share of introductions, counted only on picks after each business's
+/// OPS-039: the free share of introductions, counted only on picks after each business's
 /// first win: of the introductions (`charge`, `free-first-win`, `repeat-customer`,
 /// `fee-free-job-type` entries) of `jobs` in the window that are not their business's first
 /// (its earliest introduction entry ever), the part that was $0. `None` with none.
@@ -178,7 +178,7 @@ pub async fn free_share(
     Ok(shares.for_jobs(jobs)[0])
 }
 
-/// OPS-039, D-458: post-first-win counts by job for the week and pilot, respectively.
+/// OPS-039: post-first-win counts by job for the week and pilot, respectively.
 pub struct FreeShares(HashMap<Uuid, [Share; 2]>);
 
 impl FreeShares {
@@ -201,7 +201,7 @@ impl FreeShares {
     }
 }
 
-/// OPS-039, D-458: rank all lifetime introductions once before filtering by job or
+/// OPS-039: rank all lifetime introductions once before filtering by job or
 /// start time. Both windows exclude `to` and include their respective starts.
 ///
 /// # Errors
@@ -247,7 +247,7 @@ pub async fn free_shares(
     Ok(FreeShares(counts))
 }
 
-/// OPS-047, D-490: refund requests of `jobs` asked in the window, counted by reason (the
+/// OPS-047: refund requests of `jobs` asked in the window, counted by reason (the
 /// `payments.refund` trigger code name), by reason name; `None` with none.
 ///
 /// # Errors
@@ -276,7 +276,7 @@ pub async fn refund_reasons(
 
 /// OPS-039: of the businesses with a paid introduction on `jobs` in the window (`whole`), those
 /// that had paid for another introduction in the 60 days before it (`part`); `None` with none. A
-/// charge recorded at the same moment did not come before it (L-0774).
+/// charge recorded at the same moment did not come before it.
 ///
 /// # Errors
 ///

@@ -1,5 +1,5 @@
 //! Re-keying the suppression list to the active `VAULT_INDEX_KEY` version, and retiring an older
-//! version (PRIV-024, CON-035, CON-013, D-079, D-4418, D-4748).
+//! version (PRIV-024, CON-035, CON-013).
 //!
 //! `record` lists a number under the index key versions configured at that moment, so a number
 //! that opted out while only v1 existed has a v1 row only and v1 could never be dropped
@@ -9,12 +9,12 @@
 //!
 //! A number's rows are tied together by their `event_id`: `record` and the batch write one event
 //! on every row of a number, so a row under an older version whose event has no row under the
-//! active version is a number still to move. The batch reads the kept vault phone (D-079) through
+//! active version is a number still to move. The batch reads the kept vault phone through
 //! `privacy::api::phone_for_index`, computes the number's digest under every configured version
-//! and, holding T701's per-number lock (`still_unlisted`, the same advisory lock `record` takes),
+//! and, holding the per-number lock (`still_unlisted`, the same advisory lock `record` takes),
 //! writes the missing rows with the event and time of the number's earliest row. A listing whose
 //! phone no contact holds is counted in one warning and left, never guessed. No phone or digest is
-//! logged, audited or put in an error. Not closed (D-5014): START lifts a listing without that
+//! logged, audited or put in an error. Not closed: START lifts a listing without that
 //! lock, so a START racing the batch can leave the number listed until she texts START again.
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -32,7 +32,7 @@ use crate::optout::{listing_key, still_unlisted};
 pub const INDEX_VERSION_RETIRED_ACTION: &str = "messaging.index_version_retired";
 
 /// Why a re-keying batch or a retirement stopped; it names counts and version numbers only, never
-/// a number or a digest (PRIV-016, D-4748).
+/// a number or a digest (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum RekeyError {
     /// The version asked to retire is the active one.
@@ -71,7 +71,7 @@ fn database<E>(_: E) -> RekeyError {
 
 /// Lists up to `limit` numbers held under an older index key version, with no row under the
 /// active one, under every configured version too, and returns how many it moved; run it beside
-/// `rotate_batch` until both return 0 (PRIV-024, CON-035, CON-013, D-4748). Each number is its
+/// `rotate_batch` until both return 0 (PRIV-024, CON-035, CON-013). Each number is its
 /// own transaction under its opt-out lock. `db` must be outside any transaction (the vault read
 /// audits and commits first, PRIV-003). Listings no contact's phone matches are skipped, so they
 /// never stall the run, and their count is logged once.
@@ -119,7 +119,7 @@ pub async fn rekey_suppression_batch(
 }
 
 /// Up to `page` rows, as version and digest in that order after `after`, held under a version
-/// other than `active` whose opt-out event has no row under `active` (PRIV-024, D-5012).
+/// other than `active` whose opt-out event has no row under `active` (PRIV-024).
 async fn candidates(
     db: &mut PgConnection,
     active: i16,
@@ -148,7 +148,7 @@ async fn candidates(
 
 /// Re-keys the number whose digest under an older version is `held`: `Some(true)` when rows were
 /// written, `Some(false)` when the number was lifted or listed in full meanwhile, `None` when no
-/// contact's kept phone has that digest (left as it is, never guessed; D-079, D-4748).
+/// contact's kept phone has that digest (left as it is, never guessed).
 async fn rekey_one(
     db: &mut PgConnection,
     vault: &Vault,
@@ -173,7 +173,7 @@ async fn rekey_one(
 
 /// Inside the number's lock, gives every configured version's row of the number with `digests`
 /// the event and time of its earliest row, adding the missing rows; `false` when the number has
-/// no row left (START lifted it) or nothing changed (CON-035, CON-015, D-4748). The rows are
+/// no row left (START lifted it) or nothing changed (CON-035, CON-015). The rows are
 /// locked first, so a START already deleting them is waited for and then seen.
 async fn write_rows(
     tx: &mut PgConnection,
@@ -216,9 +216,9 @@ async fn write_rows(
 
 /// Removes every suppression row held under index key `version`, in one transaction with one
 /// audit row, and returns how many it removed; the operator then drops the version from
-/// `VAULT_INDEX_KEY` and `check_suppression_versions` passes (PRIV-024, CON-035, CON-013,
-/// D-4748). Refused for the active version, for a newer one, for one that is neither configured nor
-/// held by any row (a mistyped number, L-1560), and while any row under `version` has no row of the
+/// `VAULT_INDEX_KEY` and `check_suppression_versions` passes (PRIV-024, CON-035, CON-013).
+/// Refused for the active version, for a newer one, for one that is neither configured nor
+/// held by any row (a mistyped number), and while any row under `version` has no row of the
 /// same opt-out under the active version: nothing is removed or audited then.
 ///
 /// # Errors

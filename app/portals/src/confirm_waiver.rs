@@ -1,9 +1,9 @@
 //! The Confirm route's $0 decision and its one release (FEE-010, FEE-012, FEE-013, FEE-045,
-//! PICK-022; D-152, D-195, D-2302, D-3100, D-3779, D-3813; T494).
+//! PICK-022).
 //!
-//! [`join_dates`] builds `payments::api::JoinDates` from T486's readers: `joined` is the sign-up's
-//! submit time (`businesses::api::join_facts`, D-152), `trades_opened` the latest switch-on time
-//! of each sign-up trade, on or off now (`catalog::api::trades_opened`, D-3779), `launch` the
+//! [`join_dates`] builds `payments::api::JoinDates` from the readers: `joined` is the sign-up's
+//! submit time (`businesses::api::join_facts`), `trades_opened` the latest switch-on time
+//! of each sign-up trade, on or off now (`catalog::api::trades_opened`), `launch` the
 //! launch-date setting the caller passes. A business with no sign-up row joins at
 //! `Timestamp::MAX`, and no launch setting is a launch at `Timestamp::MAX`, so neither ever gives
 //! a free first win: test and live never wrongly waive.
@@ -68,7 +68,7 @@ pub enum ConfirmWaiverError {
     Release(#[from] ReleaseError),
 }
 
-/// FEE-010, D-152, D-195, D-3779, D-3813: the dates `business` is judged by, with `launch` the
+/// FEE-010: the dates `business` is judged by, with `launch` the
 /// launch-date setting (`None`: no launch window). No sign-up row joins at `Timestamp::MAX`, so
 /// no free first win. Read-only.
 ///
@@ -98,9 +98,9 @@ pub async fn join_dates(
     })
 }
 
-/// FEE-010 to FEE-013, FEE-045, D-3813: reads the join dates and runs `waive_at_confirm` on
+/// FEE-010 to FEE-013, FEE-045: reads the join dates and runs `waive_at_confirm` on
 /// `conn`, the caller's Confirm transaction, before any charge; a repeat for the same job writes
-/// nothing new (D-1422). `secret` is the entity-key secret.
+/// nothing new. `secret` is the entity-key secret.
 ///
 /// # Errors
 /// [`ConfirmWaiverError::JoinDates`]; [`ConfirmWaiverError::FreeWin`].
@@ -125,7 +125,7 @@ pub async fn decide_at_confirm(
     })
 }
 
-/// FEE-012, PICK-022, D-2302, D-3100: after the $0 decision committed, clears the pick through
+/// FEE-012, PICK-022: after the $0 decision committed, clears the pick through
 /// `no_fee_release` with its own business and job and hands it to `sink` once per call; the sink
 /// releases once however often it is called.
 ///

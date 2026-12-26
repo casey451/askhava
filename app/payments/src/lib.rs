@@ -2,18 +2,18 @@
 //! (docs/architecture.md section 3).
 //!
 //! T225 built the append-only ledger, `payments.ledger_entry`, and its one writer
-//! [`api::ledger_append`] (FEE-028, FEE-032, D-092). Money moves only through this crate; other
+//! [`api::ledger_append`] (FEE-028, FEE-032). Money moves only through this crate; other
 //! crates reach it only through [`api`].
 //!
 //! T058 added the introduction fee by job size of a chosen one-time quote, [`api::fee_for`]
-//! (FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, D-1399).
+//! (FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045).
 //!
 //! T059 added Stripe customers made at sign-up with no card, saved cards with the FEE-015
-//! authorization, and cards only (FEE-009, FEE-014, FEE-015, FEE-036, FEE-048, D-1409).
+//! authorization, and cards only (FEE-009, FEE-014, FEE-015, FEE-036, FEE-048).
 
 //!
 //! T061 added free first wins (one per entity key, inside the 90-day window) and $0 repeat
-//! customers, [`api::waive_at_confirm`] (FEE-010 to FEE-013, D-069, D-151).
+//! customers, [`api::waive_at_confirm`] (FEE-010 to FEE-013).
 //!
 //! T062 added the Confirm-and-pay charge: one PaymentIntent per pick, one attempt per press with
 //! its own key, the Stripe outage release, the card-fix window, the charging pause and the
@@ -25,14 +25,14 @@
 //! (PICK-022, SEC-030, SEC-039, FEE-042).
 //!
 //! T224 added the signature-checked Stripe webhook route, [`api::stripe_webhook_routes`], which
-//! hands a verified success to T189's checks and minter (PICK-022, SEC-039, SEC-049).
+//! hands a verified success to the checks and minter (PICK-022, SEC-039, SEC-049).
 //!
 //! T066 added each automatic refund exactly once with its hourly retry and its block on a disputed
 //! charge, [`api::request_refund`], and bank disputes with their evidence pack,
 //! [`api::record_dispute`] (FEE-026, FEE-027, FEE-042, PRIV-027).
 //!
 //! T064 added the automatic refund, once, of a payment that succeeded after its job moved on, with
-//! one alert to Casey, [`api::late_success`] (FEE-021).
+//! one alert to the owner, [`api::late_success`] (FEE-021).
 //!
 //! T067 added the nightly reconcile, [`api::reconcile`]: every unknown Stripe charge auto-matched
 //! to its pick's job or auto-refunded, Stripe's processing fees in the ledger, and the owner money
@@ -44,7 +44,7 @@
 //! [`api::tier_edge_flag`] (FEE-031, FEE-033, FEE-053).
 //!
 //! T405 added each charged pick's 3-D Secure result, read once from Stripe and stored,
-//! [`api::record_three_ds`] and [`api::three_ds_authenticated`] (FEE-050, FEE-027, D-3118).
+//! [`api::record_three_ds`] and [`api::three_ds_authenticated`] (FEE-050, FEE-027).
 
 pub mod api;
 mod card_list;

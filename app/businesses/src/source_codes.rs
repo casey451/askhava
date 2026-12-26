@@ -1,4 +1,4 @@
-//! The registry of laftly.com link `g` codes (T977; BIZ-053, INT-047, D-457, D-6342, D-6751).
+//! The registry of laftly.com link `g` codes (BIZ-053, INT-047).
 //!
 //! Table `businesses.source_code` (migration 0228) holds one row per code: an opaque generated
 //! identifier for a group, partner or flyer set, never a person's name or phone digits, with an
@@ -19,7 +19,7 @@ use crate::models::BusinessesError;
 /// INT-047: the source recorded for a web chat with no registered code.
 pub const WEB_SOURCE: &str = "web";
 
-/// INT-047, BIZ-053, D-6342: whether `code` (already lower case) has the stored code's shape:
+/// INT-047, BIZ-053: whether `code` (already lower case) has the stored code's shape:
 /// 1 to 32 letters, digits, `-` or `_`, starting with a letter or digit, not a reserved source
 /// and with fewer than seven digits (a phone-shaped value is never looked up).
 fn code_shaped(code: &str) -> bool {
@@ -33,7 +33,7 @@ fn code_shaped(code: &str) -> bool {
         && code.chars().filter(char::is_ascii_digit).count() < 7
 }
 
-/// INT-047, BIZ-053, D-6342: the source to record for the link value `g`: the stored code when
+/// INT-047, BIZ-053: the source to record for the link value `g`: the stored code when
 /// its normalized form (trimmed, lower case) is an active registered code, else [`WEB_SOURCE`].
 ///
 /// # Errors
@@ -57,9 +57,9 @@ pub async fn resolve_source_code(
     Ok(stored.unwrap_or_else(|| WEB_SOURCE.to_owned()))
 }
 
-/// BIZ-053, D-6342: registers a new active code and returns it: `g-` and twelve consonants
+/// BIZ-053: registers a new active code and returns it: `g-` and twelve consonants
 /// generated in the database (no vowels, no digits, so never a name or phone digits). Callers
-/// guard who may provision (T981's owner portal); nothing here accepts a chosen value.
+/// guard who may provision (the owner portal); nothing here accepts a chosen value.
 ///
 /// # Errors
 ///

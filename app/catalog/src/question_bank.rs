@@ -8,7 +8,7 @@
 //! earlier or names an answer number beyond the options (plus the extra "Not sure" answer), more than 3
 //! photo asks, photos without a `kb_trade`, and a set whose id covers a warranty or guarantee
 //! (LIC-042). The `kb_trade` file and photo-id checks stay in the script, which can read the trade files.
-//! The compiled-in catalog and bank are parsed once and shared by every reader (L-1721).
+//! The compiled-in catalog and bank are parsed once and shared by every reader.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -23,11 +23,11 @@ use crate::models::{Catalog, CatalogError};
 /// The reviewed question bank, compiled in.
 const EMBEDDED: &str = include_str!("../../../docs/catalog/question_bank.yaml");
 
-/// How many times `api::question_bank` parsed the compiled-in catalog and bank (L-1721).
+/// How many times `api::question_bank` parsed the compiled-in catalog and bank.
 #[cfg(test)]
 pub(crate) static EMBEDDED_PARSE_COUNT: AtomicUsize = AtomicUsize::new(0);
 
-/// Record one compiled-in parse of the catalog and question bank (L-1721).
+/// Record one compiled-in parse of the catalog and question bank.
 #[cfg(test)]
 pub(crate) fn note_embedded_parse() {
     EMBEDDED_PARSE_COUNT.fetch_add(1, Ordering::SeqCst);
@@ -109,14 +109,14 @@ pub fn embedded_bank(catalog: &Catalog) -> Result<QuestionBank, CatalogError> {
     parse_bank(EMBEDDED, catalog)
 }
 
-/// Parses the compiled-in catalog and question bank once (LIC-040, L-1721).
+/// Parses the compiled-in catalog and question bank once (LIC-040).
 fn parse_embedded() -> Result<QuestionBank, CatalogError> {
     #[cfg(test)]
     note_embedded_parse();
     embedded_bank(&crate::loader::embedded()?)
 }
 
-/// The validated compiled-in bank, parsed once and cloned for each reader (LIC-040, L-1721).
+/// The validated compiled-in bank, parsed once and cloned for each reader (LIC-040).
 ///
 /// # Errors
 ///
@@ -190,7 +190,7 @@ fn filled(items: &[String]) -> bool {
 }
 
 /// A condition must name an earlier question and at least one of its answer numbers; the numbers run
-/// one past the options because the app adds a "Not sure" answer (D-754).
+/// one past the options because the app adds a "Not sure" answer.
 fn ask_if_ok(q: &Question, earlier: &[Question]) -> bool {
     q.ask_if.as_ref().is_none_or(|c| {
         !c.answers.is_empty()

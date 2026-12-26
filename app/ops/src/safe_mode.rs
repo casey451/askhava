@@ -1,12 +1,12 @@
 //! Safe mode: pauses charges and releases, and nothing else, while a pushed High alert stays
-//! unacknowledged (OPS-001, OPS-023, OPS-024, FEE-038; D-075, D-133, D-278, D-1427, D-3878, T487).
+//! unacknowledged (OPS-001, OPS-023, OPS-024, FEE-038).
 //!
-//! A High alert here (OPS-001, D-4310) is an open `ops.alert` with an `ops.alert_push` row
-//! (written by T204's push, OPS-029, OPS-032) that is `critical`, or `high` and of one of the
+//! A High alert here (OPS-001) is an open `ops.alert` with an `ops.alert_push` row
+//! (written by the push, OPS-029, OPS-032) that is `critical`, or `high` and of one of the
 //! [`SAFE_MODE_KINDS`] (the OPS-004 alerts other than the email sending-limit one). The delivery
 //! alert, the email-limit alert, both vault-read alerts and the failed-text call-back alert never
-//! start it (OPS-023, D-278). "Unacknowledged" is `resolved_at IS NULL`: every acknowledgement,
-//! by Casey or automatic (T105), resolves the alert.
+//! start it (OPS-023). "Unacknowledged" is `resolved_at IS NULL`: every acknowledgement,
+//! by the owner or automatic, resolves the alert.
 //!
 //! The state is the one `ops.safe_mode` row (migration 0192). [`run_safe_mode_check`], the
 //! [`SAFE_MODE_KIND`] task re-queued every [`SAFE_MODE_EVERY`], turns it on once such an alert's
@@ -14,7 +14,7 @@
 //! High alert open", TD-OPS-06), each change with one audit row. [`safe_mode_on`] answers the
 //! flag OR an overdue alert by the database's `now()`, so safe mode never fails open between
 //! checks or with the worker stopped. Only `charges_paused` and `server`'s `release_sink.rs` and
-//! `release_hold.rs` read it, texts never (D-133, D-4026); nothing here starts either (FEE-016).
+//! `release_hold.rs` read it, texts never; nothing here starts either (FEE-016).
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -32,7 +32,7 @@ use crate::models::{Actor, AuditEntry, Change, OpsError};
 pub const SAFE_MODE_KIND: &str = "ops.safe_mode_check";
 /// How often the safe-mode check runs.
 pub const SAFE_MODE_EVERY: SignedDuration = SignedDuration::from_mins(1);
-/// OPS-001, OPS-004, D-075, D-4310: the `high` alert kinds that start safe mode (a `critical`
+/// OPS-001, OPS-004: the `high` alert kinds that start safe mode (a `critical`
 /// alert of any kind does too): Stripe or webhook errors, the failed health check, the nightly
 /// ledger difference and the suspended Twilio number. `ops.delivery_low`, `ops.email_limit`,
 /// both `privacy.vault_read_*` kinds and `messaging.call_back_due` are left out.
@@ -43,7 +43,7 @@ pub const SAFE_MODE_KINDS: [&str; 4] = [
     NUMBER_SUSPENDED_ALERT,
 ];
 /// How long a pushed, open alert that starts safe mode (critical, or High of one of the
-/// [`SAFE_MODE_KINDS`]) may stay unacknowledged before safe mode starts (OPS-001, D-4310).
+/// [`SAFE_MODE_KINDS`]) may stay unacknowledged before safe mode starts (OPS-001).
 pub const SAFE_MODE_AFTER: SignedDuration = SignedDuration::from_hours(24);
 /// The audit action written when safe mode turns on (subject `ops.safe_mode`, nil ID).
 pub const SAFE_MODE_ON_ACTION: &str = "ops.safe_mode_on";
@@ -51,7 +51,7 @@ pub const SAFE_MODE_ON_ACTION: &str = "ops.safe_mode_on";
 pub const SAFE_MODE_OFF_ACTION: &str = "ops.safe_mode_off";
 const FAILED: HandlerError = HandlerError("the safe-mode check database call failed");
 
-/// OPS-001, OPS-024, D-3878, D-4310: true while safe mode is on: its stored flag is on, or a
+/// OPS-001, OPS-024: true while safe mode is on: its stored flag is on, or a
 /// pushed critical alert or High alert of one of the [`SAFE_MODE_KINDS`] is still unacknowledged
 /// [`SAFE_MODE_AFTER`] or more after its push by the database's clock (so it engages at once,
 /// with or without the worker).
@@ -73,7 +73,7 @@ pub async fn safe_mode_on(db: &mut PgConnection) -> Result<bool, OpsError> {
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-001, OPS-023, TD-OPS-01, TD-OPS-06, TD-OPS-46, D-4310: sets the stored flag at `now`: on
+/// OPS-001, OPS-023, TD-OPS-01, TD-OPS-06, TD-OPS-46: sets the stored flag at `now`: on
 /// when an open critical alert, or High alert of one of the [`SAFE_MODE_KINDS`], was pushed
 /// [`SAFE_MODE_AFTER`] or more before `now` (24:00:00 starts it, 23:59:59 does not); while on,
 /// off only when no such pushed alert is open. A change writes its audit row in

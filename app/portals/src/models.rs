@@ -1,17 +1,17 @@
 //! The business sign-in queries on `portals.login_link`, `portals.business_session` and
-//! `portals.session` (SEC-004, SEC-024, SEC-026; T084, D-1724).
+//! `portals.session` (SEC-004, SEC-024, SEC-026).
 //!
 //! A link token is 256 OS-random bits as hex; only its SHA256 is stored. [`use_link`] marks a link
 //! used in one statement that also checks it is unused and unexpired, so of two presses of one
 //! link only one signs in. Every query names only the `portals` schema.
 //!
-//! T272 (D-1837, D-2349): [`admit_link`] counts and inserts a link under the member's advisory
+//! [`admit_link`] counts and inserts a link under the member's advisory
 //! lock in one short transaction; [`reserve_code_send`] and [`reserve_try`] reserve a link's one
 //! Verify send and its numbered code tries (`portals.code_send`, `portals.code_try`) in short
 //! committed steps on the pool, so no transaction or connection is held across a Verify call.
 //!
 //! T086 added the owner queries on `portals.owner`, `owner_factor`, `owner_recovery_code`,
-//! `owner_session` and `owner_challenge` (SEC-005, SEC-007, SEC-043, SEC-044, D-1917): a TOTP
+//! `owner_session` and `owner_challenge` (SEC-005, SEC-007, SEC-043, SEC-044): a TOTP
 //! step, a recovery code and a passkey challenge are each used by one guarded statement.
 
 use jiff::Timestamp;
@@ -25,7 +25,7 @@ use sqlx::{PgConnection, PgPool};
 use crate::session::PortalsError;
 
 /// A new 256-bit link token as 64 hex characters (SEC-026: at least 128 random bits); `session`
-/// makes its session tokens with it too (T517).
+/// makes its session tokens with it too.
 pub(crate) fn new_link_token() -> Result<String, PortalsError> {
     let mut bytes = [0u8; 32];
     SysRng
@@ -67,8 +67,8 @@ pub(crate) async fn insert_link(
 /// Stores the link `token` for `member` of `business` unless that member already has `cap` links
 /// since `since`: the count and the insert run in one short transaction under the member's
 /// transaction-scoped advisory lock, so simultaneous requests are admitted one at a time and the
-/// caller sends the email only after the commit (SEC-004, SEC-014, D-1725, D-1837). `false` when
-/// refused, also when any link was made after `once` (D-7642).
+/// caller sends the email only after the commit (SEC-004, SEC-014). `false` when
+/// refused, also when any link was made after `once`.
 pub(crate) async fn admit_link(
     conn: &mut PgConnection,
     token: &str,
@@ -97,7 +97,7 @@ pub(crate) async fn admit_link(
 }
 
 /// How many sign-in links `member` was sent since `since`. A remembered device's row (born used,
-/// living over a day) is not a link sent and is left out (SEC-014, D-1725, D-2635); action links
+/// living over a day) is not a link sent and is left out (SEC-014); action links
 /// and old code markers are backdated past any window.
 async fn links_since(
     conn: &mut PgConnection,
@@ -117,7 +117,7 @@ async fn links_since(
 
 /// Reserves `link`'s one Verify send at `now` in one committed statement: a new row, a `failed`
 /// one, or a `pending` one reserved before `stale` (a crash left it). `false` when another press
-/// holds it or the code was sent (SEC-004, SEC-018, D-1776, D-2349).
+/// holds it or the code was sent (SEC-004, SEC-018).
 pub(crate) async fn reserve_code_send(
     pool: &PgPool,
     link: Uuid,
@@ -156,7 +156,7 @@ pub(crate) async fn finish_code_send(
     .map(|_| ())
 }
 
-/// Whether `link`'s code was sent; a check of any other link reaches no Verify (PT-03, D-2349).
+/// Whether `link`'s code was sent; a check of any other link reaches no Verify (PT-03).
 pub(crate) async fn code_sent(pool: &PgPool, link: Uuid) -> Result<bool, PortalsError> {
     let sent = db(sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM portals.code_send WHERE link_id = $1 AND outcome = 'sent')",
@@ -169,7 +169,7 @@ pub(crate) async fn code_sent(pool: &PgPool, link: Uuid) -> Result<bool, Portals
 
 /// Reserves `link`'s next numbered code try at `now` in one short transaction under the link's
 /// advisory lock; `None` once `cap` tries (any outcome, `pending` included) are used, and the
-/// table's unique key and check refuse a sixth anyway (SEC-020, D-1777, D-1837).
+/// table's unique key and check refuse a sixth anyway (SEC-020).
 pub(crate) async fn reserve_try(
     pool: &PgPool,
     link: Uuid,
@@ -197,7 +197,7 @@ pub(crate) async fn reserve_try(
     Ok(try_no)
 }
 
-/// SEC-038, L-0253: takes `business`'s first-card lock for the rest of the caller's transaction,
+/// SEC-038: takes `business`'s first-card lock for the rest of the caller's transaction,
 /// so two presses that both found no saved card store their cards one at a time.
 pub(crate) async fn lock_first_card(
     tx: &mut PgConnection,
@@ -231,7 +231,7 @@ pub(crate) async fn finish_try(
     .map(|_| ())
 }
 
-/// Uses `link` up at `now` (its tries are spent), if it is still unused (D-1777).
+/// Uses `link` up at `now` (its tries are spent), if it is still unused.
 pub(crate) async fn use_up_link(
     pool: &PgPool,
     link: Uuid,
@@ -283,7 +283,7 @@ pub(crate) async fn use_link(
     Ok(row.map(|r| (r.member_id, r.business_id)))
 }
 
-/// A used action link: its member, business and stored `created_at` (D-3744).
+/// A used action link: its member, business and stored `created_at`.
 pub(crate) struct UsedLink {
     pub member: Uuid,
     pub business: Uuid,
@@ -291,7 +291,7 @@ pub(crate) struct UsedLink {
 }
 
 /// As [`use_link`], also returning the link's stored `created_at`, which `action_links` turns
-/// into the issue time (BIZ-033, SEC-025, D-3081, D-3744).
+/// into the issue time (BIZ-033, SEC-025).
 pub(crate) async fn use_action_row(
     conn: &mut PgConnection,
     token: &str,
@@ -380,7 +380,7 @@ pub(crate) struct OwnerSessionRow {
     pub(crate) factor_at: Timestamp,
     /// The sign-in time (the 12-hour clock starts here).
     pub(crate) created_at: Timestamp,
-    /// Whether a recovery code started it (D-7680).
+    /// Whether a recovery code started it.
     pub(crate) recovery: bool,
 }
 
@@ -427,7 +427,7 @@ pub(crate) async fn set_owner_password(
 }
 
 /// Registers a passkey (webauthn-rs's credential JSON), working from `usable_from`, or at once for
-/// `None` (D-7680); returns the factor ID.
+/// `None`; returns the factor ID.
 pub(crate) async fn insert_passkey(
     conn: &mut PgConnection,
     owner: Uuid,
@@ -446,7 +446,7 @@ pub(crate) async fn insert_passkey(
     .await
 }
 
-/// How many second factors the owner has registered that work at `now` (SEC-007, D-7680).
+/// How many second factors the owner has registered that work at `now` (SEC-007).
 pub(crate) async fn factor_count(
     conn: &mut PgConnection,
     owner: Uuid,
@@ -482,7 +482,7 @@ pub(crate) async fn passkeys(
 }
 
 /// [`passkeys`], each row locked until the caller's transaction ends, so a second sign-in waits
-/// and then reads what the first one stored (L-0405).
+/// and then reads what the first one stored.
 pub(crate) async fn passkeys_locked(
     tx: &mut PgConnection,
     owner: Uuid,
@@ -552,7 +552,7 @@ pub(crate) async fn use_recovery_code(
 }
 
 /// Adds the owner row to the session whose token hashes to `digest`, last seen at `now` with its
-/// last fresh factor at `factor_at`, marked when a recovery code started it (`recovery`, D-7680);
+/// last fresh factor at `factor_at`, marked when a recovery code started it (`recovery`);
 /// returns the session ID.
 pub(crate) async fn insert_owner_session(
     conn: &mut PgConnection,

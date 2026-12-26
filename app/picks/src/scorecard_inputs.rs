@@ -1,4 +1,4 @@
-//! The pilot scorecard's pick inputs (OPS-039, OPS-047; D-458, D-468, D-3753, D-3877, D-3920), read-only,
+//! The pilot scorecard's pick inputs (OPS-039, OPS-047), read-only,
 //! from `picks.pick` only.
 //!
 //! No `picks` table stores a trade or a quote fact, so each reader takes job IDs from a `quotes`
@@ -17,7 +17,7 @@ use sqlx::types::Uuid;
 use crate::models::PicksError;
 use crate::status::{PickStatus, confirmed};
 
-/// OPS-039, D-468: picks per request with quotes, and picks among requests with 2 or more quotes:
+/// OPS-039: picks per request with quotes, and picks among requests with 2 or more quotes:
 /// of `requests` (the window's requests with enough quotes), the part with a pick made before
 /// `to`; a request picked again after a lapse counts once. `None` with no request.
 ///

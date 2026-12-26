@@ -1,28 +1,28 @@
-//! The business portal home and its step-up gate (T085; BIZ-025, CARD-022, SEC-038; D-480,
-//! D-491, D-492).
+//! The business portal home and its step-up
+//! gate (BIZ-025, CARD-022, SEC-038).
 //!
 //! [`business_home_page`] shows the "Your numbers" panel from the [`YourNumbers`] the composition
-//! reads (BIZ-025, D-193, D-250, D-284, D-331) and the signed-in person's own open-cards email
+//! reads (BIZ-025) and the signed-in person's own open-cards email
 //! times with their form (CARD-022); [`save_open_cards_times`] stores that person's choice through
 //! `businesses::api`, for themselves only. [`require_step_up`] is the gate every SEC-038 change
 //! calls first: a live 30-day session is not enough, the person must have passed a Verify code in
-//! the last 5 minutes in this same session (`businesses::api::has_fresh_step_up`, D-5314); a
+//! the last 5 minutes in this same session (`businesses::api::has_fresh_step_up`); a
 //! refusal is one `authz_denied` security event (SEC-048). The routes ([`BUSINESS_HOME_ROUTE`],
-//! [`OPEN_CARDS_ROUTE`]) are served with the business portal (D-1728).
+//! [`OPEN_CARDS_ROUTE`]) are served with the business portal.
 //!
-//! T195 (BIZ-015, BIZ-029, SEC-038; D-491, D-492, D-1912 to D-1916): [`billing_page`] and
+//! BIZ-015, BIZ-029, SEC-038: [`billing_page`] and
 //! [`statement_csv`] show a `payments::api::Statement` (the ledger only; CSV, no PDF);
 //! [`change_fee_limit`] and [`change_saved_card`] pass the role check and [`require_step_up`]
 //! first; [`complaints_page`] and [`reply_to_complaint`] read and write through
 //! `businesses::api` (kind and date, no homeowner detail, the reply box open for 5 days).
 //!
-//! T199 (BIZ-046, SEC-027, CALL-017; D-333, D-344, D-492): [`contact_card`] renders the
+//! BIZ-046, SEC-027, CALL-017: [`contact_card`] renders the
 //! "<brand> homeowner calls" vCard from the current masked pool ([`CONTACT_CARD_ROUTE`]); the home
 //! lists the same numbers; [`set_inbox_shared`] keeps the person's "This inbox is shared" switch
 //! in `portals.shared_inbox` (a text phone to turn it on, a fresh code either way) and
-//! [`inbox_shared`] reads it for the Confirm page (T232).
+//! [`inbox_shared`] reads it for the Confirm page.
 //!
-//! T483 (OPS-026, BIZ-052; D-207, D-439, D-3753, D-3844, D-3890): [`business_home_page_with`]
+//! OPS-026, BIZ-052: [`business_home_page_with`]
 //! adds the review and dispute lines (with the owner's "away until" date while it is set; no timer
 //! changes) and the Google and Yelp links form; [`save_home_links`] checks and stores the links
 //! through `businesses::api` for the owner only. The statement shows a won dispute's
@@ -56,7 +56,7 @@ pub const OPEN_CARDS_ROUTE: &str = "/b/open-cards";
 /// Where the Google and Yelp links form posts (BIZ-052).
 pub const REVIEW_LINKS_ROUTE: &str = "/b/review-links";
 
-/// A change SEC-038 guards with a fresh Verify code (D-480).
+/// A change SEC-038 guards with a fresh Verify code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SensitiveChange {
     /// A notice address.
@@ -105,12 +105,12 @@ pub enum StepUpError {
     Database,
 }
 
-/// SEC-038, SEC-048, D-480, D-5314: `Ok` only when `principal` passed a Verify code in its own
+/// SEC-038, SEC-048: `Ok` only when `principal` passed a Verify code in its own
 /// session no more than 5 minutes before `now`; else one `authz_denied` event for `route` with
 /// the member as actor and the ID of the request being answered, and one log line naming `change`
 /// (no value). When only that event's burst alert can't be raised, the event is stored and the
 /// answer is still [`StepUpError::NeedsCode`], so the person gets the code step, never an error
-/// page (D-7661).
+/// page.
 ///
 /// The refusal's event is written on `db`, so call this on a connection whose work is kept, never
 /// inside a transaction the caller rolls back when this refuses: the rollback would drop the
@@ -150,7 +150,7 @@ pub async fn require_step_up(
 pub struct YourNumbers {
     /// Job cards sent.
     pub cards: u32,
-    /// Cards that ended without a quote (D-331).
+    /// Cards that ended without a quote.
     pub cards_without_quote: u32,
     /// Quotes sent.
     pub quotes: u32,
@@ -160,9 +160,9 @@ pub struct YourNumbers {
     pub confirms: u32,
     /// Introduction fees charged, in cents.
     pub fees_cents: u64,
-    /// Picks that ran out of time (D-284).
+    /// Picks that ran out of time.
     pub lapsed_picks: u32,
-    /// Picked jobs by the homeowner's DONE, NO and OTHER replies (D-250).
+    /// Picked jobs by the homeowner's DONE, NO and OTHER replies.
     pub finished: (u32, u32, u32),
     /// The typical (median) quotes per job in each trade, in tenths: (trade, tenths).
     pub typical_quotes: Vec<(String, u32)>,
@@ -267,7 +267,7 @@ pub fn business_home_page(
     business_home_page_with(numbers, (times, too_many), (pool, inbox), &extras, csrf)
 }
 
-/// OPS-026, BIZ-052, D-207, D-3890: [`business_home_page`] with `extras`: the review and dispute
+/// OPS-026, BIZ-052: [`business_home_page`] with `extras`: the review and dispute
 /// lines say "away until <date>" while the owner's date is set, and the Google and Yelp links form
 /// shows the given links and a refusal's reason beside its field.
 ///
@@ -343,10 +343,10 @@ pub enum LinksChangeError {
     Database,
 }
 
-/// BIZ-052, SEC-041, D-439, D-492: checks `(google, yelp)` with `businesses::api::check_links`
+/// BIZ-052, SEC-041: checks `(google, yelp)` with `businesses::api::check_links`
 /// (each optional, only on its own site's domain, and it must open through `opener`) and stores
 /// them for `principal`'s business, owner only; a refused link stores nothing. It takes the pool, so
-/// no connection is held while the two outside pages are opened (L-0284, D-7660).
+/// no connection is held while the two outside pages are opened.
 ///
 /// # Errors
 /// [`LinksChangeError`].
@@ -367,7 +367,7 @@ pub async fn save_home_links(
     Ok(links)
 }
 
-/// CARD-022, D-492: stores the form's `codes` as `principal`'s own open-cards times. `Ok(None)`
+/// CARD-022: stores the form's `codes` as `principal`'s own open-cards times. `Ok(None)`
 /// for more than two times or an unknown value (nothing stored); the page shows the error.
 ///
 /// # Errors
@@ -393,16 +393,16 @@ pub async fn save_open_cards_times(
 
 /// The portal's contact-card download (BIZ-046); the done screen and the welcome email link here.
 pub const CONTACT_CARD_ROUTE: &str = "/b/contact-card.vcf";
-/// Where the "This inbox is shared" switch posts (SEC-027; not served yet, D-1728).
+/// Where the "This inbox is shared" switch posts (SEC-027; not served yet).
 pub const SHARED_INBOX_ROUTE: &str = "/b/shared-inbox";
 
-/// BIZ-046, D-344: the card's name, "<brand> homeowner calls".
+/// BIZ-046: the card's name, "<brand> homeowner calls".
 #[must_use]
 pub fn contact_card_name() -> String {
     format!("{} homeowner calls", brand().display_name())
 }
 
-/// BIZ-046, D-359: the line the card, the done screen and the portal carry.
+/// BIZ-046: the line the card, the done screen and the portal carry.
 #[must_use]
 pub fn contact_card_note() -> String {
     let name = brand().display_name();
@@ -432,7 +432,7 @@ fn vcard_text(text: &str) -> String {
 /// The card's shape: `{name}`, `{numbers}` (one `TEL` line each) and `{note}` are filled in.
 const CARD: &str = include_str!("../templates/contact_card.vcf");
 
-/// BIZ-046, CALL-017, D-344: the "<brand> homeowner calls" vCard holding exactly the current
+/// BIZ-046, CALL-017: the "<brand> homeowner calls" vCard holding exactly the current
 /// masked `pool` numbers, CRLF line ends; served at [`CONTACT_CARD_ROUTE`], so a pool change gives
 /// an updated card. No business or homeowner number is ever on it. The template is plain text
 /// with `{name}`, `{numbers}` and `{note}` slots (no HTML escaping applies to a vCard, SEC-011).
@@ -461,7 +461,7 @@ pub enum SharedInboxError {
     Database,
 }
 
-/// SEC-027, D-333, D-478: whether `member` marked their notice inbox "This inbox is shared".
+/// SEC-027: whether `member` marked their notice inbox "This inbox is shared".
 ///
 /// # Errors
 /// [`SharedInboxError::Database`].
@@ -476,7 +476,7 @@ pub async fn inbox_shared(db: &mut PgConnection, member: Uuid) -> Result<bool, S
     Ok(shared.unwrap_or(false))
 }
 
-/// SEC-027, SEC-038, D-333, D-478: sets `principal`'s own "This inbox is shared" switch. Turning
+/// SEC-027, SEC-038: sets `principal`'s own "This inbox is shared" switch. Turning
 /// it on needs a phone that gets texts (`code_to` is [`CodeTo::Phone`]); either way the person
 /// must have passed a Verify code in the last 5 minutes ([`require_step_up`], checked before the
 /// change is written).
@@ -514,13 +514,13 @@ pub async fn set_inbox_shared(
     Ok(())
 }
 
-/// The billing page's path (BIZ-015; not served yet, D-1728).
+/// The billing page's path (BIZ-015; not served yet).
 pub const BILLING_ROUTE: &str = "/b/billing";
-/// The CSV statement's path; V1 offers no PDF statement (BIZ-015, D-491).
+/// The CSV statement's path; V1 offers no PDF statement (BIZ-015).
 pub const STATEMENT_ROUTE: &str = "/b/billing/statement.csv";
-/// The complaints page's path (BIZ-029; not served yet, D-1728).
+/// The complaints page's path (BIZ-029; not served yet).
 pub const COMPLAINTS_ROUTE: &str = "/b/complaints";
-/// The reply form's path; `{complaint}` is the complaint ID (BIZ-029; not served yet, D-1728).
+/// The reply form's path; `{complaint}` is the complaint ID (BIZ-029; not served yet).
 pub const COMPLAINT_REPLY_ROUTE: &str = "/b/complaints/{complaint}/reply";
 
 /// A saved payment method as the billing page shows it: brand and last four only (FEE-014).
@@ -532,10 +532,10 @@ pub struct PaymentMethod {
     pub last4: String,
 }
 
-/// BIZ-015, D-1912, D-1915: a ledger entry in the business's words and its direction (1 for money
+/// BIZ-015: a ledger entry in the business's words and its direction (1 for money
 /// the business paid, -1 for money back to it: refunds, credits, disputes); `None` for Laftly's
 /// own Stripe costs (processing fees, countering fees, payouts), which are not the business's money.
-/// D-3844, D-2625: a won dispute's `dispute-reversal` (a `Dispute` line with negative cents) is the
+/// A won dispute's `dispute-reversal` (a `Dispute` line with negative cents) is the
 /// fee back on the business's account, and its `countering-fee-return` moves none of its money.
 fn entry_label(kind: EntryKind, cents: i64) -> Option<(&'static str, i64)> {
     match kind {
@@ -591,7 +591,7 @@ fn signed_money(cents: i64) -> String {
     format!("{sign}{}", money(cents.unsigned_abs()))
 }
 
-/// BIZ-015, D-491, D-1915: the statement as CSV (date, entry, job, amount in dollars, negative
+/// BIZ-015: the statement as CSV (date, entry, job, amount in dollars, negative
 /// for money back to the business), one line per business row of the ledger; the only statement
 /// format in V1.
 #[must_use]
@@ -616,7 +616,7 @@ struct BillingView<'a> {
     limit: Option<String>,
 }
 
-/// BIZ-015, D-491: the billing page from `statement` (the ledger), the saved `methods` and the
+/// BIZ-015: the billing page from `statement` (the ledger), the saved `methods` and the
 /// monthly fee `limit` in cents; the statement link is CSV only.
 ///
 /// # Errors
@@ -677,7 +677,7 @@ async fn billing_gate(
     Ok(())
 }
 
-/// SEC-038, FEE-041, D-480: sets (or with `None` removes) the monthly fee limit, only for the owner
+/// SEC-038, FEE-041: sets (or with `None` removes) the monthly fee limit, only for the owner
 /// or a "Confirm and billing" member with a Verify code from the last 5 minutes.
 ///
 /// # Errors
@@ -748,7 +748,7 @@ pub struct RefusedReply<'a> {
     pub words: &'a str,
 }
 
-/// BIZ-029, A11Y-030, D-1916: what to tell the business about a refused reply. Only empty or
+/// BIZ-029, A11Y-030: what to tell the business about a refused reply. Only empty or
 /// over-long words are the field's fault; a closed or used box, or a lost complaint, is not.
 const fn refusal_words(error: ComplaintError) -> &'static str {
     match error {
@@ -791,7 +791,7 @@ fn complaint_row(
     }
 }
 
-/// BIZ-029, D-200, D-1916: the complaints page: each complaint's kind and date, the reply if
+/// BIZ-029: the complaints page: each complaint's kind and date, the reply if
 /// written, and the reply box while it is open (before exactly 5 days). A `refused` reply gives the
 /// A11Y-030 error summary with that refusal's own words, a link to the reply box only while the
 /// box shows, the same words by the box and the typed words kept in it.
@@ -819,7 +819,7 @@ pub fn complaints_page(
 }
 
 /// A code (`no_show`, `visa`, `plumbing_repair`) in words, first letter capital ("No show", "Visa",
-/// "Plumbing repair"); the sign-up form's category names use it too (D-1709, T517).
+/// "Plumbing repair"); the sign-up form's category names use it too.
 pub(crate) fn kind_words(code: &str) -> String {
     let words = code.replace('_', " ");
     let mut chars = words.chars();
@@ -828,7 +828,7 @@ pub(crate) fn kind_words(code: &str) -> String {
     })
 }
 
-/// BIZ-029, D-200: stores the signed-in person's business's one reply to `complaint` through
+/// BIZ-029: stores the signed-in person's business's one reply to `complaint` through
 /// `businesses::api::reply` (refused at exactly 5 days, empty or over 1,000 characters).
 ///
 /// # Errors
@@ -896,7 +896,7 @@ mod tests {
         assert!(!page.contains("times-error"));
     }
 
-    /// CARD-022, D-492: the person's own times are stored; more than two times or an unknown
+    /// CARD-022: the person's own times are stored; more than two times or an unknown
     /// value stores nothing; a person not on the business's team is refused.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn card_022_save_open_cards_times_for_the_person_only(mut db: Db) {
@@ -962,7 +962,7 @@ mod tests {
         Statement { lines, totals }
     }
 
-    /// TD-BIZ-04 page case (BIZ-015, D-491, D-1912, D-1915): the totals and rows equal the
+    /// TD-BIZ-04 page case (BIZ-015): the totals and rows equal the
     /// ledger's business lines (a dispute without the dispute fee; money back shown negative), Ask
     /// Hava's own costs are left out, the cards show brand and last four, and no PDF is offered.
     #[test]
@@ -988,7 +988,7 @@ mod tests {
         assert!(page.contains("<td>-$199.00</td>") && page.contains("minus sign"));
     }
 
-    /// TD-BIZ-04 CSV case (BIZ-015, D-491, D-1915): one line per business row, money back to the
+    /// TD-BIZ-04 CSV case (BIZ-015): one line per business row, money back to the
     /// business negative, so the amount column sums to what the business paid net.
     #[test]
     fn td_biz_04_csv_equals_the_ledger() {
@@ -1032,7 +1032,7 @@ mod tests {
         assert_eq!(signed_money(-150), "-$1.50");
     }
 
-    /// TD-BIZ-09 page case (BIZ-029, D-200, D-1916): kind and date only, no job; the box is open at
+    /// TD-BIZ-09 page case (BIZ-029): kind and date only, no job; the box is open at
     /// 4 days 23:59 and closed at exactly 5 days; a written reply shows; a refusal is summarized in
     /// its own words, linked and repeated by the box with the words kept only while the box shows.
     #[test]
@@ -1065,7 +1065,7 @@ mod tests {
         }
     }
 
-    /// TD-BIZ-09 refusal case (BIZ-029, A11Y-030, D-1916): a closed box gets the closed message,
+    /// TD-BIZ-09 refusal case (BIZ-029, A11Y-030): a closed box gets the closed message,
     /// no link and no field; too-long words get the field message, linked, repeated by the box,
     /// with the words kept; a failed save asks to send again.
     #[test]
@@ -1128,10 +1128,10 @@ mod tests {
         (Acting { business, member }, me)
     }
 
-    /// TD-SEC-17 billing cases (SEC-038, FEE-041, D-1913): the fee limit and the card change need
+    /// TD-SEC-17 billing cases (SEC-038, FEE-041): the fee limit and the card change need
     /// the role and a Verify code from the last 5 minutes: none is refused before `payments` is
     /// called, at 4 minutes `payments` decides (a 0 limit is its refusal), at 5:01 it is refused.
-    /// A member without the billing role is refused on role even with no Verify code (D-1913).
+    /// A member without the billing role is refused on role even with no Verify code.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_sec_17_billing_changes_need_a_fresh_code(mut db: Db) {
         let (who, me) = owner(&mut db).await;
@@ -1170,7 +1170,7 @@ mod tests {
         );
     }
 
-    /// TD-BIZ-09 In case (BIZ-029, D-200): through `businesses::api`, a reply at 4 days 23:59 is
+    /// TD-BIZ-09 In case (BIZ-029): through `businesses::api`, a reply at 4 days 23:59 is
     /// accepted and shown; at exactly 5 days it is refused.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_biz_09_reply_through_the_portal(mut db: Db) {

@@ -1,5 +1,5 @@
 //! A business's licensing holder, read once for the checklist, the capability step and the card
-//! pool (T374, D-2712; LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-019, LIC-047, LIC-048,
+//! pool (LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-019, LIC-047, LIC-048,
 //! BIZ-049, CARD-001).
 //!
 //! [`holding`] adds what only `businesses` knows, the handyman standing (the Handyman category
@@ -7,9 +7,9 @@
 //! names the caller holds, and calls `licensing::api::holder_for`; `licensing` never calls
 //! `businesses` (`kit/layers.json`). The caller passes the ROC number and the city names; with no
 //! number, `licensing` reads the latest daily check's. The business's own names (and a no-license
-//! business's city license number) are stored in `businesses.business_name` (T165, D-2943,
-//! D-2954; PRIV-001 covers homeowner details only), read with `api::business_names`. [`handymen`]
-//! reads the handyman standing alone, for many businesses at once (D-7660).
+//! business's city license number) are stored in `businesses.business_name`
+//! (PRIV-001 covers homeowner details only), read with `api::business_names`. [`handymen`]
+//! reads the handyman standing alone, for many businesses at once.
 
 use std::collections::HashSet;
 
@@ -20,7 +20,7 @@ use sqlx::types::Uuid;
 use crate::models::BusinessesError;
 
 /// The catalog code of the Handyman category, the only no-license category that is
-/// `handyman_allowed` (`docs/catalog/categories.yaml`, D-2712).
+/// `handyman_allowed` (`docs/catalog/categories.yaml`).
 pub const HANDYMAN_CATEGORY: &str = "handyman";
 
 /// What the caller knows of the business's license identity: the ROC license number, when it has
@@ -28,7 +28,7 @@ pub const HANDYMAN_CATEGORY: &str = "handyman";
 #[derive(Clone, Copy, Default)]
 pub struct Known<'a> {
     /// The ROC license number for a business with no daily check yet; once checked, the latest
-    /// check's number is used instead (D-2744).
+    /// check's number is used instead.
     pub roc_license: Option<&'a str>,
     /// The business's own names for the city-list match; `None` reads as `Pending`.
     pub city_names: Option<&'a CityRecord>,
@@ -69,7 +69,7 @@ pub async fn holding(
         .map_err(|_| BusinessesError::Database)
 }
 
-/// LIC-024, LIC-011, D-2712, D-7660: which of `ids` have [`holding`]'s handyman standing, the Handyman
+/// LIC-024, LIC-011: which of `ids` have [`holding`]'s handyman standing, the Handyman
 /// category chosen at sign-up, read in one statement.
 ///
 /// # Errors

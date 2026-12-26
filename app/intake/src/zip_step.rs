@@ -1,10 +1,10 @@
 //! The ZIP and area check, step 4 of the intake order (INT-049, INT-048, INT-022, INT-019,
-//! PRIV-028; D-1521, T251).
+//! PRIV-028).
 //!
 //! [`ask_zip`] texts `zip_question` (English or Spanish, draft copy for the copy panel, WORD-028)
 //! and records that it asked. The two texts are fixed here ([`zip_body`]), as the photo texts
-//! are, until the template files can take new keys without a done test's list changing (D-3179,
-//! D-2871). [`answer_zip`] reads the reply: one 5-digit ZIP ([`read_zip`]) that
+//! are, until the template files can take new keys without a done test's list changing.
+//! [`answer_zip`] reads the reply: one 5-digit ZIP ([`read_zip`]) that
 //! `catalog::api::town_for_zip` maps to a service-area town (a reviewed extra ZIP with no centroid
 //! included; its job then has no location and cards match by towns only) is stored on the
 //! property with that town ([`ZipStep::Stored`]); a ZIP in the reviewed Arizona centroid table that
@@ -15,13 +15,13 @@
 //!
 //! The ZIP is stored only in `intake.property` (with the vault contact ID and the town, never an
 //! address). It goes into no AI call, card, log line, audit value or error. `order_dispatch`
-//! calls this step on the text paths (T671, D-4360).
+//! calls this step on the text paths.
 //!
 //! The page variants ([`ask_zip_for_page`], [`answer_zip_for_page`]) open one transaction and run
 //! `page_request_check` before the step: the request is locked (and refused when closed or
 //! missing), `handlers::page_reply`'s web-request check is called for the chat session, and the
 //! sender must be the request's homeowner contact; a refusal is [`IntakeError::UnknownRequest`]
-//! and nothing is kept (T893; D-6038, D-6039, D-6089).
+//! and nothing is kept.
 
 use laftly_catalog::api::{town_for_zip, zip_location};
 use laftly_core::api::brand;
@@ -41,7 +41,7 @@ pub const ZIP_QUESTION_TEMPLATE: &str = "zip_question";
 /// INT-049: the one re-ask's template ID (from the twin's re-ask line).
 pub const ZIP_AGAIN_TEMPLATE: &str = "zip_again";
 /// The English and draft Spanish words of each ZIP text after the opening, as (template ID,
-/// English, Spanish): the cold read's and the copy panel's wording (WORD-028, WORD-029, D-3179).
+/// English, Spanish): the cold read's and the copy panel's wording (WORD-028, WORD-029).
 const TEXTS: [(&str, &str, &str); 2] = [
     (
         ZIP_QUESTION_TEMPLATE,
@@ -111,7 +111,7 @@ pub fn read_zip(words: &str) -> Option<&str> {
 /// "$ 12500"); a bare five-digit amount goes, since it cannot be told from a ZIP. Not caught: a ZIP
 /// in words, one joined by dashes or dots inside ("86-403"), or a spaced one beside another
 /// number ("86 403 3 rooms"). Call it on scrubbed words only: the scrubber needs the house number
-/// this cuts (`order::without_zip`, D-7601).
+/// this cuts (`order::without_zip`).
 #[must_use]
 pub(crate) fn strip_zip(words: &str) -> String {
     let text = laftly_core::api::unify_text(words);
@@ -206,7 +206,7 @@ pub async fn ask_zip(
     ask_zip_with(db, &ToOutbox(secret), (msg, conversation), settings).await
 }
 
-/// [`ask_zip`] for a web chat request (TXT-034, CON-005, D-5848): the question is returned for the
+/// [`ask_zip`] for a web chat request (TXT-034, CON-005): the question is returned for the
 /// page of chat session `session` and nothing is queued; the `asked` marker is written as for a
 /// text.
 ///
@@ -265,7 +265,7 @@ pub async fn answer_zip(
     answer_zip_with(db, &ToOutbox(secret), (msg, conversation), settings).await
 }
 
-/// [`answer_zip`] for a web chat request (TXT-034, CON-005, D-5848): the out-of-area reply and the
+/// [`answer_zip`] for a web chat request (TXT-034, CON-005): the out-of-area reply and the
 /// ZIP question asked again are returned for the page of chat session `session` and nothing is
 /// queued; the property, the close, the marker and the audit are as for a text.
 ///
@@ -287,7 +287,7 @@ pub async fn answer_zip_for_page(
     Ok(step)
 }
 
-/// TXT-034, CON-005, CON-021 (D-6038, D-6039): the page path's check, run in `tx` before any page
+/// TXT-034, CON-005, CON-021: the page path's check, run in `tx` before any page
 /// ZIP effect. Lock the homeowner before the request as in web dispatch and job opening.
 /// Refuse a closed or missing request, call `page_reply`'s web-request check for
 /// chat session `session` and refuse a sender who is not the request's
@@ -423,7 +423,7 @@ async fn again<S: Sink>(
 }
 
 /// Queues `template` to the sender and records the ask (`asked` or `again`) in `tx`, as a step
-/// marker with no inbox ID (D-4360).
+/// marker with no inbox ID.
 async fn ask<S: Sink>(
     tx: &mut PgConnection,
     sink: &S,
@@ -441,7 +441,7 @@ async fn ask<S: Sink>(
     } else {
         "again"
     };
-    // A step marker carries no inbox ID, so a text's inbox-keyed rows stay its answers (D-4360).
+    // A step marker carries no inbox ID, so a text's inbox-keyed rows stay its answers.
     models::insert_plain(tx, conversation, (ZIP_ASKS, choice), msg.received_at).await?;
     Ok(queued)
 }

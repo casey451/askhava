@@ -1,5 +1,5 @@
 //! The homeowner's own contact gets her first name and street address (INT-027, PRIV-001,
-//! PRIV-002, PRIV-003; T255, D-3431).
+//! PRIV-002, PRIV-003).
 //!
 //! [`set_name_address`] writes the name-and-address answer onto the contact that already holds her
 //! phone, the one the release, the read-back, the released view and the retention purge read, so
@@ -7,7 +7,7 @@
 //! contact's ID and its own column, so it opens only in its own place (PRIV-002). It adds no
 //! reader, purpose or grant, reads no field, counts no read and returns no plaintext; it writes one
 //! `contact_fields_set` audit row per field, naming the field only (PRIV-003, PRIV-028). The
-//! purge keeps the phone (D-079), so this setter cannot tell a purged contact from a live one:
+//! purge keeps the phone, so this setter cannot tell a purged contact from a live one:
 //! the refusal to refill a request the purge treats as ended is `intake`'s `take_name_address`.
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -23,8 +23,8 @@ pub const CONTACT_FIELDS_SET: &str = "contact_fields_set";
 
 /// Seals `name` and `address` for contact `contact` and stores them on its row, replacing any
 /// earlier answer, with one [`CONTACT_FIELDS_SET`] audit row per field (INT-027, PRIV-001 to
-/// PRIV-003, D-3431). One transaction (a savepoint inside the caller's); its `UPDATE` takes the
-/// contact row, lock (3) of the retention lock order (D-1839). The phone, email, on-site contact
+/// PRIV-003). One transaction (a savepoint inside the caller's); its `UPDATE` takes the
+/// contact row, lock (3) of the retention lock order. The phone, email, on-site contact
 /// and every index stay as they are; nothing is read or logged.
 ///
 /// # Errors
@@ -73,7 +73,7 @@ fn db_err(_: sqlx::Error) -> VaultError {
     VaultError::Database
 }
 
-/// TD-PRIV-30 (T255, D-3431): fake data only.
+/// TD-PRIV-30: fake data only.
 #[cfg(test)]
 mod tests {
     use base64::Engine as _;
@@ -229,7 +229,7 @@ mod tests {
         let (vault, mut db) = (vault(), pool.acquire().await.expect("connection"));
         let id = stored(&mut db, &vault, Some("928-555-0185")).await;
         // A role that may update the contact but write no audit row: the migrator role has no
-        // grant in the test database but these two (D-3352).
+        // grant in the test database but these two.
         sqlx::query!("GRANT USAGE ON SCHEMA privacy TO laftly_migrator")
             .execute(&mut *db)
             .await

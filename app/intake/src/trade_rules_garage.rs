@@ -1,4 +1,4 @@
-//! The keyword rules for garage doors, data only (D-7629).
+//! The keyword rules for garage doors, data only.
 //! Requirements: AI-011, INT-012, INT-014, CARD-001, LIC-005.
 //!
 //! `matching` reads these after `trade_rules`, under the content rules in that file's module

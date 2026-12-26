@@ -1,5 +1,5 @@
-//! The monthly test restore into a throwaway database (OPS-013, OPS-051; D-232, D-492, D-4293,
-//! D-4835; TD-OPS-22, TD-OPS-26).
+//! The monthly test restore into a throwaway database (OPS-013, OPS-051;
+//! TD-OPS-22, TD-OPS-26).
 //!
 //! Each [`RESTORE_KIND`] run pipes a fresh `pg_dump -Fc` of the app database (the read-only
 //! `laftly_backup` role, before any encryption) into a database it creates on the separate
@@ -35,7 +35,7 @@ use crate::backup::{percent_decode, pg_tool};
 
 /// The `core.task` kind of the monthly test restore (OPS-013).
 pub const RESTORE_KIND: &str = "recovery.test_restore";
-/// The High alert a failed test restore raises (OPS-013, D-232); not a safe-mode kind.
+/// The High alert a failed test restore raises (OPS-013); not a safe-mode kind.
 pub const RESTORE_FAILED_ALERT: &str = "recovery.test_restore_failed";
 /// The audit action of a test restore that passed; its subject is the `recovery.backup_check`
 /// row. The weekly digest reads the newest through `ops::api::latest_audit` (OPS-013).
@@ -62,7 +62,7 @@ const APPEND_ONLY: [&str; 5] = [
     "quotes.job_card",
     "recovery.backup_check",
 ];
-/// D-4835: the newest nightly export must have finished within this long, in seconds (26 hours).
+/// The newest nightly export must have finished within this long, in seconds (26 hours).
 const EXPORT_MAX_AGE_SECS: i64 = 26 * 3_600;
 /// OPS-013: the restore's hour in UTC, [`AFTER_EXPORT_SECS`] after the nightly export's (10:00).
 const RESTORE_HOUR_UTC: i64 = 12;
@@ -93,7 +93,7 @@ pub enum RestoreError {
     /// `laftly_app` holds `UPDATE` or `DELETE` on an append-only table (OPS-051).
     #[error("the app role can change an append-only table")]
     Grant,
-    /// The newest nightly export row is missing, failed, stale or incomplete (D-4835).
+    /// The newest nightly export row is missing, failed, stale or incomplete.
     #[error("the latest nightly export is missing, failed, stale or incomplete")]
     Export,
     /// A database read or write failed.
@@ -154,7 +154,7 @@ impl RestoreSettings {
         }
     }
 
-    /// OPS-051, SEC-052, D-4293: from `LAFTLY_BACKUP_DATABASE_URL` and
+    /// OPS-051, SEC-052: from `LAFTLY_BACKUP_DATABASE_URL` and
     /// `LAFTLY_RESTORE_ADMIN_URL`, both set on the `worker` service only.
     ///
     /// # Errors
@@ -289,7 +289,7 @@ pub async fn load_dump(urls: &RestoreSettings, database: &str) -> Result<(), Res
     blocking(move || load(&urls, &database, until)).await
 }
 
-/// OPS-051, D-492: fails when any restored object (a relation, routine, type or schema outside
+/// OPS-051: fails when any restored object (a relation, routine, type or schema outside
 /// the system schemas) is owned by a role other than `laftly_migrator`, or when `laftly_app`
 /// holds `UPDATE` or `DELETE` on an [`APPEND_ONLY`] table (a missing one fails too). The
 /// connection has [`CONNECT_TIMEOUT_SECS`]; the caller bounds the whole check (OPS-013).
@@ -337,7 +337,7 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
     Ok(())
 }
 
-/// OPS-013, OPS-051, D-492: one test restore on the throwaway service: a database under a name
+/// OPS-013, OPS-051: one test restore on the throwaway service: a database under a name
 /// made here, the role bootstrap, the restore, the ownership and grant check, and the database
 /// dropped whatever happened. Never touches the app database beyond the read-only dump. The
 /// steps share the run's one deadline: everything before the drop stops at [`work_share`] (tools
@@ -386,7 +386,7 @@ pub async fn test_restore(urls: &RestoreSettings) -> Result<(), RestoreError> {
     result.and(dropped)
 }
 
-/// D-4835: the newest nightly export's record is `ok`, finished within 26 hours of `now` and has
+/// The newest nightly export's record is `ok`, finished within 26 hours of `now` and has
 /// its size and hash; the object itself is write-only (PRIV-029), so only its record is checked.
 async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreError> {
     let oldest = Timestamp::from_second(now.as_second() - EXPORT_MAX_AGE_SECS)
@@ -407,7 +407,7 @@ async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreErr
     }
 }
 
-/// OPS-013, D-232, PRIV-028: one `recovery.backup_check` row of kind `restore`, its audit entry
+/// OPS-013, PRIV-028: one `recovery.backup_check` row of kind `restore`, its audit entry
 /// and, for a failure, one High [`RESTORE_FAILED_ALERT`] about that row, in one transaction.
 async fn record(
     pool: &PgPool,
@@ -491,7 +491,7 @@ fn month_on(at: Timestamp) -> Timestamp {
         .map_or(Timestamp::MAX, |z| z.timestamp())
 }
 
-/// OPS-013, D-232: one monthly run: queue the next a month on, restore, check the export record,
+/// OPS-013: one monthly run: queue the next a month on, restore, check the export record,
 /// record the result. Restore and export check together are cut off at the run's deadline
 /// ([`RESTORE_DEADLINE`]) as a `timeout` failure, so the record and its alert are written before
 /// the worker's handler timeout whatever the throwaway service does. A failure is recorded and
@@ -522,7 +522,7 @@ async fn run_restore(
         .map_err(|e| HandlerError(e.code()))
 }
 
-/// OPS-013, SEC-052, D-4293: registers [`RESTORE_KIND`] (always), timed by `clock`.
+/// OPS-013, SEC-052: registers [`RESTORE_KIND`] (always), timed by `clock`.
 ///
 /// # Errors
 ///
@@ -615,7 +615,7 @@ mod tests {
         .unwrap();
     }
 
-    /// D-4835: a missing, stale, failed or incomplete newest export row fails the check.
+    /// A missing, stale, failed or incomplete newest export row fails the check.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn the_latest_export_record_must_be_ok_fresh_and_complete(pool: PgPool) {
         let now = at("2026-05-02T12:00:00Z");
@@ -635,7 +635,7 @@ mod tests {
         assert_eq!(export_recorded(&pool, now).await, failed, "not ok, sized");
     }
 
-    /// OPS-013, D-232: a throwaway service that accepts a connection and never answers cannot
+    /// OPS-013: a throwaway service that accepts a connection and never answers cannot
     /// hang the run past its deadline: create and drop are each killed at their share, and the
     /// run is still one `restore` row with the `timeout` failure and one High alert.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -659,7 +659,7 @@ mod tests {
         assert_eq!(alerts.unwrap().len(), 1, "one High alert");
     }
 
-    /// TD-OPS-22 (OPS-013, D-232): a failed test restore (here: no settings, as in dev) is one
+    /// TD-OPS-22 (OPS-013): a failed test restore (here: no settings, as in dev) is one
     /// `restore` row, one audit entry and one High alert, queues next month's run, and its
     /// alert, even pushed and unacknowledged for 48 hours, starts no safe mode.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

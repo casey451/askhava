@@ -1,4 +1,4 @@
-//! The INT-038 own-age check (T898; D-6047, D-6062, D-6087, D-6090, D-6102, D-6147 to D-6151).
+//! The INT-038 own-age check.
 //!
 //! One deterministic grammar, no AI and no confirm question, over the scrubbed words both paths
 //! pass (`rules.rs:31`, `web_chat.rs:126`). The words are cut into lexemes (folded words, digit
@@ -35,7 +35,7 @@ pub enum AgeStop {
 struct AgeUnit {
     /// After it any boundary counts (`years old`, `años`).
     full: bool,
-    /// A Spanish year unit, the only one `tengo` takes (D-996).
+    /// A Spanish year unit, the only one `tengo` takes.
     spanish: bool,
     /// A bare `años` or `año`, after which the exclusions read.
     bare: bool,
@@ -96,7 +96,7 @@ struct Ctx {
     turned: bool,
     /// A hedge came first, so English `one` may be an age.
     hedged: bool,
-    /// A separator bridged lead and number: the strict boundary looks past later ones (D-6186).
+    /// A separator bridged lead and number: the strict boundary looks past later ones.
     sep: bool,
 }
 
@@ -116,7 +116,7 @@ struct Num {
 }
 
 /// Whether the sender gives their own age as under 18, or an own school or grade form
-/// (`age_school`, T912, TD-INT-66: grade K to 6, elementary school or `primaria` Under13) (INT-038):
+/// (`age_school`, TD-INT-66: grade K to 6, elementary school or `primaria` Under13) (INT-038):
 /// every own-age form the grammar reads ("I'm only 12", "my age is
 /// 11", "tengo doce años"), the lowest stated age deciding, never a duration or comparison
 /// ("I'm 15 years older than my wife", "tengo 20 años trabajando aquí"). Someone else's age ("my

@@ -1,10 +1,10 @@
-//! Each trade's requests this calendar month, reported to `ops` for the coverage alert (OPS-006,
-//! D-459, D-493, D-3844; T105).
+//! Each trade's requests this calendar month,
+//! reported to `ops` for the coverage alert (OPS-006).
 //!
 //! `ops` reads nothing above it, so once an hour [`REQUEST_COUNTS_KIND`] counts this Arizona
 //! calendar month's requests per trade (a job's catalog category, from its first `jobs.job_facts`
 //! row, written when its cards go out) and calls `ops::api::record_request_counts`, which alerts
-//! Casey for a trade with a request and fewer than 2 active businesses. A request that never
+//! the owner for a trade with a request and fewer than 2 active businesses. A request that never
 //! reached its cards has no category yet and is not counted. The worker queues the first run at
 //! start (`schedule_request_counts`, one dedupe key per hour, so a restart queues nothing more);
 //! each run queues the next.
@@ -22,7 +22,7 @@ use crate::models::JobsError;
 pub const REQUEST_COUNTS_KIND: &str = "jobs.request_counts";
 /// How often the count runs.
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the request count database call failed");
 
 /// OPS-006: queues the count for the hour after `now`, once per hour (dedupe key by hour number).
@@ -55,7 +55,7 @@ pub async fn run_request_counts(pool: &PgPool, now: Timestamp) -> Result<(), Han
         .map_err(|_| FAILED)
 }
 
-/// OPS-006, D-459: counts this Arizona calendar month's requests per trade (`now`'s month) and
+/// OPS-006: counts this Arizona calendar month's requests per trade (`now`'s month) and
 /// reports them to `ops`.
 ///
 /// # Errors

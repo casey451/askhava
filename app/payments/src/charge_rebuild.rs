@@ -1,13 +1,13 @@
 //! Rebuilding a charge lost in a restore from Stripe's record (OPS-016, FEE-028, FEE-030,
-//! FEE-042; D-3753, D-3844).
+//! FEE-042).
 //!
-//! T110's replay lists Stripe's succeeded charges (`list_charge_page`) and hands each to
+//! The replay lists Stripe's succeeded charges (`list_charge_page`) and hands each to
 //! [`rebuild_charge`], which books one Stripe already took and the restored database lost through
 //! the success path's own `book_success`, under the pick's `charge_key`: one evidence record, one
 //! `charge` ledger entry, its receipt task. It never calls Stripe. A listed charge carries no
 //! idempotency key or `pick-<id>-try<n>` label, so it is matched by its `metadata[pick_id]` and the
 //! PaymentIntent stored for that pick in `payments.pick_intent`, and booked on the pick's newest
-//! `payments.charge_attempt` (D-3844). The release and the attempt's status are not rerun here: the
+//! `payments.charge_attempt`. The release and the attempt's status are not rerun here: the
 //! attempt's own check task converges on the same record (FEE-019).
 
 use jiff::Timestamp;
@@ -18,7 +18,7 @@ use sqlx::{Connection, PgConnection};
 use crate::charge::{book_success, is_charge_id};
 use crate::models::ChargeError;
 
-/// What [`rebuild_charge`] did with one listed charge (D-3753, TD-OPS-04).
+/// What [`rebuild_charge`] did with one listed charge (TD-OPS-04).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rebuilt {
     /// Booked now: its evidence record, `charge` entry and receipt task were written.
@@ -32,14 +32,14 @@ pub enum Rebuilt {
     Refunded(String),
 }
 
-/// OPS-016, FEE-019, FEE-021, FEE-028, FEE-030, FEE-042, D-3753, D-3844, D-4292: books one
+/// OPS-016, FEE-019, FEE-021, FEE-028, FEE-030, FEE-042: books one
 /// succeeded `charge` as Stripe lists it, once, at `at`, on its own transaction (a savepoint
 /// inside a caller's), when its `metadata[pick_id]` names a pick `payments` holds, its
 /// PaymentIntent and gross cents match the stored intent and the pick has a `charge_attempt` row.
 /// It never calls Stripe. A refund of any amount answers [`Rebuilt::Refunded`]. A pick with its evidence
 /// record answers [`Rebuilt::AlreadyBooked`]; anything else [`Rebuilt::Unmatched`].
 ///
-/// Locks, in `record`'s order (D-4292): the pick's newest `charge_attempt` row `FOR UPDATE`, then
+/// Locks, in `record`'s order: the pick's newest `charge_attempt` row `FOR UPDATE`, then
 /// its `pick_intent` row `FOR UPDATE`. `record` (the webhook and the 30-minute check) locks the
 /// attempt row `FOR UPDATE` and then `pick_intent` `FOR SHARE` through `hold_pick`;
 /// `confirm_and_pay`'s `begin_attempt`, `end_pick`, `end_intent_unless_charging` and
@@ -99,7 +99,7 @@ enum Held {
     Answer(Option<Rebuilt>),
 }
 
-/// D-3844, D-4292: locks pick `pick`'s newest `charge_attempt` row, then its `pick_intent` row,
+/// Locks pick `pick`'s newest `charge_attempt` row, then its `pick_intent` row,
 /// both `FOR UPDATE`, and then reads, in a fresh statement, whether its evidence record exists and
 /// whether that attempt is still the newest; the stored PaymentIntent must be `intent`.
 async fn held_try(
@@ -135,7 +135,7 @@ async fn held_try(
     Ok(if now.booked {
         Held::Answer(Some(Rebuilt::AlreadyBooked))
     } else if stored.amount_cents != amount {
-        // L-0634: book_success uses the intent's cents. Flag conflicting evidence for review.
+        // book_success uses the intent's cents. Flag conflicting evidence for review.
         Held::Answer(None)
     } else if now.try_no == Some(newest) {
         Held::Try(newest)

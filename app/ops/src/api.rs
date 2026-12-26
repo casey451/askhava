@@ -1,12 +1,12 @@
-//! The public face of `laftly-ops`: everything other crates may call (D-481).
+//! The public face of `laftly-ops`: everything other crates may call.
 //!
 //! The audit log, written in the caller's transaction and exported by cursor (JOB-005, OPS-010,
 //! OPS-011, PRIV-028); the off-database stream events, each a `core.task` row enqueued in the
-//! writing transaction for `server`'s writer (OPS-011, PRIV-029, D-734); alerts holding record
+//! writing transaction for `server`'s writer (OPS-011, PRIV-029); alerts holding record
 //! IDs only (PRIV-006); the owner pause switches with their append-only history (OPS-003); safe
-//! mode (`safe_mode`, OPS-001, T487); the WEB-007 site status banner (`status_banner`, TXT-024,
-//! T279); and two pilot scorecard inputs, the not-a-fit answers and the weekly minutes entry
-//! (`scorecard_inputs`, OPS-039, PICK-057, T479).
+//! mode (`safe_mode`, OPS-001); the WEB-007 site status banner (`status_banner`, TXT-024);
+//! and two pilot scorecard inputs, the not-a-fit answers and the weekly minutes entry
+//! (`scorecard_inputs`, OPS-039, PICK-057).
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};
@@ -15,7 +15,7 @@ use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
 // `service::audit` writes the row without its off-database copy: inside `ops` call it only
-// through [`audit`] below, never directly, or the row never reaches the stream (OPS-011, D-734).
+// through [`audit`] below, never directly, or the row never reaches the stream (OPS-011).
 use crate::service;
 
 pub use crate::alerts::{
@@ -68,7 +68,7 @@ pub use crate::status_banner::{BannerBy, banner_shown, clear_banner, show_banner
 pub use crate::volume_check::{VOLUME_LOW_ALERT, VolumeLevel, check_volume, volume_level};
 
 /// The `core.task` kind of one off-database stream event; `server` registers its writer
-/// (`app/server/src/offdb_stream.rs`), since `ops` calls no adapter (OPS-011, D-491).
+/// (`app/server/src/offdb_stream.rs`), since `ops` calls no adapter (OPS-011).
 pub const STREAM_KIND: &str = "ops.offdb_stream";
 
 /// One event for the off-database stream (OPS-011). Every field is an ID, a code name, a route
@@ -143,7 +143,7 @@ fn code_fields(fields: &[(&'static str, &'static str)]) -> Result<Map<String, Va
 }
 
 /// Enqueues `event` for the off-database stream on the caller's connection, so it commits with
-/// the row it copies (OPS-011, rust brain R11, D-734). An event already queued is not queued
+/// the row it copies (OPS-011, rust brain R11). An event already queued is not queued
 /// twice (its dedupe key). It is due at once (the wall clock: a copy is not a business timer);
 /// `server`'s handler writes it to storage.
 ///
@@ -160,7 +160,7 @@ pub async fn stream_event(db: &mut PgConnection, event: &StreamEvent<'_>) -> Res
 }
 
 /// Writes one audit row on the caller's connection and enqueues its off-database copy in the same
-/// transaction, returning the row's ID (JOB-005, OPS-010, OPS-011, D-734). Call it inside the
+/// transaction, returning the row's ID (JOB-005, OPS-010, OPS-011). Call it inside the
 /// transaction that makes the change. The row holds record IDs and code names only (PRIV-028).
 ///
 /// # Errors
@@ -173,11 +173,11 @@ pub async fn audit(db: &mut PgConnection, entry: &AuditEntry) -> Result<i64, Ops
 }
 
 /// The audit action of a critical alert acknowledged automatically; the weekly digest lists these
-/// rows (OPS-028, D-1706).
+/// rows (OPS-028).
 pub const ALERT_ACKNOWLEDGED_ACTION: &str = "ops.alert_acknowledged";
 
 /// Acknowledges the open critical alert `alert` at `at` when the safety voice call for it was
-/// answered by a person (OPS-028, CALL-019, D-1706): sets its `resolved_at` and writes one
+/// answered by a person (OPS-028, CALL-019): sets its `resolved_at` and writes one
 /// [`ALERT_ACKNOWLEDGED_ACTION`] audit row by the system, in one transaction. Returns false,
 /// writing nothing, for an alert already resolved, not critical, or unknown, so a repeat is safe.
 ///
@@ -218,7 +218,7 @@ pub async fn acknowledge_alert(
 /// Writes `entry` (through [`audit`]) only when no audit row with its action and subject exists,
 /// in one transaction under an advisory lock on the action and subject, so two runs at once write
 /// one row; returns whether it was written now. A claim a handler commits before an outside effect
-/// it must cause at most once (JOB-006, CALL-019: one safety call per emergency, D-1705).
+/// it must cause at most once (JOB-006, CALL-019: one safety call per emergency).
 ///
 /// # Errors
 ///
@@ -254,7 +254,7 @@ pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<boo
     Ok(true)
 }
 
-/// JOB-006, D-2307, D-3172 (T336): true when an audit row with `action` about `subject` exists,
+/// JOB-006: true when an audit row with `action` about `subject` exists,
 /// the read side of a mark [`audit_once`] writes (the inbound retry's "handled" mark per inbox row).
 ///
 /// # Errors
@@ -276,7 +276,7 @@ pub async fn audited(
     .map_err(|_| OpsError::Database)
 }
 
-/// BIZ-009, D-969, D-970 (T372, D-3354): true when the newest audit row about `subject` that is
+/// BIZ-009: true when the newest audit row about `subject` that is
 /// either a status change or a change of `field` is the field change; false when it is a status
 /// change or there is none. `businesses` reads with it whether a rule's pause replaced the owner's
 /// own pause (`pause_reason` changed with no status row after it).
@@ -303,7 +303,7 @@ pub async fn field_changed_last(
 }
 
 /// The ID of the newest audit row below `id`, the row the off-database chain links `id` to
-/// (PRIV-029, D-735); none when `id` is the first. One indexed lookup, however far below it is.
+/// (PRIV-029); none when `id` is the first. One indexed lookup, however far below it is.
 ///
 /// # Errors
 ///
@@ -317,7 +317,7 @@ pub async fn previous_audit_id(db: &mut PgConnection, id: i64) -> Result<Option<
 
 /// Turns `switch` on or off, logging the change with its actor in `ops.switch_history` and
 /// `ops.audit_log` (OPS-003, SEC-006), and enqueues the audit row's off-database copy in the same
-/// transaction (OPS-011, D-734). Returns false, writing nothing, when it was already in that state.
+/// transaction (OPS-011). Returns false, writing nothing, when it was already in that state.
 /// The row is the switch's newest audit row: the flip holds the switch row's lock until commit,
 /// so no other change of this switch can have a later one.
 ///
@@ -350,8 +350,8 @@ pub async fn set_switch(
     Ok(true)
 }
 
-/// OPS-004, D-2285: true while an alert of `kind` about `subject` is open (not resolved), so a
-/// check that runs again raises nothing new for the same thing (T327's no-handler check).
+/// OPS-004: true while an alert of `kind` about `subject` is open (not resolved), so a
+/// check that runs again raises nothing new for the same thing (the no-handler check).
 ///
 /// # Errors
 ///
@@ -373,11 +373,11 @@ pub async fn alert_open(
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-004, D-2285, D-2852: raises a `kind` alert about `subject` unless one is open,
+/// OPS-004: raises a `kind` alert about `subject` unless one is open,
 /// checking and raising in one transaction under an advisory lock on the kind and subject (as
 /// [`audit_once`] does), so two checks at once raise one alert; returns the new alert's ID, or
 /// `None` when one was open. `ops.alert` has no unique index on an open alert, so the lock is what
-/// keeps it to one (T327's no-handler check, which the worker may run several of at once).
+/// keeps it to one (the no-handler check, which the worker may run several of at once).
 ///
 /// # Errors
 ///
@@ -410,7 +410,7 @@ pub async fn raise_alert_once(
     Ok(Some(id))
 }
 
-/// LIC-008, D-2954: raises a subject-less `kind` alert unless one of that kind was already raised
+/// LIC-008: raises a subject-less `kind` alert unless one of that kind was already raised
 /// this Arizona day (UTC-7, by the database clock), checking and raising in one transaction under
 /// an advisory lock on the kind, so two raises at once give one alert; returns the new alert's ID,
 /// or `None` when today's was already raised.

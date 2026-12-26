@@ -1,5 +1,5 @@
 //! The list of every stored category with its plural display name, and the kinds not offered, for
-//! the site's services and coverage pages (WEB-015, WEB-023, D-3879).
+//! the site's services and coverage pages (WEB-015, WEB-023).
 //!
 //! The plural is read from the catalog file compiled in (`loader::embedded`), never stored: the
 //! tables keep the code, name, switch and license kind, the file keeps the plural. A stored code the
@@ -44,7 +44,7 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
 }
 
 /// Every stored category with its plural from the compiled-in catalog, and the not-offered kinds
-/// (WEB-015, WEB-023, D-3879).
+/// (WEB-015, WEB-023).
 ///
 /// # Errors
 ///

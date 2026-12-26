@@ -1,18 +1,18 @@
-//! The public face of `laftly-messaging`: everything other crates may call (D-481).
+//! The public face of `laftly-messaging`: everything other crates may call.
 //!
 //! Render a text from its template ID, pick the language it may use, count its segments, decide
 //! when it may be sent (quiet hours), queue and send it through the outbox once (TXT-009,
-//! TXT-011), keep the sender directory of business phones (D-492), record Twilio's inbound texts
+//! TXT-011), keep the sender directory of business phones, record Twilio's inbound texts
 //! and status callbacks once per message ID (TXT-012), read a text's delivery status (TXT-013),
 //! keep the one suppression list and send only through its check (CON-008 to CON-017, CON-030,
 //! CON-035), answer HELP, INFO and AYUDA (CON-018), and tell a module above it when a homeowner
-//! text may go without handing it her number (`send_window`, QH-001, QH-006, D-1301); retry a
+//! text may go without handing it her number (`send_window`, QH-001, QH-006); retry a
 //! failed text and then email it or raise a call-back (TXT-014, TXT-015); queue and send every
 //! email once in the SEC-028 layout, holding bulk email above the daily limit's share (OPS-038);
 //! keep a homeowner's update channel (TXT-018); and decide web-and-email mode, a suspended
 //! number's routes and the one configured number per audience (`mode`, TXT-021 to TXT-024, CON-033),
-//! store each line's switch, suspension and launch channel and follow up an emergency while paused
-//! (`mode_state`, T279);
+//! store each line's switch, suspension and launch channel
+//! and follow up an emergency while paused (`mode_state`);
 //! read a message log entry and cut bodies kept 30 days (`retention`, TXT-019, TXT-020); keep each
 //! job's notice log (`email_timing`, BIZ-045, OPS-037) and decide the open-cards and missed-cards
 //! emails (`open_cards_digest`, CARD-022; `missed_cards`, BIZ-044); store the homeowner's copy of
@@ -225,7 +225,7 @@ pub fn template_ids() -> Result<Vec<String>, TemplateError> {
     Ok(Registry::embedded()?.ids())
 }
 
-/// `email_layout.html` with one paragraph per line: a business account email (T268).
+/// `email_layout.html` with one paragraph per line: a business account email.
 #[derive(askama::Template)]
 #[template(
     ext = "html",
@@ -244,7 +244,7 @@ struct AccountView<'a> {
     postal: &'a str,
 }
 
-/// CON-020, BIZ-017, SEC-018, SEC-028 (T268, D-3184): queues one business account email, `lines`
+/// CON-020, BIZ-017, SEC-018, SEC-028: queues one business account email, `lines`
 /// as paragraphs under `subject` in the shared layout with the business footer and the checked
 /// `postal` line, keyed by `template_id`, the `mailbox` ID and the sorted `subject_ids`; a repeat
 /// stores nothing. Returns the row ID and whether this call created it; [`send_email`] sends it.
@@ -263,8 +263,8 @@ pub async fn queue_account_email(
 }
 
 /// BIZ-018: [`queue_account_email`] for a person whose words are in `language`: the page language, the
-/// footer and the legal line are in it too, so a screen reader reads the whole email in one voice
-/// (Hermes L-2840). The key is the same in either language, so a repeat still stores nothing.
+/// footer and the legal line are in it too, so a screen reader reads the whole email in one voice.
+/// The key is the same in either language, so a repeat still stores nothing.
 ///
 /// # Errors
 ///
@@ -321,7 +321,7 @@ pub async fn queue_account_email_in(
     crate::models::insert_email(db, (key.as_str(), ids, kind, false), &rendered, now).await
 }
 
-/// TXT-012, D-2307 (T336): the MessageSid and arrival time of inbox row `id`, if it exists, for
+/// TXT-012: the MessageSid and arrival time of inbox row `id`, if it exists, for
 /// the bounded retry of a text a module error stopped. The inbox holds no words (PRIV-002).
 ///
 /// # Errors
@@ -341,7 +341,7 @@ pub async fn inbox_message(
     Ok(row.map(|r| (r.message_sid, r.received_at.to_jiff())))
 }
 
-/// TXT-012, D-2307 (T336): the ID and MessageSid of every inbox row that arrived after `after`,
+/// TXT-012: the ID and MessageSid of every inbox row that arrived after `after`,
 /// newest first, at most `limit`, so the retry can ask whether its sender wrote again since.
 ///
 /// # Errors
@@ -365,7 +365,7 @@ pub async fn inbox_after(
     Ok(rows.into_iter().map(|r| (r.id, r.message_sid)).collect())
 }
 
-/// CON-028, PRIV-004, D-2288 (T330): whether homeowner `contact` has an email on file, read under
+/// CON-028, PRIV-004: whether homeowner `contact` has an email on file, read under
 /// `messaging`'s send grant and dropped at once, so a module above can store an email "only when
 /// one is on file" without seeing the address. Call it outside a transaction (the vault refuses a
 /// read inside one).
@@ -373,7 +373,7 @@ pub async fn inbox_after(
 /// # Errors
 ///
 /// [`EmailError::AddressUnread`] when the contact cannot be read, [`EmailError::NoAddress`] when it
-/// does not exist; the caller retries (D-7412).
+/// does not exist; the caller retries.
 pub async fn homeowner_has_email(
     db: &mut sqlx::PgConnection,
     vault: &laftly_privacy::api::Vault,
@@ -384,7 +384,7 @@ pub async fn homeowner_has_email(
         .map(|email| email.is_some())
 }
 
-/// BIZ-040, SEC-024, D-3262, D-3889 (T415): the mailbox ID of every business email neither sent
+/// BIZ-040, SEC-024: the mailbox ID of every business email neither sent
 /// nor dropped and queued within the 7 days before `now`, so the contact sweep keeps the address
 /// it goes to (an old address must still get its change notice and a bounce must still find its
 /// mailbox); a row stuck in `sending` keeps no address past that week. IDs only, each once.
@@ -421,7 +421,7 @@ pub enum InboundDelivery {
     Retry,
 }
 
-/// TXT-012, D-2307, L-0142: serialize retries with webhooks for the sender
+/// TXT-012: serialize retries with webhooks for the sender
 /// through the caller's transaction. Use every active blind index in stable
 /// order and a separate namespace from opt-out locks. Invalid senders continue
 /// to the normal refusal path so the inbox and retry evidence are preserved.
@@ -462,5 +462,5 @@ pub async fn lock_inbound_sender(
     Ok(())
 }
 
-/// L-2141: recovery of a final callback received before its text was marked sent.
+/// Recovery of a final callback received before its text was marked sent.
 pub use crate::handlers::{DELIVERY_REFRESH_KIND, run_delivery_refresh};

@@ -1,5 +1,5 @@
-//! The texting provider's written answer on business texting, as Casey files it in the owner
-//! portal (TXT-035, TERMS-014; D-303, D-305, D-3881, T527).
+//! The texting provider's written answer on business texting, as the owner files it in the owner
+//! portal (TXT-035, TERMS-014).
 //!
 //! `messaging.business_eligibility` (migration `0209_messaging_business_eligibility.sql`) is
 //! append-only: [`file_business_eligibility`] adds one row and one `ops` audit row (IDs only,

@@ -1,6 +1,6 @@
 //! The served owner reports: the pilot scorecard with its weekly minutes form, the monthly intake
 //! report, and the money view with its expense entry and monthly CSV (OPS-039, OPS-040, FEE-046,
-//! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048; T305, D-2128, D-3890, D-4897, D-5318).
+//! FEE-028, SEC-005, SEC-034, SEC-042, SEC-048).
 //!
 //! [`routes`] serves `portals`' pages: `GET` [`OWNER_SCORECARD_ROUTE`], [`OWNER_INTAKE_REPORT_ROUTE`],
 //! [`OWNER_MONEY_ROUTE`] and [`OWNER_MONEY_CSV_ROUTE`] (reads only; CSV requires a fresh factor; the month a
@@ -11,7 +11,7 @@
 //! another realm's, gets `owner_signed_out` (a 401 linking to `/owner/sign-in`) and changes
 //! nothing. The values the pages take from `Settings` travel in [`ReportSettings`], which `main`
 //! passes through `RouterParts::with_report_settings`; without it the defaults hold. The owner help
-//! page is `portals`' `owner_help_routes`, merged in `owner_pages`, not here (D-5318).
+//! page is `portals`' `owner_help_routes`, merged in `owner_pages`, not here.
 
 use std::sync::Arc;
 
@@ -38,9 +38,9 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::owner_signin::{OwnerSite, note_owner_site, require_owner, stale_factor};
 
-/// What the owner reports take from `Settings` (OPS-039, OPS-040, OPS-047, FEE-046; D-3890 (2),
-/// D-5318 (2)): the set-aside basis points, the golden-set target, the scorecard's lines, the
-/// Gate C launch instant the pilot starts at (D-019) and the pushed trades.
+/// What the owner reports take from `Settings` (OPS-039, OPS-040, OPS-047, FEE-046):
+/// the set-aside basis points, the golden-set target, the scorecard's lines, the
+/// Gate C launch instant the pilot starts at and the pushed trades.
 #[derive(Clone, Debug)]
 pub struct ReportSettings {
     set_aside: u16,
@@ -67,8 +67,8 @@ impl ReportSettings {
         })
     }
 
-    /// OPS-039, D-019: the scorecard's inputs at `now`; with no launch date set (dev, CI) the
-    /// pilot starts at the start of the current Arizona week (Monday, D-5318).
+    /// OPS-039: the scorecard's inputs at `now`; with no launch date set (dev, CI) the
+    /// pilot starts at the start of the current Arizona week (Monday).
     fn inputs(&self, now: Timestamp) -> Result<ScorecardInputs, OwnerToolError> {
         let pilot_start = match self.launch {
             Some(launch) => launch,
@@ -120,7 +120,7 @@ impl FromRef<Reports> for WebSecurity {
     }
 }
 
-/// The `?month=YYYY-MM` query of the money view, the CSV and the intake report (D-3890).
+/// The `?month=YYYY-MM` query of the money view, the CSV and the intake report.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MonthBody {
@@ -208,7 +208,7 @@ fn page_answer(status: StatusCode, page: Result<String, OwnerToolError>) -> Resp
     }
 }
 
-/// The asked month's first day, this Arizona month when absent or unreadable (D-3890).
+/// The asked month's first day, this Arizona month when absent or unreadable.
 fn month_of(query: &MonthBody, now: Timestamp) -> Option<Date> {
     month_start(query.month.as_deref(), now).or_else(|| month_start(None, now))
 }
@@ -231,7 +231,7 @@ async fn scorecard_answer(
     page_answer(status, page)
 }
 
-/// OPS-039, L-1521: the scorecard rendered on `db`, the connection the caller already holds,
+/// OPS-039: the scorecard rendered on `db`, the connection the caller already holds,
 /// so a minutes `POST` renders the page on that same checkout. Reads only.
 async fn scorecard_on(
     db: &mut PgConnection,
@@ -261,9 +261,9 @@ async fn scorecard(
     scorecard_answer(&reports, &jar, None, StatusCode::OK).await
 }
 
-/// `POST` [`OWNER_SCORECARD_MINUTES_ROUTE`]: saves the week's minutes (OPS-039, SEC-042, D-4897);
+/// `POST` [`OWNER_SCORECARD_MINUTES_ROUTE`]: saves the week's minutes (OPS-039, SEC-042);
 /// saved is the page with its saved line, refused the page with the values kept, as a 400.
-/// The page is rendered on the same connection that recorded or refused the form (L-1521).
+/// The page is rendered on the same connection that recorded or refused the form.
 async fn minutes(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,
@@ -291,7 +291,7 @@ async fn minutes(
 }
 
 /// `GET` [`OWNER_INTAKE_REPORT_ROUTE`]: the month's intake report against the golden-set target
-/// (OPS-040, D-3155, SEC-034). Reads only.
+/// (OPS-040, SEC-034). Reads only.
 async fn intake_report(
     State(reports): State<Reports>,
     Extension(site): Extension<OwnerSite>,

@@ -1,5 +1,5 @@
 //! The served owner AI page: the account checklist's AI records and the "AI on scrubbed text"
-//! switch (AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043, A11Y-030; T737, D-4727, D-5534).
+//! switch (AI-008, AI-018, SEC-006, SEC-034, SEC-042, SEC-043, A11Y-030).
 //!
 //! [`routes`] serves `portals`' page: `GET` [`OWNER_AI_ROUTE`] (what the switch still needs, the
 //! forms and the switch; reads only) and the `POST`s [`OWNER_AI_TERMS_ROUTE`],
@@ -136,7 +136,7 @@ fn failed(what: &'static str) -> Response {
 }
 
 /// The AI page showing `shown`, read on the caller's own connection `db` so a change never holds
-/// one connection while it waits for another (L-1519): 400 after a refusal, else 200
+/// one connection while it waits for another: 400 after a refusal, else 200
 /// (A11Y-030). Reads only.
 async fn answer(db: &mut PgConnection, jar: &CookieJar, shown: &AiShown) -> Response {
     let Some(csrf) = csrf_token(jar) else {
@@ -221,7 +221,7 @@ async fn policy(
 }
 
 /// `POST` [`OWNER_AI_SWITCH_ROUTE`]: `to=on` turns the switch on (refused naming the first missing
-/// record), anything else turns it off, which always works (AI-008, D-418, SEC-043).
+/// record), anything else turns it off, which always works (AI-008, SEC-043).
 async fn switch(
     State(ai): State<Ai>,
     Extension(site): Extension<OwnerSite>,

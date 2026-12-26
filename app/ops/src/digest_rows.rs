@@ -1,4 +1,4 @@
-//! The weekly digest's `ops` readers and writers (OPS-030, D-219, D-3882, D-3883, D-4044, D-4202):
+//! The weekly digest's `ops` readers and writers (OPS-030):
 //! alerts of given kinds raised or resolved in a window with their self-acknowledged flag, the
 //! active-business count per trade `businesses` last reported, the system actor's status-change
 //! audit rows of one subject kind, and the `ops.owner_digest` row (its sent, opened and reminder
@@ -25,11 +25,11 @@ pub struct DigestAlert {
     pub raised_at: Timestamp,
     /// When it was resolved, if it is.
     pub resolved_at: Option<Timestamp>,
-    /// True when its `ops.alert_ack` row is by the system, not Casey (D-4044).
+    /// True when its `ops.alert_ack` row is by the system, not the owner.
     pub self_acknowledged: bool,
 }
 
-/// OPS-030, D-3882, D-4044: every alert of one of `kinds` raised, or resolved, at or after `from`
+/// OPS-030: every alert of one of `kinds` raised, or resolved, at or after `from`
 /// and before `to`, oldest raised first (ties by ID), with whether the system acknowledged it.
 ///
 /// # Errors
@@ -81,7 +81,7 @@ pub struct TradeActive {
     pub counted_at: Timestamp,
 }
 
-/// OPS-030, D-3882: the last reported active-business count of every trade, by trade code (the
+/// OPS-030: the last reported active-business count of every trade, by trade code (the
 /// `ops.coverage` trade rows `record_business_counts` keeps; towns are left out).
 ///
 /// # Errors
@@ -114,13 +114,13 @@ pub struct StatusChangeRow {
     pub from_status: Option<String>,
     /// The status it entered, for a status change.
     pub to_status: Option<String>,
-    /// The field changed, for a field row (such as a rule's pause over a self-pause, D-3883).
+    /// The field changed, for a field row (such as a rule's pause over a self-pause).
     pub field: Option<String>,
     /// When the row was written.
     pub at: Timestamp,
 }
 
-/// OPS-030, D-3883: every audit row by the system actor about `subject_kind` that records a
+/// OPS-030: every audit row by the system actor about `subject_kind` that records a
 /// status change or a field change, written at or after `from` and before `to`, oldest first
 /// (ties by row ID). Automatic activations and pauses of `businesses.business` are its status
 /// rows; a rule's pause over a self-pause is its `pause_reason` field row.
@@ -158,7 +158,7 @@ pub async fn system_status_changes(
         .collect())
 }
 
-/// D-969, D-5185 (Hermes L-2804): whether the system actor moved one subject `(kind, id)` into
+/// Whether the system actor moved one subject `(kind, id)` into
 /// status `to` at or after `from` and before `until`: [`system_status_changes`] asked about one
 /// record, over the audit log's subject index.
 ///
@@ -185,14 +185,14 @@ pub async fn system_moved_to(
     .map_err(|_| OpsError::Database)
 }
 
-/// One weekly digest sent to Casey: when it was sent, opened and reminded (OPS-030, D-3883).
+/// One weekly digest sent to the owner: when it was sent, opened and reminded (OPS-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DigestRow {
     /// The `ops.owner_digest` row's ID.
     pub id: Uuid,
     /// When the digest was sent.
     pub sent_at: Timestamp,
-    /// When Casey first opened it, if he has.
+    /// When the owner first opened it, if he has.
     pub opened_at: Option<Timestamp>,
     /// When its one reminder went, if it has.
     pub reminded_at: Option<Timestamp>,

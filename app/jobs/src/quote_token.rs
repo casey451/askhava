@@ -1,18 +1,18 @@
-//! Quote-page link tokens: reuse, issue, re-issue, revoke and resolve (SEC-037, PICK-028, D-491).
+//! Quote-page link tokens: reuse, issue, re-issue, revoke and resolve (SEC-037, PICK-028).
 //!
 //! The token is `core`'s [`link_token`] of kind `QuotePage` over the job ID and a fresh 128-bit
 //! salt; `jobs.quote_token` keeps the salt, the secret's version and the token's SHA256, never
 //! the token. An ordinary message calls [`live_or_issue`], which gives back the job's live token,
-//! so the links already sent and the page she has open keep working (D-7605). [`issue`] is the
+//! so the links already sent and the page she has open keep working. [`issue`] is the
 //! deliberate replacement: it revokes the live token in the same transaction, so the old one
 //! resolves to nothing (the caller answers 404), as does a revoked one; neither ever comes back,
 //! because a new token always has a new salt. [`replace_for`] is [`issue`] for a job whose link went
 //! to an address she has since replaced; it notes the browser she did it in, and [`moved_to`] sends
 //! that browser alone on from the dead link to the live one. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
 //! with the job ID and the secret reproduces the token on replay; its copy to the off-database
-//! stream waits for an `ops` stream event that can carry it (D-817).
+//! stream waits for an `ops` stream event that can carry it.
 //!
-//! Lock order (D-7605), for every transaction that touches a link: her `intake.homeowner` row, her
+//! Lock order, for every transaction that touches a link: her `intake.homeowner` row, her
 //! request, the waiting pick, the job (several jobs in ID order), the job's token row, which
 //! nothing locks before the job, then her stored address. Every function here that writes takes the job
 //! row itself: [`issue`], [`live_or_issue`] and [`locked_live`] share it (`FOR KEY SHARE`, what a
@@ -67,7 +67,7 @@ pub async fn issue(
 pub type Browser = [u8; 32];
 
 /// Replaces `job`'s live token with [`issue`] and notes `browser`, so [`moved_to`] can send that
-/// browser on (SEC-037, TXT-018, D-7605). Returns false, writing nothing, when the job has no live
+/// browser on (SEC-037, TXT-018). Returns false, writing nothing, when the job has no live
 /// token. Call it in the transaction that stores what made the old link unsafe.
 ///
 /// # Errors
@@ -96,7 +96,7 @@ pub async fn replace_for(
 }
 
 /// The live token of the job that dead link `old` opened, only when it was made for `browser` by
-/// [`replace_for`] (SEC-037, D-7605); `None` for anyone else, and after a later issue or revoke.
+/// [`replace_for`] (SEC-037); `None` for anyone else, and after a later issue or revoke.
 /// Never log the result.
 ///
 /// # Errors
@@ -130,7 +130,7 @@ pub async fn moved_to(
 const TRIES: usize = 3;
 
 /// The quote-page token an ordinary message to the homeowner carries (SEC-037, PICK-010,
-/// PICK-028, D-7605): `job`'s live token, reproduced from its salt, or a new one issued at `at`
+/// PICK-028): `job`'s live token, reproduced from its salt, or a new one issued at `at`
 /// when there is none or `secret` can't reproduce it (`ID_SECRET` changed; that row is revoked).
 /// It never revokes a token it could have returned, so messages sent at the same time share one
 /// link: the loser of a first-issue race returns the winner's. The row stays locked until the

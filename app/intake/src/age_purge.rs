@@ -1,4 +1,4 @@
-//! INT-038, D-6047, D-6087: sender-wide age-stop job links and under-13 purge.
+//! INT-038: sender-wide age-stop job links and under-13 purge.
 //! Durable links survive a request closing. Consent, opt-out and IDs-only records stay.
 
 use jiff::Timestamp;
@@ -8,7 +8,7 @@ use sqlx::types::Uuid;
 
 use crate::models::{self, IntakeError};
 
-/// INT-038, D-6087: the stopped request's durable job IDs, including its first job.
+/// INT-038: the stopped request's durable job IDs, including its first job.
 pub(crate) async fn own_jobs(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -24,7 +24,7 @@ pub(crate) async fn own_jobs(
 }
 
 /// INT-038, PRIV-007, PRIV-008, PRIV-027: remove every request's content under the
-/// homeowner lock. Any failure rolls back the caller's stop transaction (D-6047).
+/// homeowner lock. Any failure rolls back the caller's stop transaction.
 pub(crate) async fn purge_sender(
     tx: &mut PgConnection,
     (homeowner, contact): (Uuid, Uuid),

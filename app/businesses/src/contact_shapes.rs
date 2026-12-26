@@ -1,14 +1,14 @@
-//! Phone numbers and domains written so a plain reading misses them (BIZ-022, PICK-007, PICK-041;
-//! D-7653).
+//! Phone numbers and domains written so a plain
+//! reading misses them (BIZ-022, PICK-007, PICK-041).
 //!
 //! `about_us` screens the line and the public name with these: a phone number split by any mark
 //! ("928/555/0142"), a domain split by spaces or spelled out ("acme . com", "acme dot com") and an
-//! email in words ("pat at acme dot com"). They follow the quote gate (`quotes::gate`, D-7641),
+//! email in words ("pat at acme dot com"). They follow the quote gate (`quotes::gate`),
 //! which `businesses` cannot call. Every reader takes text already folded (`core`'s `fold_text`)
 //! and passes over it once.
 
 /// Endings that make a word a domain ("example.us"); "1998.Usually" is not one. The quote gate's
-/// fixed list (D-3021, D-7641), which leaves out everyday words (me, app, shop, site, pro).
+/// fixed list, which leaves out everyday words (me, app, shop, site, pro).
 const DOMAIN_ENDS: &[&str] = &[
     "com", "net", "org", "biz", "us", "co", "info", "io", "edu", "gov", "xyz", "dev", "ai", "tv",
     "cc", "ly", "gg", "mx", "ca", "uk",
@@ -109,7 +109,7 @@ fn priced(gap: &str) -> bool {
 }
 
 /// Marks an amount with thousands commas ("1,200", "1,000,000") `out`. "928,555" with 4 digits
-/// after it is a phone number, as the quote gate reads it (D-7641).
+/// after it is a phone number, as the quote gate reads it.
 fn mark_amounts(all: &mut [Group<'_>]) {
     for i in 0..all.len() {
         let comma = |n: usize| all.get(n).is_some_and(|g| g.gap == "," && g.len() == 3);
@@ -168,7 +168,7 @@ pub(crate) fn national(digits: &str) -> bool {
     opens(0) && opens(3)
 }
 
-/// PICK-007, L-2670: whether digit groups that stand together, split by any marks but letters,
+/// PICK-007: whether digit groups that stand together, split by any marks but letters,
 /// read as a phone number ([`dialable`]). Each start is read over at most 11 digits.
 pub(crate) fn split_phone(typed: &str) -> bool {
     let all = groups(typed);
@@ -226,7 +226,7 @@ fn ending(token: &str, ends: &[&str]) -> bool {
 }
 
 /// A link: a word ending in a domain ending after a part that holds a letter or digit
-/// ("example.us", "acme[.]us", not "1998.Usually" or "(.us)", Hermes L-2684), a domain split by
+/// ("example.us", "acme[.]us", not "1998.Usually" or "(.us)"), a domain split by
 /// spaces ([`spaced`]) or one spelled out ([`spelled`]). `shown` is the line with its capitals.
 pub(crate) fn domain(shown: &str, words: &[&str]) -> bool {
     let glued = |token: &str, ends: &[&str]| {

@@ -1,5 +1,5 @@
-//! The owner's authenticator (TOTP) factors: made, checked and re-sealed (SEC-005, SEC-007, D-098,
-//! PRIV-024, D-7663; Hermes L-0393).
+//! The owner's authenticator (TOTP) factors: made, checked and re-sealed (SEC-005, SEC-007,
+//! PRIV-024).
 //!
 //! A secret is stored only as `privacy`'s [`Vault::seal_owner_totp`] seals it, under `VAULT_KEY`, so
 //! a copy of the database gives no codes. One that does not open counts as no factor and is logged
@@ -29,7 +29,7 @@ pub(crate) async fn new_totp(
 }
 
 /// An authenticator secret made but not yet registered: the row ID it will have, which its seal
-/// names, and the sealed secret (L-0437).
+/// names, and the sealed secret.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct MadeTotp {
     pub(crate) factor: Uuid,
@@ -51,8 +51,8 @@ pub(crate) async fn make_totp(
 }
 
 /// Registers `made` for `owner` when `code` is its code at `now`, that code used up; `false`,
-/// with nothing registered, for any other code (L-0437). It works from `usable_from`, or at once
-/// for `None` (D-7680).
+/// with nothing registered, for any other code. It works from `usable_from`, or at once
+/// for `None`.
 pub(crate) async fn register_totp(
     conn: &mut PgConnection,
     owner: Uuid,
@@ -145,14 +145,14 @@ pub async fn reseal_owner_totp(
     Ok(old.len() as u64)
 }
 
-/// A new factor's ID, made first because the seal of its secret names it (L-0393).
+/// A new factor's ID, made first because the seal of its secret names it.
 async fn new_factor_id(conn: &mut PgConnection) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar!(r#"SELECT gen_random_uuid() AS "id!""#)
         .fetch_one(conn)
         .await
 }
 
-/// Registers TOTP authenticator `factor` of `owner` with its `sealed` secret (L-0393).
+/// Registers TOTP authenticator `factor` of `owner` with its `sealed` secret.
 async fn insert_totp(
     conn: &mut PgConnection,
     (factor, owner): (Uuid, Uuid),
@@ -175,7 +175,7 @@ async fn insert_totp(
 }
 
 /// The authenticators whose secret is sealed under a key version below `seal`: row ID, owner
-/// and sealed secret (PRIV-024, L-0393).
+/// and sealed secret (PRIV-024).
 async fn totp_under_older_key(
     conn: &mut PgConnection,
     seal: i32,
@@ -192,7 +192,7 @@ async fn totp_under_older_key(
     Ok(row.collect())
 }
 
-/// Replaces factor `factor`'s sealed secret; only the migration role may (PRIV-024, L-0393).
+/// Replaces factor `factor`'s sealed secret; only the migration role may (PRIV-024).
 async fn reseal_totp(
     conn: &mut PgConnection,
     factor: Uuid,

@@ -5,11 +5,11 @@
 // page at once: a decline in the alert region, with the next press ID the server gave (the next
 // attempt key, FEE-016); a bank approval through Stripe's in-page 3-D Secure step; an over-limit
 // end with the portal link (FEE-041); a card change that needs a code first links the step-up page
-// under its own label (SEC-038, T541). After the bank step the page never shows a success of its
+// under its own label (SEC-038). After the bank step the page never shows a success of its
 // own: an error or a cancel shows the try-again line, and a finished step shows "Checking with
 // your bank" until the server, asked with a GET of the form's own address for JSON, gives the
-// attempt's state in the press reply's shape (D-3813). A $0 Confirm (the form's `data-paid="no"`) posts no card
-// unless the save box is ticked (FEE-045, D-465). A failed post shows a try-again line; pressing
+// attempt's state in the press reply's shape. A $0 Confirm (the form's `data-paid="no"`) posts no card
+// unless the save box is ticked (FEE-045). A failed post shows a try-again line; pressing
 // again reuses the same press ID, so the server answers from the same attempt. Nothing here
 // decides a payment: the release waits on Stripe's signed webhook (PICK-022). The fee is the
 // server's, read from the button, never sent. The button stays enabled; the server handles a
@@ -80,7 +80,7 @@ async function answer(reply: Promise<Response>): Promise<PressReply | null> {
   }
 }
 
-/** Capture the press ID and save choice before waiting for Stripe (FEE-016, L-0572). */
+/** Capture the press ID and save choice before waiting for Stripe (FEE-016). */
 function pressBody(form: HTMLFormElement): URLSearchParams {
   const body = new URLSearchParams();
   for (const [name, value] of new FormData(form)) {
@@ -93,12 +93,12 @@ function send(form: HTMLFormElement, body: URLSearchParams): Promise<PressReply 
   return answer(fetch(form.action, { method: "POST", body, headers: { accept: "application/json" } }));
 }
 
-/** The attempt's state from the server, after the bank step: no new attempt, no card (D-3813). */
+/** The attempt's state from the server, after the bank step: no new attempt, no card. */
 function askState(form: HTMLFormElement): Promise<PressReply | null> {
   return answer(fetch(form.action, { method: "GET", headers: { accept: "application/json" } }));
 }
 
-/** The reply's words and its link, under the reply's own label or "Go to your portal" (T541). */
+/** The reply's words and its link, under the reply's own label or "Go to your portal". */
 function sayWithLink(words: string, href: string, label: string | undefined): void {
   const region = document.getElementById("confirm-status");
   if (region === null) return;
@@ -172,7 +172,7 @@ async function press(entry: CardEntry | null, form: HTMLFormElement): Promise<vo
       return;
     }
     const { stripe, card } = entry;
-    // L-0574: a rejection is a connection failure, not bad card details. Field guidance is for
+    // A rejection is a connection failure, not bad card details. Field guidance is for
     // Stripe's validation_error and card_error; never show the provider's own message.
     const made = await stripe.createPaymentMethod({ type: "card", card });
     if (made.paymentMethod === undefined) {

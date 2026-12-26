@@ -2,7 +2,7 @@
 //!
 //! `ops` records decisions and records only: it writes rows that hold IDs and code names, never a
 //! contact value, and never sends or reads anything outside its own `ops` schema
-//! (`docs/architecture.md` section 3, D-491). Other crates reach it only through [`api`].
+//! (`docs/architecture.md` section 3). Other crates reach it only through [`api`].
 
 mod alerts;
 pub mod api;

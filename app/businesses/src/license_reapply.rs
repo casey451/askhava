@@ -1,5 +1,5 @@
-//! The daily license-map re-apply and the way back from a `no_covered_job_type` pause (T372,
-//! D-2705, D-2596, D-2711, D-2730; BIZ-050, LIC-043, BIZ-009, BIZ-012, LIC-047, CARD-015).
+//! The daily license-map re-apply and the way back from a `no_covered_job_type` pause
+//! (BIZ-050, LIC-043, BIZ-009, BIZ-012, LIC-047, CARD-015).
 //!
 //! [`REAPPLY_KIND`] runs once a day at [`RUN_HOUR`] Arizona time, after the daily lists are
 //! recorded; each run first queues the next day's run ([`schedule_reapply`]), then
@@ -7,13 +7,13 @@
 //! removed on a day the task did not run is never lost. A list is marked applied by one
 //! [`LIST_APPLIED`] audit row on its `licensing.list_import` row (no new table); the first list
 //! ever recorded has nothing before it and is only marked, and so is a list recorded late with a
-//! date older than one already applied (D-3356). For each list, `licensing::api::class_changes`
+//! date older than one already applied. For each list, `licensing::api::class_changes`
 //! gives, [`BATCH`] license numbers at a time, each number whose Active classes differ from the
-//! ones on the last earlier list it had any on (D-3355; a number missing from the newer list or
+//! ones on the last earlier list it had any on (a number missing from the newer list or
 //! lapsed is no change, and is compared with its last Active classes when it returns); every
 //! business whose latest daily check is under a changed number gets
 //! `capability::reapply_license` with the old and new classes and the list date, whose dedupe key
-//! (D-2596) makes a re-run for the same list queue nothing new. Who records the lists (T371) does
+//! makes a re-run for the same list queue nothing new. Who records the lists does
 //! not matter here.
 //!
 //! [`lift_no_cover`] is the only way back from a `no_covered_job_type` pause (D-2711 as narrowed by
@@ -57,7 +57,7 @@ pub const RUN_HOUR: i8 = 7;
 pub const BATCH: i64 = 200;
 /// The audit subject kind of a recorded list.
 const LIST_SUBJECT: &str = "licensing.list_import";
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the license re-apply database call failed");
 /// The category catalog compiled into the build, the one `catalog::api::load_embedded` stores.
 const CATEGORIES: &str = include_str!("../../../docs/catalog/categories.yaml");
@@ -114,7 +114,7 @@ pub async fn run_reapply(pool: &PgPool, now: Timestamp) -> Result<(), HandlerErr
     Ok(())
 }
 
-/// BIZ-050, LIC-043, D-2705, D-3356: applies every recorded ROC list not yet marked
+/// BIZ-050, LIC-043: applies every recorded ROC list not yet marked
 /// [`LIST_APPLIED`], oldest first; returns how many lists it marked. The first list ever recorded,
 /// and a list recorded late with a date older than one already applied, are only marked: the later
 /// list already compared each number with the classes it had then, so applying the older one now
@@ -132,7 +132,7 @@ pub async fn apply_lists(
         .await
         .map_err(|_| BusinessesError::Database)?;
     // Read every batch before replay. A marker in a later batch also
-    // suppresses stale changes in earlier batches (D-3356).
+    // suppresses stale changes in earlier batches.
     let done = applied_ids(conn, &lists).await?;
     let newest_done = lists.iter().rposition(|list| done.contains(&list.id));
     let mut marked = 0;
@@ -150,7 +150,7 @@ pub async fn apply_lists(
 }
 
 /// Re-applies the map to every business bound to a number whose classes on `new` changed from
-/// the ones it last had (D-3355), in batches of [`BATCH`] numbers (BIZ-050).
+/// the ones it last had, in batches of [`BATCH`] numbers (BIZ-050).
 async fn apply_list(
     conn: &mut PgConnection,
     maps: (&ClassMap, &Catalog),
@@ -191,7 +191,7 @@ async fn mark_applied(conn: &mut PgConnection, id: Uuid) -> Result<(), Businesse
     once.map(|_| ()).map_err(|_| BusinessesError::Audit)
 }
 
-/// BIZ-050, BIZ-009, BIZ-012, LIC-047, CARD-015 (D-2596, D-2711, D-2730): in the caller's
+/// BIZ-050, BIZ-009, BIZ-012, LIC-047, CARD-015: in the caller's
 /// transaction, with the business row already locked, lifts a `no_covered_job_type` pause of
 /// business `id` when the stored ticks hold a job type `offer` (rebuilt from `parts`) marks
 /// licensed. Before lifting, the other rules run in turn and the first that holds keeps it paused
@@ -255,7 +255,7 @@ async fn covers_a_tick(
     Ok(ticks.iter().any(|t| licensed.contains(t)))
 }
 
-/// BIZ-012, D-016: [`PAUSE_COUNT`] or more complaints within [`PAUSE_WINDOW_DAYS`] up to `now`,
+/// BIZ-012: [`PAUSE_COUNT`] or more complaints within [`PAUSE_WINDOW_DAYS`] up to `now`,
 /// the count `complaints::record_complaint` pauses on.
 pub(crate) async fn complaints_hold(
     tx: &mut PgConnection,
@@ -285,7 +285,7 @@ async fn check_active(tx: &mut PgConnection, id: Uuid) -> Result<bool, Businesse
     Ok(check.map_err(|_| BusinessesError::Database)? != Some(false))
 }
 
-/// D-969, D-970: the pause began as the owner's own: the business's latest status or pause-reason
+/// The pause began as the owner's own: the business's latest status or pause-reason
 /// audit row is the `pause_reason` field change `pause_for_rule` writes when a rule's reason
 /// replaces `self` (a pause from active writes a status row instead).
 async fn replaced_self(tx: &mut PgConnection, id: Uuid) -> Result<bool, BusinessesError> {

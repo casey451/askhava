@@ -1,5 +1,5 @@
 //! The served notice and backup address changes (SEC-038, SEC-014, SEC-019, SEC-042, SEC-048,
-//! BIZ-040, BIZ-043; T542, D-3890, D-3892, D-5081).
+//! BIZ-040, BIZ-043).
 //!
 //! [`routes`] serves `GET` [`ADDRESS_CHANGE_ROUTE`] (the page) and `POST`
 //! [`ADDRESS_REQUEST_ROUTE`], [`ADDRESS_CONFIRM_ROUTE`] and [`BACKUP_REMOVE_ROUTE`] over
@@ -85,7 +85,7 @@ impl<E: EmailAdapter + Send + Sync + 'static> CodeMail for MailboxCodeSender<E> 
 }
 
 /// What the changes need: the vault the typed address's mailbox is minted in, `LAFTLY_ID_SECRET`
-/// (the key the codes derive from) and the code mailer, if any (BIZ-040, D-3262).
+/// (the key the codes derive from) and the code mailer, if any (BIZ-040).
 pub struct AddressParts {
     vault: Vault,
     secret: SecretString,
@@ -217,7 +217,7 @@ fn shown(jar: &CookieJar, who: &BusinessPrincipal, screen: AddressScreen<'_>) ->
 
 /// The answer to a refusal on `route` (SEC-019, SEC-038, SEC-048); a field problem shows the
 /// form again with the typed value kept (A11Y-030). The caller gives its connection back first:
-/// [`denied`] takes its own, so a caller still holding one can starve the pool (L-3323).
+/// [`denied`] takes its own, so a caller still holding one can starve the pool.
 async fn refused(
     (state, jar, ip): (&Served, &CookieJar, IpAddr),
     (route, who): (&str, &BusinessPrincipal),
@@ -279,7 +279,7 @@ impl Fields for RequestFields {
     const NAMES: &'static [&'static str] = &["member", "kind", "address"];
 }
 
-/// The code form: the request's fields again and the code (D-3892).
+/// The code form: the request's fields again and the code.
 struct ConfirmFields;
 impl Fields for ConfirmFields {
     const NAMES: &'static [&'static str] = &["member", "kind", "address", "code"];

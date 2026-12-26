@@ -1,5 +1,5 @@
 //! The daily delete of web chat sessions that started over a week ago.
-//! Requirements: PRIV-010, CON-022, CON-025. Decisions: D-7658.
+//! Requirements: PRIV-010, CON-022, CON-025.
 //!
 //! A session's browser binding ends an hour after it starts, or 24 hours after its code, so a week
 //! later no page can use it. A session that an `intake.consent_record` names is part of that
@@ -17,7 +17,7 @@ use sqlx::PgPool;
 
 use crate::models::IntakeError;
 
-/// PRIV-010, D-7658: for the sessions started more than 7 days before `now`, deletes each one no
+/// PRIV-010: for the sessions started more than 7 days before `now`, deletes each one no
 /// consent record names and clears both digests of the others, at most `most` rows a statement;
 /// returns how many rows it deleted or cleared. Safe to run twice: a cleared session is not
 /// counted again.

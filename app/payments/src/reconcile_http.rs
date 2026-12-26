@@ -1,5 +1,5 @@
-//! [`ReconcileStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-029, FEE-051,
-//! D-2304, D-2305).
+//! [`ReconcileStripe`] over the one HTTP Stripe
+//! client, `StripePayments` (FEE-029, FEE-051).
 //!
 //! `list_charges_page` is one `GET /v1/charges` page through the adapter's
 //! `list_charge_page`, in Stripe's own order (newest first) and with Stripe's cursor (the last
@@ -8,7 +8,7 @@
 //! PaymentIntent or balance transaction becomes an empty ID, which
 //! [`StripeCharge::is_well_formed`] refuses, so the reconcile raises its mismatch alert rather
 //! than guessing. `fetch_charge` overrides the trait's provided body (which would page the whole
-//! history per open charge) with the adapter's `GET /v1/charges/{id}` (D-3538).
+//! history per open charge) with the adapter's `GET /v1/charges/{id}`.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
@@ -32,7 +32,7 @@ fn charge_of(listed: ListedCharge) -> StripeCharge {
     }
 }
 
-/// FEE-029, L-0722: Stripe uses the last charge of any status as its
+/// FEE-029: Stripe uses the last charge of any status as its
 /// cursor. A filtered page can be empty, but a cursor must never recur.
 async fn collect_pages<F>(
     mut fetch: impl FnMut(Option<String>) -> F,
@@ -82,7 +82,7 @@ impl ReconcileStripe for StripePayments {
         })
     }
 
-    /// FEE-029, FEE-051, D-1872, D-3538: one retrieve call, never the whole list.
+    /// FEE-029, FEE-051: one retrieve call, never the whole list.
     async fn fetch_charge(&self, id: &str) -> Result<Option<StripeCharge>, AdapterError> {
         Ok(StripePayments::fetch_charge(self, id).await?.map(charge_of))
     }
@@ -91,7 +91,7 @@ impl ReconcileStripe for StripePayments {
 #[cfg(test)]
 pub(crate) mod tests {
     //! TD-FEE-61 from Rust: `impl ReconcileStripe for StripePayments` against
-    //! `python3 -m stand_ins.server --port 0` (fake data only, D-2305). [`StandIn`] is shared
+    //! `python3 -m stand_ins.server --port 0` (fake data only). [`StandIn`] is shared
     //! with `dispute_http`'s tests.
 
     use std::io::{BufRead, BufReader, Read, Write};
@@ -127,7 +127,7 @@ pub(crate) mod tests {
         start_stand_in(command)
     }
 
-    /// Spawns `command`, wraps the child at once, then reads the listening URL (L-0724).
+    /// Spawns `command`, wraps the child at once, then reads the listening URL.
     /// A failed read or parse still drops [`StandIn`], which kills and reaps the child.
     ///
     /// # Panics
@@ -297,7 +297,7 @@ pub(crate) mod tests {
         result.map(|charges| charges.into_iter().map(|c| c.id).collect())
     }
 
-    /// TD-FEE-61, L-0722: repeated and alternating cursors return no partial list.
+    /// TD-FEE-61: repeated and alternating cursors return no partial list.
     #[tokio::test]
     async fn all_charges_rejects_repeated_cursors() {
         let (a, b) = (Some("ch_a"), Some("ch_b"));
@@ -356,7 +356,7 @@ pub(crate) mod tests {
         });
     }
 
-    /// L-0724: a malformed listening line must kill and reap the child, not leak it.
+    /// A malformed listening line must kill and reap the child, not leak it.
     #[test]
     fn malformed_stand_in_startup_kills_and_reaps_the_child() {
         let pid_file = temp_pid_file("malformed");
@@ -374,7 +374,7 @@ pub(crate) mod tests {
         assert!(!alive, "malformed child {pid} still running or unreaped");
     }
 
-    /// L-0724: dropping a started stand-in still kills and reaps the child.
+    /// Dropping a started stand-in still kills and reaps the child.
     #[test]
     fn stand_in_drop_kills_and_reaps_the_child() {
         let server = stand_in();

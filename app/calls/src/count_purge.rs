@@ -1,5 +1,5 @@
 //! The daily delete of old PIN-try and refused-LINK counts.
-//! Requirements: PRIV-010, CALL-025. Decisions: D-7658.
+//! Requirements: PRIV-010, CALL-025.
 //!
 //! `calls.pin_try` and `calls.link_reply_refusal` are read for the current Arizona day only, and
 //! `calls.pin_call` only while its call is on. Each row stays 7 days, then goes.
@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::models::CallsError;
 
-/// PRIV-010, D-7658: deletes every PIN try and refused LINK count of an Arizona day more than 7
+/// PRIV-010: deletes every PIN try and refused LINK count of an Arizona day more than 7
 /// days before the one `now` is in, and every recorded try of a call more than 7 days before
 /// `now`, at most `most` rows a statement; returns how many went. Safe to run twice. Every table is
 /// purged even when another one's purge fails.

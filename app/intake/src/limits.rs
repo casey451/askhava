@@ -1,25 +1,25 @@
 //! Rate limits on new requests, and the shared limit check every module's limits run through
-//! (SEC-014, SEC-015, SEC-040, D-491, T089).
+//! (SEC-014, SEC-015, SEC-040).
 //!
 //! A [`Limit`] is a code-name scope, a ceiling and a [`Window`]; [`admit`] counts one request in
 //! each `(Limit, Key)` pair, narrowest first, through `core`'s one atomic upsert
 //! (`laftly_core::api::rate_limit_hit`), so the count is exact across web processes (SEC-040),
 //! and stops at the first pair over its ceiling: a wider bucket is never spent by a refused
 //! request. The narrower buckets a refused request already counted stay counted: `core`'s counter
-//! only adds, so a refusal by a wider limit costs the narrower keys one hit each (D-1953). The
+//! only adds, so a refusal by a wider limit costs the narrower keys one hit each. The
 //! first refusal of a scope in a window raises one `ops` alert named by the scope, High unless
 //! the limit is [`Limit::quiet`] (SEC-015); later refusals in that window raise none. The
-//! refusal that takes the marker tries the alert [`ALERT_TRIES`] times (D-1953). A bucket
+//! refusal that takes the marker tries the alert [`ALERT_TRIES`] times. A bucket
 //! is a scope plus an IP or a record ID, never a phone or email (PRIV-002). Intake's own limits
 //! are [`admit_new_request`]'s: 5 new requests per phone per hour (SEC-014, a Normal alert), per
 //! IP, and all numbers together per hour, so a burst of 100 fake requests is blocked and alerted
 //! High (SEC-015). It counts on a connection the caller hands it, so the inbound text route counts
-//! inside the delivery's transaction (D-2206, D-3083). [`count_emergency_request`] counts a
+//! inside the delivery's transaction. [`count_emergency_request`] counts a
 //! 911-list first text's new request in [`REQUESTS_ALL`] only, after the delivery committed, and
-//! never refuses (SEC-015, INT-002, D-3613). `portals` keeps the sign-in, code,
-//! sign-up and quote limits and runs them through [`admit`] (D-491).
+//! never refuses (SEC-015, INT-002). `portals` keeps the sign-in, code,
+//! sign-up and quote limits and runs them through [`admit`].
 //!
-//! T976 (SEC-014, SEC-040, D-6342): [`admit_web_chat`] counts each new web-chat session in its
+//! SEC-014, SEC-040: [`admit_web_chat`] counts each new web-chat session in its
 //! own [`WEB_CHATS_PER_IP`] namespace (10 per trusted IP per clock hour, an IPv6 client by its /64;
 //! with no IP one shared bucket, outside the live environment only) on the caller's transaction, and
 //! [`PRE_CODE_TURNS`] is the message turns one session gets before its request opens.
@@ -37,25 +37,25 @@ use thiserror::Error;
 use crate::web_chat::MAX_CODE_TRIES;
 
 /// New requests one phone (her vault contact) may open per hour (SEC-014); its refusal is one
-/// homeowner, not a burst, so its alert is Normal (the weekly digest, D-1953).
+/// homeowner, not a burst, so its alert is Normal (the weekly digest).
 pub const REQUESTS_PER_PHONE: Limit = Limit::hourly("intake.requests_per_phone", 5).quiet();
 /// New requests one client IP may open per hour (web requests, SEC-014, SEC-040).
 pub const REQUESTS_PER_IP: Limit = Limit::hourly("intake.requests_per_ip", 10);
 /// New requests all numbers together may open per hour; past it a burst is refused and
-/// alerted (SEC-015, D-1950).
+/// alerted (SEC-015).
 pub const REQUESTS_ALL: Limit = Limit::hourly("intake.requests_all", 40);
 /// New web-chat sessions one trusted client IP may start per clock hour, apart from the
-/// new-request and code-send counters (SEC-014, SEC-040, D-6342).
+/// new-request and code-send counters (SEC-014, SEC-040).
 pub const WEB_CHATS_PER_IP: Limit = Limit::hourly("intake.web_chats_per_ip", 10);
 /// Code tries on one number (her vault contact) per code life, every web chat together: the tries
-/// the homeowner sign-in gives one challenge (SEC-020, SEC-055, D-2348, D-7638).
+/// the homeowner sign-in gives one challenge (SEC-020, SEC-055).
 pub const CODE_TRIES_PER_NUMBER: Limit = Limit {
     scope: "intake.chat_code_tries_per_number",
     max: MAX_CODE_TRIES,
     window: Window::CodeLife,
     alert: Severity::High,
 };
-/// Message turns one web-chat session is admitted before its request opens (D-6342).
+/// Message turns one web-chat session is admitted before its request opens.
 pub const PRE_CODE_TURNS: i32 = 10;
 
 /// Why a limit could not be checked; no variant carries a value (SEC-001).
@@ -72,7 +72,7 @@ pub enum LimitError {
 /// How long a limit's window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
-    /// Ten clock minutes, as long as a texted code lives (SEC-055, D-2348).
+    /// Ten clock minutes, as long as a texted code lives (SEC-055).
     CodeLife,
     /// A clock hour.
     Hour,
@@ -116,7 +116,7 @@ impl Limit {
         }
     }
 
-    /// The same limit with a Normal alert: one person's limit, not a burst (D-1953).
+    /// The same limit with a Normal alert: one person's limit, not a burst.
     #[must_use]
     pub const fn quiet(self) -> Self {
         Self {
@@ -184,7 +184,7 @@ async fn count(
         .map_err(|_| LimitError::Counter)
 }
 
-/// The counter call for `window` on the caller's connection (D-2206).
+/// The counter call for `window` on the caller's connection.
 async fn count_on(
     conn: &mut PgConnection,
     bucket: &str,
@@ -199,7 +199,7 @@ async fn count_on(
 
 /// Counts one request against each `(Limit, Key)` in order and stops at the first that is full;
 /// that scope's first refusal in its window raises one alert of the limit's severity (SEC-014,
-/// SEC-015, SEC-040). The narrower keys already counted keep their hit (D-1953).
+/// SEC-015, SEC-040). The narrower keys already counted keep their hit.
 ///
 /// # Errors
 ///
@@ -222,7 +222,7 @@ pub async fn admit(
 
 /// Logs that `limit` could not be counted or its alert not written, by scope alone, and gives `error`
 /// back. Every caller refuses on it, and most answer as for a full limit, so without this line an
-/// outage reads as visitors trying too often (SEC-014, SEC-048, R5; Hermes L-0016).
+/// outage reads as visitors trying too often (SEC-014, SEC-048, R5).
 fn unkept(limit: Limit, error: LimitError) -> LimitError {
     tracing::error!(limit = limit.scope, %error, "a rate limit could not be kept");
     error
@@ -231,9 +231,9 @@ fn unkept(limit: Limit, error: LimitError) -> LimitError {
 /// One alert per scope and window (SEC-015): the `<scope>:alerted` bucket admits only its first
 /// hit, and that refusal writes the alert, trying [`ALERT_TRIES`] times, since
 /// `core`'s counter cannot take the marker back. Holding the alert in a transaction until the
-/// marker answers would need two connections per refusal and starves the pool in a burst
-/// (D-1953). Every try failing is [`LimitError::Alert`], which [`unkept`] logs. Every try writes
-/// under one ID ([`alert_id`]), so a stored alert whose answer was lost stays one (D-7666).
+/// marker answers would need two connections per refusal and starves the pool in a burst.
+/// Every try failing is [`LimitError::Alert`], which [`unkept`] logs. Every try writes
+/// under one ID ([`alert_id`]), so a stored alert whose answer was lost stays one.
 async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), LimitError> {
     let flag = format!("{}:alerted", limit.scope);
     if count(pool, &flag, (now, limit.window), 1).await? == RateDecision::Limited {
@@ -255,8 +255,8 @@ async fn alert_once(pool: &PgPool, limit: Limit, now: Timestamp) -> Result<(), L
     tried
 }
 
-/// How many times [`alert_once`] tries to write the alert, each on a fresh pool connection
-/// (D-1953).
+/// How many times [`alert_once`] tries to write
+/// the alert, each on a fresh pool connection.
 pub const ALERT_TRIES: usize = 3;
 
 /// The ID of the alert the refusal at `now` raises: only one refusal takes a window's marker, so the
@@ -275,7 +275,7 @@ async fn write_alert(pool: &PgPool, id: Uuid, alert: &NewAlert) -> Result<(), Li
         .map_err(|_| LimitError::Alert)
 }
 
-/// SEC-014, SEC-015, SEC-040, D-2206, D-3083: admits a new request from `contact` (her vault
+/// SEC-014, SEC-015, SEC-040: admits a new request from `contact` (her vault
 /// contact), from `ip` when it came by the web: 5 per phone per hour, [`REQUESTS_PER_IP`], then
 /// [`REQUESTS_ALL`] last. Every count, the alert marker and the alert run on the one connection
 /// acquired from `db`, inside a transaction (a savepoint when `db` is already in one), so the
@@ -311,7 +311,7 @@ where
 }
 
 /// [`admit`] on the caller's own connection `conn`, so a route or task that already holds one
-/// needs no second (SEC-014, SEC-015, D-2206, D-3041; L-0049). The counts, the marker and the
+/// needs no second (SEC-014, SEC-015). The counts, the marker and the
 /// alert run in one transaction of their own (a savepoint when `conn` is already in one) that
 /// commits on an admission and on a refusal alike, so a refused request stays counted.
 ///
@@ -332,9 +332,9 @@ pub async fn admit_with(
     Ok(admission)
 }
 
-/// SEC-014, SEC-040, D-6342: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
+/// SEC-014, SEC-040: counts one new web-chat session from `ip` in [`WEB_CHATS_PER_IP`]
 /// on `conn` (the caller's transaction, so a session row and its count commit together). An IPv6
-/// client counts by its /64 (`ip_bucket`, L-3407); with no trusted IP every caller shares the one
+/// client counts by its /64 (`ip_bucket`); with no trusted IP every caller shares the one
 /// `:all` bucket (the caller refuses that in live).
 ///
 /// # Errors
@@ -351,7 +351,7 @@ pub async fn admit_web_chat(
 
 /// [`admit`] on one connection: the counts, the `<scope>:alerted` marker and the one alert all
 /// commit or roll back together, so the alert needs no retry and a lost alert leaves no marker
-/// (SEC-014, SEC-015, D-2206).
+/// (SEC-014, SEC-015).
 async fn admit_on(
     conn: &mut PgConnection,
     checks: &[(Limit, Key)],
@@ -379,11 +379,11 @@ async fn admit_on(
     Ok(Admission::Admitted)
 }
 
-/// SEC-015, INT-002, INT-004, D-3613: counts the new request a 911-list first text opened in
+/// SEC-015, INT-002, INT-004: counts the new request a 911-list first text opened in
 /// [`REQUESTS_ALL`]'s bucket and hourly window, the one [`admit_new_request`] counts last, and
 /// raises the same one High alert per window when the count passes the limit; it never refuses.
 /// The phone's own [`REQUESTS_PER_PHONE`] bucket is left alone (an emergency from a phone at its
-/// limit still counts nothing there, D-3087), and a text has no IP. Each count and the alert run
+/// limit still counts nothing there), and a text has no IP. Each count and the alert run
 /// on their own pool connections, never in the caller's transaction, so the caller runs it after
 /// its delivery committed and holds no lock on the shared row while the emergency is handled.
 ///

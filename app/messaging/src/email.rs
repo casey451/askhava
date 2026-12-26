@@ -1,4 +1,4 @@
-//! The email pipeline every sender uses (SEC-028, OPS-038, A11Y-034, SEC-018, SEC-037, D-491).
+//! The email pipeline every sender uses (SEC-028, OPS-038, A11Y-034, SEC-018, SEC-037).
 //!
 //! [`queue_email`] renders one email inside `templates/email_layout.html` (the SEC-028 footer: the
 //! why-line for its audience, "Manage email notices" and the LLC postal address; `lang` on the
@@ -9,13 +9,13 @@
 //! from the caller), calls the provider outside any transaction and marks it sent with no body
 //! left. A provider refusal for a sending limit (HTTP 429) is never dropped: the row waits for the
 //! reset and the notice log shows it (`email_log`, BIZ-045). A module beside or below `messaging`
-//! never calls the provider itself: it asks `messaging` through a `core.task` event (D-491).
+//! never calls the provider itself: it asks `messaging` through a `core.task` event.
 //! Verified email-provider webhooks are stored once in event-time order, a complaint raises an
 //! alert, and 24 hours of sends with no webhook raises another (SEC-050, SEC-051). The
 //! homeowner's update channel (TXT-018) is read and written here too; an update email
 //! (`Notice::Update`, `update_emails`) goes to her quote-page update address, and its hard
-//! bounce sets the channel back to text (D-5442). PRIV-031's data-request link
-//! (`Notice::DataRequestLink`, T816) goes only to that address while it is confirmed (D-5340).
+//! bounce sets the channel back to text. PRIV-031's data-request link
+//! (`Notice::DataRequestLink`) goes only to that address while it is confirmed.
 
 use std::fmt;
 
@@ -52,7 +52,7 @@ pub(crate) use wording::footer_lines;
 pub use wording::render;
 
 /// The From of every email: `"<email_from_name>" <<email_from_address>>` from the brand file
-/// (SEC-025, D-1932). It displays, so `format!("{FROM}")` and `FROM.to_string()` read it.
+/// (SEC-025). It displays, so `format!("{FROM}")` and `FROM.to_string()` read it.
 pub const FROM: Sender = Sender;
 
 /// The type of [`FROM`]: the brand's one email sender, written when displayed (SEC-025).
@@ -72,7 +72,7 @@ impl fmt::Display for Sender {
 }
 
 /// A link on the brand's domain: displays as `https://<domain><path>`, so a constant of it reads in
-/// `format!` like a string while the domain comes from the brand file (TXT-006, SEC-025, D-1932).
+/// `format!` like a string while the domain comes from the brand file (TXT-006, SEC-025).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OnDomain(pub &'static str);
 
@@ -83,13 +83,13 @@ impl fmt::Display for OnDomain {
 }
 
 /// The monitored help address every email replies to, `help@` the brand's domain; never a
-/// no-reply address (SEC-025, D-1932).
+/// no-reply address (SEC-025).
 #[must_use]
 pub fn reply_to() -> String {
     format!("help@{}", brand().domain())
 }
 
-/// The brand's display name in `language`: the why-lines and the portal's name (WORD-001, D-1932).
+/// The brand's display name in `language`: the why-lines and the portal's name (WORD-001).
 pub(crate) fn display_name(language: Language) -> &'static str {
     match language {
         Language::En => brand().display_name(),
@@ -97,7 +97,7 @@ pub(crate) fn display_name(language: Language) -> &'static str {
     }
 }
 
-/// The brand's short name in `language`: every subject opens `<short_name>:` (WORD-008, D-1932);
+/// The brand's short name in `language`: every subject opens `<short_name>:` (WORD-008);
 /// `picks`' emails open with it too.
 pub fn short_name(language: Language) -> &'static str {
     match language {
@@ -107,7 +107,7 @@ pub fn short_name(language: Language) -> &'static str {
 }
 
 /// The brand's legal name in `language`: the footer's entity before the postal address (SEC-028,
-/// WORD-001, D-1932).
+/// WORD-001).
 pub(crate) fn legal_name(language: Language) -> &'static str {
     match language {
         Language::En => brand().legal_name(),
@@ -133,7 +133,7 @@ pub struct PostalAddress(String);
 
 impl PostalAddress {
     /// Checks `line` against `kind`: a `PoBox` line names a box, a `PrivateMailbox` line a PMB,
-    /// each as whole words with its number; a bare `#` unit is a street address (SEC-028, L-2078).
+    /// each as whole words with its number; a bare `#` unit is a street address (SEC-028).
     ///
     /// # Errors
     ///
@@ -180,7 +180,7 @@ pub enum EmailClass {
 pub enum Notice<'a> {
     /// An important text that failed 3 retries, its body as sent (TXT-014).
     TextFailed(&'a str),
-    /// OPS-036, D-6594: the owner's screened reply, sent as its own email notice.
+    /// OPS-036: the owner's screened reply, sent as its own email notice.
     OwnerReply {
         /// The exact words supplied by the owner.
         words: &'a str,
@@ -189,7 +189,7 @@ pub enum Notice<'a> {
     OptedOut,
     /// After an opt-out from a number with a live job, request `n` is still open (CON-028).
     StillOpen(i64),
-    /// PICK-046's notice by email when she can't be texted (D-3579, D-3880): the lapsed business's
+    /// PICK-046's notice by email when she can't be texted: the lapsed business's
     /// public name and, while other quotes remain, her quote-page link; with none, the "we'll
     /// email you" line. No amount and no other business's contact.
     PickLapsed {
@@ -198,7 +198,7 @@ pub enum Notice<'a> {
         /// Her quote page, only when another pickable quote remains.
         quotes_link: Option<&'a str>,
     },
-    /// CARD-022, D-1993: the open-cards email as `picks` composed it in the person's language,
+    /// CARD-022: the open-cards email as `picks` composed it in the person's language,
     /// one paragraph per line, picks first; BIZ-038's "open it in your phone's browser" line is
     /// added here. Queued as [`EmailClass::Bulk`] (OPS-038).
     OpenCards {
@@ -207,19 +207,19 @@ pub enum Notice<'a> {
         /// Its lines: each waiting pick, then each open card (trade, town, end, Quote link).
         lines: &'a [String],
     },
-    /// TXT-018, SEC-028, CON-035, D-5340: a quote update she chose to get by email: the text's
+    /// TXT-018, SEC-028, CON-035: a quote update she chose to get by email: the text's
     /// rendered words, her quote page, and while her update address is unconfirmed its single-use
     /// "Confirm this email" link; a line saying how to stop update emails follows.
     Update {
         /// The update text's words as rendered.
         words: &'a str,
         /// Her quote page, which holds the "Get updates by text only" control (an update naming
-        /// no quote page is never emailed, D-5562).
+        /// no quote page is never emailed).
         quote_link: &'a str,
-        /// Her quote page with T729's confirm token, only while the address is unconfirmed.
+        /// Her quote page with the confirm token, only while the address is unconfirmed.
         confirm_link: Option<&'a str>,
     },
-    /// BIZ-044, D-331, D-1994: the monthly missed-cards account email to the owner, its one line
+    /// BIZ-044: the monthly missed-cards account email to the owner, its one line
     /// as `picks::api::missed_cards_line` built it in the owner's language (the counts, the inbox
     /// steps link and the backup-address link); the subject names the counts. Queued as
     /// [`EmailClass::Bulk`] (OPS-038).
@@ -231,7 +231,7 @@ pub enum Notice<'a> {
         /// Cards got last month.
         got: u32,
     },
-    /// PRIV-031, TXT-018, SEC-028, D-5339: the single-use link that confirms her own delete or
+    /// PRIV-031, TXT-018, SEC-028: the single-use link that confirms her own delete or
     /// copy request, sent only to her confirmed update address; it carries no code.
     DataRequestLink {
         /// Which request the link confirms.
@@ -355,7 +355,7 @@ impl DailyLimit {
     }
 }
 
-/// When the provider's daily count resets: the next midnight UTC after `now` (OPS-038, D-1379).
+/// When the provider's daily count resets: the next midnight UTC after `now` (OPS-038).
 #[must_use]
 pub fn next_reset(now: Timestamp) -> Timestamp {
     day_start(now) + SignedDuration::from_hours(24)

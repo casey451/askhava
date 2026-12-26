@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-{#- The shared page layout every site and portal page extends (T051, D-491, D-492), in the
-    daylight-and-evergreen look of docs/design/DESIGN_SPEC.md (WEB-001, D-3331, T101). A page fills
+{#- The shared page layout every site and portal page extends, in the
+    daylight-and-evergreen look of docs/design/DESIGN_SPEC.md (WEB-001). A page fills
     `title` (after a failed submit it begins "Error: ", A11Y-030) and `main`, and may set `lang`
     (A11Y-004). The `banner` block stays empty here; only site_layout.html fills it, so portal
-    pages carry no banner field (WEB-007, D-3144). The skip link is the first Tab stop (A11Y-003),
-    and Help sits in the header in the same place on every page (A11Y-017, D-3878). The mark sits
+    pages carry no banner field (WEB-007). The skip link is the first Tab stop (A11Y-003),
+    and Help sits in the header in the same place on every page (A11Y-017). The mark sits
     beside, not inside, the home link: a decorative 30 by 27 px SVG that draws the served
-    /static/site/brand/mark.svg, hidden from assistive tech (T216, D-3890, D-4629). The `get_help`
+    /static/site/brand/mark.svg, hidden from assistive tech. The `get_help`
     block, right after it, stays empty here; only the business portal's business_layout.html fills it
-    with the "Get help" link (BIZ-047, D-3155). The header is
-    not sticky, so nothing covers a focused element (A11Y-026). The V6 header (T614, WEB-027,
-    DESIGN_SPEC section 6, D-4252, D-5059): the four links sit twice, as plain text in
+    with the "Get help" link (BIZ-047). The header is
+    not sticky, so nothing covers a focused element (A11Y-026). The V6 header (WEB-027,
+    DESIGN_SPEC section 6): the four links sit twice, as plain text in
     `nav.site-nav` (shown from 1024 px) and in the `<details class="menu">` disclosure (shown below
     it, its open list in the page flow), with "Español" between them; `get_help` sits right after
     `</nav>`, outside `.site-nav`, so it shows at every width. The spec has no Spanish header
@@ -20,11 +20,11 @@
     fonts at the addresses the stylesheet's `url()`s resolve to (WEB-030). It also names the mark as
     the SVG icon, the 180 px touch icon, `canvas` as `theme-color`, the WEB-004 tagline as the meta
     and share description, the brand file's name as the share title and the 1200 by 630 share image
-    on the brand file's domain (T615, WEB-027, DESIGN_SPEC section 5, D-4252). No script is needed, and no script,
+    on the brand file's domain (WEB-027, DESIGN_SPEC section 5). No script is needed, and no script,
     style or font comes from another host (SEC-013); every value is escaped (SEC-011). Forms post
     with novalidate and never disable their submit button (A11Y-030, A11Y-031). The stylesheet is
     linked first in `body`, not in `head`, so it never holds back a page's `autofocus` (an error
-    summary or answer line takes focus as soon as the page parses, A11Y-030, D-3901). -#}
+    summary or answer line takes focus as soon as the page parses, A11Y-030). -#}
 <html lang="{% block lang %}en{% endblock %}">
 <head>
 <meta charset="utf-8">

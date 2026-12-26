@@ -1,4 +1,4 @@
-//! The owner's "Change your password" page (SEC-005, SEC-006, SEC-043, SEC-048, D-7686).
+//! The owner's "Change your password" page (SEC-005, SEC-006, SEC-043, SEC-048).
 //!
 //! A change needs a second factor from the last 5 minutes and the current password. The checks on
 //! the new password ([`new_password_problem`]) read only what was typed, so they come first and cost
@@ -85,7 +85,7 @@ impl PasswordView<'_> {
 }
 
 /// The page, saying `note`; a session a recovery code started gets the explanation and no form
-/// (`recovery`, D-7680).
+/// (`recovery`).
 ///
 /// # Errors
 ///
@@ -183,7 +183,7 @@ fn changed_hash(
     hash_password(new)
 }
 
-/// SEC-043, L-0441: bound password change work to one blocking task per process.
+/// SEC-043: bound password change work to one blocking task per process.
 /// The task holds the permit even if the request stops awaiting it.
 async fn run_change_hash(
     password: &str,
@@ -201,7 +201,7 @@ async fn run_change_hash(
     .map_err(|_| OwnerAuthError::Hash)?
 }
 
-/// L-0441: a single-thread runtime can keep polling while the hash runs.
+/// A single-thread runtime can keep polling while the hash runs.
 /// The fake computation waits for an unrelated async task to answer.
 #[tokio::test(flavor = "current_thread")]
 async fn password_change_keeps_the_runtime_responsive() {

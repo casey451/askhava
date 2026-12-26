@@ -1,4 +1,4 @@
-//! The garage door half of the handyman block (LIC-005, D-7629): garage door work never goes to a
+//! The garage door half of the handyman block (LIC-005): garage door work never goes to a
 //! handyman at any price, read from the homeowner's own words in English and Spanish so a wrong
 //! trade reading cannot send one.
 //!
@@ -320,7 +320,7 @@ const REACH: usize = 8;
 /// How far after a door its own fault is read, in words.
 const FAULT_REACH: usize = 6;
 
-/// LIC-005, D-7629: whether these folded request words are garage door work no handyman may take.
+/// LIC-005: whether these folded request words are garage door work no handyman may take.
 #[must_use]
 pub(crate) fn in_request(folded: &[String]) -> bool {
     let words = plain(folded);
@@ -329,7 +329,7 @@ pub(crate) fn in_request(folded: &[String]) -> bool {
     named || named_part(&text) || garage_wont_open(&text) || fault_in_a_garage(&text)
 }
 
-/// LIC-005, D-7629: whether a folded candidate job type is garage door work.
+/// LIC-005: whether a folded candidate job type is garage door work.
 #[must_use]
 pub(crate) fn in_candidate(folded: &[String]) -> bool {
     let words = plain(folded);

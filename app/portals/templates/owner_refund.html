@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{#- Pick P's refund review step (T205; FEE-026, FEE-050, SEC-006, SEC-043; D-229, D-4506). Only
+{#- Pick P's refund review step (FEE-026, FEE-050, SEC-006, SEC-043). Only
     P's own disputes are listed; each not yet in offers the owner's own-evidence press, which
     names the dispute in the form body. Both presses need a code from the last 5 minutes. -#}
 {% block title %}{% if let Some((_, true)) = notice %}Error: {% endif %}Refund review{% endblock %}

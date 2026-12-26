@@ -1,27 +1,27 @@
 {% extends "business_layout.html" %}
-{#- The business action pages an email link opens and the quote form (T148; BIZ-038, SEC-026,
+{#- The business action pages an email link opens and the quote form (BIZ-038, SEC-026,
     A11Y-023, PICK-006, PICK-039, PICK-040). Every page works without JavaScript and says what it
     will do before its one button acts; the Confirm window shows as an end time, never a countdown.
     The quote form shows the fee lines before submit and every quote fact as a required choice. A
     failed submit gives an "Error: " title, a focused summary and the same message by each field
     (A11Y-030). A quote over the largest-job answer shows the focused warning and the
-    `over_largest` field (the warned cents) before the send button (T155; BIZ-049). The optional
+    `over_largest` field (the warned cents) before the send button (BIZ-049). The optional
     "Auto-confirm and pay if picked" box follows the fee lines only when `auto_box` is given,
-    unticked unless the quote's box is ticked now, with its own authorization (T209; PICK-048).
+    unticked unless the quote's box is ticked now, with its own authorization (PICK-048).
     The job page shows the card, answers, photos, project file and any concept image with its
-    label on the image's alt text and beside it (T212; CARD-023, INT-044 to INT-046), the WORD-002
+    label on the image's alt text and beside it (CARD-023, INT-044 to INT-046), the WORD-002
     business statement under the card and, with `p.not_a_fit`, "Not a fit for us" with one button
-    per reason (T479; CARD-020, PICK-057). With `price`
+    per reason (CARD-020, PICK-057). With `price`
     the quote form shows only the job's one format's price fields beside its plain definition (no
     visit fee on a range job), a per-visit price's required visit schedule and the notes box; with
-    `p.controls` the job page shows the business's own quote controls (T164; PICK-051 to PICK-053,
+    `p.controls` the job page shows the business's own quote controls (PICK-051 to PICK-053,
     REC-010). With `area` the service-area settings form changes the base ZIP and radius with
     sign-up's labels, hints and messages, an "Error: " title and focused summary after a refusal,
-    and a status line present at load (T249; BIZ-010, BIZ-058, A11Y-030). An action page's one
+    and a status line present at load (BIZ-010, BIZ-058, A11Y-030). An action page's one
     labelled number field (Busy's days, Away's hours back) keeps a refused value and shows its
-    error by the field and in a focused summary (T543; BIZ-034, A11Y-030). A failed page renders
+    error by the field and in a focused summary (BIZ-034, A11Y-030). A failed page renders
     its summary first in main, before the h1 and the stylesheet link; a package fault marks only
-    the named package's name or price (T657; A11Y-030, D-4326). -#}
+    the named package's name or price (A11Y-030). -#}
 {% macro radio(name, value, label, current) %}<div><input type="radio" id="{{ name }}-{{ value }}" name="{{ name }}" value="{{ value }}"{% if current == value %} checked{% endif %}> <label for="{{ name }}-{{ value }}">{{ label }}</label></div>{% endmacro %}
 {% macro err(f, name) %}{% if let Some(m) = f.error_for(name) %}<p id="{{ name }}-error" class="field-error">Error: {{ m }}</p>{% endif %}{% endmacro %}
 {% macro money(pr, name, label, value) %}<label for="{{ name }}">{{ label }}</label>

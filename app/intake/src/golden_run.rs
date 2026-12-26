@@ -1,17 +1,17 @@
-//! The intake golden run (OPS-040, INT-040, D-395, D-493): every row of
+//! The intake golden run (OPS-040, INT-040): every row of
 //! `docs/catalog/intake_golden.yaml` is routed with no human and the share that reaches the right
 //! trade, job type and first question is stored once per catalog version in
-//! `intake.golden_result`, which T210's monthly report reads through `intake::api`.
+//! `intake.golden_result`, which the monthly report reads through `intake::api`.
 //!
 //! The run uses the AI-off path (keyword rules, [`HIGH_CONFIDENCE`]) because the build has no real
 //! model; a row is right only when [`decide`] goes on with no question at the row's trade and job
 //! type and the trade's set opens with the row's question. [`catalog_version`] is a fingerprint of
 //! the compiled-in catalog, question bank and golden set, so a new build with a changed file runs
 //! once (the worker calls [`run_golden`] at start-up). `test_set.csv` uses the knowledge base's
-//! own trade and job-type codes, which map to no catalog job type yet, so it is not run here
-//! (D-1271). The 90% target is the report's; nothing here blocks on it.
+//! own trade and job-type codes, which map to no catalog job type yet, so it is not run here.
+//! The 90% target is the report's; nothing here blocks on it.
 //! The share is the keyword path's, on rows the keyword rules were written beside: it is not the
-//! launch path's accuracy, which held-out text and the AI reading decide (D-7597).
+//! launch path's accuracy, which held-out text and the AI reading decide.
 
 use jiff::Timestamp;
 use laftly_catalog::api::{QuestionBank, question_bank};
@@ -90,17 +90,17 @@ pub fn reaches(row: &GoldenRow, bank: &QuestionBank) -> bool {
     routed && first.is_some_and(|q| q.id == row.question)
 }
 
-/// Counts [`score`] calls in this crate's tests (L-1686).
+/// Counts [`score`] calls in this crate's tests.
 #[cfg(test)]
 static SCORE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Resets the test-only [`score`] call counter (L-1686).
+/// Resets the test-only [`score`] call counter.
 #[cfg(test)]
 pub(crate) fn reset_score_calls() {
     SCORE_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// How many times [`score`] has run since the last reset (L-1686).
+/// How many times [`score`] has run since the last reset.
 #[cfg(test)]
 pub(crate) fn score_calls() -> usize {
     SCORE_CALLS.load(std::sync::atomic::Ordering::SeqCst)
@@ -126,9 +126,9 @@ pub fn score(version: &str, at: Timestamp) -> Result<GoldenResultRow, IntakeErro
     })
 }
 
-/// OPS-040, D-493: runs the golden set for `version` unless it already has a stored run, and
-/// returns the new run; `None` when the version was already run. A stored version skips scoring
-/// (L-1686); the insert still uses `ON CONFLICT DO NOTHING` for concurrent start-up.
+/// OPS-040: runs the golden set for `version` unless it already has a stored run, and
+/// returns the new run; `None` when the version was already run. A stored version skips scoring;
+/// the insert still uses `ON CONFLICT DO NOTHING` for concurrent start-up.
 ///
 /// # Errors
 ///
@@ -158,7 +158,7 @@ pub async fn run_golden(
 }
 
 /// The newest stored run, the one the monthly report shows; `None`
-/// before the first run (OPS-040, D-7660).
+/// before the first run (OPS-040).
 ///
 /// # Errors
 ///

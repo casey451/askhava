@@ -1,4 +1,4 @@
-//! Database measurements, numbers only: statements run and pool-acquire waits (D-3292, D-3298).
+//! Database measurements, numbers only: statements run and pool-acquire waits.
 //!
 //! sqlx 0.9 reports each executed statement as an event on the target `sqlx::query` (statement
 //! logging is on by default at DEBUG; `db::app_pool` sets it explicitly) and each pool acquire on
@@ -35,7 +35,7 @@ pub(crate) const ACQUIRE_TARGET: &str = "sqlx::pool::acquire";
 /// The one field read from an acquire event.
 const WAIT_FIELD: &str = "acquired_after_secs";
 /// Upper bounds of the wait buckets in microseconds, log-scale from 0.1 ms to 5 s; one more
-/// bucket holds every wait above the last bound (D-3298).
+/// bucket holds every wait above the last bound.
 pub const WAIT_BUCKETS_US: [u64; 15] = [
     100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000,
     1_000_000, 2_500_000, 5_000_000,
@@ -45,7 +45,7 @@ const BUCKETS: usize = WAIT_BUCKETS_US.len() + 1;
 static GLOBAL: LazyLock<Arc<DbMetrics>> = LazyLock::new(|| Arc::new(DbMetrics::new()));
 
 /// The process's own counters: the ones `logging::init` installs, `db::app_pool` registers its
-/// pool with and `GET /__test/perf/db` reads (D-3292).
+/// pool with and `GET /__test/perf/db` reads.
 #[must_use]
 pub fn global() -> Arc<DbMetrics> {
     Arc::clone(&GLOBAL)
@@ -127,7 +127,7 @@ impl DbMetrics {
         }
     }
 
-    /// Reads every counter and the registered pool (D-3292).
+    /// Reads every counter and the registered pool.
     #[must_use]
     pub fn snapshot(&self) -> DbSnapshot {
         let waits = *self.waits.lock().unwrap_or_else(PoisonError::into_inner);
@@ -185,7 +185,7 @@ fn bucket_of(wait_us: u64) -> usize {
         .unwrap_or(WAIT_BUCKETS_US.len())
 }
 
-/// The tracing layer that counts sqlx's statement and acquire events (D-3292, D-3298).
+/// The tracing layer that counts sqlx's statement and acquire events.
 /// It stores and logs nothing but numbers (SEC-001, PRIV-016).
 #[derive(Debug, Clone)]
 pub struct MetricsLayer {

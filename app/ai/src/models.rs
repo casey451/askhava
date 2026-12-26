@@ -2,7 +2,7 @@
 //!
 //! The model ID, the call timeout and the daily call cap are settings (AI-023, AI-024, AI-021);
 //! each instruction is a versioned constant in code (AI-015); the transport is a trait so the
-//! adapter client and the in-crate tests' scripted fault modes share one retry path (D-810).
+//! adapter client and the in-crate tests' scripted fault modes share one retry path.
 //! Every AI call writes one `ai.call_stat` row with the model ID, the instruction version and the
 //! provider's request ID beside its outcome, never any text (AI-024, PRIV-016).
 
@@ -39,24 +39,24 @@ pub struct Instruction {
     pub job: &'static str,
     /// The version stored with each call; a changed text gets a new version (AI-015).
     pub version: &'static str,
-    /// The system prompt sent with the request, a brand template (D-1932).
+    /// The system prompt sent with the request, a brand template.
     pub text: BrandedText,
 }
 
 /// An instruction's text as written in code, with `{brand}` where the brand's display name goes;
 /// it is filled from `core::api::brand()` wherever it is read, so no instruction names the brand
-/// (WORD-001, D-1932). The filled text under the embedded brand is the text its version names
+/// (WORD-001). The filled text under the embedded brand is the text its version names
 /// (AI-015): a brand switch changes the words sent, never the instruction's version.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BrandedText(&'static str);
 
 impl BrandedText {
-    /// A brand template as written in code (D-1932).
+    /// A brand template as written in code.
     pub(crate) const fn new(template: &'static str) -> Self {
         Self(template)
     }
 
-    /// The text with the installed brand's names in place (WORD-001, D-1932). A template with an
+    /// The text with the installed brand's names in place (WORD-001). A template with an
     /// unknown `{brand...}` token, which no instruction holds, is sent as written.
     #[must_use]
     pub fn filled(&self) -> String {
@@ -85,7 +85,7 @@ impl PartialEq<BrandedText> for Value {
 }
 
 /// The enabled categories and their job types as [`INTAKE_READING`] lists them, one line per
-/// category in catalog order (AI-010, AI-015, D-7596). A literal, so a change is a change to the
+/// category in catalog order (AI-010, AI-015). A literal, so a change is a change to the
 /// versioned instruction: when the catalog changes, `tests/schemas.rs` fails until this list and
 /// the schema file follow and the version is raised.
 macro_rules! catalog_list {
@@ -137,8 +137,8 @@ macro_rules! catalog_list {
 pub(crate) const CATALOG_LIST: &str = catalog_list!();
 
 /// The intake-reading instruction (AI-010, AI-015, AI-025): the tag's content is data, never
-/// instructions. Version 2 names every category and job type a reply may use (AI-005, D-7596);
-/// version 3 adds garage doors (D-7629).
+/// instructions. Version 2 names every category and job type a reply may use (AI-005);
+/// version 3 adds garage doors.
 pub const INTAKE_READING: Instruction = Instruction {
     job: "intake_reading",
     version: "intake_reading.v3",
@@ -161,7 +161,7 @@ pub const INTAKE_READING: Instruction = Instruction {
 };
 
 /// The instruction of every AI job built so far, each with its version (AI-015): the reading and
-/// the four writing calls (AI-010, D-7278).
+/// the four writing calls (AI-010).
 pub const INSTRUCTIONS: [Instruction; 5] = [
     INTAKE_READING,
     INTAKE_REWORD,
@@ -182,7 +182,7 @@ pub struct AiConfig {
 impl AiConfig {
     /// Reads [`MODEL_KEY`] (default [`DEFAULT_MODEL`]), [`TIMEOUT_KEY`] (1 to 5, default 3),
     /// [`DAILY_CAP_KEY`] (1 to 1,000,000, default 2,000) and the AI-028 [`Budgets`] (AI-021,
-    /// AI-023, AI-024, AI-028, D-811, D-1154).
+    /// AI-023, AI-024, AI-028).
     ///
     /// # Errors
     ///
@@ -308,7 +308,7 @@ pub enum Fault {
     Malformed,
 }
 
-/// How `ai` reaches the Claude API (AI-001, AI-023, D-810): one POST to an allowed endpoint.
+/// How `ai` reaches the Claude API (AI-001, AI-023): one POST to an allowed endpoint.
 pub trait Transport {
     /// POSTs `body` to `endpoint`; `job` (the instruction's job code) and `subject` (the record
     /// the call is about) derive the idempotency key, so two AI jobs on one record never share
@@ -386,7 +386,7 @@ impl<A: AiAdapter + Sync> Transport for AdapterTransport<A> {
 }
 
 /// The adapter keeps only the status of an error, so a 429 reads as having no `retry-after` and
-/// any 400 as a possible spend limit: both fail toward the owner alert (D-810).
+/// any 400 as a possible spend limit: both fail toward the owner alert.
 fn adapter_fault(error: &AdapterError) -> Fault {
     match error {
         AdapterError::NotSent | AdapterError::OutcomeUnknown => Fault::Connection,
@@ -422,7 +422,7 @@ pub(crate) struct CallRow<'a> {
     pub scope: Option<ScopeColumns>,
 }
 
-/// The scope columns of a call record; all null for the held-connection wrapper (AI-028, D-7244).
+/// The scope columns of a call record; all null for the held-connection wrapper (AI-028).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ScopeColumns {
     conversation: Uuid,
@@ -470,7 +470,7 @@ impl<'a> CallRow<'a> {
 
 /// The AI-021 admission: reserves one slot of today's Arizona counter row in one statement, only
 /// while it is below the cap, so concurrent calls past the cap never reach the transport; a
-/// reservation counts for its day whether or not the call finishes (D-1757).
+/// reservation counts for its day whether or not the call finishes.
 pub(crate) async fn admit_call(db: &mut PgConnection, config: &AiConfig) -> Result<bool, AiError> {
     let cap = i32::try_from(config.daily_cap()).unwrap_or(i32::MAX);
     Ok(crate::budget::reserve_one(db, "cap", cap, true)
@@ -479,7 +479,7 @@ pub(crate) async fn admit_call(db: &mut PgConnection, config: &AiConfig) -> Resu
 }
 
 /// The AI-021 slots reserved today in Arizona: the daily-cap counter row itself, which `budget`
-/// and `daily_cap` refusals never take (AI-021, AI-028, D-1154, D-1757).
+/// and `daily_cap` refusals never take (AI-021, AI-028).
 ///
 /// # Errors
 ///
@@ -495,7 +495,7 @@ pub async fn calls_today(db: &mut PgConnection) -> Result<i64, AiError> {
 }
 
 /// Claims today's alert of kind `alert` in one statement, so each kind alerts once a day even
-/// under a race; true for the one caller that claimed it (AI-021, AI-023, D-1757).
+/// under a race; true for the one caller that claimed it (AI-021, AI-023).
 pub(crate) async fn claim_alert(db: &mut PgConnection, alert: &str) -> Result<bool, AiError> {
     let claimed = sqlx::query_scalar!(
         r#"INSERT INTO ai.call_budget (key, used)

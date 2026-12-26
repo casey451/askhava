@@ -1,5 +1,5 @@
 //! The pure call-log rules: who called, who answered, whether that is talking and whether it is a
-//! business call attempt (CALL-007, CALL-008, D-141, D-1689, D-1690).
+//! business call attempt (CALL-007, CALL-008).
 //!
 //! A call answered by a person, in either direction and whatever its length, means the business
 //! has talked to the homeowner; a machine answer never does; the 45-second mark is logged for
@@ -8,7 +8,7 @@
 
 use jiff::SignedDuration;
 
-/// CALL-007, D-141: the 45-second mark, logged for reports only; no rule reads it.
+/// CALL-007: the 45-second mark, logged for reports only; no rule reads it.
 pub const REPORT_MARK: SignedDuration = SignedDuration::from_secs(45);
 
 /// Who placed a finished call on a masked line (CALL-008).
@@ -28,13 +28,13 @@ pub enum AnsweredBy {
     /// Voicemail, a fax or another machine answered.
     Machine,
     /// The call connected but nothing showed who answered: the provider's machine detection said
-    /// `unknown` or sent no result (D-1690). Never counted as a person.
+    /// `unknown` or sent no result. Never counted as a person.
     Unknown,
     /// Nobody answered: busy, no answer, failed or cancelled.
     Nobody,
 }
 
-/// CALL-008, D-1690: who answered, from the voice provider's call status and answering-machine
+/// CALL-008: who answered, from the voice provider's call status and answering-machine
 /// result. Only a `completed` call was answered; only `human` is a person; a `machine_` result
 /// with a non-empty suffix or `fax` is a machine; `unknown`, bare `machine_` or any other word or
 /// no result is [`AnsweredBy::Unknown`], since only a detected person shows the business talked
@@ -57,21 +57,21 @@ pub fn answered_by(call_state: &str, detected: Option<&str>) -> AnsweredBy {
     }
 }
 
-/// CALL-007, D-141: a call answered by a person, either way and whatever its length, means the
+/// CALL-007: a call answered by a person, either way and whatever its length, means the
 /// business has talked to the homeowner; a machine, an unknown answerer or no answer never does.
 #[must_use]
 pub fn talked(answered: AnsweredBy) -> bool {
     answered == AnsweredBy::Person
 }
 
-/// CALL-007, D-141: only a call the business places is a business call attempt (FEE-022 counts
+/// CALL-007: only a call the business places is a business call attempt (FEE-022 counts
 /// them); the homeowner's own calls never are.
 #[must_use]
 pub fn business_attempt(caller: Caller) -> bool {
     caller == Caller::Business
 }
 
-/// CALL-007, D-141: whether a call reached the 45-second mark; for reports only.
+/// CALL-007: whether a call reached the 45-second mark; for reports only.
 #[must_use]
 pub fn reached_report_mark(length: SignedDuration) -> bool {
     length >= REPORT_MARK

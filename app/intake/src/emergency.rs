@@ -1,21 +1,21 @@
 //! The 911-list stem matcher and the pure answers of the emergency flow (INT-002, INT-003,
-//! INT-025, INT-030, INT-037, D-137, D-165, D-361, D-436).
+//! INT-025, INT-030, INT-037).
 //!
 //! [`check`] runs on every inbound message before anything else (`service::receive_text`). It
 //! folds the words (lower case, Spanish accents and apostrophes dropped), removes street-address
-//! patterns first so "100 Smoketree Test Ave" is not smoke (D-165), and never looks at the answer to the
+//! patterns first so "100 Smoketree Test Ave" is not smoke, and never looks at the answer to the
 //! name-and-address question. It holds only the INT-004 911 list: a gas or propane smell or hiss, a
-//! CO alarm or detector going off, smoke, fire, flames or a burning smell (D-4777), a sparking, smoking or burning outlet,
+//! CO alarm or detector going off, smoke, fire, flames or a burning smell, a sparking, smoking or burning outlet,
 //! plug, cord, switch, breaker or panel, a downed power line, and a person or pet hurt or trapped
-//! now (D-7690, `person_hurt.rs`), which has its own words. Floods, heat, no heat, symptoms
-//! and a detector that chirps are not on it (D-436); a smoke or CO alarm said only to beep gets the
+//! now (`person_hurt.rs`), which has its own words. Floods, heat, no heat, symptoms
+//! and a detector that chirps are not on it; a smoke or CO alarm said only to beep gets the
 //! INT-037 question instead. The AI's emergency field never stands in for this match (INT-026).
 //!
 //! [`is_safe_reply`], [`urgency`], [`choice`] and [`beep_is_alarm`] read the homeowner's answers
 //! to the SAFE request, "How soon?", the emergency-or-regular choice and the INT-037 question,
-//! with the negation, not-sure, hedge and question tests of `reply_words` (D-7406).
+//! with the negation, not-sure, hedge and question tests of `reply_words`.
 //!
-//! T080 (CALL-019, CALL-022, D-384, D-491, D-1705): [`safety_call_trigger`] is the narrower
+//! CALL-019, CALL-022: [`safety_call_trigger`] is the narrower
 //! voice-call trigger, and [`enqueue_safety_call`] queues the one `core.task` event `calls`
 //! handles to place the safety voice call, since intake may not call `calls`.
 
@@ -50,7 +50,7 @@ pub enum Hazard {
     Electrical,
     /// A downed or sparking power line.
     PowerLine,
-    /// A person or a pet hurt, or trapped and unable to get out (D-7690).
+    /// A person or a pet hurt, or trapped and unable to get out.
     PersonHurt,
 }
 
@@ -84,7 +84,7 @@ impl Hazard {
         Self::ALL.into_iter().find(|entry| entry.code() == code)
     }
 
-    /// The template of the 911 text this entry gets (INT-004, D-7690): "get everyone out" is wrong
+    /// The template of the 911 text this entry gets (INT-004): "get everyone out" is wrong
     /// for someone who may not be safe to move, so a person hurt or trapped has a text of its own.
     #[must_use]
     pub fn template(self) -> &'static str {
@@ -110,7 +110,7 @@ pub enum Check {
 
 const GAS_WORDS: &[&str] = &["gas", "propane", "propano"];
 /// The signs a gas word needs, English and Spanish stems, anywhere in the message ("huelo gas en
-/// la cocina", "hay una fuga en la tuberia de gas", D-4777; "el medidor de gas silba", D-7628).
+/// la cocina", "hay una fuga en la tuberia de gas"; "el medidor de gas silba").
 const GAS_SIGNS: &[&str] = &[
     "leak", "hiss", "whistl", "smell", "odor", "odour", "stink", "fume", "huel", "olor", "fuga",
     "escap", "silb", "sise", "chifl",
@@ -152,8 +152,8 @@ const BATTERY_CLUES: &[&str] = &[
     "cada minuto",
 ];
 /// Phrases that never count as smoke or fire by themselves (INT-002): the detectors and alarms,
-/// the fire features INT-002 names, a fire extinguisher (D-982), "no smoking" and smoked food
-/// (D-7632). A bare "smoked" ("the dryer smoked") still counts.
+/// the fire features INT-002 names, a fire extinguisher, "no smoking" and smoked food.
+/// A bare "smoked" ("the dryer smoked") still counts.
 const NOT_SMOKE: &[&str] = &[
     "smoke detector",
     "smoke detectors",
@@ -196,11 +196,11 @@ const NOT_SMOKE: &[&str] = &[
     "smoked sausage",
     "smoked fish",
 ];
-/// Words beginning with a smoke stem that name no smoke (D-982).
+/// Words beginning with a smoke stem that name no smoke.
 const NOT_SMOKE_WORDS: &[&str] = &["smoker", "smokers", "smokeless", "nonsmoker"];
 const FIRE_PHRASES: &[&str] = &["en llamas"];
 const FIRE_STEMS: &[&str] = &["smok", "flame", "humo", "fuego", "incendi"];
-/// Something burning with no electric part named, a smoke or fire report (D-4777): these phrases,
+/// Something burning with no electric part named, a smoke or fire report: these phrases,
 /// or a burning word beside a smell word ("burning smell", "burnt toast smell": any burning smell
 /// errs toward 911), never "se quema el foco" or "the bulb burned out", which name no smell.
 const BURNING_PHRASES: &[&str] = &[
@@ -215,16 +215,16 @@ const BURNING_PHRASES: &[&str] = &[
     "se quema mi casa",
     "se quema la cocina",
 ];
-/// Spanish burnt words, kept whole for the street-name check (D-3438).
+/// Spanish burnt words, kept whole for the street-name check.
 const BURNT_ES: &[&str] = &["quemado", "quemada", "quemados", "quemadas"];
 /// The Spanish burning stem read beside a smell word, any form ("huele a quemado", "quemándose",
-/// "se quemó y hay olor", D-4777); with no smell word "se quemó el motor" stays clear.
+/// "se quemó y hay olor"); with no smell word "se quemó el motor" stays clear.
 const BURN_STEM_ES: &[&str] = &["quem"];
-/// Words with the burning stem that name no fire, a stove burner or a burn on the skin (D-4777).
+/// Words with the burning stem that name no fire, a stove burner or a burn on the skin.
 const NOT_BURNT_ES: &[&str] = &["quemador", "quemadores", "quemadura", "quemaduras"];
-/// Places that, burning, are a fire however it is said ("my house is burning", D-4777); never a
+/// Places that, burning, are a fire however it is said ("my house is burning"); never a
 /// bulb, a hand or toast, so "the bulb burned out" and "the toast burned" stay clear. Each is also
-/// read with an "s" after it, the folded possessive ("the kitchen's burning", D-4802).
+/// read with an "s" after it, the folded possessive ("the kitchen's burning").
 const BURNING_PLACES: &[&str] = &[
     "house",
     "home",
@@ -240,7 +240,7 @@ const BURNING_PLACES: &[&str] = &[
     "apartment",
     "room",
 ];
-/// Spanish places that, before "se" and a `quem` word, are a fire ("mi casa se quema", D-4802);
+/// Spanish places that, before "se" and a `quem` word, are a fire ("mi casa se quema");
 /// never a bulb, a fuse or a motor, so "el foco se quemó" stays clear.
 const BURNING_PLACES_ES: &[&str] = &[
     "casa",
@@ -259,9 +259,9 @@ const BURNING_PLACES_ES: &[&str] = &[
     "departamento",
     "traila",
 ];
-/// The linking words allowed between a place and "burning" ("the garage is burning", D-4777).
+/// The linking words allowed between a place and "burning" ("the garage is burning").
 const BURNING_LINKS: &[&str] = &["is", "are", "s"];
-/// Smell stems a burning word needs to name a burning smell (D-4777).
+/// Smell stems a burning word needs to name a burning smell.
 const SMELL_STEMS: &[&str] = &["smell", "odor", "odour", "stink", "huel", "olor"];
 const ELECTRIC_PARTS: &[&str] = &[
     "outlet",
@@ -275,8 +275,8 @@ const ELECTRIC_PARTS: &[&str] = &[
     "cable",
     "interruptor",
 ];
-/// Words beginning with the part "toma" that name no outlet: the verb "tomar" and "tomate"
-/// (D-7632). Every other form still counts as one ("tomas", "tomada", "tomacorriente").
+/// Words beginning with the part "toma" that name no outlet: the verb "tomar" and "tomate".
+/// Every other form still counts as one ("tomas", "tomada", "tomacorriente").
 const NOT_OUTLET_STEMS: &[&str] = &["tomar", "tomat", "tomam", "toman", "tomab", "tomast"];
 /// The same as whole words: "tomada" is an outlet, "tomado" is not.
 const NOT_OUTLET: &[&str] = &["tomado", "tomados"];
@@ -285,8 +285,8 @@ const NOT_OUTLET: &[&str] = &["tomado", "tomados"];
 const CURRENT_STEMS: &[&str] = &["corri", "corie"];
 /// Words before a "tomar" word that make it a noun, a misspelled "toma" ("la toman").
 const ARTICLES_ES: &[&str] = &["la", "las", "el", "los", "una", "un", "mi", "esta", "esa"];
-/// Phrases that are not an electrical hazard however they are described: a spark plug (D-982),
-/// "sparkling" as clean or new, and the verb "toma" (D-7632). "My outlet is sparkling" may mean
+/// Phrases that are not an electrical hazard however they are described: a spark plug,
+/// "sparkling" as clean or new, and the verb "toma". "My outlet is sparkling" may mean
 /// sparking, so it still matches.
 const NOT_ELECTRIC: &[&str] = &[
     "spark plug",
@@ -297,12 +297,12 @@ const NOT_ELECTRIC: &[&str] = &[
     "cuanto tiempo toma",
 ];
 const ELECTRIC_STEMS: &[&str] = &["spark", "smok", "chispa", "quema"];
-/// Stove burners, which hold the stem "quema" and name no burning (D-7632); "quemadura" is not
+/// Stove burners, which hold the stem "quema" and name no burning; "quemadura" is not
 /// here, since a scorch mark beside a part is a hazard.
 const BURNERS_ES: &[&str] = &["quemador", "quemadores"];
-/// Burning as a whole word, so a stove "burner" is not burning (D-982).
+/// Burning as a whole word, so a stove "burner" is not burning.
 const BURNING: &[&str] = &["burn", "burns", "burning", "burned", "burnt"];
-/// Alarms that are never a CO or smoke alarm going off (D-982), in either language (D-7632). "Alarma de
+/// Alarms that are never a CO or smoke alarm going off, in either language. "Alarma de
 /// seguridad" is not here: it also means a safety alarm.
 const NOT_HOME_ALARM: &[&str] = &[
     "car alarm",
@@ -337,7 +337,7 @@ const NOT_HOME_ALARM: &[&str] = &[
     "alarma del despertador",
 ];
 /// Carbon monoxide named beside a [`NOT_HOME_ALARM`] alarm: a security alarm can sense it, so then
-/// no alarm is left out (D-7632). Read anywhere in a word, so a slip of the space bar still counts.
+/// no alarm is left out. Read anywhere in a word, so a slip of the space bar still counts.
 const CO_PARTS: &[&str] = &["monox", "arbon"];
 /// The same as whole words ("C.O." folds to "c o"). "Co" is also a company's or a co-op's; that errs
 /// toward 911.
@@ -376,7 +376,7 @@ const POWER_LINE: &[&str] = &[
     "lines are sparking",
     "cable caido",
 ];
-/// Lines that are not power lines (D-982): removed before the power-line phrases.
+/// Lines that are not power lines: removed before the power-line phrases.
 const NOT_POWER_LINE: &[&str] = &[
     "phone line",
     "phone lines",
@@ -389,15 +389,15 @@ const NOT_POWER_LINE: &[&str] = &[
     "phone wire",
     "phone wires",
 ];
-/// Street suffixes whose name before them is removed before matching (D-165).
+/// Street suffixes whose name before them is removed before matching.
 pub(crate) const STREET_SUFFIXES: &[&str] = &[
     "ave", "avenue", "st", "street", "ln", "lane", "rd", "road", "dr", "drive", "blvd", "ct",
     "court", "pl", "cir", "circle", "trl", "trail", "pkwy", "hwy", "loop",
 ];
-/// At most this many name words are removed before a street suffix (D-982).
+/// At most this many name words are removed before a street suffix.
 const MAX_STREET_WORDS: usize = 3;
 /// Words never taken as part of a street name, whatever their case: small joining words (English
-/// and Spanish), so "gas leak at house on main st" keeps its hazard (D-982, D-2202). Never a
+/// and Spanish), so "gas leak at house on main st" keeps its hazard. Never a
 /// street name of any market (national-ready: market values come from data).
 const NOT_STREET_WORDS: &[&str] = &[
     "on", "at", "by", "near", "in", "of", "the", "from", "to", "off", "and", "a", "an", "is",
@@ -407,24 +407,24 @@ const NOT_STREET_WORDS: &[&str] = &[
 ];
 /// Hazard stems beside the matcher's own lists (`HAZARD_LISTS`) that a street name without a
 /// house number never takes: fire, a loud, sounding or ringing alarm, llamas, caído, a line or
-/// wire (D-3438).
+/// wire.
 const HAZARD_STEMS: &[&str] = &[
     "fire", "loud", "sound", "ring", "llama", "caid", "line", "wire",
 ];
 /// The endings a hazard stem may carry and still be a hazard word ("whistl" + "ing", "chispa" +
-/// "s", "quema" + "ndo"), typed fast too ("smokin'", "smokn", "flamez", D-7635); any other ending is
-/// a street name ("smoketree", D-3438).
+/// "s", "quema" + "ndo"), typed fast too ("smokin'", "smokn", "flamez"); any other ending is
+/// a street name ("smoketree").
 const HAZARD_ENDINGS: &[&str] = &[
     "", "s", "es", "e", "ed", "d", "t", "ing", "y", "ey", "ly", "a", "o", "as", "os", "do", "da",
     "ndo", "ido", "in", "n", "en", "eing", "ng", "ig", "ings", "z", "ez",
 ];
-/// The only 911-list stems a street name after a house number may hold (D-165, D-3438, D-7400):
+/// The only 911-list stems a street name after a house number may hold:
 /// "Smoke Tree", "Smoky Hill", "Flame Tree". Never "fire", whose word is the 911 list's own.
 const STREET_NAME_STEMS: &[&str] = &["smok", "flame"];
 /// The endings a [`STREET_NAME_STEMS`] stem takes in a street name: bare or an adjective
-/// ("smoke", "smoky", "smokey"), never a plural or verb ending (D-7400).
+/// ("smoke", "smoky", "smokey"), never a plural or verb ending.
 const STREET_NAME_ENDINGS: &[&str] = &["", "e", "y", "ey"];
-/// The stems of a hazard word (D-3438).
+/// The stems of a hazard word.
 const HAZARD_LISTS: &[&[&str]] = &[
     GAS_WORDS,
     GAS_SIGNS,
@@ -439,7 +439,7 @@ const HAZARD_LISTS: &[&[&str]] = &[
 ];
 #[cfg(test)]
 /// Every word list of the matcher, so a test can check that no street name was written into one
-/// (TD-INT-40, D-2202).
+/// (TD-INT-40).
 pub(crate) const WORD_LISTS: &[&[&str]] = &[
     GAS_WORDS,
     GAS_SIGNS,
@@ -483,7 +483,7 @@ pub(crate) const WORD_LISTS: &[&[&str]] = &[
     STREET_NAME_ENDINGS,
 ];
 
-/// The 911-list check of one message (INT-002, INT-037, D-165, D-361, D-436): `address_answer`
+/// The 911-list check of one message (INT-002, INT-037): `address_answer`
 /// is true for the answer to the name-and-address question, which is never checked.
 #[must_use]
 pub fn check(words: &str, address_answer: bool) -> Check {
@@ -505,9 +505,9 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     }
 }
 
-/// Whether the message says a person or a pet is hurt or trapped now (INT-002, D-7690), the entry
+/// Whether the message says a person or a pet is hurt or trapped now (INT-002), the entry
 /// [`check`] reports last. It reads the words with their street addresses: "the tree fell on my leg
-/// elm st" would lose "my leg" with the street (D-3438), and no street name matches by itself.
+/// elm st" would lose "my leg" with the street, and no street name matches by itself.
 pub(crate) fn names_person_hurt(words: &str) -> bool {
     person_hurt::person_hurt(&Folded::screen(words))
 }
@@ -515,10 +515,10 @@ pub(crate) fn names_person_hurt(words: &str) -> bool {
 /// One 911-list entry's test: true when the folded message names that entry (INT-002).
 type HazardTest = fn(&Folded) -> bool;
 
-/// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002,
-/// D-982). Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
-/// whatever comes first (CALL-022, D-7414). [`names_person_hurt`] is not among them, so a person hurt
-/// never starts the voice call and never makes a street name a hazard (D-7690).
+/// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002).
+/// Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
+/// whatever comes first (CALL-022). [`names_person_hurt`] is not among them, so a person hurt
+/// never starts the voice call and never makes a street name a hazard.
 const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
     (Hazard::PowerLine, power_line),
     (Hazard::Gas, gas),
@@ -527,13 +527,13 @@ const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
     (Hazard::SmokeFire, smoke_fire),
 ];
 
-/// The first 911-list entry the folded message names (INT-002, D-982): the stored code of the
+/// The first 911-list entry the folded message names (INT-002): the stored code of the
 /// match.
 fn hazard(text: &Folded) -> Option<Hazard> {
     hazards(text).next()
 }
 
-/// Every 911-list entry the folded message names, in [`HAZARD_TESTS`] order (INT-002, D-7414).
+/// Every 911-list entry the folded message names, in [`HAZARD_TESTS`] order (INT-002).
 fn hazards(text: &Folded) -> impl Iterator<Item = Hazard> + '_ {
     HAZARD_TESTS
         .iter()
@@ -546,13 +546,13 @@ fn power_line(text: &Folded) -> bool {
     Folded::new(&text.without(NOT_POWER_LINE)).any_phrase(POWER_LINE)
 }
 
-/// A gas word with a sign anywhere in the message, or a gas phrase (INT-002, D-4777).
+/// A gas word with a sign anywhere in the message, or a gas phrase (INT-002).
 fn gas(text: &Folded) -> bool {
     (text.any_word(GAS_WORDS) && text.any_stem(GAS_SIGNS)) || text.any_phrase(GAS_PHRASES)
 }
 
 /// INT-002: spark plugs, smoke equipment names, stove burners and the verb "tomar" alone do not
-/// signal electrical damage (D-982, D-7632).
+/// signal electrical damage.
 fn electrical(text: &Folded) -> bool {
     let wiring = Folded::new(&text.without_equipment(NOT_ELECTRIC));
     let wiring = Folded::new(&wiring.without(BURNERS_ES));
@@ -567,7 +567,7 @@ fn electrical(text: &Folded) -> bool {
 }
 
 /// Whether the "toma" word at `i` is the verb "tomar" or "tomate", not an outlet, misspelled ones
-/// included (INT-002, D-7632, L-1655).
+/// included (INT-002).
 fn names_no_outlet(words: &[&str], i: usize) -> bool {
     let word = words[i];
     let after = words[i + 1..].iter().find(|w| **w != "de");
@@ -580,7 +580,7 @@ fn names_no_outlet(words: &[&str], i: usize) -> bool {
 }
 
 /// The message without its car, burglar and security alarms and alarm clocks ([`NOT_HOME_ALARM`]),
-/// whole when it names carbon monoxide (INT-002, INT-037, D-982, D-7632).
+/// whole when it names carbon monoxide (INT-002, INT-037).
 fn home_alarms(text: &Folded) -> Folded {
     let named = |w: &str| CO_PARTS.iter().any(|part| w.contains(part));
     if text.words().any(named) || text.any_whole_phrase(CO_WORDS) {
@@ -589,7 +589,7 @@ fn home_alarms(text: &Folded) -> Folded {
     Folded::new(&text.without(NOT_HOME_ALARM))
 }
 
-/// A home alarm or detector going off, or loud with no chirp or beep (INT-002, INT-037, D-982).
+/// A home alarm or detector going off, or loud with no chirp or beep (INT-002, INT-037).
 fn alarm_going_off(text: &Folded) -> bool {
     let alarms = home_alarms(text);
     let going_off = alarms.any_phrase(GOING_OFF)
@@ -599,15 +599,15 @@ fn alarm_going_off(text: &Folded) -> bool {
     alarms.any_stem(ALARM_WORDS) && going_off
 }
 
-/// Smoke, fire, flames or something burning, the detectors and fire features aside (INT-002,
-/// D-982, D-4777).
+/// Smoke, fire, flames or something burning, the
+/// detectors and fire features aside (INT-002).
 fn smoke_fire(text: &Folded) -> bool {
     let fire = Folded::new(&text.without_equipment(&[]));
     let burning = fire.any_word(&["fire", "fires"]) || fire.any_phrase(FIRE_PHRASES);
     burning || fire.smoke_or(FIRE_STEMS) || burning_smell(&fire)
 }
 
-/// Whether the folded message names something burning with no electric part (INT-002, D-4777):
+/// Whether the folded message names something burning with no electric part (INT-002):
 /// a [`BURNING_PHRASES`] phrase, a place burning ([`place_burning`]), or a burning word
 /// (`BURNING`, any [`quem_word`]) beside a smell word.
 fn burning_smell(text: &Folded) -> bool {
@@ -617,12 +617,12 @@ fn burning_smell(text: &Folded) -> bool {
 }
 
 /// Whether a folded word is a Spanish burning word: any `BURN_STEM_ES` form but the
-/// `NOT_BURNT_ES` words (INT-002, D-4777).
+/// `NOT_BURNT_ES` words (INT-002).
 pub(crate) fn quem_word(word: &str) -> bool {
     !NOT_BURNT_ES.contains(&word) && BURN_STEM_ES.iter().any(|s| word.starts_with(s))
 }
 
-/// Whether a place burns (INT-002, D-4777, D-4802): "burning" after one of [`BURNING_PLACES`]
+/// Whether a place burns (INT-002): "burning" after one of [`BURNING_PLACES`]
 /// (or its folded possessive, "kitchens"), directly or after one of [`BURNING_LINKS`] ("my house
 /// is burning", "the kitchen's burning"), or one of [`BURNING_PLACES_ES`] before "se" and a
 /// [`quem_word`] ("mi casa se quema").
@@ -644,7 +644,7 @@ fn place_burning(text: &Folded) -> bool {
             .any(|w| BURNING_PLACES_ES.contains(&w[0]) && w[1] == "se" && quem_word(w[2]))
 }
 
-/// INT-002, D-165, D-982, D-2202, D-3438: strip a street name and suffix in any case.
+/// INT-002: strip a street name and suffix in any case.
 /// [`street_start`] protects hazard words. Keep line breaks between the remaining words.
 pub(crate) fn strip_addresses(words: &str) -> String {
     let mut kept = Vec::new();
@@ -664,7 +664,7 @@ pub(crate) fn strip_addresses(words: &str) -> String {
 }
 
 /// Where the street address ending at a suffix starts in `kept`, if the words before the suffix
-/// are one (D-165, D-3438, D-7400): after a house number only when they can be a street name
+/// are one: after a house number only when they can be a street name
 /// ([`names_a_street`]), so "2 lines down hwy 95" keeps its hazard.
 fn street_start(kept: &[&str]) -> Option<usize> {
     let named = trailing(kept, street_word).min(MAX_STREET_WORDS);
@@ -680,7 +680,7 @@ fn street_start(kept: &[&str]) -> Option<usize> {
 }
 
 /// Whether `words`, the words after a house number, can be a street name that an address shape
-/// may hide from the 911-list screen (INT-002, D-165, D-3438, D-7400): they make no 911-list
+/// may hide from the 911-list screen (INT-002): they make no 911-list
 /// match, or their only match is one smoke or flame word in a street name's form
 /// ([`street_name_word`]: "Smoke Tree", "Smoky Hill", "Flame Tree", "Smoketree") that names the
 /// same entry as the whole. A match that needs two words ("lines down", "gas leak", "outlet
@@ -708,8 +708,8 @@ pub(crate) fn names_a_street(words: &str) -> bool {
         && hazard(&Folded::new(&rest.join(" "))).is_none()
 }
 
-/// Whether a folded word is a smoke or flame word in a street name's form (D-165, D-3438,
-/// D-7400): a [`STREET_NAME_STEMS`] stem with a [`STREET_NAME_ENDINGS`] ending ("smoke",
+/// Whether a folded word is a smoke or flame word in a street name's form:
+/// a [`STREET_NAME_STEMS`] stem with a [`STREET_NAME_ENDINGS`] ending ("smoke",
 /// "smoky", "flame") or joined to more name ("smoketree"); never a plural or verb ending.
 fn street_name_word(word: &str) -> bool {
     STREET_NAME_STEMS.iter().any(|stem| {
@@ -723,7 +723,7 @@ fn trailing(kept: &[&str], test: impl Fn(&str) -> bool) -> usize {
     kept.iter().rev().take_while(|w| test(w)).count()
 }
 
-/// Whether a word can be part of a street name, whatever its case (D-2202): it holds a letter (a
+/// Whether a word can be part of a street name, whatever its case: it holds a letter (a
 /// bare number is the house number) and is not a joining word (`NOT_STREET_WORDS`).
 fn street_word(word: &str) -> bool {
     let bare = word
@@ -732,7 +732,7 @@ fn street_word(word: &str) -> bool {
     bare.chars().any(char::is_alphabetic) && !NOT_STREET_WORDS.contains(&bare.as_str())
 }
 
-/// Whether a word is a hazard word (INT-002, D-3438): a stem of `HAZARD_LISTS` with at most one
+/// Whether a word is a hazard word (INT-002): a stem of `HAZARD_LISTS` with at most one
 /// of `HAZARD_ENDINGS` after it, so "whistling", "chispas" and "caído" are while "smoketree" is
 /// not.
 fn hazard_word(word: &str) -> bool {

@@ -1,16 +1,16 @@
 //! What each charge answer starts, the payment timers and the `payments` events (FEE-016,
-//! FEE-018, FEE-019, FEE-020, FEE-037, FEE-038, FEE-041, D-135, D-153, D-270, D-491).
+//! FEE-018, FEE-019, FEE-020, FEE-037, FEE-038, FEE-041).
 //!
 //! [`record`] stores an attempt's answer with its audit row and, in that transaction: a decline
 //! or bank approval opens the card-fix window (1 business hour, 60 clock minutes on an emergency
 //! job, PICK-044) and queues [`CARD_FIX_KIND`], which `picks::money_notices` turns into the
-//! business's notice (FEE-020, D-492); a success with the intent's `ch_` charge ID books the
-//! pick's FEE-042 evidence record, its `charge` ledger entry and its receipt ([`book_success`],
-//! D-1474, D-2623), a success without one is recorded as undecided, as an unreadable answer is
-//! ([`answered`], D-3134), and on a pick `payments` already ended, queues its one
-//! late-success refund and alert through `late_success` (FEE-021, D-2290), under the pick's
+//! business's notice (FEE-020); a success with the intent's `ch_` charge ID books the
+//! pick's FEE-042 evidence record, its `charge` ledger entry and its receipt ([`book_success`]),
+//! a success without one is recorded as undecided, as an unreadable answer is
+//! ([`answered`]), and on a pick `payments` already ended, queues its one
+//! late-success refund and alert through `late_success` (FEE-021), under the pick's
 //! `pick_intent` share lock so a concurrent [`end_pick`] is seen, and [`end_pick`] queues it for a
-//! success committed before it (D-2958); no answer from Stripe
+//! success committed before it; no answer from Stripe
 //! starts the 4-hour release (FEE-018); an undecided attempt queues [`CHECK_KIND`] for 30 minutes
 //! later (FEE-019). A timer is a
 //! `payments.pay_timer` row plus a [`TIMER_KIND`] task at its due time; [`run_pay_timer`] asks
@@ -22,7 +22,7 @@
 //! stops every running timer while safe mode or the charging switch pauses charges and resumes
 //! each with the time it had left (FEE-038); [`run_pause_watch`] runs it every minute while a
 //! timer is open. `payments` calls neither `messaging` nor `picks`: every event is a `core.task`
-//! of IDs and times (D-491).
+//! of IDs and times.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -85,7 +85,7 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
 }
 
 /// True while safe mode or the owner's charging or `all` switch pauses charges (OPS-001, OPS-003,
-/// OPS-024, FEE-038, D-1427, D-3878): safe mode through `ops::api::safe_mode_on`, its stored flag
+/// OPS-024, FEE-038): safe mode through `ops::api::safe_mode_on`, its stored flag
 /// or a pushed High alert unacknowledged 24 hours by the database's clock, so it never fails open.
 ///
 /// # Errors
@@ -104,7 +104,7 @@ pub async fn charges_paused(conn: &mut PgConnection) -> Result<bool, ChargeError
 
 /// The status Stripe's answer `status` with the intent's `latest_charge` `charge` stands for: a
 /// success with no `ch_` ID is [`AttemptStatus::Sent`], undecided as an unreadable answer is, so
-/// a later fetch records it (FEE-037, FEE-042, D-3134).
+/// a later fetch records it (FEE-037, FEE-042).
 pub(crate) fn answered(status: AttemptStatus, charge: Option<&str>) -> AttemptStatus {
     if status.paid() && !charge.is_some_and(is_charge_id) {
         AttemptStatus::Sent
@@ -201,8 +201,8 @@ async fn effects(
     Ok(())
 }
 
-/// Takes the pick's `pick_intent` share lock before a success touches its timers (FEE-021,
-/// D-2958): an [`end_pick`] running at the same time commits first or waits, so [`late_success`]
+/// Takes the pick's `pick_intent` share lock before a success touches its timers (FEE-021):
+/// an [`end_pick`] running at the same time commits first or waits, so [`late_success`]
 /// reads its committed `ended_at`; taken before the `pay_timer` rows, it keeps `end_pick`'s order
 /// (`pick_intent`, then `pay_timer`), so the two never deadlock.
 async fn hold_pick(tx: &mut PgConnection, pick: Uuid) -> Result<(), ChargeError> {
@@ -349,7 +349,7 @@ async fn end_timers(
 /// FEE-041); returns false, changing nothing, for a pick already ended or with no PaymentIntent.
 /// A success stored before this end (its [`record`] committed first) gets its one late-success
 /// refund and alert here through `late_success`; an uncharged pick has nothing to refund
-/// (FEE-021, D-2958).
+/// (FEE-021).
 pub(crate) async fn end_pick(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -377,7 +377,7 @@ pub(crate) async fn end_pick(
 
 /// The audit row and the [`PICK_ENDED_KIND`] event of an ended pick, `parties` its business and
 /// job; also for a pick ended before its PaymentIntent was made (FEE-041). The event's dedupe key
-/// is the pick, so it is raised once, and the audit row is written only with it (D-7656).
+/// is the pick, so it is raised once, and the audit row is written only with it.
 pub(crate) async fn announce_end(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -428,7 +428,7 @@ fn next_check_round(payload: &Value) -> Result<i64, HandlerError> {
 /// and undecided, ask Stripe directly; while Stripe is unreachable or the attempt is still
 /// undecided (for example `processing`), the next round is queued 30 minutes on, so an attempt
 /// never blocks the pick without a check. A round that records a success on a pick `payments`
-/// ended queues its late-success refund in that round's transaction (`record`; FEE-021, D-2290).
+/// ended queues its late-success refund in that round's transaction (`record`; FEE-021).
 /// Safe to run twice (JOB-006).
 ///
 /// # Errors
@@ -468,7 +468,7 @@ enum Verdict {
     /// The pick stays: paid, or Stripe answered and that answer's own effects took over.
     Stay,
     /// Stripe has not decided, or (for the card-fix window) could not be reached: ask again in
-    /// [`RECHECK_AFTER`], never giving up without Stripe's answer (FEE-019, D-153).
+    /// [`RECHECK_AFTER`], never giving up without Stripe's answer (FEE-019).
     Retime,
     /// The pick ends with the timer's reason.
     End,
@@ -496,7 +496,7 @@ pub const RECHECK_AFTER: SignedDuration = SignedDuration::from_mins(5);
 /// The [`TIMER_KIND`] handler (FEE-018, FEE-019, FEE-020, FEE-038): a timer that ended, was
 /// paused or re-timed does nothing; while charges are paused it is stopped; otherwise Stripe is
 /// asked once more and [`verdict`] decides: the pick stays, the timer asks again in
-/// [`RECHECK_AFTER`], or the pick ends after revalidating under its intent lock (D-6040).
+/// [`RECHECK_AFTER`], or the pick ends after revalidating under its intent lock.
 ///
 /// # Errors
 /// A fixed sentence when the task is malformed, early or the database fails.
@@ -545,8 +545,8 @@ pub async fn run_pay_timer(
     end_due_timer(pool, pick, kind, due, reason, now).await
 }
 
-/// Rechecks the timer after Stripe returns (FEE-019, FEE-020, FEE-038, D-6040).
-/// Lock the intent first, then use fresh statements; never lock an attempt here (D-2958).
+/// Rechecks the timer after Stripe returns (FEE-019, FEE-020, FEE-038).
+/// Lock the intent first, then use fresh statements; never lock an attempt here.
 async fn end_due_timer(
     pool: &PgPool,
     pick: Uuid,
@@ -633,7 +633,7 @@ async fn running_due(
     Ok(running.flatten().map(|d| d.to_jiff().as_second()))
 }
 
-/// Brings every open payment timer in line with the charging pause (FEE-038, D-135): while
+/// Brings every open payment timer in line with the charging pause (FEE-038): while
 /// charges are paused each running timer stops and keeps its time left; once they resume each
 /// stopped one runs again with that time. [`run_pause_watch`] calls it every minute while any
 /// timer is open, and the timer handler calls it when it fires during a pause.
@@ -685,7 +685,7 @@ async fn queue_watch(tx: &mut PgConnection, at: Timestamp) -> Result<(), ChargeE
     Ok(())
 }
 
-/// The [`PAUSE_KIND`] handler (FEE-038, D-135): runs [`sync_pause`], then queues itself a minute
+/// The [`PAUSE_KIND`] handler (FEE-038): runs [`sync_pause`], then queues itself a minute
 /// on while any payment timer is still open, so a flip of safe mode or the charging switch stops
 /// and resumes the timers without the switch's code calling `payments`. One task per minute
 /// (its dedupe key), however many timers started it.
@@ -745,7 +745,7 @@ pub async fn card_fix_window(
 }
 
 /// D-4292 lock order: record already owns this attempt. Hold the intent against new
-/// presses, then check a fresh snapshot before changing any status or evidence (L-1089).
+/// presses, then check a fresh snapshot before changing any status or evidence.
 async fn still_latest(tx: &mut PgConnection, pick: Uuid, try_no: i32) -> Result<bool, ChargeError> {
     hold_pick(tx, pick).await?;
     Ok(latest(tx, pick)

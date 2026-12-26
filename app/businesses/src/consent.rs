@@ -1,5 +1,5 @@
 //! A business's notice consent and the messages around it (CON-019, CON-020, BIZ-017, BIZ-032,
-//! BIZ-048; D-191, D-312, D-344, D-374, D-491, D-492).
+//! BIZ-048).
 //!
 //! [`consent_box`] is the unticked E-SIGN box: its wording names each channel it covers and says
 //! Laftly never places recorded or automated calls; [`record_consent`] stores one row per
@@ -7,9 +7,9 @@
 //! unticked box. A phone gets texts only after a current member ticked the text box for that
 //! phone's current number ([`may_text`]; a number change raises the phone's number version, so an
 //! earlier box no longer counts and [`record_consent_for`] refuses a box shown for an earlier
-//! number, D-2707); no call consent exists. On
+//! number); no call consent exists. On
 //! activation [`request_welcome`] queues the welcome email once (its lines end with
-//! [`welcome_card_line`], the link to the portal's contact-card download, T199); [`welcome_sent`] marks it gone and
+//! [`welcome_card_line`], the link to the portal's contact-card download); [`welcome_sent`] marks it gone and
 //! [`may_get_cards`] stays false until then. [`phone_stopped`] handles an opt-out from a business
 //! phone: the account keeps its status and the owner is emailed [`stopped_email_line`].
 //! [`auto_reply_due`] says when a business text gets [`AUTO_REPLY_TEMPLATE`]. Recruiting is by
@@ -28,8 +28,8 @@ use sqlx::{Connection, PgConnection};
 
 /// The wording version stored with each consent row (CON-019); bump it when the wording changes.
 pub const CONSENT_VERSION: &str = "con019-v1";
-/// CON-019, D-344, WORD-001: the line every consent box carries, naming the brand's display name
-/// (D-1932).
+/// CON-019, WORD-001: the line every consent
+/// box carries, naming the brand's display name.
 #[must_use]
 pub fn no_calls_line() -> String {
     format!(
@@ -43,8 +43,8 @@ pub const WELCOME_KIND: &str = "businesses.welcome";
 pub const PHONE_STOPPED_KIND: &str = "businesses.phone_stopped";
 /// BIZ-032: the reply template for a business text the app does not expect.
 pub const AUTO_REPLY_TEMPLATE: &str = "business_auto_reply";
-/// BIZ-048, WORD-001: the first line of every recruiting email, naming the brand's display name
-/// (D-1932).
+/// BIZ-048, WORD-001: the first line of every
+/// recruiting email, naming the brand's display name.
 #[must_use]
 pub fn advertisement_line() -> String {
     format!(
@@ -56,17 +56,17 @@ const BUSINESS: &str = "businesses.business";
 const MEMBER: &str = "businesses.team_member";
 const INBOX: &str = "messaging.inbox";
 
-/// The site's root on the brand's domain, `https://<domain>/` (D-1932).
+/// The site's root on the brand's domain, `https://<domain>/`.
 fn site() -> String {
     format!("https://{}/", brand().domain())
 }
 
-/// A channel a consent box covers. There is no call channel (BIZ-039, D-344).
+/// A channel a consent box covers. There is no call channel (BIZ-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsentChannel {
     /// Job and account notices by email.
     Email,
-    /// Job-card texts to the one phone the box was ticked for (BIZ-036, D-191).
+    /// Job-card texts to the one phone the box was ticked for (BIZ-036).
     Text,
 }
 
@@ -103,7 +103,7 @@ pub enum ConsentError {
     #[error("unknown phone")]
     UnknownPhone,
     /// The phone's number changed after the text box was shown, so the tick is not for the
-    /// number the phone now has (CON-019, D-2707).
+    /// number the phone now has (CON-019).
     #[error("the phone number changed after the box was shown")]
     NumberChanged,
     /// A recruiting email's subject is empty or looks like a reply or a notice.
@@ -127,7 +127,7 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ConsentError> {
     r.map_err(|_| ConsentError::Database)
 }
 
-/// CON-019, D-312, D-344: the box's wording for `channels`, naming each one and saying no calls.
+/// CON-019: the box's wording for `channels`, naming each one and saying no calls.
 #[must_use]
 pub fn consent_wording(channels: &[ConsentChannel]) -> String {
     let name = brand().display_name();
@@ -154,7 +154,7 @@ pub fn consent_box(channels: &[ConsentChannel]) -> ConsentBox {
     }
 }
 
-/// CON-019, D-191, D-2707: stores the ticked box of `member` of `business`, one row per channel
+/// CON-019: stores the ticked box of `member` of `business`, one row per channel
 /// with [`CONSENT_VERSION`] and `now` (the text row naming `phone`, a linked `businesses.staff_phone`
 /// of that business, and the phone's current number version), and one audit row, in one
 /// transaction. A box already stored for the same member, channel, phone, number and version adds
@@ -175,7 +175,7 @@ pub async fn record_consent(
     record(conn, (ids, None), channels, ticked, now).await
 }
 
-/// CON-019, BIZ-036, D-2707: as [`record_consent`] for the text box shown for number version
+/// CON-019, BIZ-036: as [`record_consent`] for the text box shown for number version
 /// `shown` of `phone` (read by [`phone_version`] when the page was drawn); a text box is refused
 /// when the phone's number changed since, so a tick never counts for a number it was not shown
 /// for.
@@ -245,7 +245,7 @@ async fn record(
 }
 
 /// Locks linked phone `phone` of `business` (`FOR UPDATE`, so a number change waits or goes
-/// first, D-2707) and returns it with its current number version.
+/// first) and returns it with its current number version.
 async fn linked_phone(
     tx: &mut PgConnection,
     business: Uuid,
@@ -283,7 +283,7 @@ async fn insert_consent(
     Ok(db(q.execute(tx).await)?.rows_affected())
 }
 
-/// CON-019, D-2707: the current number version of `phone`, a linked phone of `business`; a page
+/// CON-019: the current number version of `phone`, a linked phone of `business`; a page
 /// that shows the text box passes it back to [`record_consent_for`].
 ///
 /// # Errors
@@ -301,7 +301,7 @@ pub async fn phone_version(
     db(q.fetch_optional(conn).await)?.ok_or(ConsentError::UnknownPhone)
 }
 
-/// CON-019, BIZ-036, BIZ-048, BIZ-051, D-191, D-2707, D-6346: whether `phone`, a linked phone of a
+/// CON-019, BIZ-036, BIZ-048, BIZ-051: whether `phone`, a linked phone of a
 /// `business` that has not left (`removed`; also for a text queued before it left), has a text box
 /// ticked by a current member for the number it has now; no text goes without it, a relinked phone
 /// (a new ID) needs a new box, and so does a changed number (a box for an earlier number version
@@ -361,7 +361,7 @@ async fn queue(
         .map_err(|_| ConsentError::Database)
 }
 
-/// CON-020, D-312: on activation, records the welcome request and queues one [`WELCOME_KIND`]
+/// CON-020: on activation, records the welcome request and queues one [`WELCOME_KIND`]
 /// task, with its audit row; `true` only the first time and only for an active business.
 ///
 /// # Errors
@@ -413,7 +413,7 @@ pub async fn welcome_sent(
     Ok(db(q.execute(conn).await)?.rows_affected() == 1)
 }
 
-/// CON-020, D-312: whether the welcome email has gone out, so a job card may go to `business`.
+/// CON-020: whether the welcome email has gone out, so a job card may go to `business`.
 ///
 /// # Errors
 /// [`ConsentError::Database`].
@@ -426,7 +426,7 @@ pub async fn may_get_cards(conn: &mut PgConnection, business: Uuid) -> Result<bo
     db(q.fetch_one(conn).await)
 }
 
-/// CON-020, SEC-025, BIZ-042, BIZ-046, D-344: the welcome email's lines, in order. They hold for
+/// CON-020, SEC-025, BIZ-042, BIZ-046: the welcome email's lines, in order. They hold for
 /// every channel choice, so they never say cards come only by email (BIZ-036).
 #[must_use]
 pub fn welcome_lines() -> Vec<String> {
@@ -444,12 +444,12 @@ pub fn welcome_lines() -> Vec<String> {
 }
 
 /// The portal's contact-card download path (`portals::api::CONTACT_CARD_ROUTE`; `businesses` may
-/// not call `portals`, D-491).
+/// not call `portals`).
 pub const CONTACT_CARD_PATH: &str = "b/contact-card.vcf";
 
-/// BIZ-046, CON-020, TD-BIZ-22, D-344, D-491: the welcome email's offer of the "<brand> homeowner
+/// BIZ-046, CON-020, TD-BIZ-22: the welcome email's offer of the "<brand> homeowner
 /// calls" card, a link to the portal's card download, which always holds the current masked pool
-/// numbers. It stays the last line: line 3 points to "the end of this email" (D-7645).
+/// numbers. It stays the last line: line 3 points to "the end of this email".
 #[must_use]
 pub fn welcome_card_line() -> String {
     let name = brand().display_name();
@@ -460,10 +460,10 @@ pub fn welcome_card_line() -> String {
     )
 }
 
-/// BIZ-017, D-311, D-344: after `messaging` listed a phone of `business` that texted an opt-out
+/// BIZ-017: after `messaging` listed a phone of `business` that texted an opt-out
 /// (inbox row `inbox`), queues one [`PHONE_STOPPED_KIND`] email to the owner, with its audit row.
 /// The account keeps its status and stays active on email; the phone's texts stop through the
-/// suppression list alone. The channel move for a text-only business is T147's (D-491).
+/// suppression list alone. The channel move for a text-only business is T147's.
 ///
 /// # Errors
 /// [`ConsentError::Database`] or `Audit`.
@@ -533,11 +533,11 @@ fn is_command(words: &str) -> bool {
     number_ok && parts.next().is_none() && COMMAND_WORDS.contains(&word.to_lowercase().as_str())
 }
 
-/// BIZ-032, D-228, D-491: whether a business text gets [`AUTO_REPLY_TEMPLATE`]: not when the
+/// BIZ-032: whether a business text gets [`AUTO_REPLY_TEMPLATE`]: not when the
 /// caller `expected` it (a quote or a reply the app asked for), and never for HELP, an opt-out or
 /// a text that is wholly a command; anything else gets it, a question or a charge word included,
 /// even when it starts with a command word ("Yes, why was I charged?"). An empty text (a photo
-/// alone) is not expected either, so it gets the reply pointing to the portal (D-1717).
+/// alone) is not expected either, so it gets the reply pointing to the portal.
 #[must_use]
 pub fn auto_reply_due(words: &str, expected: bool) -> bool {
     if expected || keyword(words).is_some() || detect_opt_out(words).is_some() {
@@ -555,7 +555,7 @@ pub struct RecruitingEmail {
     pub lines: Vec<String>,
 }
 
-/// BIZ-048, D-374, D-492: builds a recruiting email: an honest subject (not empty, not a reply,
+/// BIZ-048: builds a recruiting email: an honest subject (not empty, not a reply,
 /// forward or job notice), the advertisement line first, the stop link and Laftly LLC's postal
 /// mailbox last.
 ///

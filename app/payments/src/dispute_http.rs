@@ -1,10 +1,10 @@
-//! [`DisputeStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-027, FEE-050,
-//! D-2305).
+//! [`DisputeStripe`] over the one HTTP Stripe
+//! client, `StripePayments` (FEE-027, FEE-050).
 //!
 //! `submit_evidence` sends the evidence pack's `evidence[…]` fields with `submit=true` through
 //! the adapter's `submit_dispute_evidence` (`POST /v1/disputes/{id}`) under the key
 //! `run_dispute_submit` derives from the dispute. Before each attempt, `read_evidence_state`
-//! checks for submissions already accepted at Stripe, including a lost response (L-0644).
+//! checks for submissions already accepted at Stripe, including a lost response.
 
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey, StripePayments};
 
@@ -33,7 +33,7 @@ impl DisputeStripe for StripePayments {
 #[cfg(test)]
 mod tests {
     //! TD-FEE-61 from Rust: `impl DisputeStripe for StripePayments` against the stand-in, and
-    //! the dispute it opened read back through `ReconcileStripe` (fake data only, D-2305).
+    //! the dispute it opened read back through `ReconcileStripe` (fake data only).
 
     use jiff::Timestamp;
     use laftly_adapters::api::{AdapterError, EvidenceState};

@@ -1,7 +1,7 @@
 //! Each automatic refund happens exactly once, a failed one is retried hourly with an alert, and a
-//! refund on a disputed charge is blocked and flagged (FEE-026, FEE-052, D-1542).
+//! refund on a disputed charge is blocked and flagged (FEE-026, FEE-052).
 //!
-//! `picks` (T191) decides a refund with `refund_rules` and calls [`request_refund`]; an early
+//! `picks` decides a refund with `refund_rules` and calls [`request_refund`]; an early
 //! fraud warning comes through [`early_fraud_warning`]. A pick has one `payments.refund` row: the
 //! claim step reads it under the pick's `pick_intent` row lock, asks `RefundStatus::next` what to
 //! do, and writes the new status with its hourly [`RETRY_KIND`] task in one transaction; Stripe is
@@ -9,19 +9,19 @@
 //! refuses a second full refund of a charge, so a resend after an unanswered try cannot refund
 //! twice, and the ledger's refund entry is keyed by the pick, so it is written once. Try `n > 1`
 //! first replays try `n - 1`'s key, so a refund Stripe made on a try whose answer was lost comes
-//! back as that try's `re_…` instead of a refusal of the new key (D-1545).
+//! back as that try's `re_…` instead of a refusal of the new key.
 //!
-//! T258 (D-1753, D-2067): Stripe's answer is read through [`RefundStripe`] and recorded as Stripe
+//! Stripe's answer is read through [`RefundStripe`] and recorded as Stripe
 //! reports it. Only `succeeded` records the refund and its ledger entry; `pending` or
 //! `requires_action` stores the `re_…` as `pending`, appends nothing and queues the
 //! [`REFUND_CHECK_KIND`] task that asks Stripe again every [`REFUND_CHECK_EVERY`]; `failed` or `canceled` is the
 //! failure path (alert, hourly retry). [`refund_succeeded`], [`refund_failed`] and
-//! [`refund_canceled`] (the webhook's, T259) move a `pending` row on; a failure after `succeeded`
+//! [`refund_canceled`] (the webhook's) move a `pending` row on; a failure after `succeeded`
 //! appends one `refund-reversal` entry keyed by the `re_…`, and the retry's next success one new
 //! `refund` entry keyed by its own `re_…`, so the ledger nets to what Stripe holds and no ledger
 //! row is ever changed.
 //!
-//! T333 (D-2303, D-3018): a `succeeded` refund is booked at what Stripe reports
+//! A `succeeded` refund is booked at what Stripe reports
 //! ([`Refund::amount_against`]): a `usd` amount other than the charge is booked as reported with
 //! one [`REFUND_MISMATCH_ALERT`]; another currency, or an amount still missing after one re-read
 //! (the request path re-reads; the webhook's and the check's `Refund` is already the re-read), is
@@ -51,9 +51,9 @@ pub const REFUND_ACTION: &str = "payments.refund";
 pub const RETRY_KIND: &str = "payments.refund_retry";
 /// FEE-026: a try with no success is sent again this long after it started.
 pub const RETRY_EVERY: SignedDuration = SignedDuration::from_hours(1);
-/// The `core.task` kind that asks Stripe again about a `pending` refund (FEE-026, D-1753).
+/// The `core.task` kind that asks Stripe again about a `pending` refund (FEE-026).
 pub const REFUND_CHECK_KIND: &str = "payments.refund_check";
-/// D-1753: a `pending` refund is asked about again this long after the last answer.
+/// A `pending` refund is asked about again this long after the last answer.
 pub const REFUND_CHECK_EVERY: SignedDuration = SignedDuration::from_mins(30);
 /// The alert raised when a pick's refund first fails (FEE-026).
 pub const REFUND_FAILED_ALERT: &str = "payments.refund_failed";
@@ -61,9 +61,9 @@ pub const REFUND_FAILED_ALERT: &str = "payments.refund_failed";
 pub const REFUND_BLOCKED_ALERT: &str = "payments.refund_blocked";
 /// The alert raised on every early fraud warning (FEE-052).
 pub const FRAUD_WARNING_ALERT: &str = "payments.fraud_warning";
-/// D-2303: a succeeded `usd` refund of another amount than the charge, booked as Stripe reported.
+/// A succeeded `usd` refund of another amount than the charge, booked as Stripe reported.
 pub const REFUND_MISMATCH_ALERT: &str = "payments.refund_amount_mismatch";
-/// D-2303: a succeeded refund in another currency, or with no amount, booked at the charge.
+/// A succeeded refund in another currency, or with no amount, booked at the charge.
 pub const REFUND_UNCONFIRMED_ALERT: &str = "payments.refund_amount_unconfirmed";
 const PICK_SUBJECT: &str = "payments.pick_intent";
 
@@ -98,7 +98,7 @@ async fn alert(
 /// FEE-026: refunds the pick's charge in full, once. A repeated or duplicated trigger sends
 /// nothing while a try is in flight and answers `Unchanged` once refunded; a disputed charge is
 /// `Blocked` with one alert; a failed try is `Failed`, alerted on first failure and retried hourly.
-/// A refund Stripe holds as `pending` is `Failed` too (not refunded yet, D-2067), so no "refunded"
+/// A refund Stripe holds as `pending` is `Failed` too (not refunded yet), so no "refunded"
 /// notice goes out before Stripe's `succeeded`.
 ///
 /// # Errors
@@ -144,8 +144,8 @@ pub async fn run_refund_retry(
     Ok(())
 }
 
-/// FEE-052: alerts Casey; a charge whose details were not yet `released` is refunded at once
-/// (T191 ends the pick and returns the job), one already released waits for Casey's decision.
+/// FEE-052: alerts the owner; a charge whose details were not yet `released` is refunded at once
+/// (T191 ends the pick and returns the job), one already released waits for the owner's decision.
 ///
 /// # Errors
 /// As [`request_refund`].
@@ -174,8 +174,8 @@ pub async fn early_fraud_warning(
 
 /// Reads the charge and the refund under the pick's row lock and stores the next step with its
 /// retry task (FEE-026). A retry (`trigger` `None`) of a pick with no refund row does nothing.
-/// Also returns whether a send replays the previous key (D-1545) and whether Stripe holds the
-/// refund as `pending` (D-1753).
+/// Also returns whether a send replays the previous key and whether Stripe holds the
+/// refund as `pending`.
 async fn claim(
     pool: &PgPool,
     pick: Uuid,
@@ -188,7 +188,7 @@ async fn claim(
     let row = stored_refund(&mut tx, pick).await?;
     let disputed = is_disputed(&mut tx, pick).await?;
     // A refund `refund_failed` reopened keeps its `re_…` until the next send, so that send never
-    // replays the key whose success Stripe later failed (D-1545).
+    // replays the key whose success Stripe later failed.
     let replay = row.as_ref().is_some_and(|r| r.stripe_refund_id.is_none());
     let current = row.map(|r| (r.status, r.tries));
     let pending = current.is_some_and(|(s, _)| s.is_pending());
@@ -262,7 +262,7 @@ async fn is_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool, MoneyE
 }
 
 /// Writes the refund row's new status: an update when it exists (clearing a `re_…` Stripe later
-/// failed, so the next send replays its predecessor's key, D-1545), else an insert with `trigger`.
+/// failed, so the next send replays its predecessor's key), else an insert with `trigger`.
 async fn store(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -313,7 +313,7 @@ async fn queue_retry(
 }
 
 /// Sends a claimed try to Stripe outside any transaction, then records the answer (R11). A
-/// repeated trigger on a refund Stripe holds as `pending` is `Failed`: not refunded yet (D-2067).
+/// repeated trigger on a refund Stripe holds as `pending` is `Failed`: not refunded yet.
 async fn finish(
     pool: &PgPool,
     stripe: &impl RefundStripe,
@@ -337,11 +337,11 @@ async fn finish(
     Ok(outcome)
 }
 
-/// D-2303, D-7409: a `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is
+/// A `succeeded` answer whose amount is missing ([`RefundAmount::Missing`]) is
 /// re-read once with `fetch_refund`, outside any transaction (R11). A re-read for the same
 /// PaymentIntent that is settled replaces it: still `succeeded` (booked by its amount), or
 /// `failed` or `canceled`, Stripe's present word that no money went back, which takes the failure
-/// path and is never booked as refunded (L-0741). A failed read, another PaymentIntent, or a
+/// path and is never booked as refunded. A failed read, another PaymentIntent, or a
 /// re-read still `pending` or `requires_action` leaves the answer standing (booked at the charge
 /// with the unconfirmed alert).
 async fn reread_missing(
@@ -366,7 +366,7 @@ async fn reread_missing(
     }
 }
 
-/// FEE-026, D-1753: records try `try_no`'s answer as Stripe reports it. Only `succeeded` is
+/// FEE-026: records try `try_no`'s answer as Stripe reports it. Only `succeeded` is
 /// `Refunded`; `pending` and `requires_action` store the `re_…` as `pending` with the
 /// [`REFUND_CHECK_KIND`] task; `failed`, `canceled`, an error or an unreadable answer is the failure path.
 async fn record_answer(
@@ -381,7 +381,7 @@ async fn record_answer(
         failed(conn, pick, sending, RefundStatus::Failed, now).await?;
         return Ok(RefundOutcome::Failed);
     };
-    // D-5255, L-0748: a retry or dispute can overtake the Stripe call. Under finish's
+    // A retry or dispute can overtake the Stripe call. Under finish's
     // pick lock, check the originating attempt before booking, alerting or scheduling a poll.
     if matches!(
         refund.state,
@@ -415,13 +415,13 @@ async fn record_answer(
     Ok(RefundOutcome::Failed)
 }
 
-/// FEE-026, D-1545: try `try_no` of `pick`'s refund. When `replay` (the refund has no `re_…`
+/// FEE-026: try `try_no` of `pick`'s refund. When `replay` (the refund has no `re_…`
 /// yet), try `try_no - 1`'s key goes first: Stripe answers a key it already took with that
 /// request's own answer, so a refund made on a try whose answer was lost comes back as its
 /// `re_…`, and one never made is made now; only a refused replay sends the new key. Without the
 /// replay the new key alone would meet Stripe's refusal of a second refund, and the pick would
 /// stay failed with no ledger entry. A replayed refund Stripe failed or canceled is not this
-/// try's answer, so the new key goes too (D-1753).
+/// try's answer, so the new key goes too.
 async fn send(
     stripe: &impl RefundStripe,
     secret: &SecretString,
@@ -440,7 +440,7 @@ async fn send(
     stripe.refund(&key(try_no), intent).await
 }
 
-/// FEE-026, FEE-028, D-1753, D-2303: stores Stripe's `succeeded` for `re_…` (the caller holds the
+/// FEE-026, FEE-028: stores Stripe's `succeeded` for `re_…` (the caller holds the
 /// pick's lock) and appends the refund entry the ledger then lacks, at [`booked`]'s amount with its
 /// alert. A success naming a `re_…` already reversed is a stale answer (Stripe never moves a failed
 /// or canceled refund on), so nothing is recorded and `false` comes back.
@@ -484,7 +484,7 @@ async fn succeeded(
     Ok(true)
 }
 
-/// FEE-026, FEE-028, FEE-053, D-2303: the amount a succeeded refund is booked at and the alert it
+/// FEE-026, FEE-028, FEE-053: the amount a succeeded refund is booked at and the alert it
 /// raises: the charge with none when full, Stripe's `usd` amount with [`REFUND_MISMATCH_ALERT`],
 /// and the charge (never a foreign or missing figure) with [`REFUND_UNCONFIRMED_ALERT`].
 fn booked(refund: &Refund, charged: i64) -> (i64, Option<&'static str>) {
@@ -495,7 +495,7 @@ fn booked(refund: &Refund, charged: i64) -> (i64, Option<&'static str>) {
     }
 }
 
-/// D-1753: stores the `re_…` Stripe holds as `pending` and queues the first [`REFUND_CHECK_KIND`] task.
+/// Stores the `re_…` Stripe holds as `pending` and queues the first [`REFUND_CHECK_KIND`] task.
 async fn pending(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -526,7 +526,7 @@ async fn queue_check(
     Ok(())
 }
 
-/// The pick's `refund` and `refund-reversal` ledger entries so far (FEE-028, D-1753): the ledger
+/// The pick's `refund` and `refund-reversal` ledger entries so far (FEE-028): the ledger
 /// holds a refund when the first count is higher.
 async fn held(conn: &mut PgConnection, pick: Uuid) -> Result<(i64, i64), MoneyEventError> {
     let row = db(sqlx::query!(
@@ -543,9 +543,9 @@ async fn held(conn: &mut PgConnection, pick: Uuid) -> Result<(i64, i64), MoneyEv
     Ok((row.refunds, row.reversals))
 }
 
-/// D-2303: the amount of the pick's latest `refund` entry, the one a reversal undoes (a refund
+/// The amount of the pick's latest `refund` entry, the one a reversal undoes (a refund
 /// booked at Stripe's own amount is reversed at that amount); `None` when there is none. `reconcile`
-/// reads the amount T066 just booked with it too (D-3067).
+/// reads the amount T066 just booked with it too.
 pub(crate) async fn last_refund(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -578,7 +578,7 @@ async fn reversed(
 }
 
 /// Appends one `refund` entry, or its `refund-reversal` when `reverse`, of `amount` naming the
-/// refunded PaymentIntent (FEE-028, D-1753, D-2303).
+/// refunded PaymentIntent (FEE-028).
 async fn append(
     conn: &mut PgConnection,
     charged: &Charged,
@@ -602,7 +602,7 @@ async fn append(
 
 /// Marks the refund `to` (`failed` or `canceled`) when it still stands at `from` (`Sending` try
 /// `try_no`, a `Pending` refund, or a `Succeeded` refund Stripe later failed), so a refused
-/// resend of an already refunded charge changes nothing; alerts Casey on the first failure. The
+/// resend of an already refunded charge changes nothing; alerts the owner on the first failure. The
 /// hourly retry was queued with the try.
 async fn failed(
     conn: &mut PgConnection,
@@ -659,8 +659,8 @@ async fn refund_row(
     Ok(status.filter(|s| wanted(*s)).map(|s| (pick, s, charged)))
 }
 
-/// FEE-026, FEE-028, D-1753, D-2303, D-3018: Stripe's `succeeded` `refund` as the caller re-read
-/// it (the webhook's, T259, or the check's; that read is D-2303's one re-read, so nothing is
+/// FEE-026, FEE-028: Stripe's `succeeded` `refund` as the caller re-read
+/// it (the webhook's, or the check's; that read is D-2303's one re-read, so nothing is
 /// fetched again). A `pending` refund of the pick's own PaymentIntent becomes `succeeded` with its
 /// ledger refund entry at the amount and with the alert [`Refund::amount_against`] gives; anything
 /// else is unchanged.
@@ -685,13 +685,13 @@ pub async fn refund_succeeded(
     Ok(done)
 }
 
-/// FEE-026, FEE-028, FEE-053, D-2303, D-3018: whether `pick`'s succeeded refund may be announced
+/// FEE-026, FEE-028, FEE-053: whether `pick`'s succeeded refund may be announced
 /// as "refunded in full" (`picks`' `unreachable_refunded`). `false` only on positive evidence that
 /// it is not the whole charge in `usd`: the ledger holds its refund at another amount, or a re-read
 /// of its `re_…` reports another currency or another `usd` amount, or reports the refund in any
-/// state but `succeeded` (D-7409, L-0742). `true` when there is no succeeded
+/// state but `succeeded`. `true` when there is no succeeded
 /// refund, or the re-read reports no amount or no currency, or answers [`AdapterError::NotSent`]
-/// (the provided `read_refund`): a missing amount's notice goes (D-2303).
+/// (the provided `read_refund`): a missing amount's notice goes.
 ///
 /// # Errors
 /// [`MoneyEventError::Stripe`] for any other read error (a foreign refund must never be announced
@@ -739,9 +739,9 @@ async fn succeeded_refund(
 }
 
 /// FEE-026, P13: Stripe's `refund.failed` for `re_…`, after it took the refund or while it was
-/// pending. The refund is marked failed, Casey alerted on its first failure, a retry queued an
+/// pending. The refund is marked failed, the owner alerted on its first failure, a retry queued an
 /// hour on, and a `refund` entry the ledger still holds unreversed (from `succeeded`, or the nightly
-/// reconcile's while the row was `pending`) gets one `refund-reversal` entry (D-1753, D-2067).
+/// reconcile's while the row was `pending`) gets one `refund-reversal` entry.
 ///
 /// # Errors
 /// [`MoneyEventError::Database`] or `Ledger`.
@@ -753,7 +753,7 @@ pub async fn refund_failed(
     refund_ended(pool, refund, RefundStatus::Failed, now).await
 }
 
-/// FEE-026, D-1753: Stripe canceled the refund `re_…`; as [`refund_failed`], stored `canceled`.
+/// FEE-026: Stripe canceled the refund `re_…`; as [`refund_failed`], stored `canceled`.
 ///
 /// # Errors
 /// [`MoneyEventError::Database`] or `Ledger`.
@@ -797,11 +797,11 @@ async fn refund_ended(
     Ok(true)
 }
 
-/// The [`REFUND_CHECK_KIND`] handler (FEE-026, D-1753, JOB-006): asks Stripe about a refund still
+/// The [`REFUND_CHECK_KIND`] handler (FEE-026, JOB-006): asks Stripe about a refund still
 /// `pending` and moves it on by Stripe's answer; while Stripe still holds it pending, or cannot be
 /// read, the next check is queued [`REFUND_CHECK_EVERY`] on. A refund no longer pending is left alone.
-/// No pooled connection is held across the Stripe read or while a step takes its own (D-2349,
-/// D-3041; L-0743).
+/// No pooled connection is held across the
+/// Stripe read or while a step takes its own.
 ///
 /// # Errors
 /// A fixed sentence when the payload is malformed or the database fails.

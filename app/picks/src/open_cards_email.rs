@@ -1,5 +1,5 @@
 //! The daily open-cards email's words and the monthly missed-cards line (CARD-022, BIZ-044,
-//! BIZ-038; T198, D-330, D-331, D-345, D-380, D-491, D-1993, D-1994).
+//! BIZ-038).
 //!
 //! `messaging` sits below `quotes` and `picks`, so the words are built here. [`chosen_minutes`]
 //! reads a person's chosen times through `businesses::api` for `messaging::api::digest_goes`;
@@ -7,8 +7,8 @@
 //! lists the unquoted cards with at least `min_left` of their window left (trade, town, end time,
 //! Quote link) and, for a person who gets picks, each pick waiting for Confirm, first, with its
 //! end and Confirm link; with a pick waiting the subject names it. [`missed_cards_line`] is
-//! BIZ-044's account email. No homeowner detail, no marketing; wording from the brand file
-//! (D-1971), English and Spanish.
+//! BIZ-044's account email. No homeowner detail, no marketing; wording from the brand file,
+//! English and Spanish.
 
 use jiff::{SignedDuration, Timestamp, Zoned};
 use laftly_businesses::api::{OpenCardsTime, open_cards_times};
@@ -32,7 +32,7 @@ pub struct OpenCard<'a> {
     pub quote_link: &'a str,
 }
 
-/// One pick waiting for this person's business to Confirm (CARD-022, D-345).
+/// One pick waiting for this person's business to Confirm (CARD-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WaitingPick<'a> {
     /// The job number.
@@ -171,7 +171,7 @@ fn card_line(c: &OpenCard<'_>, now: Timestamp, language: Language) -> String {
     }
 }
 
-/// CARD-022, D-330, D-345, D-380: the open-cards email at `now`, or `None` when no card has
+/// CARD-022: the open-cards email at `now`, or `None` when no card has
 /// `min_left` left and no pick waits. A pick whose Confirm window already ended is left out. Picks
 /// come first, earliest end first; the subject names the
 /// first pick, else "Your job requests still open".
@@ -206,7 +206,7 @@ pub fn open_cards_email(
     (!lines.is_empty()).then_some(ComposedEmail { subject, lines })
 }
 
-/// BIZ-044, D-331, D-406: the missed-cards account email for `month`, with the BIZ-042 inbox
+/// BIZ-044: the missed-cards account email for `month`, with the BIZ-042 inbox
 /// steps link and the BIZ-043 backup-address link, exactly as the spec words it.
 #[must_use]
 pub fn missed_cards_line(

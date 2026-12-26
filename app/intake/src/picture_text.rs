@@ -1,6 +1,6 @@
 //! The `intake.picture_text` task: a homeowner's picture text taken off the texting provider
-//! outside the webhook's transaction (INT-044, PRIV-014, PRIV-025, SEC-041; T675, D-4360,
-//! D-5251, D-5337, D-5459).
+//! outside the webhook's transaction
+//! (INT-044, PRIV-014, PRIV-025, SEC-041).
 //!
 //! The inbound route commits her text and, in the same transaction, queues one task per
 //! homeowner text with media ([`queue_picture_text`]): its payload holds the inbox row's ID, the
@@ -24,16 +24,16 @@
 //! the homeowner/request locks after each fetch and before attaching, then again before
 //! `photos::picture_step` drives step 9 on every outcome.
 //!
-//! Every provider delete goes through [`PictureSource::discard`] (T783, D-5081, D-5550, D-5646):
+//! Every provider delete goes through [`PictureSource::discard`]:
 //! when it answers false (after a `MediaState::DeletePending` answer, after the last failed store
 //! or on the [`Hold`] discard path) one [`PICTURE_DELETE_KIND`] task is queued, deduped on the
 //! media SID, whose handler ([`run_picture_delete`]) errors until the delete goes, so `core`'s
-//! queue retries it with backoff and dead-letters it after its last attempt (T366's alert).
+//! queue retries it with backoff and dead-letters it after its last attempt (the alert).
 //! When discarding a whole text or its stale remainder, try every outstanding
-//! attachment before reporting the first failed retry write (L-1823).
+//! attachment before reporting the first failed retry write.
 //!
 //! No pooled connection is held across a provider fetch, delete or discard: each database step
-//! takes a connection from the pool and gives it back first (D-2349, D-3041; L-1815).
+//! takes a connection from the pool and gives it back first.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ use crate::photos::{PhotoJob, PhotoStep, after_photo, picture_request, picture_s
 use crate::rules::Inbound;
 use crate::service::{TextIn, may_text_request};
 
-/// The task kind the inbound route queues and `server` registers (T675).
+/// The task kind the inbound route queues and `server` registers.
 pub const PICTURE_TEXT_KIND: &str = "intake.picture_text";
 /// The most media of one picture text taken (INT-044: at most 3 photos).
 pub const MAX_PICTURES: usize = 3;
@@ -69,10 +69,10 @@ const PHOTO_MEDIA: &str = "photo_media.";
 const BAD_PAYLOAD: &str = "bad intake picture text payload";
 const FAILED: &str = "the intake picture text task failed";
 const NOT_DELETED: &str = "the picture text media is not deleted at the provider yet";
-/// The task kind of one media's delete-only retry at the provider (T783, D-5550).
+/// The task kind of one media's delete-only retry at the provider.
 pub const PICTURE_DELETE_KIND: &str = "intake.picture_delete";
 
-/// A picture text's media, as the handler reaches it (D-5337). `url` is always the tail
+/// A picture text's media, as the handler reaches it. `url` is always the tail
 /// `{message SID}/{media SID}` ([`media_tail`]); only the implementation builds the provider URL.
 pub trait PictureSource {
     /// Legacy classification seam for existing test sources. Real carrier sources must override
@@ -127,7 +127,7 @@ struct Picture {
     media: Vec<String>,
 }
 
-/// The tail `{message SID}/{media SID}` passed to [`PictureSource`] (D-5459).
+/// The tail `{message SID}/{media SID}` passed to [`PictureSource`].
 #[must_use]
 pub fn media_tail(message: &str, media: &str) -> String {
     format!("{message}/{media}")
@@ -140,7 +140,7 @@ pub fn picture_payload(inbox: Uuid, message: &str, media: &[&str]) -> Value {
     json!({ "inbox": inbox, "message": message, "media": media })
 }
 
-/// INT-044 (T675): queues the one `intake.picture_text` task of picture text `inbox` (deduped per
+/// INT-044: queues the one `intake.picture_text` task of picture text `inbox` (deduped per
 /// inbox row), due at `at`, in the caller's transaction; true when it was new.
 ///
 /// # Errors
@@ -192,7 +192,7 @@ enum Hold {
 }
 
 /// INT-044, CON-021, TXT-034: the hold of this exact picture-text request, never borrowing
-/// another request's SMS consent; it takes the request's active job (D-6605), so a second job's
+/// another request's SMS consent; it takes the request's active job, so a second job's
 /// pictures land on that job.
 async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold, IntakeError> {
     let Some((conversation, sent)) = picture_request(db, inbox).await? else {
@@ -212,7 +212,7 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     })
 }
 
-/// INT-044, PRIV-014, PRIV-025, SEC-041 (T675, D-4360): the `intake.picture_text` handler at
+/// INT-044, PRIV-014, PRIV-025, SEC-041: the `intake.picture_text` handler at
 /// `now`, as the module comment says.
 ///
 /// # Errors
@@ -525,7 +525,7 @@ async fn discard_from<P: PictureSource>(
     result
 }
 
-/// INT-044, PRIV-014 (T783, D-5550, D-5646): deletes media `tail` at the provider through
+/// INT-044, PRIV-014: deletes media `tail` at the provider through
 /// [`PictureSource::discard`]; when it answers false, queues its [`PICTURE_DELETE_KIND`] task, due
 /// at `now` and deduped on the media SID.
 async fn discard_or_queue<P: PictureSource>(
@@ -545,7 +545,7 @@ async fn discard_or_queue<P: PictureSource>(
     queued.map(|_| ()).map_err(|_| HandlerError(FAILED))
 }
 
-/// INT-044, PRIV-014 (T783, D-5081, D-5550): the [`PICTURE_DELETE_KIND`] handler: deletes the
+/// INT-044, PRIV-014: the [`PICTURE_DELETE_KIND`] handler: deletes the
 /// payload's media tail at the provider through [`PictureSource::discard`].
 ///
 /// # Errors

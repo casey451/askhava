@@ -1,11 +1,11 @@
-//! The owner's step-up page and the owner door's own paths (SEC-043, SEC-048; T303, D-2128,
-//! D-3878).
+//! The owner's step-up page and the owner
+//! door's own paths (SEC-043, SEC-048).
 //!
 //! [`owner_step_up_page`] renders `templates/owner_step_up.html` for the signed-in owner: a form
 //! that takes a fresh 6-digit code from the authenticator app or a passkey's answer (the step-up `OwnerAction`s need one
 //! within the last 5 minutes, SEC-043), then the "Sign out" and "Sign out everywhere" buttons. The
 //! page never links to the owner sign-in page, not even after a wrong code: the door probe reads a
-//! 4xx that links there as the owner door's refusal (`app/server/tests/door_matrix.rs`, D-3878).
+//! 4xx that links there as the owner door's refusal (`app/server/tests/door_matrix.rs`).
 //! [`owner_signed_out`] is that refusal: the one answer every owner route gives to no session, a
 //! business or homeowner session, or an ended owner session. `server::owner_signin` serves the
 //! routes [`OWNER_STEP_UP_ROUTE`], [`OWNER_SIGN_OUT_ROUTE`] and [`OWNER_SIGN_OUT_ALL_ROUTE`].
@@ -18,7 +18,7 @@ use crate::owner_auth::OWNER_SIGNIN_ROUTE;
 
 /// The step-up form's path: `GET` shows it, `POST` checks the code (SEC-043).
 pub const OWNER_STEP_UP_ROUTE: &str = "/owner/step-up";
-/// The `POST` that answers a passkey challenge as JSON for `static/passkey.ts` (SEC-043, D-098).
+/// The `POST` that answers a passkey challenge as JSON for `static/passkey.ts` (SEC-043).
 pub const OWNER_STEP_UP_PASSKEY_ROUTE: &str = "/owner/step-up/passkey";
 /// The "Sign out" button's `POST`: ends this browser's owner session (SEC-043).
 pub const OWNER_SIGN_OUT_ROUTE: &str = "/owner/sign-out";
@@ -53,7 +53,7 @@ struct StepUpView<'a> {
 }
 
 /// The owner's step-up page for `screen`, its three forms carrying `csrf` (SEC-042, SEC-043), with
-/// "Use a passkey instead" only when `passkey`: one is registered (D-098).
+/// "Use a passkey instead" only when `passkey`: one is registered.
 ///
 /// # Errors
 ///
@@ -90,7 +90,7 @@ pub fn owner_signed_out() -> Response {
 
 #[cfg(test)]
 mod tests {
-    //! The step-up page's three screens (SEC-043, D-3878).
+    //! The step-up page's three screens (SEC-043).
 
     use super::*;
 

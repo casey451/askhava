@@ -1,4 +1,4 @@
-//! The one webhook dedupe helper every module uses (SEC-017, SEC-039, D-491).
+//! The one webhook dedupe helper every module uses (SEC-017, SEC-039).
 //!
 //! `core` cannot write into another module's table, so the helper is a pattern plus two types.
 //! Each module that takes a webhook owns `<module>.webhook_event` with the columns

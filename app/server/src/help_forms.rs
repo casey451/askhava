@@ -1,7 +1,7 @@
 //! The served help forms (BIZ-047, OPS-036, PRIV-031, SEC-004, SEC-014, SEC-034, SEC-042,
-//! SEC-048; T309, D-2128, D-3890, D-4293).
+//! SEC-048).
 //!
-//! [`routes`] serves T200's page functions (`portals::help`): `GET` and `POST` `/b/help`, the
+//! [`routes`] serves the page functions (`portals::help`): `GET` and `POST` `/b/help`, the
 //! business Get help form, behind `portals::api::business_principal` (none: `signed_out`, a 401
 //! linking `/b/sign-in`), whose post opens or joins one help request for that business with
 //! `send_get_help` and queues its answer email with the parts' [`HelpMail`] (the drain sends it);
@@ -9,12 +9,12 @@
 //! then `admit_help_form` for the client IP `security_event_client` reads, before anything else
 //! (a refusal is the 429 "Too many messages" screen and nothing else), then `send_help_form`
 //! with the vault for an opt-out's number. A delete or copy request through it opens a help
-//! request, acts on nothing and answers with the `/h/sign-in` link (D-4293). Every response is
+//! request, acts on nothing and answers with the `/h/sign-in` link. Every response is
 //! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check
 //! (`CsrfForm`), each refusal a 403 and a `csrf_rejected` security event.
 //!
-//! [`guard`] is the layer on `site`'s `GET /help` (D-3890): `site` may not call `portals`, so it
-//! runs `ensure_pre_session` and hands the token to T201's page as `site::api::HelpFormCsrf`, the
+//! [`guard`] is the layer on `site`'s `GET /help`: `site` may not call `portals`, so it
+//! runs `ensure_pre_session` and hands the token to the page as `site::api::HelpFormCsrf`, the
 //! hidden `csrf` field; that answer is `no-store` too. No message, number, email or token is
 //! logged (PRIV-016, R15).
 
@@ -146,7 +146,7 @@ pub fn routes(
         .layer(from_fn(no_store))
 }
 
-/// SEC-042, D-3890: `pages` with a pre-session cookie and its token as `site::api::HelpFormCsrf`
+/// SEC-042: `pages` with a pre-session cookie and its token as `site::api::HelpFormCsrf`
 /// on a `GET` of `/help`, whose form posts to [`routes`]' `POST /help`; that answer is
 /// `no-store`, since it holds a per-visitor token. Every other path and method passes as it is.
 pub fn guard(pages: Router) -> Router {
@@ -282,7 +282,7 @@ async fn send(
     )
 }
 
-/// The site help form's fields (OPS-036, CON-035, D-4293); the optional email is taken and never
+/// The site help form's fields (OPS-036, CON-035); the optional email is taken and never
 /// used, since the form keeps no sender address; missing fields read as empty.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -303,7 +303,7 @@ impl CsrfField for SiteHelpPost {
     }
 }
 
-/// `POST /help` (OPS-036, CON-035, PRIV-031, SEC-014, D-4293): after the cross-site and CSRF
+/// `POST /help` (OPS-036, CON-035, PRIV-031, SEC-014): after the cross-site and CSRF
 /// checks, `admit_help_form` for the client IP before anything else (refused: the 429 screen,
 /// nothing opened or suppressed); an empty message goes back to the form (303); otherwise the
 /// message opens one help request and the answer links the homeowner sign-in.

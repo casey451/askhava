@@ -1,5 +1,5 @@
 //! Shuts off a homeowner's quote-page links when an address they were sent to is replaced.
-//! Requirements: SEC-037, TXT-018, INT-050, PICK-018. Decisions: D-7605.
+//! Requirements: SEC-037, TXT-018, INT-050, PICK-018.
 //!
 //! An update or shared address takes links before anyone confirms it, so a mistyped one may hand a
 //! stranger her page. The vault address is one per homeowner, so every job of hers is covered.
@@ -22,7 +22,7 @@ use crate::purge::jobs_of_contact;
 use crate::web_chat::lock_homeowner_of;
 
 /// Replaces the live quote-page link of every job of vault contact `contact`, noting `browser` so
-/// the page she did it on can send her on to the new link (SEC-037, TXT-018, D-7605).
+/// the page she did it on can send her on to the new link (SEC-037, TXT-018).
 ///
 /// # Errors
 ///
@@ -41,7 +41,7 @@ pub async fn replace_quote_links(
     Ok(())
 }
 
-/// Revokes the live quote-page link of every job of vault contact `contact` (INT-050, D-7605): the
+/// Revokes the live quote-page link of every job of vault contact `contact` (INT-050): the
 /// web chat has no page to send on, and the next message or her LIST makes a new link.
 pub(crate) async fn revoke_quote_links(
     tx: &mut PgConnection,

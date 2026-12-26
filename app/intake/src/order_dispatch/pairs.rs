@@ -1,6 +1,6 @@
 //! The stored trade and job type pairs of a request: written, read back and rebuilt.
 //!
-//! Codes only, never her words (D-4602).
+//! Codes only, never her words.
 //! Requirements: CARD-001, INT-007, INT-014, INT-049.
 
 use std::collections::BTreeMap;
@@ -20,7 +20,7 @@ use crate::models::{self, IntakeError};
 use super::tests;
 use super::{CHOSEN, JOB_TYPE, Pair, TRADE_READING, WHICH_FITS};
 
-/// D-4602: a job type label folded for the `intake_answer.choice` check: lower case, every run
+/// A job type label folded for the `intake_answer.choice` check: lower case, every run
 /// of other characters one `_` ("AC not cooling" is `ac_not_cooling`).
 pub(crate) fn label_code(label: &str) -> String {
     let mut code = String::new();
@@ -34,7 +34,7 @@ pub(crate) fn label_code(label: &str) -> String {
     code.trim_end_matches('_').to_owned()
 }
 
-/// D-4602, D-4618, INT-007, INT-049: stores the keyword pairs of `reading` (its `job_types`,
+/// INT-007, INT-049: stores the keyword pairs of `reading` (its `job_types`,
 /// `boundary` and `licensed_only`) as one set at `at`, codes only, never her words.
 pub(super) async fn store_pairs(
     tx: &mut PgConnection,
@@ -53,7 +53,7 @@ pub(super) async fn store_pairs(
     write_pairs(tx, conversation, &pairs, at).await
 }
 
-/// D-4602: writes `pairs` as `job_type.<trade>` rows, every one at `at` (one set).
+/// Writes `pairs` as `job_type.<trade>` rows, every one at `at` (one set).
 pub(crate) async fn write_pairs(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -67,7 +67,7 @@ pub(crate) async fn write_pairs(
     Ok(())
 }
 
-/// D-4602: a replacement owns a complete snapshot, including cross-trade boundary pairs.
+/// A replacement owns a complete snapshot, including cross-trade boundary pairs.
 /// Before any replacement the original T716 partition is the source of the initial candidates.
 pub(crate) async fn stored_pairs(
     tx: &mut PgConnection,
@@ -146,7 +146,7 @@ async fn scoped_rows(
 }
 
 /// Only known keyword, licensed-only or catalog labels can enter the matching set.
-/// Catalog fallback labels are read once per trade in this decode (L-1786, D-4618).
+/// Catalog fallback labels are read once per trade in this decode.
 pub(super) async fn decode_pairs(
     tx: &mut PgConnection,
     rows: Vec<Pair>,
@@ -217,7 +217,7 @@ async fn save_scope(
     .await
 }
 
-/// D-4602, D-105, D-102: `trade`'s candidates rebuilt from stored `pairs` by
+/// `trade`'s candidates rebuilt from stored `pairs` by
 /// `matching::candidates`, each pair put back where `matching::pair_kind` says the rules put it
 /// (licensed-only, license-boundary or plain); a label of `trade` no rule names stands as a
 /// reading of it.
@@ -250,7 +250,7 @@ pub(super) fn rebuilt(trade: &str, pairs: &[(String, String)]) -> Candidates {
     found
 }
 
-/// D-5606, CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_of`] as
+/// CARD-001: the pairs a card send uses for `trade`'s job, read by [`final_of`] as
 /// the coverage count reads them; `None` when the request stored no (trade, job type) pair, so
 /// the send keeps the stored card's facts.
 pub(crate) async fn send_pairs(
@@ -265,7 +265,7 @@ pub(crate) async fn send_pairs(
     Ok(Some(final_of(tx, conversation, trade, pairs).await?))
 }
 
-/// D-4602, INT-014: `trade`'s candidate pairs: the chosen set once "Which fits best?" chose one
+/// INT-014: `trade`'s candidate pairs: the chosen set once "Which fits best?" chose one
 /// (`<trade>_other` when the choice was that), else [`rebuilt`]'s.
 pub(super) async fn final_pairs(
     tx: &mut PgConnection,
@@ -297,7 +297,7 @@ async fn final_of(
     Ok(rebuilt(trade, &pairs).job_types)
 }
 
-/// D-4618: only actual catalog job types, never refused labels.
+/// Only actual catalog job types, never refused labels.
 async fn catalog_labels(tx: &mut PgConnection, trade: &str) -> Result<Vec<String>, IntakeError> {
     #[cfg(test)]
     tests::CATALOG_LABEL_READS.with(|n| n.set(n.get() + 1));
@@ -308,7 +308,7 @@ async fn catalog_labels(tx: &mut PgConnection, trade: &str) -> Result<Vec<String
     Ok(stored.job_types.into_iter().map(|j| j.name).collect())
 }
 
-/// D-4602: expand the synthetic own-trade candidate; explicitly named pairs remain.
+/// Expand the synthetic own-trade candidate; explicitly named pairs remain.
 pub(super) async fn expanded_pairs(
     tx: &mut PgConnection,
     trade: &str,
@@ -338,7 +338,7 @@ pub(super) async fn expanded_pairs(
     Ok(expanded)
 }
 
-/// Keep independent snapshots; also maintain T716's turn-time `job_type.*` projection.
+/// Keep independent snapshots; also maintain the turn-time `job_type.*` projection.
 pub(super) async fn replace_pairs(
     tx: &mut PgConnection,
     id: Uuid,

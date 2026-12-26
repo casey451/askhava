@@ -1,4 +1,4 @@
-//! START into a still-open request (CON-001, CON-015; T357, D-2629).
+//! START into a still-open request (CON-001, CON-015).
 //!
 //! A homeowner who opted out and texts the provider's START (`messaging`'s
 //! `Outcome::Resubscribed`) while her request is still open is a new request as CON-015 says:
@@ -6,16 +6,16 @@
 //! answer to the open question. [`restart_after_start`] queues the request's own consent text
 //! once more under the START inbox row, records it as sent (the CON-005 record and the
 //! `intake.consent_sent` audit row), then, in the same transaction and under the same homeowner
-//! lock, hands the request to `order_dispatch::ask_open_again` (T691, D-4360), so her open
+//! lock, hands the request to `order_dispatch::ask_open_again`, so her open
 //! question follows as its own text (CON-031): the ZIP question, "How soon?" or the shown card
 //! again; nothing while a 911 text waits for SAFE (INT-005) or when nothing is open, and nothing
-//! before the ZIP question was first asked (the INT-037 alarm path, D-5149). The re-ask
+//! before the ZIP question was first asked (the INT-037 alarm path). The re-ask
 //! queues the question's text only and writes no asked or answer row, so it is not counted as an
 //! ask (the ZIP step's one re-ask is kept) and no row carries the START inbox ID. A resent START
 //! delivery queues nothing more. With no open request it does nothing, and the caller's usual
 //! path opens a new request from the consent text.
 //!
-//! [`pause_on_repeat_cancel`] (D-3480) is the other half of an opt-out from a number already
+//! [`pause_on_repeat_cancel`] is the other half of an opt-out from a number already
 //! listed: a sole CANCEL or CANCELAR still pauses her live jobs and withdraws a waiting pick as
 //! `on_opt_out` does, but queues no `intake.opted_out_live_job`.
 
@@ -32,12 +32,12 @@ use crate::order_dispatch::ask_open_again;
 use crate::rules::{CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE, Settings, language_from_code};
 use crate::service::{OptOutJobs, TextIn, audit_action, live_jobs, pick_error, sole_cancel};
 
-/// CON-001, CON-015, CON-005, TXT-011, D-2629: after the provider's START took contact
+/// CON-001, CON-015, CON-005, TXT-011: after the provider's START took contact
 /// `msg.contact` off the opt-out list, queues her open request's consent text again (the
 /// template and language the request was opened with) in one transaction under the homeowner
 /// lock, subject the request and the START inbox row (so a resent delivery queues nothing more),
 /// stores one consent record for that inbox row and the `intake.consent_sent` audit row, then
-/// (CON-031, INT-043, INT-005, D-4360, T691) re-asks her open question through
+/// (CON-031, INT-043, INT-005) re-asks her open question through
 /// `order_dispatch::ask_open_again`, text only, no row written. Answers the consent text's outbox
 /// row on success. A request closed while waiting consumes START without any writes.
 /// Only [`StartResult::NoRequest`] continues through the ordinary first-text path.
@@ -96,7 +96,7 @@ pub async fn on_start(
     Ok(StartResult::Restarted(outbox))
 }
 
-/// INT-043, INT-037, TD-INT-51, D-5149: re-ask only after a ZIP question or property.
+/// INT-043, INT-037, TD-INT-51: re-ask only after a ZIP question or property.
 /// Before the alarm answer, START sends consent alone and never asks the first ZIP question.
 ///
 /// # Errors
@@ -116,8 +116,8 @@ async fn zip_reached(tx: &mut PgConnection, conversation: Uuid) -> Result<bool, 
     .map_err(|_| IntakeError::Database)
 }
 
-/// A sole-word CANCEL or CANCELAR from a number an earlier opt-out already listed (CON-029,
-/// D-3480): pauses her live jobs and withdraws a waiting pick as `on_opt_out` does (same
+/// A sole-word CANCEL or CANCELAR from a number an earlier opt-out already listed (CON-029):
+/// pauses her live jobs and withdraws a waiting pick as `on_opt_out` does (same
 /// `intake.homeowner_pause` rows, `intake.paused_by_homeowner` audit row and
 /// `picks::withdraw_paused`), but enqueues no `intake.opted_out_live_job` task, so the earlier
 /// opt-out's "still open" email is not sent twice (`task` is `None`). Any other text, no open
@@ -166,7 +166,7 @@ pub async fn pause_on_repeat_cancel(
     }))
 }
 
-/// CON-015, L-1852: only a START with no request at the initial read may open one.
+/// CON-015: only a START with no request at the initial read may open one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StartResult {
     /// No open request at the initial read.

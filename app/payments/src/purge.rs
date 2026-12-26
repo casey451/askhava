@@ -1,9 +1,9 @@
 //! The retention purge's dispute step: at the contact purge, each bank dispute on the job's
-//! charged picks (T066's `payments.dispute`) becomes a `privacy.retention_hold` through
-//! `privacy::api`, so contact details stay while a dispute is open (PRIV-007, D-491).
+//! charged picks (`payments.dispute`) becomes a `privacy.retention_hold` through
+//! `privacy::api`, so contact details stay while a dispute is open (PRIV-007).
 //!
 //! T066 records no dispute outcome, so a dispute counts as open until [`DISPUTE_OPEN_AFTER_DUE`]
-//! after its evidence due date, the time the card network takes to decide (D-1800); after that its
+//! after its evidence due date, the time the card network takes to decide; after that its
 //! hold is released. Ledger rows hold IDs only and are kept 7 years, so this step deletes nothing
 //! (PRIV-010).
 
@@ -13,10 +13,10 @@ use laftly_privacy::api::{HoldSource, PurgeStage, place_hold, purge_target, rele
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-/// How long after its evidence due date a dispute with no recorded outcome still holds (D-1800).
+/// How long after its evidence due date a dispute with no recorded outcome still holds.
 pub const DISPUTE_OPEN_AFTER_DUE: SignedDuration = SignedDuration::from_hours(90 * 24);
 
-/// PRIV-007, D-491: places a hold for each open dispute on `job`'s charges and releases the hold
+/// PRIV-007: places a hold for each open dispute on `job`'s charges and releases the hold
 /// of each one past [`DISPUTE_OPEN_AFTER_DUE`]; returns how many disputes are open.
 ///
 /// # Errors
@@ -58,7 +58,7 @@ pub async fn run_dispute_holds(pool: PgPool, task: Claimed) -> Result<(), Handle
     run_dispute_holds_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, D-2641: the composition's step on a contact-stage purge task, before `privacy`
+/// PRIV-007: the composition's step on a contact-stage purge task, before `privacy`
 /// decides: runs [`place_dispute_holds`] at `now` (the worker's clock); any other stage is left
 /// alone.
 ///

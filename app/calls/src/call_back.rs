@@ -1,4 +1,4 @@
-//! A homeowner's call back over her masked line (CALL-002, CALL-006, CALL-007, CALL-009; D-7659).
+//! A homeowner's call back over her masked line (CALL-002, CALL-006, CALL-007, CALL-009).
 //!
 //! The who's-calling and missed-call texts tell her to call the business back on the number it
 //! called from. `calls` may not open a business phone (only `server` reads one, SEC-004), so the
@@ -19,7 +19,7 @@ use crate::models::{self, CallsError};
 use crate::pins::{VoiceCall, VoiceKeys, VoiceReply};
 use crate::routing::{lines_on, xml_escape};
 
-/// Said when no phone of the business can be rung (CALL-002, D-7659), in English.
+/// Said when no phone of the business can be rung (CALL-002), in English.
 const UNAVAILABLE_EN: &str =
     "Sorry, we can't connect your call right now. For help, reply HELP to our text messages.";
 /// [`UNAVAILABLE_EN`] in Spanish.
@@ -36,7 +36,7 @@ pub struct CallBack {
 }
 
 /// Whether the call may reach `line`: the line is open on the number called, is `her` own and the
-/// call was not started on another line. Reads no contact and stores nothing (CALL-002, D-6343).
+/// call was not started on another line. Reads no contact and stores nothing (CALL-002).
 pub(crate) async fn offer(
     db: &mut PgConnection,
     v: &VoiceCall<'_>,
@@ -59,8 +59,8 @@ pub(crate) async fn offer(
 }
 
 /// Dials the business's `phone` for the homeowner's call `v` from the pool number and stores the
-/// call's start once per parent CallSid, under that CallSid's lock (CALL-002, CALL-006, SEC-017,
-/// D-6343). A line closed since [`VoiceReply::CallBack`] was answered, or a call started on
+/// call's start once per parent CallSid, under that CallSid's lock (CALL-002, CALL-006, SEC-017).
+/// A line closed since [`VoiceReply::CallBack`] was answered, or a call started on
 /// another line, hangs up. `status_url` is the public base plus `DIALED_STATUS_PATH`.
 ///
 /// # Errors
@@ -107,7 +107,7 @@ async fn dial_locked(
 }
 
 /// The reply when the business has no phone to ring: two spoken lines to the caller alone, in
-/// English then Spanish, and a hang-up (CALL-002, CALL-023, D-7659).
+/// English then Spanish, and a hang-up (CALL-002, CALL-023).
 #[must_use]
 pub fn call_back_unavailable_twiml() -> String {
     format!(

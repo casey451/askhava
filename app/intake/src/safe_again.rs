@@ -1,4 +1,4 @@
-//! Asks again for SAFE while the hold of a 911 text waits (INT-004, INT-005, INT-025, D-7635).
+//! Asks again for SAFE while the hold of a 911 text waits (INT-004, INT-005, INT-025).
 //!
 //! A reply the reader cannot be sure of keeps the hold, so she has to be told that it did.
 //! [`after_reply`] runs once per carrier reply, after everything else the reply does
@@ -138,7 +138,7 @@ async fn next_step(
     Ok(again.then_some(second))
 }
 
-/// INT-005, INT-025, D-7649: she answered SAFE in request `conversation`, or it closed, so an asking
+/// INT-005, INT-025: she answered SAFE in request `conversation`, or it closed, so an asking
 /// or a reminder for it that still waits in the outbox (held overnight, say) never goes. Runs in the
 /// caller's own transaction.
 ///
@@ -159,7 +159,7 @@ pub(crate) async fn expire_asks(
 /// The template of request `conversation`'s 24-hour reminder: `usual`, or the one that names SAFE while
 /// a hold waits, since her last question is then not what the request waits for (INT-019, INT-025).
 /// With the latter comes the hold, which the text's subject names after the request, whichever job's
-/// wait asks for it, so each hold of a request gets one reminder of its own (D-7649).
+/// wait asks for it, so each hold of a request gets one reminder of its own.
 pub(crate) async fn reminder_template(
     db: &mut PgConnection,
     conversation: Uuid,

@@ -1,8 +1,8 @@
-//! The weekly digest's no-shows (OPS-030; D-219, D-4044, D-4202; T605).
+//! The weekly digest's no-shows (OPS-030).
 //!
 //! [`no_shows`] lists the picks that ended as `no_show` in a half-open window (`from` counted,
-//! `to` not), by `picks.pick.ended_at`, each with its job number from `jobs` (JOB-024), all read in one
-//! query (L-3131). It returns
+//! `to` not), by `picks.pick.ended_at`, each with its job number
+//! from `jobs` (JOB-024), all read in one query. It returns
 //! IDs, job numbers and times only, never a homeowner or business contact detail.
 
 use jiff::Timestamp;

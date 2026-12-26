@@ -7,7 +7,7 @@
 
 use laftly_messaging::api::DeliveryStatus;
 
-/// What a watching card timer does on the card text's delivery status (INT-041, D-1278):
+/// What a watching card timer does on the card text's delivery status (INT-041):
 /// `Some(true)` looks again (not yet sent), `Some(false)` starts the wait (sent), `None` stops
 /// (the text failed or was not delivered).
 pub(crate) fn card_text_watch(status: DeliveryStatus) -> Option<bool> {

@@ -1,11 +1,11 @@
 //! The query of the business sign-in routes, read leniently.
 //!
-//! Requirements: PICK-024, SEC-004, SEC-010 (D-1761, D-3028; Hermes L-0277).
+//! Requirements: PICK-024, SEC-004, SEC-010.
 
 /// The sign-in routes' query: a notice link's `p`, `j`, `e` and `t`, or the next `job` an emailed
-/// link carries (D-1761). Read leniently from the raw query ([`NoticeQuery::from_raw`]): an
+/// link carries. Read leniently from the raw query ([`NoticeQuery::from_raw`]): an
 /// unknown field is ignored and a repeated or bad value counts as absent, so a bad value is plain
-/// sign-in, never a 400 (D-3028).
+/// sign-in, never a 400.
 #[derive(Default)]
 pub struct NoticeQuery {
     pub(crate) p: Option<String>,
@@ -47,7 +47,7 @@ mod tests {
 
     use super::NoticeQuery;
 
-    /// L-0277 (SEC-010, D-3028): a field given twice is absent, however often it comes and
+    /// SEC-010: a field given twice is absent, however often it comes and
     /// whatever its neighbours; every other field is read, and an unknown one is ignored.
     #[test]
     fn l0277_a_repeated_field_is_absent_and_the_rest_are_read() {

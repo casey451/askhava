@@ -1,13 +1,13 @@
 //! One business's licenses as the rules read them, and the sign-up writers for its other-agency
-//! licenses (T374, D-2712; LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-047, LIC-048).
+//! licenses (LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-047, LIC-048).
 //!
 //! [`record_pest_attestation`] stores the LIC-047 attestation (`self_attested`) and
 //! [`record_agency_license`] an inspector, alarm or septage-hauler license read from the agency's
 //! own source (`agency_record`), and [`record_typed_agency_number`] a BTR number typed at sign-up
-//! (`typed_unchecked`, never counted as a license, D-4310) in `licensing.business_license`, one
+//! (`typed_unchecked`, never counted as a license) in `licensing.business_license`, one
 //! row per business and agency (the unique index refuses a second), each with one audit row that
 //! names the agency as the field, never the number (PRIV-028). [`holder_for`] reads those rows, the Active classes on the latest ROC list for the
-//! business's ROC license number (its latest daily check's number before the caller's, D-2744) and
+//! business's ROC license number (its latest daily check's number before the caller's) and
 //! its city-list standing ([`city_standing`]) from the caller's names, and returns [`HolderParts`]:
 //! the [`Holder`] with `roc_covers` left false, set per job type by [`HolderParts::for_job`] through
 //! [`ClassMap::covers`] (LIC-043). A holder never replaces `roc_check_allows_card` (CARD-015).
@@ -27,7 +27,7 @@ use crate::models::PestRecordCategory::{WeedControl, WoodDestroying};
 use crate::models::{Agency, CityRecord, Holder, PestAttestation};
 use crate::service::city_standing;
 
-/// The longest agency-record license number the table keeps (D-859).
+/// The longest agency-record license number the table keeps.
 const MAX_AGENCY_NUMBER_LEN: usize = 64;
 
 /// Why a business's license could not be recorded or read. No variant carries a value (PRIV-016).
@@ -49,12 +49,12 @@ pub enum HolderError {
 }
 
 /// What the caller knows of the business that licensing does not store: its ROC license number,
-/// its own names for the city list and whether it chose the Handyman category (D-2712). No `Debug`,
+/// its own names for the city list and whether it chose the Handyman category. No `Debug`,
 /// so the names never reach a log (PRIV-016).
 #[derive(Clone, Copy, Default)]
 pub struct HolderInputs<'a> {
     /// The ROC license number, used only when the business has no daily check yet; its latest
-    /// daily check's number wins over it (D-2744).
+    /// daily check's number wins over it.
     pub roc_license: Option<&'a str>,
     /// The business's own names for the city-list match; `None` leaves it `Pending` (LIC-011).
     pub city_names: Option<&'a CityRecord>,
@@ -66,7 +66,7 @@ pub struct HolderInputs<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct HolderParts {
     /// The Active classes on the latest ROC list for its license number, sorted; empty when none
-    /// (an Inactive class is never held, D-2743).
+    /// (an Inactive class is never held).
     pub classes: Vec<String>,
     /// Agencies, pest attestation, handyman and city-list standing; `roc_covers` is false.
     pub holder: Holder,
@@ -117,7 +117,7 @@ pub async fn record_pest_attestation(
 /// number read from the agency's own source (`agency_record`) with one audit row, in one
 /// transaction. Sign-up never calls it: a number the business typed is
 /// [`record_typed_agency_number`]'s, since `recorded_at` would otherwise print as the LIC-034 check
-/// day (D-4310).
+/// day.
 ///
 /// # Errors
 ///
@@ -135,7 +135,7 @@ pub async fn record_agency_license(
     insert_agency(conn, business, (agency, number, "agency_record"), actor).await
 }
 
-/// LIC-013, LIC-015, LIC-034, CARD-015, D-4310: stores a home-inspector or alarm-business (BTR)
+/// LIC-013, LIC-015, LIC-034, CARD-015: stores a home-inspector or alarm-business (BTR)
 /// number the business typed at sign-up as `typed_unchecked`, trimmed, with one audit row naming
 /// the agency, never the number (PRIV-028). No BTR source checks it, so [`holder_for`] does not
 /// count it as an agency license and `card_facts` prints no check line for it.
@@ -156,7 +156,7 @@ pub async fn record_typed_agency_number(
     insert_agency(conn, business, (agency, number, "typed_unchecked"), actor).await
 }
 
-/// LIC-047, D-4310 (L-3451, D-7642): whether `business`'s stored licenses are exactly the pest
+/// LIC-047: whether `business`'s stored licenses are exactly the pest
 /// attestation and agency numbers typed, so the same sign-up form posted again is known. It only
 /// reads.
 ///
@@ -195,7 +195,7 @@ pub async fn same_typed_licenses(
 }
 
 /// Inserts one non-pest agency row with `verification` and its audit row; a blank or over-long
-/// trimmed number is `BadRecord` (D-859).
+/// trimmed number is `BadRecord`.
 async fn insert_agency(
     conn: &mut PgConnection,
     business: Uuid,
@@ -252,7 +252,7 @@ async fn finish(
 /// LIC-006, LIC-011, LIC-012, LIC-015, LIC-016, LIC-047, LIC-048: reads everything `business`
 /// holds for the license rules: its agency rows and pest attestation (a reported one paused), its
 /// Active classes on the latest ROC list for its latest daily check's number, or `inputs.roc_license`
-/// before any check (D-2743, D-2744), its city-list standing from `inputs.city_names` and the
+/// before any check, its city-list standing from `inputs.city_names` and the
 /// caller's handyman standing. No row and no list read as an empty holder. The ROC classes say what
 /// the license map covers, not that a card may go: an ROC card still needs
 /// `roc_check_allows_card` (CARD-015).
@@ -260,7 +260,7 @@ async fn finish(
 /// # Errors
 ///
 /// [`HolderError::Database`] on a database failure. A stored pest number the attestation rule
-/// refuses reads as no pest attestation, so the other licenses still count (L-2008).
+/// refuses reads as no pest attestation, so the other licenses still count.
 pub async fn holder_for(
     conn: &mut PgConnection,
     business: Uuid,
@@ -282,7 +282,7 @@ pub async fn holder_for(
     Ok(HolderParts { classes, holder })
 }
 
-/// D-2743: the classes the latest ROC list shows Active for the normalised `number`, sorted; an
+/// The classes the latest ROC list shows Active for the normalised `number`, sorted; an
 /// Inactive class is never held, and no list or no Active class is none.
 async fn active_classes(conn: &mut PgConnection, number: &str) -> Result<Vec<String>, HolderError> {
     sqlx::query_scalar!(
@@ -302,7 +302,7 @@ fn read_error(_: ImportError) -> HolderError {
 }
 
 /// The business's `licensing.business_license` rows as a holder: agencies and pest attestation. An
-/// agency counts only from an `agency_record` row; a `typed_unchecked` number gives none (D-4310).
+/// agency counts only from an `agency_record` row; a `typed_unchecked` number gives none.
 async fn read_rows(conn: &mut PgConnection, business: Uuid) -> Result<Holder, HolderError> {
     let rows = sqlx::query!(
         r#"SELECT agency, license_number, wood_destroying, weed_control,
@@ -330,7 +330,7 @@ async fn read_rows(conn: &mut PgConnection, business: Uuid) -> Result<Holder, Ho
 }
 
 /// A stored pest row as its attestation, paused when a homeowner reported it wrong (LIC-047);
-/// `None` when the number is one [`PestAttestation::new`] refuses (L-2008).
+/// `None` when the number is one [`PestAttestation::new`] refuses.
 fn attestation(number: &str, (wood, weed): (bool, bool), paused: bool) -> Option<PestAttestation> {
     let pest = PestAttestation::new(true, number, wood, weed).ok()?;
     Some(if paused { pest.reported_wrong() } else { pest })

@@ -1,5 +1,5 @@
-//! The texting switches as the layers above `messaging`'s callers read them (T526, T725; TXT-035,
-//! BIZ-036, WEB-017, WEB-024, CON-005, D-3881, D-3882, D-4709).
+//! The texting switches as the layers above `messaging`'s callers read them (TXT-035,
+//! BIZ-036, WEB-017, WEB-024, CON-005).
 //!
 //! `site` may not call `messaging` (`kit/layers.json`), so its pages ask here. Both answers fail
 //! closed. Business texting counts as on only while the stored switch (`messaging.mode_state`,
@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use laftly_messaging::api::{ModeStateError, SendingNumber, load_lines};
 use sqlx::PgConnection;
 
-/// TXT-035, BIZ-036, WEB-024, D-3881: whether business texting is on: the stored switch is on
+/// TXT-035, BIZ-036, WEB-024: whether business texting is on: the stored switch is on
 /// and `business_number` is configured. The switch off, no number or a failed read is `false`.
 pub async fn business_texting_on(
     db: &mut PgConnection,
@@ -25,7 +25,7 @@ pub async fn business_texting_on(
         .is_ok_and(|lines| lines.business.texting_on && lines.business.number.is_some())
 }
 
-/// WEB-017, CON-005, D-4709, D-5279: the homeowner texting number the home page shows, as
+/// WEB-017, CON-005: the homeowner texting number the home page shows, as
 /// configured (`+1` and ten digits): `Some` only when `launch` (the Gate C instant) is set and not
 /// after `now`, and the homeowner line's `sender()` is open (switch on, `number` configured, not
 /// paused). No date, a later date, no number, the switch off or a paused number is `None`; no

@@ -1,5 +1,5 @@
-//! The sign-up inbox check and the sample pick step screens (BIZ-042, BIZ-043; T149, D-328,
-//! D-352, D-380, D-462).
+//! The sign-up inbox check and the sample
+//! pick step screens (BIZ-042, BIZ-043).
 //!
 //! [`email_check_page`] is the screen after the sign-up email is verified (and each team member's
 //! first sign-in): "No email? Check your Spam or Junk folder.", the sample card's resend, "Did it
@@ -21,16 +21,16 @@ const MAIL_APP_STEPS: &str = include_str!("../../../docs/copy/mail-app-steps.md"
 pub const NO_EMAIL_LINE: &str = "No email? Check your Spam or Junk folder.";
 /// BIZ-042: the inbox question after the sample card.
 pub const ARRIVED_QUESTION: &str = "Did it arrive in your inbox?";
-/// BIZ-042, D-352: the last onboarding step.
+/// BIZ-042: the last onboarding step.
 pub const LAST_STEP_LINE: &str = "Reply OK to this email, star it and add us to your contacts, so our emails reach your inbox and your phone alerts you.";
-/// BIZ-042, D-352: what an OK reply to the sample shows.
+/// BIZ-042: what an OK reply to the sample shows.
 pub const REPLY_RECEIVED: &str = "Reply received";
-/// BIZ-042, D-462: the sample pick step's title.
+/// BIZ-042: the sample pick step's title.
 pub const SAMPLE_PICK_TITLE: &str = "Send a sample pick";
-/// BIZ-042, D-380: the sample pick step's Do Not Disturb or Sleep line.
+/// BIZ-042: the sample pick step's Do Not Disturb or Sleep line.
 pub const PICK_DND_LINE: &str =
     "Turn on Do Not Disturb or Sleep the way your phone usually is, then send the test.";
-/// BIZ-042, D-380: the line under the sample pick step.
+/// BIZ-042: the line under the sample pick step.
 pub const PICK_SKIP_LINE: &str = "Skip this and you may miss picks. A pick you don't confirm in 4 business hours may go to another business.";
 /// BIZ-042: the question after the sample pick.
 pub const PICK_ALERT_QUESTION: &str = "Did your phone alert you?";

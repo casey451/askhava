@@ -1,6 +1,6 @@
 //! The four AI writing calls: the reworded next bank question, the one follow-up the set's brief
 //! allows, the job card and the project file (AI-010, AI-019, AI-021, AI-022, AI-025, AI-028,
-//! AI-029, CARD-010, D-990, D-7278, D-7287).
+//! AI-029, CARD-010).
 //!
 //! Each call has its versioned instruction (in [`crate::models::INSTRUCTIONS`], AI-015), a request
 //! carrying only the scrubbed text inside the AI-025 tag (AI-004), no tools (AI-006) and its own
@@ -10,7 +10,7 @@
 //! awaited with no connection held, inside the caller's time budget and AI-023's (AI-029); the
 //! call is recorded on a new connection. A reply failing its schema is discarded (AI-005); a kept
 //! text passes `accept_question` or `accept_document` (AI-019, AI-021, CARD-010), and a checked
-//! text with no letter or digit is blank (D-7287). Every refusal, failure, hit or blank is
+//! text with no letter or digit is blank. Every refusal, failure, hit or blank is
 //! [`Writing::Off`]: the caller sends the template or her own scrubbed words.
 
 use std::time::Duration;
@@ -30,7 +30,7 @@ use crate::service::{self, AiOff, CallEnd, Origin};
 use crate::switch::{AiMode, ai_mode};
 use crate::writer::{Document, WriteSources, accept_document, accept_question};
 
-/// The committed writing schemas, compiled in (AI-022, D-7278).
+/// The committed writing schemas, compiled in (AI-022).
 pub(crate) const WRITING_FILE: &str = include_str!("../../../schemas/intake_writing.json");
 /// A project file is at most 4,000 characters (AI-021), so a reply needs a few thousand tokens.
 const MAX_TOKENS: u32 = 2048;
@@ -255,7 +255,7 @@ pub(crate) fn text_from_reply(
 }
 
 /// Runs the AI-019 and AI-021 checks on a kept text, then the blank rule: a checked text with no
-/// alphanumeric character after `screen_normalize` and `trim` is the AI-off path (D-7287).
+/// alphanumeric character after `screen_normalize` and `trim` is the AI-off path.
 pub(crate) fn checked(kind: &WriteKind<'_>, text: &str, sources: &WriteSources<'_>) -> Writing {
     let written = match kind {
         WriteKind::Reword { question, .. } | WriteKind::FollowUp { question } => {
