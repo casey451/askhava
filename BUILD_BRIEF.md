@@ -10,9 +10,9 @@ This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by C
 
 ## 0. Casey's setup before the first session (about 15 minutes, no vendor accounts; done by October 29, 2026, D-494)
 
-Done in this order (protecting `main` first would block adding the files); all of it works on a phone, with the taps in `PHONE_SETUP.md`.
+Done in this order (protecting `main` first would block adding the files); all of it works on a phone, with the taps in `docs/archive/PHONE_SETUP.md`.
 
-1. **GitHub:** private repository `askhava`, made with "Add a README" so `main` exists.
+1. **GitHub:** repository `askhava`, made with "Add a README" so `main` exists.
 2. **Claude GitHub App:** installed on it (github.com/apps/claude).
 3. **Files in the repo:**
    - `BUILD_BRIEF.md` at the root;
@@ -29,7 +29,7 @@ Done in this order (protecting `main` first would block adding the files); all o
    - **General:** auto-merge on; squash merging only; head branches deleted automatically (optional: if off, the runner lists merged branches in STATUS.md for cleanup).
    - **Actions → General:** workflow permissions at "Read repository contents" (each workflow asks for what it needs); "Allow GitHub Actions to create and approve pull requests." ticked.
 5. **Cloud environment** at claude.ai/code: `ask-hava-build`, network access Trusted (the default), variables and secrets empty for now.
-6. **Scheduled task** at claude.ai/code/routines with the exact settings and prompt in Appendix A, then **Run now** once. If the scheduled-task page does not work on a phone, start cycles by hand per `CC_START.md` ("Running cycles by hand").
+6. **Scheduled task** at claude.ai/code/routines with the exact settings and prompt in Appendix A, then **Run now** once. If the scheduled-task page does not work on a phone, start cycles by hand per `docs/archive/CC_START.md` ("Running cycles by hand").
 7. **Your answers to Claude** always go in GitHub issues that the repo's `notify` workflow opens. They're labeled `owner` and @-mention you, so GitHub notifies you. Reply in the issue from your own GitHub account; the GitHub phone app works. Don't answer build questions in chat, because the build never sees chat.
 8. **Backup runner (optional; later at a computer, since it needs the command line):** `claude setup-token`, with the token saved as the GitHub Actions secret `CLAUDE_CODE_OAUTH_TOKEN`. Never paste it into chat. It runs only if the runner turns it on (§7).
 
@@ -73,7 +73,7 @@ Never report something as done, tested or passing unless a tool run in this repo
 
 ```
 BUILD_BRIEF.md            this file
-PHONE_SETUP.md            Casey's setup steps, phone-friendly
+docs/archive/PHONE_SETUP.md  the owner's setup steps, phone-friendly (done, archived)
 CLAUDE.md                 short session rules (<200 lines), written in K1
 sources/                  read-only inputs (the package); fingerprinted in K0
 docs/constitution.md      K1
@@ -606,4 +606,4 @@ Never break section 2. Never claim a test passed unless you ran it here.
 
 ## Appendix C — running cycles by hand
 
-Moved to `CC_START.md` ("Running cycles by hand").
+Moved to `docs/archive/CC_START.md` ("Running cycles by hand").
