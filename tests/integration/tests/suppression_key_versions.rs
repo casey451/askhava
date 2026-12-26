@@ -232,7 +232,7 @@ async fn td_priv_31_a_v1_listing_refuses_a_key_set_without_v1(pool: PgPool) {
     let refused = check_suppression_versions(&mut conn, &v2()).await;
     assert_eq!(refused, Err(SuppressionVersionsError::Missing(vec![1])));
     let text = refused.expect_err("refused").to_string();
-    assert!(text.contains("[1]") && text.contains("D-4418"), "{text}");
+    assert!(text.contains("[1]") && text.contains("configure them again"), "{text}");
     for (_, digest) in both().blind_index(IndexPurpose::HomeownerPhone, NORMAL) {
         assert!(!text.contains(&hex(&digest)), "the refusal holds no digest");
     }
