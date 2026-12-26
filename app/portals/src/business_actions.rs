@@ -22,8 +22,8 @@ use laftly_intake::api::paused_by_homeowner;
 use laftly_messaging::api::{notice_log, record_first_open};
 use laftly_ops::api::Actor;
 use laftly_payments::api::{
-    BusinessId, Fee, FeeError, FeeQuote, Period as FeePeriod, PeriodJob, Tier, fee_for,
-    period_fee_for, saved_card_of,
+    BusinessId, Fee, FeeError, FeeQuote, JobFeeFacts, Period as FeePeriod, PeriodJob, Tier,
+    fee_for, period_fee_for, saved_card_of,
 };
 use laftly_picks::api::{Backup, cant_take, cant_take_job};
 use laftly_quotes::api::{
@@ -148,6 +148,7 @@ struct ActionsView<'a> {
     action: Option<ActionView<'a>>,
     form: Option<&'a QuoteFormFacts>,
     form_answers: &'a [(String, String)],
+    fee_rule: Option<&'a str>,
     warning: Option<&'a LargestWarning>,
     auto_box: Option<&'a AutoConfirmBox>,
     page: Option<JobView<'a>>,
@@ -265,6 +266,7 @@ fn render_job(
         action: None,
         form: None,
         form_answers: &[],
+        fee_rule: None,
         warning: None,
         auto_box: None,
         page: Some(view),
@@ -380,6 +382,7 @@ fn render_action(
         action: Some(action),
         form: None,
         form_answers: &[],
+        fee_rule: None,
         warning: None,
         auto_box: None,
         page: None,
@@ -415,6 +418,7 @@ pub fn cant_take_page(job_number: &str, csrf: &str) -> Result<String, askama::Er
         action: Some(action),
         form: None,
         form_answers: &[],
+        fee_rule: None,
         warning: None,
         auto_box: None,
         page: None,
@@ -545,6 +549,30 @@ pub fn fee_lines(price: &Price, job: PeriodJob) -> Result<Vec<String>, FeeError>
                 ))
             })
             .collect(),
+    }
+}
+
+/// PICK-039: how the fee of a quote of `format` on this job will be set, for a form that has no
+/// price yet: the job type's "no fee" line, the set fee for a diagnostic visit, or the fee table.
+/// None for a job whose `fees` are not settled.
+#[must_use]
+pub fn fee_rule(format: Format, fees: Option<JobFeeFacts>) -> Option<String> {
+    let fees = fees?;
+    if fees.fee_free {
+        return Some(FEE_FREE_LINE.to_owned());
+    }
+    let [small, medium, large] = Tier::ALL.map(|tier| whole(tier.cents()));
+    match format {
+        Format::DiagnosticVisit => fee_lines(&Price::VisitFee(0), fees.period_job(true, false))
+            .ok()?
+            .pop(),
+        Format::Monthly => Some(format!(
+            "We count four months of the monthly price. The fee never goes over {medium}."
+        )),
+        Format::Firm | Format::Range | Format::Tiers => Some(format!(
+            "You pay one fixed fee when you confirm a pick: {small}, {medium} or {large} by job \
+             size. It's not a share of the job."
+        )),
     }
 }
 
@@ -875,7 +903,7 @@ pub fn quote_form_page_full(
     warning: Option<&LargestWarning>,
     auto_box: Option<&AutoConfirmBox>,
 ) -> Result<String, askama::Error> {
-    render_form(facts, csrf, (warning, auto_box), None, &[])
+    render_form(facts, csrf, (warning, auto_box), None, (&[], None))
 }
 
 /// PICK-052, PICK-053, REC-010: [`quote_form_page_full`] with the price fields of the
@@ -891,10 +919,11 @@ pub fn quote_form_page_priced(
     (warning, auto_box): (Option<&LargestWarning>, Option<&AutoConfirmBox>),
     price: &PriceForm<'_>,
 ) -> Result<String, askama::Error> {
-    render_form(facts, csrf, (warning, auto_box), Some(price), &[])
+    render_form(facts, csrf, (warning, auto_box), Some(price), (&[], None))
 }
 
-/// CARD-023, PICK-022: render the priced quote form with contact-free bank answers.
+/// CARD-023, PICK-022, PICK-039: render the priced quote form with contact-free bank answers and,
+/// while no price gives a fee line, the [`fee_rule`].
 ///
 /// # Errors
 /// The template's render error.
@@ -903,9 +932,9 @@ pub fn quote_form_page_with_answers(
     csrf: &str,
     controls: (Option<&LargestWarning>, Option<&AutoConfirmBox>),
     price: &PriceForm<'_>,
-    answers: &[(String, String)],
+    shown: (&[(String, String)], Option<&str>),
 ) -> Result<String, askama::Error> {
-    render_form(facts, csrf, controls, Some(price), answers)
+    render_form(facts, csrf, controls, Some(price), shown)
 }
 
 /// Renders the quote form, with the price fields when given.
@@ -914,12 +943,13 @@ fn render_form(
     csrf: &str,
     (warning, auto_box): (Option<&LargestWarning>, Option<&AutoConfirmBox>),
     price: Option<&PriceForm<'_>>,
-    form_answers: &[(String, String)],
+    (form_answers, fee_rule): (&[(String, String)], Option<&str>),
 ) -> Result<String, askama::Error> {
     ActionsView {
         action: None,
         form: Some(facts),
         form_answers,
+        fee_rule: fee_rule.filter(|_| facts.fee_lines.is_empty()),
         warning,
         auto_box,
         page: None,
@@ -1018,6 +1048,9 @@ pub struct QuoteControls<'a> {
     pub withdraw_action: &'a str,
     /// Both forms' CSRF token.
     pub csrf: &'a str,
+    /// The Confirm page's path while the business's own pick waits and this person may confirm it
+    /// (BIZ-038).
+    pub confirm: Option<&'a str>,
 }
 
 impl QuoteControls<'_> {
@@ -1366,6 +1399,7 @@ pub fn service_area_settings_page(
         action: None,
         form: None,
         form_answers: &[],
+        fee_rule: None,
         warning: None,
         auto_box: None,
         page: None,

@@ -2,7 +2,7 @@
 {#- The business action pages an email link opens and the quote form (BIZ-038, SEC-026,
     A11Y-023, PICK-006, PICK-039, PICK-040). Every page works without JavaScript and says what it
     will do before its one button acts; the Confirm window shows as an end time, never a countdown.
-    The quote form shows the fee lines before submit and every quote fact as a required choice. A
+    The quote form shows how the fee is set, then the fee lines once it has a price, and every quote fact as a required choice. A
     failed submit gives an "Error: " title, a focused summary and the same message by each field
     (A11Y-030). A quote over the largest-job answer shows the focused warning and the
     `over_largest` field (the warned cents) before the send button (BIZ-049). The optional
@@ -15,7 +15,7 @@
     the quote form shows only the job's one format's price fields beside its plain definition (no
     visit fee on a range job), a per-visit price's required visit schedule and the notes box; with
     `p.controls` the job page shows the business's own quote controls (PICK-051 to PICK-053,
-    REC-010). With `area` the service-area settings form changes the base ZIP and radius with
+    REC-010) and, while its pick waits, the link to the Confirm page (BIZ-038). With `area` the service-area settings form changes the base ZIP and radius with
     sign-up's labels, hints and messages, an "Error: " title and focused summary after a refusal,
     and a status line present at load (BIZ-010, BIZ-058, A11Y-030). An action page's one
     labelled number field (Busy's days, Away's hours back) keeps a refused value and shows its
@@ -55,7 +55,8 @@
 <ul>{% for (code, label) in n.reasons() %}<li><button type="submit" name="reason" value="{{ code }}">{{ label }}</button></li>{% endfor %}</ul>
 </fieldset>
 </form>
-{% endif %}{% if let Some(c) = p.controls %}<h2>Your quote</h2>
+{% endif %}{% if let Some(c) = p.controls %}{% if let Some(to) = c.confirm %}<p id="confirm-link"><a href="{{ to }}" class="button">Confirm job {{ p.job_number }}</a></p>
+{% endif %}<h2>Your quote</h2>
 {% if c.standing() %}<p id="quote-controls-line">You can change or withdraw your quote until the homeowner picks one. Withdrawing takes it off the homeowner's page, and you can send a new one until they pick.</p>
 <form method="post" action="{{ c.edit_action }}" novalidate>
 <input type="hidden" name="csrf" value="{{ c.csrf }}">
@@ -184,7 +185,8 @@
 {% call err(f, "minutes") %}{% endcall %}
 <input type="text" id="minutes" name="minutes" inputmode="numeric" aria-describedby="minutes-hint{% if f.error_for("minutes").is_some() %} minutes-error{% endif %}"{% if f.error_for("minutes").is_some() %} aria-invalid="true"{% endif %} value="{{ f.values.minutes }}">
 <h2>Your fee if picked</h2>
-<ul id="fee-lines">{% for line in f.fee_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if let Some(rule) = fee_rule %}<p id="fee-rule">{{ rule }}</p>
+{% endif %}<ul id="fee-lines">{% for line in f.fee_lines %}<li>{{ line }}</li>{% endfor %}</ul>
 {% if let Some(b) = auto_box %}<fieldset id="auto_confirm-box"><legend>Auto-confirm (optional)</legend>
 <p id="auto_confirm-terms">{{ b.authorization }}</p>
 <p id="auto_confirm-hint">Ticking this box needs a new code. We'll send it to you first.</p>

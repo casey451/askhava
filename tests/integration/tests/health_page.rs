@@ -312,6 +312,37 @@ async fn ops_009_spot_check_words_a_window_of_fewer_than_ten_cards(pool: PgPool)
     assert_eq!(html.matches("<tr><td>").count(), 3);
 }
 
+/// OPS-008, OPS-009: with cards sent and no notice times stored, the quoted-within share says it is
+/// not recorded, never that there are no cards; the spot-check names the trade in words.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sent_cards_are_never_called_no_cards_and_show_their_trade_by_name(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    laftly_catalog::api::load_embedded(&mut db)
+        .await
+        .expect("catalog");
+    let id = card(&mut db, "2026-11-18T17:00:00Z", false).await;
+    seed(
+        &mut db,
+        "INSERT INTO quotes.shown_card (request_id, job_id, digest, card_text, town, place,
+           photo_ids, category, candidates, emergency, recorded_at, sent_at)
+         SELECT gen_random_uuid(), job_id, md5('x'), 'Fake card', 'Fake Town', 'house', '{}',
+           'hvac_repair', '{}', false, sent_at, sent_at FROM quotes.job_card WHERE id = $1::uuid",
+        &[&id.to_string()],
+    )
+    .await;
+    drop(db);
+    let html = render(&pool, &inputs()).await;
+    assert!(
+        html.contains("Job cards quoted within 6 hours, last 7 days</dt><dd>Not yet recorded"),
+        "{html}"
+    );
+    assert!(!html.contains("no cards yet") && !html.contains("hvac_repair"));
+    assert!(
+        html.contains("<td>Heating and cooling repair</td>"),
+        "{html}"
+    );
+}
+
 /// TD-OPS-02, SEC-002, D-492: a sentinel secret read through `Settings::from_pairs` reaches the
 /// page only as its name and three flags; its value, length and hash appear nowhere.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

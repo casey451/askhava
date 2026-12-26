@@ -27,8 +27,8 @@ use super::access::{CodeStep, Mine, confirm_code_needed, failed, mine, open_conf
 use super::fee_inputs::{confirmed, her_jobs, press_of, shown_fee};
 use super::fee_words::FeeWords;
 use super::job_answers::bank_answer_pairs;
-use super::page_view::{ConfirmFacts, NoFee, PageTerms, render_page};
-use super::pick_state::{attempt_state, state_json, waiting, wants_json};
+use super::page_view::{ConfirmFacts, NoFee, PageTerms, moved_on_page, render_page};
+use super::pick_state::{moved_on_line, state_json, waiting, wants_json};
 use super::routes::{ConfirmRoute, Served};
 use super::stripe_calls::ConfirmSettings;
 use super::wording::{CARD_OFF_LINE, FEE_TERMS_LINE};
@@ -96,8 +96,8 @@ impl Visit {
 }
 
 /// The page for `mine` (PICK-021, CON-029, OPS-037, SEC-027): on the `GET` a waiting pick stamps
-/// the pick notice's first opening; a paused one gets the refusal; one that moved on shows the
-/// attempt's state; the code step shows whenever [`confirm_code_needed`] says a code is owed.
+/// the pick notice's first opening; a paused one gets the refusal; one that moved on shows only
+/// where it stands, with no fee and no form; the code step shows whenever [`confirm_code_needed`] says a code is owed.
 pub(super) async fn page<S, R>(
     served: &Served<S, R>,
     mine: &Mine,
@@ -112,9 +112,16 @@ where
     let (route, terms) = (&served.route, served.terms.ok_or(())?);
     let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
     let at = waiting(&mut tx, mine).await?;
-    // Three cases: waiting (stamp the opening, choose the card section), paused, or moved on.
+    let Some(at) = at else {
+        let line = moved_on_line(&mut tx, mine.pick, now).await?;
+        let number = job_number(&mut tx, mine.fee.job).await.map_err(|_| ())?;
+        tx.rollback().await.map_err(|_| ())?;
+        let html = moved_on_page(number, line).map_err(|_| ())?;
+        return Ok(Html(html).into_response());
+    };
+    // Two cases left: waiting (stamp the opening, choose the card section) or paused.
     let (shown, paused) = match at {
-        Some((job, false)) => {
+        (job, false) => {
             if visit.opening {
                 let member = mine.who.member();
                 let opened = open_confirm_page(&mut tx, (mine.fee.business.0, job, member), now);
@@ -123,15 +130,10 @@ where
             tx.commit().await.map_err(|_| ())?;
             (card_section(route, mine, now, visit.opening).await?, false)
         }
-        Some((_, true)) => {
+        (_, true) => {
             // Ends the job's lock and gives the connection back before the next one.
             tx.rollback().await.map_err(|_| ())?;
             ((None, None), true)
-        }
-        None => {
-            let reply = attempt_state(&mut tx, mine.pick, (None, now)).await?;
-            tx.rollback().await.map_err(|_| ())?;
-            ((Some(reply.message), None), false)
         }
     };
     let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;

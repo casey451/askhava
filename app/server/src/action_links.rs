@@ -42,8 +42,8 @@ use laftly_portals::api::{
     PriceForm, QuoteFormFacts, SIGNIN_ROUTE, UseBy, WHY_CHARGED_ROUTE, WebSecurity, action_page,
     admit_quote, ask_about_charge, away_hours, away_page, business_principal, busy_days,
     busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session, fee_lines,
-    job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link, parse_facts,
-    prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
+    fee_rule, job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link,
+    parse_facts, prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
     security_event_client, session_may, use_action_link,
 };
 use laftly_portals::api::{
@@ -291,6 +291,8 @@ struct ReadForm {
     facts: QuoteFormFacts,
     parts: PageParts,
     fees: Option<JobFeeFacts>,
+    /// How the fee is set, shown while the form has no price (PICK-039).
+    fee_rule: Option<String>,
 }
 
 /// The form's rules, counts and pre-fill for `link`; not found when the job has no rules for the
@@ -334,11 +336,13 @@ async fn read_form(
         read_back: None,
         problems: Vec::new(),
     };
+    let fee_rule = fee_rule(rules.format, fees);
     Ok(ReadForm {
         rules,
         facts,
         parts,
         fees,
+        fee_rule,
     })
 }
 
@@ -395,7 +399,7 @@ fn quote_form(
         csrf,
         (warning, None),
         price,
-        &form.parts.answers,
+        (&form.parts.answers, form.fee_rule.as_deref()),
     )
     .ok()
 }
@@ -1549,7 +1553,7 @@ fn again(form: &ReadForm, csrf: &str, posted: &Posted, problems: &Problems) -> O
         csrf,
         (problems.warning.as_ref(), None),
         &price,
-        &form.parts.answers,
+        (&form.parts.answers, form.fee_rule.as_deref()),
     );
     price.ok()
 }

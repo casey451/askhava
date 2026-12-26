@@ -225,10 +225,10 @@ struct HomeView<'a> {
     away: Option<String>,
     link_fields: [(&'static str, &'static str, &'a str); 2],
     link_error: Option<(&'static str, &'static str)>,
+    waiting: &'a [(i64, String)],
 }
 
-/// The optional parts of the home: the owner's away date, the review links shown in the form (the
-/// saved ones, or the ones just refused) and why they were refused (OPS-026, BIZ-052).
+/// The optional parts of the home; the review links are the saved ones or the ones just refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HomeExtras<'a> {
     /// The date the owner is away until (`ops::api::away_until`), `None` while not away.
@@ -239,10 +239,11 @@ pub struct HomeExtras<'a> {
     pub yelp: Option<&'a str>,
     /// Why the links just sent were refused (BIZ-052); nothing was stored.
     pub refused: Option<LinkRefusal>,
+    /// The job number and Confirm page path of each pick this person may confirm now (BIZ-038).
+    pub waiting: &'a [(i64, String)],
 }
 
-/// The portal home's calls card and "This inbox is shared" switch, read by the composition for
-/// the signed-in person (BIZ-046, SEC-027).
+/// The home's "This inbox is shared" switch for the signed-in person (SEC-027).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct InboxSwitch {
     /// Whether the person's notice inbox is marked shared now ([`inbox_shared`]).
@@ -251,9 +252,8 @@ pub struct InboxSwitch {
     pub text_phone: bool,
 }
 
-/// The home without its optional parts. Only tests call this; the server uses
-/// [`business_home_page_with`]. The masked `pool` numbers are the current ones, so a change shows
-/// at the next load (BIZ-025, CARD-022, BIZ-046, SEC-027, A11Y-030).
+/// The home without its optional parts; only tests call this. The masked `pool` numbers are the
+/// current ones, so a change shows at the next load (BIZ-025, CARD-022, BIZ-046, A11Y-030).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -267,9 +267,8 @@ pub fn business_home_page(
     business_home_page_with(numbers, (times, too_many), (pool, inbox), &extras, csrf)
 }
 
-/// OPS-026, BIZ-052: [`business_home_page`] with `extras`: the review and dispute
-/// lines say "away until <date>" while the owner's date is set, and the Google and Yelp links form
-/// shows the given links and a refusal's reason beside its field.
+/// [`business_home_page`] with `extras`: the away date in the review and dispute lines, the links
+/// form with a refusal's reason beside its field, and the waiting picks (OPS-026, BIZ-052, BIZ-038).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -313,6 +312,7 @@ pub fn business_home_page_with(
             ),
             ("yelp", "Yelp page link", extras.yelp.unwrap_or_default()),
         ],
+        waiting: extras.waiting,
         link_error: extras.refused.map(|r| (refused_field(r), r.reason())),
     };
     view.render()
@@ -855,10 +855,16 @@ pub fn complaints_page(
     .render()
 }
 
-/// A code (`no_show`, `visa`, `plumbing_repair`) in words, first letter capital ("No show", "Visa",
-/// "Plumbing repair"); the sign-up form's category names use it too.
+/// A code (`no_show`, `visa`, `hvac_repair`) in words, first letter capital ("No show", "Visa",
+/// "HVAC repair"); the sign-up form's category names use it too.
 pub(crate) fn kind_words(code: &str) -> String {
-    let words = code.replace('_', " ");
+    let words = code.split('_').map(|word| match word {
+        "hvac" => "HVAC",
+        "rv" => "RV",
+        "arizona" => "Arizona",
+        other => other,
+    });
+    let words = words.collect::<Vec<_>>().join(" ");
     let mut chars = words.chars();
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
@@ -1090,6 +1096,8 @@ mod tests {
         let none = complaints_page(&[], (open_at, None), "t").expect("page");
         assert!(none.contains("No complaints."));
         assert_eq!(kind_words(""), "");
+        assert_eq!(kind_words("hvac_repair"), "HVAC repair");
+        assert_eq!(kind_words("car_truck_and_rv"), "Car truck and RV");
     }
 
     /// A fake no-show complaint received at `t(0)`, not replied to.

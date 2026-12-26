@@ -20,6 +20,7 @@ use laftly_intake::api::{JobStart, Opened, TextIn, begin_job, receive_text};
 use laftly_integration::{executed, one_connection};
 use laftly_jobs::api::quote_token::issue;
 use laftly_jobs::api::{JobStatus, move_to, record_job_facts};
+use laftly_messaging::api::{SpanishRecords, spanish_template_versions, turn_spanish_on};
 use laftly_ops::api::Actor;
 use laftly_payments::api::pick_fee;
 use laftly_portals::api::{PRE_SESSION_COOKIE, PickCodeKeys, pick_flow_routes, quote_page_routes};
@@ -84,11 +85,17 @@ struct Page {
 
 impl Page {
     fn new(pool: &PgPool, token: String) -> Self {
+        Self::with_launch(pool, token, None)
+    }
+
+    /// The same with texting to homeowners launched at `launch` and no number live.
+    fn with_launch(pool: &PgPool, token: String, launch: Option<Timestamp>) -> Self {
         let terms = (
             "2026-11-01".to_owned(),
             "Sample homeowner terms for tests only.",
         );
         let keys = PickCodeKeys::new(FakeVerify, vault(), secret(), terms);
+        let keys = keys.with_homeowner_texting(None, launch);
         let clock = Arc::new(ManualClock::new(ts(DAY)));
         let app = pick_flow_routes(pool.clone(), clock.clone(), Some(keys))
             .merge(quote_page_routes(pool.clone(), clock));
@@ -367,6 +374,71 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     );
     assert!(confirm.contains("Your $800.00 quote makes this a medium job."));
     assert!(confirm.contains("Confirm and pay $75"));
+}
+
+/// PICK-002, PICK-017, PICK-053: the review step says what the quote costs: the chosen package's
+/// price alone, a firm quote's amount, and both again when the share box comes back unticked. A
+/// Spanish request reads it in Spanish.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_review_step_shows_what_the_quote_costs(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let plus = radio(&page.quote_page("").await, 2);
+    let (_, chosen) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    let (_, unticked) = page.post("/pick", &[("quote", "1")]).await;
+    assert!(unticked.contains("share-error"), "{unticked}");
+    for review in [&chosen, &unticked] {
+        assert!(review.contains("<p>Type: Packages</p>"), "{review}");
+        assert!(review.contains("<p>Amount: Plus $800</p>"), "{review}");
+        assert!(!review.contains("Basic") && !review.contains("Premium"));
+    }
+    let (_, firm) = page.post("", &[("quote", "2")]).await;
+    assert!(firm.contains("<p>Type: Firm price</p>"), "{firm}");
+    assert!(firm.contains("<p>Amount: $190</p>"), "{firm}");
+    speak_spanish(&mut db).await;
+    let (_, spanish) = page.post("", &[("quote", "2")]).await;
+    assert!(spanish.contains("<div id=\"pick-price\" lang=\"es\">"));
+    assert!(spanish.contains("<p>Monto: $190</p>"), "{spanish}");
+}
+
+/// Makes every request's language Spanish and turns Spanish conversations on (TXT-039), with a
+/// fake review of every Spanish template.
+async fn speak_spanish(db: &mut PgConnection) {
+    let records = SpanishRecords {
+        reviewed_on: Some("2026-11-02".parse().expect("date")),
+        reviewer: "FAKE-REVIEWER".to_owned(),
+        reviewed: spanish_template_versions().expect("versions"),
+        note_on: Some("2026-11-03".parse().expect("date")),
+        note_reference: "FAKE-CAMPAIGN".to_owned(),
+        sample: "FAKE-SAMPLE Hola, recibimos su solicitud.".to_owned(),
+    };
+    let on = turn_spanish_on(db, Uuid::from_u128(0x440), &records, ts(DAY)).await;
+    assert!(on.is_ok(), "switch on");
+    sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(db)
+        .await
+        .expect("language");
+}
+
+/// PICK-029: once texting has launched with no homeowner number live, her code goes by email, so
+/// the review step promises a code and news, never a text.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_review_step_promises_a_text_only_when_one_can_go(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (_, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token.clone());
+    let (_, texted) = page.post("", &[("quote", "2")]).await;
+    assert!(texted.contains("we text a 6-digit code to your phone"));
+    let mut off = Page::with_launch(&pool, token, Some(ts("2026-11-01T07:00:00Z")));
+    let (_, sent) = off.post("", &[("quote", "2")]).await;
+    assert!(sent.contains("we send you a 6-digit code"), "{sent}");
+    assert!(
+        sent.contains("tell you when it's accepted") || sent.contains("tell you when it&#39;s")
+    );
+    let main = sent.split("<main").nth(1).expect("main");
+    let steps = main.split("</form>").next().expect("form");
+    assert!(!steps.contains("text you"), "{steps}");
 }
 
 /// PICK-053, D-3645, L-0516: malformed duplicates do not clear the last

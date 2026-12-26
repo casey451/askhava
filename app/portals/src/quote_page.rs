@@ -6,8 +6,8 @@
 //! also pick by texting that number. There is no sorting or filter. The page shows no name, phone
 //! or address. The close button posts to [`CLOSE_ROUTE`], never to the page's own path, where a
 //! `POST` starts a pick. Test cases: TD-PICK-38.
-//! Requirements: PICK-008, PICK-010, PICK-011, PICK-012, PICK-015, PICK-040, PICK-041, PICK-042,
-//! PICK-053, PICK-054, WORD-005, SEC-037, SEC-042, SEC-048, A11Y-033, JOB-018, JOB-019.
+//! Requirements: PICK-002, PICK-008, PICK-010, PICK-011, PICK-012, PICK-015, PICK-040, PICK-041,
+//! PICK-042, PICK-053, PICK-054, WORD-005, SEC-037, SEC-042, SEC-048, A11Y-033, JOB-018, JOB-019.
 
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ use sqlx::types::Uuid;
 use crate::confirm_pay::money;
 use crate::moved_link::{MovedLinks, follow_moved};
 use crate::pick_flow::tier_value;
-use crate::quote_cards::{Cards, quote_cards};
+use crate::quote_cards::{Cards, Prices, priced_cards};
 use crate::security::{ButtonForm, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::{csrf_token, ensure_pre_session};
 use crate::update_channel::{
@@ -208,6 +208,11 @@ impl PageView {
         None
     }
 
+    /// The page alone gives no price; [`ShownPage`] adds it (PICK-002).
+    pub(crate) const fn price(&self, _number: &usize) -> Option<&[String; 2]> {
+        None
+    }
+
     /// The page alone shows its cards in English.
     pub(crate) const fn spanish(&self) -> bool {
         false
@@ -283,6 +288,8 @@ pub(crate) struct ShownPage {
     again: Option<usize>,
     /// Each carded quote's number and card lines (PICK-041).
     cards: Cards,
+    /// The type and amount lines of each quote with no card, by its number (PICK-002).
+    prices: Prices,
     /// The card lines are Spanish (`?lang=es`).
     in_spanish: bool,
     /// The close form's action, `/q/<token>/close`, while the job is not final (JOB-019).
@@ -327,6 +334,12 @@ impl ShownPage {
     fn card(&self, number: &usize) -> Option<&[CardLine]> {
         let card = self.cards.iter().find(|(n, _)| n == number);
         card.map(|(_, lines)| lines.as_slice())
+    }
+
+    /// The type and amount of quote `number` when it has no card, whose lines hold them (PICK-002).
+    fn price(&self, number: &usize) -> Option<&[String; 2]> {
+        let priced = self.prices.iter().find(|(n, _)| n == number);
+        priced.map(|(_, lines)| lines)
     }
 
     /// Whether the card lines are Spanish, so each card's line list carries `lang="es"` and its
@@ -592,13 +605,10 @@ pub(crate) async fn load(
     let request = job_number(&mut db, job)
         .await
         .map_err(|_| PageError::Read)?;
-    let still_open = !is_final
-        && paused_by_homeowner(&mut db, job)
-            .await
-            .map_err(|_| PageError::Read)?;
-    let quotes = shown_page(&mut db, job)
-        .await
-        .map_err(|_| PageError::Read)?;
+    let paused = paused_by_homeowner(&mut db, job).await;
+    let still_open = !is_final && paused.map_err(|_| PageError::Read)?;
+    let quotes = shown_page(&mut db, job).await;
+    let quotes = quotes.map_err(|_| PageError::Read)?;
     let pick_open = status.takes_pick();
     let tiers = if pick_open {
         quote_packages(&mut db, job, &quotes)
@@ -607,7 +617,9 @@ pub(crate) async fn load(
     } else {
         Vec::new()
     };
-    let cards = quote_cards(&mut db, job, &quotes, asked.language).await;
+    let (cards, prices) = priced_cards(&mut db, job, &quotes, asked.language)
+        .await
+        .map_err(|_| PageError::Read)?;
     let place = (page.keys.as_deref(), job, token, !is_final);
     let update_section = updates_view(&mut db, place, asked.said).await?;
     let view = PageView {
@@ -625,7 +637,8 @@ pub(crate) async fn load(
         accepted_quote,
         tiers,
         again: asked.again,
-        cards: cards.map_err(|_| PageError::Read)?,
+        cards,
+        prices,
         in_spanish: asked.language == CardLanguage::Spanish,
         close_to: (!is_final).then(|| format!("/q/{}/close", token.as_str())),
         closed: false,

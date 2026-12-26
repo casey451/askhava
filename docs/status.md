@@ -96,6 +96,9 @@ The words below are on draft pages. Each must be made true, or changed, before a
 ## Known bugs
 
 - The web chat's answer box keeps the label of the first question.
+- After SEND, the web chat answers nothing. The written message that says how many businesses the request went to is stored, but it shows only with the next message the homeowner sends in that chat.
+- A firm quote with no trip fee also says "Free estimate: the business comes out and prices the job on site." Open question: PICK-040 can mean that line for a free visit only.
+- A quote's license line reads "ROC #ROC100001" when the state list puts "ROC" before the number.
 - The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept.
 - On an emergency job, the texts about the homeowner's pick wait until 8 a.m. if they are written at night. They should go at once (T402).
 - A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.
@@ -107,6 +110,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - Septic pumping, alarm systems and home inspection show as open, and businesses can sign up for them. No such license can be checked yet, so no business gets those jobs and the homeowner is told the trade isn't covered.
 - The answer to a question about a charge does not repeat that charge's job number, amount and "Why was I charged?" link, as BIZ-032 asks. It points to the receipt email, which has the link.
 - The quote form asks how many minutes the quote took, then throws the answer away.
+- The quote form says how its fee will be set, but shows the fee in dollars for the typed price only when the form comes back with something to fix. PICK-039 asks for it before any quote is sent.
 - After a restore, new jobs can get numbers that were already texted for jobs lost with the old database.
 - After a restore, a waiting text that fits more than one text already sent is listed for the owner but not held, so the homeowner can get it twice (T949).
 - If the task that protects a complaint's records fails for good, the owner is alerted, but no homeowner's contact details are deleted on time until someone clears that task by hand.

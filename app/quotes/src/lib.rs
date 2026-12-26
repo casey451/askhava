@@ -39,6 +39,7 @@ mod notes;
 mod notify;
 mod open_cards;
 mod photos;
+mod price_words;
 mod quote_card;
 mod quote_facts;
 mod quote_rules;

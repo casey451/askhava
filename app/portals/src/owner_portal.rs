@@ -30,10 +30,10 @@ use laftly_messaging::api::{
     spanish_template_versions, turn_spanish_off, turn_spanish_on,
 };
 use laftly_ops::api::{
-    Actor, AuditEntry, AuditRow, Change, DELIVERY_ALERT, Severity, Switch, VOLUME_HIGH_ALERT,
-    VOLUME_LOW_ALERT, acknowledge_pushed_alert, alert_subject, audit, audit_once, banner_shown,
-    clear_banner, export_audit, is_paused, paused_trades, pushed_alerts, raise_alert_once,
-    set_switch, waiting_alerts,
+    Actor, AuditEntry, AuditRow, COVERAGE_ALERT, Change, DELIVERY_ALERT, Severity, Switch,
+    VOLUME_HIGH_ALERT, VOLUME_LOW_ALERT, acknowledge_pushed_alert, alert_subject, audit,
+    audit_once, banner_shown, clear_banner, export_audit, is_paused, paused_trades, pushed_alerts,
+    raise_alert_once, set_switch, waiting_alerts,
 };
 use laftly_payments::api::{
     DisputeView, FeeMode, MoneyEventError, OwnerSubmission, PickRefundState, RefundOutcome,
@@ -351,11 +351,21 @@ struct SwitchRow {
     on: bool,
 }
 
+impl SwitchRow {
+    /// The label with a capital first letter and the rest as it is, so "HVAC repair" stays so.
+    fn title(&self) -> String {
+        let mut chars = self.label.chars();
+        chars.next().map_or_else(String::new, |first| {
+            first.to_uppercase().chain(chars).collect()
+        })
+    }
+}
+
 /// One pushed alert as listed (IDs, code names and Arizona times only).
 #[derive(Debug, Clone)]
 struct AlertRow {
     id: String,
-    kind: String,
+    name: String,
     severity: String,
     subject: Option<String>,
     raised: String,
@@ -518,7 +528,7 @@ async fn alert_rows(conn: &mut PgConnection) -> Result<Vec<AlertRow>, OwnerToolE
                 .subject_kind
                 .zip(a.subject.subject_id)
                 .map(|(k, id)| format!("{k} {id}")),
-            kind: a.subject.kind,
+            name: alert_name(a.subject.kind),
             severity: a.subject.severity,
             raised: arizona(a.raised_at),
             pushed: arizona(a.pushed_at),
@@ -539,6 +549,7 @@ fn alert_name(kind: String) -> String {
         CHAIN_ALERT => {
             "The off-site copy of the audit log has a missing or changed entry".to_owned()
         }
+        COVERAGE_ALERT => "A town or trade has fewer than 2 active businesses".to_owned(),
         OWNER_FACTOR_ADDED => "A sign-in method was added to your account".to_owned(),
         OWNER_PASSWORD_CHANGED => {
             "Your owner password was changed. If that was not you, sign in and change it now"

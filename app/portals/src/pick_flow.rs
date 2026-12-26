@@ -35,7 +35,7 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::quote_token::resolve;
 use laftly_jobs::api::{JobStatus, JobsError, current, job_number, lock_for_quote_change};
-use laftly_messaging::api::{Language, SendWindow, SendingNumber, send_window};
+use laftly_messaging::api::{Language, SendWindow, SendingNumber, optout_records, send_window};
 use laftly_ops::api::Actor;
 use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use laftly_picks::api::{
@@ -58,6 +58,7 @@ use crate::pick_code_words::{
     CALL_OFFER, CALL_SENT, CALL_UNAVAILABLE, CANT_TEXT, CAPPED, CODE_SENT, CODE_UNAVAILABLE,
     CONFIRMED, COOLING_DOWN, EMAIL_SENT, NOT_OPEN, NOT_SENT, PageLine, TAKEN, TOO_MANY,
 };
+use crate::quote_cards::review_price;
 use crate::quote_page::{Numbered, QUOTE_PAGE_ROUTE, quote_packages, shown_page, token_expired};
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::csrf_token;
@@ -164,6 +165,10 @@ pub(crate) struct ReviewView {
     share_error: bool,
     /// The share box's language (PICK-049).
     language: PageLanguage,
+    /// The code and the news of the pick go by text; else the page names no channel (PICK-029).
+    texted: bool,
+    /// The type and amount of the quote she is picking (PICK-002, PICK-017); none leaves both out.
+    price: Option<[String; 2]>,
     /// The picked business's name for the share box; `None` names it by its quote number.
     business: Option<String>,
     /// The business quote `quote` was shown for, carried by the final form (PICK-008).
@@ -187,6 +192,8 @@ impl ReviewView {
             backup: None,
             share_error: false,
             language: PageLanguage::En,
+            texted: true,
+            price: None,
             business: None,
             bound: String::new(),
         }
@@ -462,8 +469,9 @@ async fn review<V>(
         Err(no) => return no.answer(&raw, form.quote),
     };
     let csrf = csrf_token(&jar).unwrap_or_default();
-    let cookie = tier.map(|t| tier_cookie(&raw, form.quote, &t));
-    let mut view = review_view(&flow, (job, request, &bound), form.quote, (raw, csrf)).await;
+    let cookie = (tier.as_ref()).map(|t| tier_cookie(&raw, form.quote, t));
+    let place = (job, request, &bound);
+    let mut view = review_view(&flow, place, (form.quote, tier), (raw, csrf)).await;
     view.others = others;
     match cookie {
         Some(cookie) => (jar.add(cookie), render(view)).into_response(),
@@ -485,7 +493,7 @@ async fn final_pick<V>(
 where
     V: VerifyAdapter + Send + Sync,
 {
-    let csrf = csrf_token(&jar).unwrap_or_default();
+    let (csrf, given) = pressed_with(&jar, &raw, form.quote);
     let found = pickable(&flow, &raw, &form).await;
     if let (
         Ok(Pickable::Open {
@@ -498,11 +506,12 @@ where
         false,
     ) = (&found, form.share == "yes")
     {
-        let view = review_view(&flow, (*job, *request, bound), form.quote, (raw, csrf)).await;
+        let place = (*job, *request, bound);
+        let view = review_view(&flow, place, (form.quote, given), (raw, csrf)).await;
         return render(refused(view, &form, backups));
     }
     let Some(keys) = flow.keys.clone() else {
-        return without_keys(&flow, found, form.quote, (raw, csrf)).await;
+        return without_keys(&flow, found, (form.quote, given), (raw, csrf)).await;
     };
     let (job, request, bound, backups, quotes) = match found {
         Ok(Pickable::Open {
@@ -519,7 +528,6 @@ where
         Ok(Pickable::No) => return back(&raw, form.quote),
         Err(status) => return status.into_response(),
     };
-    let given = cookie_tier(&jar, &raw, form.quote);
     let choices = (job, bound, backup_place(&form.backup, &backups));
     let tiered = match prepare(&flow, (&csrf, ip), choices, (given, &quotes)).await {
         Ok(tier) => tier.is_some(),
@@ -535,13 +543,19 @@ where
     started(&flow, (&keys, ip), (job, bound, tiered), view).await
 }
 
+/// The browser's CSRF token and the package it last chose for quote `quote` behind link `raw`.
+fn pressed_with(jar: &CookieJar, raw: &str, quote: usize) -> (String, Option<ChosenTier>) {
+    let csrf = csrf_token(jar).unwrap_or_default();
+    (csrf, cookie_tier(jar, raw, quote))
+}
+
 /// The final Pick of quote `quote` without Verify keys: the review again, in the request's
 /// language, under "Nothing was picked"; a quote that can't be
 /// picked goes back to the quote page, a bad link is its bare status.
 async fn without_keys<V>(
     flow: &PickFlow<V>,
     found: Result<Pickable, StatusCode>,
-    quote: usize,
+    (quote, tier): (usize, Option<ChosenTier>),
     link: (String, String),
 ) -> Response {
     match found {
@@ -551,7 +565,7 @@ async fn without_keys<V>(
             bound,
             ..
         }) => {
-            let mut view = review_view(flow, (job, request, &bound), quote, link).await;
+            let mut view = review_view(flow, (job, request, &bound), (quote, tier), link).await;
             view.not_open = true;
             render(view)
         }
@@ -688,37 +702,49 @@ impl NoTier {
 /// PICK-016, PICK-049, TXT-039, CON-026: the review step for quote `quote` of
 /// job `job` (request number `request`) bound to `bound`, behind link and CSRF token `link`, in
 /// the request's language (`intake::api::job_language`) and naming the business's public name in
-/// the share box; a failed read keeps the English page with the generic wording, never an error.
+/// the share box, with the quote's type and amount, the chosen package's alone (PICK-002); a failed
+/// read keeps the English page with the generic wording, never an error.
 async fn review_view<V>(
     flow: &PickFlow<V>,
     (job, request, bound): (Uuid, i64, &Bound),
-    quote: usize,
+    (quote, tier): (usize, Option<ChosenTier>),
     link: (String, String),
 ) -> ReviewView {
     let mut view = ReviewView::review(request, quote, link.0, link.1);
     view.bound = bound.business.to_string();
-    let Some((language, name)) = review_reads(flow, job, bound.business).await else {
+    let read = review_reads(flow, job, bound.business, tier).await;
+    let Some(((language, name), price, texted)) = read else {
         return view;
     };
     view = view.in_language(PageLanguage::of(language));
+    (view.price, view.texted) = (price, texted);
     match name {
         Some(name) => view.for_business(&name),
         None => view,
     }
 }
 
-/// The review step's reads for job `job` and business `business`: the request's language and the
-/// business's public name (`None` when it has none that passes the screen); `None` when a read
-/// fails.
+/// The request's language and the business's public name, the price lines ([`review_price`]) and
+/// whether she gets texts ([`will_text`]).
+type ReviewReads = ((Language, Option<String>), Option<[String; 2]>, bool);
+
+/// The review step's reads for job `job` and business `business`: the request's language, the
+/// business's public name (`None` when it has none that passes the screen), the price of its quote
+/// or of `tier`, and whether she gets texts; `None` when a read fails.
 async fn review_reads<V>(
     flow: &PickFlow<V>,
     job: Uuid,
     business: Uuid,
-) -> Option<(Language, Option<String>)> {
+    tier: Option<ChosenTier>,
+) -> Option<ReviewReads> {
     let mut db = flow.pool.acquire().await.ok()?;
     let language = job_language(&mut db, job).await.ok()?;
     let names = public_names(&mut db, &[business]).await.ok()?;
-    Some((language, names.into_iter().next().map(|(_, name)| name)))
+    let package = tier.map(|t| (t.name, t.cents));
+    let price = review_price(&mut db, (job, business), package, language == Language::Es).await;
+    let name = names.into_iter().next().map(|(_, name)| name);
+    let texted = will_text(flow, &mut db, job).await?;
+    Some(((language, name), price, texted))
 }
 
 /// PICK-049, A11Y-011, A11Y-012: `view`, the review shown again after a final Pick with
@@ -896,6 +922,35 @@ fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
     }
 }
 
+/// TXT-034: whether texts to homeowners go: before the launch date the send itself says why not,
+/// and after it a homeowner texting number must be live.
+async fn texting_on<V>(
+    keys: &PickCodeKeys<V>,
+    db: &mut PoolConnection<Postgres>,
+    now: Timestamp,
+) -> Result<bool, StatusCode> {
+    if keys.texting.1.is_none_or(|launch| launch > now) {
+        return Ok(true);
+    }
+    let number = homeowner_texting_number(db, keys.texting.clone(), now).await;
+    Ok(number.map_err(|_| failed("texting mode"))?.is_some())
+}
+
+/// PICK-029: whether the review step may say that `job`'s homeowner gets a text: texting is on and
+/// she has not opted out. It reads her opt-out records and never opens her phone number.
+async fn will_text<V>(
+    flow: &PickFlow<V>,
+    db: &mut PoolConnection<Postgres>,
+    job: Uuid,
+) -> Option<bool> {
+    let (Some(keys), Some(owner)) = (&flow.keys, job_homeowner(db, job).await.ok()?) else {
+        return Some(true);
+    };
+    let records = optout_records(db, owner.contact).await.ok()?;
+    let opted_out = records.last().is_some_and(|last| !last.start);
+    Some(!opted_out && texting_on(keys, db, flow.clock.now()).await.ok()?)
+}
+
 /// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page. `db` is
 /// given back before the send limit and the code send, which take their own connections, so no
 /// pooled connection waits on a second or on Verify.
@@ -909,12 +964,8 @@ async fn route_code<V: VerifyAdapter>(
     let now = flow.clock.now();
     let opted_out = matches!(window, SendWindow::OptedOut);
     let before_gate = keys.texting.1.is_none_or(|launch| launch > now);
-    let live = before_gate
-        || homeowner_texting_number(&mut db, keys.texting.clone(), now)
-            .await
-            .map_err(|_| failed("texting mode"))?
-            .is_some();
     let when = (now, keys.threshold);
+    let live = texting_on(keys, &mut db, now).await?;
     if !opted_out && live && !matches!(window, SendWindow::NotTextable) {
         drop(db);
         if tapped {

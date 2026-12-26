@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {#- The pick review step and the pick result (PICK-016, PICK-017, PICK-045, PICK-054,
-    A11Y-014). The review says what happens next, shows "or reply <n> YES" and
-    "Go back", and puts only the Terms line directly after the final Pick button: body-size text,
+    A11Y-014). The review shows the quote's type and amount, a package's own when one is chosen
+    (PICK-002, PICK-053), in the Terms line's language, says what happens next, and says "text"
+    only when she gets texts (PICK-029). It shows "or reply <n> YES" and "Go back", and puts only the Terms line directly after the final Pick button: body-size text,
     the link underlined in the site's link colour. The review shows no Confirm end time, no
     $100 cap and no key-terms summary (TD-PICK-28, TD-PICK-30); `not_open` adds "Nothing was
     picked" until the code step exists. The result's heading takes focus on load
@@ -28,11 +29,13 @@
 </div>
 {% endif %}{% if not_open %}<p id="pick-not-open" tabindex="-1" autofocus>Nothing was picked. Picking on this page isn't open yet, so no code was sent.</p>
 {% endif %}<h1>Check your pick: quote #{{ quote }}</h1>
-<h2>What happens next</h2>
+{% if let Some(lines) = price %}<div id="pick-price" lang="{{ terms.0 }}">{% for line in lines %}<p>{{ line }}</p>
+{% endfor %}</div>
+{% endif %}<h2>What happens next</h2>
 <ul>
-<li>After you press Pick, we text a 6-digit code to your phone. Type it on the next page to finish.</li>
+<li>After you press Pick, {% if texted %}we text a 6-digit code to your phone{% else %}we send you a 6-digit code{% endif %}. Type it on the next page to finish.</li>
 <li>You're picking one business for this request. If it falls through, you can pick another quote.</li>
-<li>We'll pass your pick to the business and text you when it's accepted. Your phone number stays private.</li>
+<li>We'll pass your pick to the business and {% if texted %}text{% else %}tell{% endif %} you when it's accepted. Your phone number stays private.</li>
 <li>You hire the business directly. {{ laftly_core::api::brand().display_name() }} isn't part of your agreement with it.</li>
 </ul>
 <form method="post" action="/q/{{ token }}/pick" novalidate>
@@ -40,7 +43,7 @@
 <input type="hidden" name="quote" value="{{ quote }}">
 <input type="hidden" name="business" value="{{ bound }}">
 {% if !others.is_empty() %}<p><label for="backup">If the business for quote #{{ quote }} can't take it, move my pick to:</label></p>
-<p id="backup-hint">If they can't, your pick moves to that quote right away and we'll text you. To change your backup later, press Pick on quote #{{ quote }} again and type the new code we text you.</p>
+<p id="backup-hint">If they can't, your pick moves to that quote right away and we'll {% if texted %}text{% else %}tell{% endif %} you. To change your backup later, press Pick on quote #{{ quote }} again and type the new code we {% if texted %}text{% else %}send{% endif %} you.</p>
 <p><select id="backup" name="backup" aria-describedby="backup-hint">
 <option value=""{% if backup.is_none() %} selected{% endif %}>No backup</option>
 {% for n in others %}<option value="{{ n }}"{% if chosen(n) %} selected{% endif %}>Quote #{{ n }}</option>

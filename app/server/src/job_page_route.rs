@@ -4,7 +4,7 @@
 //! the same as one that doesn't exist. Once this business's pick is confirmed, a member who may see
 //! the contact goes on to the released job instead. It never holds a homeowner's contact details.
 //! Making the quote link is a `POST`, because a `GET` may change nothing.
-//! Requirements: BIZ-038, CARD-019, CARD-020, CARD-023, PICK-024, PICK-040, PICK-051, PICK-057,
+//! Requirements: BIZ-038, CARD-019, CARD-020, CARD-023, PICK-024, PICK-033, PICK-040, PICK-051, PICK-057,
 //! PRIV-006, PRIV-014, PRIV-028, SEC-019, SEC-026, SEC-034, SEC-048.
 
 use std::sync::Arc;
@@ -20,10 +20,10 @@ use axum::routing::{get, post};
 use jiff::Timestamp;
 use laftly_core::api::{Clock, IdSecret, SystemClock, brand};
 use laftly_jobs::api::job_number;
-use laftly_picks::api::accepted_pick;
+use laftly_picks::api::{accepted_pick, waiting_confirms};
 use laftly_portals::api::RequestSite as Site;
 use laftly_portals::api::{
-    ActionKind, ActionTarget, BusinessPrincipal, ButtonForm, CookieJar, CsrfForm,
+    ActionKind, ActionTarget, BusinessPrincipal, ButtonForm, CONFIRM_ROUTE, CookieJar, CsrfForm,
     JOB_RELEASE_ROUTE, JobPageLinks, Need, NotAFitChoice, OwnQuote, QuoteControls, Refusal,
     SESSION_COOKIE, SecurityEventKind, WebSecurity, business_principal, csrf_token,
     job_details_page_choice, mint_action_link, no_store, not_a_fit_action, note_request_site,
@@ -281,11 +281,28 @@ async fn shown(
         own_quote(standing)
     };
     let links = photo_links(served, db, &page).await;
-    let html = render(&page, (job, number), &links, (state, csrf))?;
+    let confirm = confirm_path(db, who, job).await?;
+    let html = render(&page, (job, number), &links, (state, csrf, confirm))?;
     Ok(Some(match notice {
         None => Html(html).into_response(),
         Some(line) => (StatusCode::CONFLICT, Html(with_notice(&html, line))).into_response(),
     }))
+}
+
+/// BIZ-038, PICK-033: the Confirm page's path while `job`'s pick waits for this person's business
+/// and they may confirm it, else none.
+async fn confirm_path(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+    job: Uuid,
+) -> Result<Option<String>, &'static str> {
+    if !who.may(who.business(), Need::ConfirmAndBilling) {
+        return Ok(None);
+    }
+    let waiting = waiting_confirms(db, who.business()).await;
+    let waiting = waiting.map_err(|_| "waiting picks")?;
+    let mine = waiting.into_iter().find(|(_, of)| *of == job);
+    Ok(mine.map(|(pick, _)| CONFIRM_ROUTE.replace("{pick}", &pick.to_string())))
 }
 
 /// PICK-051: the portal's controls state for a [`QuoteStanding`].
@@ -324,13 +341,13 @@ async fn photo_links(
 }
 
 /// The page with the business's quote controls and "Not a fit for us" bound to `job` and
-/// [`JOB_PAGE_TOKEN`]; the send and change buttons post to [`QUOTE_ROUTE`] and the withdraw form to
+/// [`JOB_PAGE_TOKEN`], with the `confirm` link when a pick waits (BIZ-038); the send and change buttons post to [`QUOTE_ROUTE`] and the withdraw form to
 /// [`WITHDRAW_ROUTE`] (CARD-023, CARD-019, PICK-051, PICK-057).
 fn render(
     page: &JobPage,
     (job, number): (Uuid, i64),
     (photos, concept): &(Vec<String>, Option<String>),
-    (state, csrf): (OwnQuote, &str),
+    (state, csrf, confirm): (OwnQuote, &str, Option<String>),
 ) -> Result<String, &'static str> {
     let job_number = number.to_string();
     let quote = QUOTE_ROUTE.replace("{j}", &job_number);
@@ -345,6 +362,7 @@ fn render(
         edit_action: &quote,
         withdraw_action: &withdraw,
         csrf,
+        confirm: confirm.as_deref(),
     };
     let action = not_a_fit_action(job, JOB_PAGE_TOKEN);
     let choice = NotAFitChoice {

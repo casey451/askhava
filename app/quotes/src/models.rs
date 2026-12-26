@@ -538,11 +538,13 @@ pub(crate) async fn window_state(
     })
 }
 
-/// What a quote card reads of one shown quote: its format, the business's original wording and
-/// the earliest visit (PICK-003, PICK-040). No AI output is stored with a quote (PICK-003).
+/// What a quote card reads of one shown quote: its format and price, the business's original
+/// wording and the earliest visit (PICK-002, PICK-003, PICK-040). No AI output is stored with a quote (PICK-003).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StoredCard {
     pub format: Format,
+    /// None for a stored price that does not read back; the card then says nothing about it.
+    pub price: Option<Price>,
     pub original: String,
     pub earliest_visit: Option<(jiff::civil::Date, DayPart)>,
     /// When the business last edited the quote (PICK-051); none if never edited.
@@ -557,8 +559,9 @@ pub(crate) async fn stored_cards(
     businesses: &[Uuid],
 ) -> Result<HashMap<Uuid, StoredCard>, QuotesError> {
     let rows = sqlx::query!(
-        "SELECT business_id, format, original, earliest_visit::text AS visit, visit_part, \
-         edited_at FROM quotes.quote \
+        "SELECT business_id, format, amount_cents, low_cents, high_cents, tier_names, tier_cents, \
+         period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, \
+         original, earliest_visit::text AS visit, visit_part, edited_at FROM quotes.quote \
          WHERE job_id = $1 AND business_id = ANY($2) AND confirmed AND withdrawn_at IS NULL",
         job,
         businesses
@@ -569,8 +572,21 @@ pub(crate) async fn stored_cards(
     let cards = rows.into_iter().map(|row| {
         let part = row.visit_part.as_deref().and_then(DayPart::from_code);
         let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
+        let format = Format::from_code(&row.format).ok_or(QuotesError::Database)?;
+        let price = price_of(PriceColumns {
+            format,
+            amount: row.amount_cents,
+            range: (row.low_cents, row.high_cents),
+            tiers: (row.tier_names, row.tier_cents),
+            period: row.period,
+            setup: row.setup_cents,
+            rate: row.hourly_rate_cents,
+            hours: (row.hours_low, row.hours_high),
+            on_site: row.confirm_on_site,
+        });
         let card = StoredCard {
-            format: Format::from_code(&row.format).ok_or(QuotesError::Database)?,
+            format,
+            price,
             original: row.original,
             earliest_visit: date.zip(part),
             edited_at: row.edited_at.map(jiff_sqlx::Timestamp::to_jiff),

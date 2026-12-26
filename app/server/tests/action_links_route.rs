@@ -553,6 +553,26 @@ async fn quote_admission_with_one_connection(pool: PgPool) {
     assert_eq!(prices[0].price, Some(Price::VisitFee(32_500)));
 }
 
+/// PICK-039: the form first opens with no price, so it says how its fee will be set instead of
+/// leaving "Your fee if picked" empty; so does the form shown again without a price. Once a price
+/// gives a fee line, that line stands alone.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_quote_form_says_how_its_fee_is_set_before_there_is_a_price(pool: PgPool) {
+    let w = world(&pool).await;
+    let path = path_of(&live(&w, ActionKind::Quote, w.job).await);
+    let rule = "<h2>Your fee if picked</h2>\n<p id=\"fee-rule\">If picked, this quote's fee is $25 \
+                (the set fee for a diagnostic visit in this category).</p>";
+    let first = send(&w, (&Method::GET, &path, ""), Site::Own).await;
+    let missing = send(&w, (&Method::POST, &path, "&notes=Hi"), Site::Own).await;
+    for form in [&first, &missing] {
+        let text = form.text.replace("&#39;", "'");
+        assert!(text.contains(rule), "{text}");
+    }
+    let bounced = send(&w, (&Method::POST, &path, &phoned()), Site::Own).await;
+    assert!(bounced.text.contains("<ul id=\"fee-lines\"><li>If picked,"));
+    assert!(!bounced.text.contains("fee-rule"), "{}", bounced.text);
+}
+
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_sec_44_the_quote_form_acts_once_and_bounces_a_phone_number(pool: PgPool) {
     let w = world(&pool).await;

@@ -1074,7 +1074,8 @@ async fn td_sec_32_a_shared_inbox_press_needs_a_fresh_code(pool: PgPool) {
 
 /// TD-FEE-58 (served): a free first win in the launch window shows "Confirm" with no
 /// PaymentIntent; a press after a crash between the waiver and the release releases once, and a
-/// repeated press releases nothing more.
+/// repeated press releases nothing more. PICK-021, PICK-022: the page opened again says it is
+/// confirmed with no fee, and shows no fee and no form.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool: PgPool) {
     let p = picked(&pool, true).await;
@@ -1087,6 +1088,22 @@ async fn td_fee_58_a_zero_confirm_releases_once_through_the_production_sink(pool
     assert!(first.text.contains("\"confirmed\""), "{}", first.text);
     let again = send(&app, (&Method::POST, &p.path()), &p.jar, &press("")).await;
     assert!(!again.text.contains("\"confirmed\""));
+    assert!(again.text.contains("Confirmed. No fee is due."));
+    let page = send(&app, (&Method::GET, &p.path()), &p.jar, "").await;
+    assert_eq!(page.status, 200);
+    assert!(
+        page.text.contains("Confirmed. No fee is due."),
+        "{}",
+        page.text
+    );
+    for gone in [
+        "$25",
+        "Before you confirm",
+        "id=\"confirm-form\"",
+        "js.stripe.com",
+    ] {
+        assert!(!page.text.contains(gone), "a settled pick shows {gone}");
+    }
     let queued = tasks(&pool).await;
     assert_eq!(
         naming(&queued, BUSINESS_NOTICE_KIND, p.pick),

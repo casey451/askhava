@@ -4,7 +4,7 @@
 //! the person may not see is the one not-found page and a security event. Facts come through each
 //! module's `api`, never from its tables. The billing page shows no monthly fee limit, because no
 //! `api` reads it back. The notice page offers texts only while business texting is switched on.
-//! Requirements: BIZ-004, BIZ-007, BIZ-013, BIZ-015, BIZ-025, BIZ-029, BIZ-036, BIZ-045, BIZ-049,
+//! Requirements: BIZ-004, BIZ-007, BIZ-013, BIZ-015, BIZ-025, BIZ-029, BIZ-036, BIZ-038, BIZ-045, BIZ-049,
 //! BIZ-050, BIZ-052, CARD-022, FEE-014, FEE-031, OPS-026, PICK-024, PICK-057, SEC-004, SEC-009,
 //! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
 
@@ -30,7 +30,7 @@ use laftly_businesses::api::{
     returned_mailboxes, review_links, save_job_types, sign_in_lines, switch_off_warns,
     switch_state,
 };
-use laftly_catalog::api::{Catalog, parse as parse_catalog};
+use laftly_catalog::api::{Catalog, category_names, parse as parse_catalog};
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
 use laftly_jobs::api::{JobsError, finished_counts, job_number, job_numbers, left_connected};
 use laftly_licensing::api::{CityRecord, ClassMap};
@@ -40,11 +40,11 @@ use laftly_payments::api::{
     BusinessId, Statement, StoredPickFee, business_statement, fee_limit, pick_fee, receipt_for,
     saved_cards,
 };
-use laftly_picks::api::{FeeSetBy, connections, fee_shown, pick_numbers};
+use laftly_picks::api::{FeeSetBy, connections, fee_shown, pick_numbers, waiting_confirms};
 use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
-    BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, ChannelChangeError, ChannelFacts,
-    CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
+    BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, CONFIRM_ROUTE, ChannelChangeError,
+    ChannelFacts, CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
     JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobNumbers, JobTypesOutcome, JobTypesPage,
     LinksChangeError, NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome,
     NotAFitState, NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal,
@@ -331,6 +331,9 @@ async fn your_numbers(
     let left = left_connected(db, month).await.ok()?;
     let mine = connections(db, business, &left).await.ok()?;
     let finished = finished_counts(db, &mine, month).await.ok()?;
+    let codes: Vec<String> = quotes.typical_quotes.iter().map(|t| t.0.clone()).collect();
+    let names = category_names(db, &codes).await.ok()?;
+    let named = |(code, tenths)| (names.get(&code).cloned().unwrap_or(code), tenths);
     Some(YourNumbers {
         cards: quotes.cards,
         cards_without_quote: quotes.cards_without_quote,
@@ -340,12 +343,31 @@ async fn your_numbers(
         fees_cents: u64::try_from(statement.totals.charges).unwrap_or(0),
         lapsed_picks: picks.lapsed,
         finished: (finished.done, finished.no, finished.other),
-        typical_quotes: quotes.typical_quotes,
+        typical_quotes: quotes.typical_quotes.into_iter().map(named).collect(),
     })
 }
 
 /// The links just refused, as sent, and why (BIZ-052).
 type Refused<'a> = Option<(&'a LinksForm, LinkRefusal)>;
+
+/// BIZ-038, PICK-033: each job whose pick waits for `who`'s Confirm, by number, with the path of
+/// its Confirm page; none for a person who may not confirm.
+async fn waiting_links(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+) -> Option<Vec<(i64, String)>> {
+    if !who.may(who.business(), Need::ConfirmAndBilling) {
+        return Some(Vec::new());
+    }
+    let picks = waiting_confirms(db, who.business()).await.ok()?;
+    let jobs: Vec<Uuid> = picks.iter().map(|(_, job)| *job).collect();
+    let numbers = job_numbers(db, &jobs).await.ok()?;
+    let link = |(pick, job): &(Uuid, Uuid)| {
+        let path = CONFIRM_ROUTE.replace("{pick}", &pick.to_string());
+        Some((*numbers.get(job)?, path))
+    };
+    picks.iter().map(link).collect()
+}
 
 /// The home page for `who`; `too_many` shows the times error and `refused` the links error with the
 /// links as sent (BIZ-025, CARD-022, BIZ-046, SEC-027, OPS-026, BIZ-052).
@@ -368,11 +390,13 @@ async fn home_html(
     };
     let numbers = your_numbers(&mut db, who.business(), month, &statement).await?;
     let saved = review_links(&mut db, who.business()).await.ok()?;
+    let waiting = waiting_links(&mut db, who).await?;
     let extras = HomeExtras {
         away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
         refused: refused.map(|(_, r)| r),
+        waiting: &waiting,
     };
     let pool = &portal.numbers;
     business_home_page_with(&numbers, (times, too_many), (pool, &inbox), &extras, csrf).ok()
