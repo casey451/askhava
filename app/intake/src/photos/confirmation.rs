@@ -1,8 +1,8 @@
-//! Which photos of a job she confirmed, and her upload page's presses and upload check.
-//! Requirements: INT-044, CARD-013, PRIV-009, SEC-019.
+//! Which photos the homeowner confirmed, and the presses and checks of the upload page.
 //!
 //! Only a photo with a [`PHOTO_OK`] row may go on the card, and nothing changes once the card was
 //! shown ([`card_went_out`]). Every write holds the homeowner's lock.
+//! Requirements: CARD-013, INT-044, PRIV-009, SEC-019.
 
 use jiff::Timestamp;
 use laftly_privacy::api::{delete_photo, job_photos};

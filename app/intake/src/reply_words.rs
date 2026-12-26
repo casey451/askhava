@@ -1,15 +1,14 @@
 //! The word lists and tests every reader of a homeowner's short answer shares.
-//! Requirements: INT-006, INT-015,
-//! INT-025, INT-030, INT-037, INT-039.
 //!
-//! A short safety answer (the SAFE reply, the emergency-or-regular choice, the INT-037 beep
-//! answer, a question-bank Yes or No) is read from folded words: lower case, accents folded,
-//! apostrophes dropped. Every such reader takes its negation words, its not-sure phrases, its
-//! hedges and its question test from here, so "not safe", "no I'm not", "I think so?" and "not
-//! sure" read the same way everywhere: as not the safe or affirmative answer. How far back a
-//! negation reaches is each reader's own rule. The SAFE reply shares only the
-//! fold and the question test: `emergency/safe_reply.rs` lists the words it accepts, so any
-//! negation, not-sure phrase or hedge already keeps the hold.
+//! A short safety answer (the SAFE reply, the emergency-or-regular choice, the INT-037 beep answer,
+//! a question-bank Yes or No) is read from folded words: lower case, accents folded, apostrophes
+//! dropped. Every such reader takes its negation words, its not-sure phrases, its hedges and its
+//! question test from here, so "not safe", "no I'm not", "I think so?" and "not sure" read the same
+//! way everywhere: as not the safe or affirmative answer. How far back a negation reaches is each
+//! reader's own rule. The SAFE reply shares only the fold and the question test:
+//! `emergency/safe_reply.rs` lists the words it accepts, so any negation, not-sure phrase or hedge
+//! already keeps the hold.
+//! Requirements: INT-006, INT-015, INT-025, INT-030, INT-037, INT-039.
 
 use crate::rules::fold;
 

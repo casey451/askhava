@@ -1,18 +1,10 @@
-//! A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the
-//! delivery's transaction (JOB-015, JOB-016,
-//! TXT-029, TXT-020, PRIV-006, FEE-035).
+//! Reads a homeowner's answer to "did they show up?" and "is it done?".
 //!
-//! A reply is a check-in answer when `jobs::api::parse_answer` reads it and one of her jobs is
-//! Connected with a check-in due: day 14 once 14 days passed since the job became Connected, else
-//! day 3 once its time passed (`jobs::api::check_in_times`, from the connection and the picked
-//! quote's earliest visit). With two such jobs, the latest connection answers. A PROBLEM's words
-//! are scrubbed again with `privacy::api::scrub` (the common words, no vault name, a fresh
-//! `NameMemory`; the route already scrubbed them with her names, so this only removes more) and
-//! kept with `privacy::api::keep_problem_words` before `jobs::api::answer_check_in` closes the job
-//! and raises the alert naming the inbox row; a failed store fails the delivery, so Twilio resends.
-//! An email-contact day-3 NO is not judged here (`intake` may not call `calls`, whose call log the
-//! no-show needs): it queues `picks.unreachable_step` (`day3_no`) for the pick, due now
-//! and once per pick and answer, and that step records the no-show and returns the job.
+//! The words of a PROBLEM are stored before the job closes and the owner is alerted. If they can't
+//! be stored, the whole delivery fails and Twilio sends it again.
+//! A NO on day 3 is not judged here when the contact was by email: `picks` decides the no-show,
+//! since this crate may not call `calls`.
+//! Requirements: FEE-035, JOB-015, JOB-016, PRIV-006, TXT-020, TXT-029.
 
 use std::cmp::Reverse;
 
@@ -33,7 +25,11 @@ use sqlx::{Connection, PgConnection};
 use crate::models::{self, IntakeError};
 use crate::service::TextIn;
 
-/// One of her Connected jobs whose check-in is due, with its pick and the contact she chose.
+/// One of the homeowner's Connected jobs whose check-in is due, with its pick and chosen contact.
+///
+/// Day 14 is due once 14 days have passed since the job became Connected. Before that, day 3 is due
+/// once its time has passed, which counts from the connection and from the quote's earliest visit
+/// (`jobs::api::check_in_times`). When two jobs are due, the newest connection is the one answered.
 struct Due {
     job: Uuid,
     check: CheckIn,
@@ -89,8 +85,12 @@ pub(crate) async fn check_in_reply(
     Ok(Some(due.job))
 }
 
-/// PRIV-006, TXT-020: scrubs the words again (only ever removing more) and keeps them
-/// for the job and inbox row.
+/// Scrubs a PROBLEM's words again and keeps them for the job and inbox row (PRIV-006, TXT-020).
+///
+/// The route already scrubbed them with the homeowner's own names, so this can only remove more.
+/// It runs before the job closes and the owner's alert is raised, and an error fails the whole
+/// delivery, so an alert never points at words that were lost.
+/// A resend starts again with nothing kept.
 async fn keep_words(
     db: &mut PgConnection,
     msg: &TextIn<'_>,

@@ -1,22 +1,11 @@
-//! What opens a job, duplicates, exact answers, the name and address, and the under-18 reply
-//! (INT-007 to INT-012, INT-027, INT-032, INT-038; rust brain R5, R6, R11).
+//! Reads a homeowner's answers, keeps their name and address, and stops anyone under 18.
 //!
-//! A request's jobs are kept as `intake.intake_answer` rows named `job.<trade>.<property>` whose
-//! choice is the job ID: no table of its own, so a job link holds IDs and codes only. The
-//! rules are in [`crate::rules`]; this file is the database side. [`begin_job`] is the one
-//! job-opening path: the first job of a request, and the second job after an ALSO reply (INT-032;
-//! the two-trade detection and the reply are T042's). [`stop_if_under_18`] sends the one INT-038
-//! reply and closes the request, even one already closed, and cancels her jobs sender-wide
-//! (a refused reply still commits). The name-and-address answer goes to the
-//! vault and nowhere else
-//! (INT-027): nothing in this file touches an AI. A new job's no-reply wait and each
-//! reply's restart of it are `handlers`' (INT-019).
-//!
-//! T212 places the photo and design steps in INT-043's order ([`after_questions`], which T162
-//! reads from `order.rs`, the one order): after the
-//! trade questions come the photos (INT-044, `photos.rs`), then in a `design: true` category the
-//! look pictures or, before the AI may read photos, a few words on the look, then the concept image
-//! while its switch is on (INT-045, INT-046, `design.rs`), then the name and address (INT-027).
+//! A job is linked to its request by `intake_answer` rows that hold IDs and codes only. The live
+//! path opens jobs in `order_dispatch`, not with `begin_job` here. A name and an address go to the
+//! vault and nowhere else, and nothing in this file touches the AI. The under-18 stop also reaches
+//! the sender's other requests, but leaves a job there that may already be paid.
+//! Requirements: INT-007 to INT-012, INT-019, INT-027, INT-032, INT-038, INT-043, INT-044, INT-045,
+//! INT-046.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
@@ -77,12 +66,13 @@ pub enum AfterQuestions {
     NameAddress,
 }
 
-/// INT-043, INT-044 to INT-046: the steps after the trade questions for a job in
-/// `category`, read from [`crate::order::order`]'s steps 9 to 11. No photo ask and no
+/// The steps after the trade questions for a job in `category`, read from
+/// [`crate::order::order`]'s steps 9 to 11. Only tests call this: `photos.rs` walks the live
+/// steps from its stored markers. No photo ask and no
 /// look-pictures ask while a 911 text waits for SAFE (`safe_hold`, INT-044): the steps start again
 /// once she answers SAFE. The look steps come only in a `design: true` range category; the look
 /// in a few words only until the AI may read photos (`ai_reads_photos`, AI-016); the concept image
-/// only while `concept_on`.
+/// only while `concept_on` (INT-043, INT-044 to INT-046).
 #[must_use]
 pub fn after_questions(
     category: &str,
@@ -122,6 +112,9 @@ pub enum Opened {
     Refused,
 }
 
+/// Only tests reach this, directly or through `routing::split_request`. A live request's jobs are
+/// opened by `order_dispatch`'s `open_job`, before the ZIP is known and without the lookup below.
+///
 /// Opens the job for `start`, unless the message cannot open one (INT-007, INT-008) or the
 /// homeowner already has an active job for the same property and trade (INT-009). One transaction
 /// holds the homeowner's row, so two messages at once open one job. The ALSO reply's second job
@@ -207,8 +200,8 @@ pub async fn hear(
 }
 
 /// The job a message at `now` joins even if it is read as another trade: the homeowner's newest
-/// job when `now` is inside `window` of the last homeowner message to it (INT-010). After the
-/// window, a message of the same trade is T042's word-overlap rule.
+/// job when `now` is inside `window` of the last homeowner message to it (INT-010). Only tests
+/// call this: `order_dispatch`'s `follow_up` decides it for a live message.
 ///
 /// # Errors
 ///
@@ -280,19 +273,26 @@ pub async fn record_answer(
     Ok(Recorded::Stored(choice.to_owned()))
 }
 
-/// The INT-038 reply, if the sender stated an age under 18 or said they are in school; the stop
-/// holds whoever closed the request first (D-6047 B): closed or not, it closes her open requests,
-/// cancels the request's own jobs and, on her other requests, every non-final job but Payment
-/// pending and Connected, replies once per inbound (subject `[conversation, inbox]`) and
-/// answers `Some`. Under 13, every request of hers and its data are deleted except the consent and
-/// opt-out record, and `purge_contact` clears her vault contact (phone kept), in this transaction
-/// (PRIV-007, `age_purge`). `msg.contact` must be the request's homeowner. The caller
+/// Stops a sender who stated an age under 18 or said they are in school, and answers `Some`
+/// (INT-038). `None` means no such age was read.
+///
+/// It works on the sender, not only on this request, and also when the request was already closed:
+/// otherwise a child whose request someone else closed could go on in a newer one. In one
+/// transaction it
+/// - closes the sender's open requests;
+/// - cancels this request's own jobs, and every unfinished job of the sender's other requests,
+///   except one in Payment pending or Connected: a business may already have paid for it;
+/// - under 13, deletes the content of all the sender's requests and clears the vault contact, but
+///   keeps the phone, the consent record and any opt-out (PRIV-007, `age_purge`);
+/// - queues the one reply, once per inbound text.
+///
+/// `msg.contact` must be the request's homeowner. The caller
 /// screens for an emergency first (INT-002), so its 911 text is already queued before this one.
 ///
-/// D-5982 (child safety): the text is `None` only when the consent guard refused it with
-/// [`IntakeError::NoConsent`] (mapped by `text_unless_refused`); the close, the job cancels, the
-/// under-13 purge and the audit row then commit all the same. It never answers `Ok(None)` for a
-/// stated age under 18 because of a refusal, never makes a [`Queued`] and never skips the guard.
+/// Child safety: the text inside is `None` only when the consent guard refused it
+/// ([`IntakeError::NoConsent`], through `text_unless_refused`). The stop, the cancels, the
+/// deletion and the audit row commit all the same. Never answer `Ok(None)` for a stated age under
+/// 18 because the text was refused, and never skip the guard to get the text out.
 ///
 /// # Errors
 ///
@@ -406,9 +406,9 @@ async fn stop_steps<S: crate::routing::Sink>(
     Ok((stop, queued))
 }
 
-/// INT-038, D-6464, D-6047 B: `Skip` without an age stop; otherwise, under the homeowner lock
-/// and after the sender check, her requests closed ([`close_requests`], whoever closed the stopped
-/// one) and her jobs cancelled sender-wide ([`cancel_sender_jobs`]).
+/// `Skip` without an age stop. Otherwise, under the homeowner lock and after the sender check,
+/// closes the sender's requests ([`close_requests`]) and cancels their jobs
+/// ([`cancel_sender_jobs`]) (INT-038).
 async fn open_stop<'c>(
     db: &'c mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
@@ -432,9 +432,8 @@ async fn open_stop<'c>(
     })
 }
 
-/// INT-038, D-6047 B: closes the stopped request if still open (one already closed by
-/// `close_if_done`, `closing` or `routing` stays closed and the stop goes on), then her other open
-/// request if any: a stop on a closed request can leave a newer one open.
+/// Closes the stopped request if it is still open, then the sender's other open request if there
+/// is one: a stop on a request that was already closed could leave a newer one open (INT-038).
 async fn close_requests(
     tx: &mut PgConnection,
     (conversation, contact): (Uuid, Uuid),
@@ -449,11 +448,11 @@ async fn close_requests(
     Ok(())
 }
 
-/// INT-038, SEC-029: both tiers cancel the stopped request's own jobs (its
-/// `intake.request_job` rows and `conversation.job_id`, never the `job.*` answers `close_request`
-/// deletes) at any non-final status; on her other requests every non-final job except Payment
-/// pending and Connected ones (a pick there may be paid; T680 settles those). The status is read
-/// through `jobs::current`, never `picks.pick`.
+/// Cancels the stopped request's own jobs at any unfinished status, and the unfinished jobs of the
+/// sender's other requests, except those in Payment pending or Connected: a pick there may be
+/// paid, and nothing cancels or refunds those yet (see "Refund on cancel" in `docs/status.md`).
+/// The job list comes from `intake.request_job` and `conversation.job_id`, never from the `job.*`
+/// answers, which `close_request` deletes. The status is read through `jobs` (INT-038, SEC-029).
 async fn cancel_sender_jobs(
     tx: &mut PgConnection,
     (conversation, contact): (Uuid, Uuid),
@@ -934,7 +933,7 @@ pub(crate) async fn queue_text(
 /// The CON-001 reply to a business owner's message, with the sign-up link (INT-020).
 pub const BUSINESS_SIGNUP_TEMPLATE: &str = "business_signup_reply";
 
-/// D-132's widened business-intent phrase list, folded (apostrophes dropped, accents plain).
+/// The phrases that show a business wants to join, folded (apostrophes dropped, accents plain).
 const BUSINESS_PHRASES: &[&str] = &[
     "get on your list",
     "put me on your list",
@@ -985,9 +984,9 @@ const REFUSAL_LINKS: &[&str] = &[
     "necesito",
 ];
 
-/// INT-020, CON-001: whether scrubbed `words` show business intent by the phrase list, as
-/// whole words (the AI second opinion ships with T394). "I need a contractor" does not, and
-/// neither does a phrase she refuses ([`refused_phrase`]).
+/// Whether scrubbed `words` come from a business that wants to join, by the phrase list alone, as
+/// whole words. "I need a contractor" does not, and neither does a phrase the writer refuses
+/// ([`refused_phrase`]) (INT-020, CON-001).
 #[must_use]
 pub fn shows_business_intent(words: &str) -> bool {
     let owned = reply_words::fold_words(words);

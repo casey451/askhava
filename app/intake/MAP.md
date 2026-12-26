@@ -1,88 +1,100 @@
 # `laftly-intake` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file, copied from the first line of the file's own header.
 
-- `src/accepted_quote.rs`: The `picks.accepted_quote` handler: the homeowner's copy of the quote she accepted, by email after the Confirm.
-- `src/address_wait.rs`: The emergency address asked again, and the event once it arrives.
-- `src/age.rs`: The INT-038 own-age check: `age_stop`, the tiers, the grammar's types and the lexer.
+- `src/accepted_quote.rs`: Emails the homeowner a copy of the quote they accepted, once the business confirms.
+- `src/address_wait.rs`: Asks again for the street address an emergency job is waiting for.
+- `src/age.rs`: Reads a homeowner's stated age, to stop a request from someone under 18.
 - `src/age/claims.rs`: Reads the number after a lead and decides whether it claims an age, corrections included.
 - `src/age/leads.rs`: The leads of a stated age ("I'm", "my age", "tengo", "soy"), each handed to a claim.
 - `src/age/limits.rs`: What may follow an age: the boundaries, and the exclusions that drop durations and comparisons.
 - `src/age/units.rs`: Reads the unit after a number: years, months, or a unit that is no age.
 - `src/age/words.rs`: The own-age check's word lists: hedges, leads, units, number words and the exclusions' words.
-- `src/age_purge.rs`: Sender-wide age-stop job links and under-13 purge.
-- `src/age_school.rs`: The school and grade half of the INT-038 age check.
-- `src/ai_on.rs`: Whether the AI-008 switch lets the AI run now, for the pages that describe it.
+- `src/age_purge.rs`: Finds and clears a sender's data when the under-18 stop needs it.
+- `src/age_school.rs`: The school and grade half of the under-18 check ("I'm in 7th grade").
+- `src/ai_on.rs`: Whether AI is on right now, for the pages that tell people about it.
+- `src/ai_turn.rs`: Runs the AI reading of a homeowner's message after the webhook has committed.
 - `src/api.rs`: The public face of `laftly-intake`: everything other crates may call.
 - `src/bank_answers.rs`: The stored trade-question answers of a request's jobs, read for one job or for many at once.
-- `src/cards_out.rs`: The card sender: every approved or released job card goes out once.
+- `src/cards_out.rs`: Sends each approved or released job card to the businesses, once.
 - `src/chat_purge.rs`: The daily delete of web chat sessions that started over a week ago.
-- `src/check_in_replies.rs`: A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the delivery's transaction.
-- `src/closing.rs`: Closing a job at the homeowner's word.
-- `src/consent_guard.rs`: The consent guard for request texts.
-- `src/consent_purge.rs`: The daily consent sweep, `intake.consent_sweep`.
-- `src/conversation.rs`: What opens a job, duplicates, exact answers, the name and address, and the under-18 reply.
-- `src/design.rs`: Design categories: the look pictures, the project file and the concept image's rounds.
-- `src/emergency.rs`: The 911-list stem matcher: its word lists, the address screen and the match.
-- `src/emergency/answers.rs`: Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
-- `src/emergency/folded.rs`: A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
-- `src/emergency/person_hurt.rs`: Tells whether a message says a person or a pet is hurt, or trapped and can't get out, now.
+- `src/check_in_replies.rs`: Reads a homeowner's answer to "did they show up?" and "is it done?".
+- `src/closing.rs`: Closes jobs when the homeowner says so, by text or with the page's button.
+- `src/consent_guard.rs`: Decides whether a text about a request may be queued at all.
+- `src/consent_purge.rs`: The daily sweep that deletes consent and message records 5 years after the last message.
+- `src/contact_records.rs`: What `intake` holds of a vault contact, asked before a typed number's contact is deleted.
+- `src/conversation.rs`: Reads a homeowner's answers, keeps their name and address, and stops anyone under 18.
+- `src/design.rs`: Design jobs: which trades they are, and the words of the look and concept image steps.
+- `src/emergency.rs`: Matches a message against the 911 list, before anything else reads it.
+- `src/emergency/answers.rs`: Reads the answers to "How soon?", emergency or regular, and what the alarm does.
+- `src/emergency/folded.rs`: A message folded for the 911-list matcher, and the word and phrase tests over it.
+- `src/emergency/person_hurt.rs`: Tells whether a message says a person or a pet is hurt or trapped now.
 - `src/emergency/person_hurt/injury.rs`: Falls and injuries that people also give as the reason for a job, and harm told by what did it.
 - `src/emergency/person_hurt/reader.rs`: Reads the words of one message for the person-hurt entry: who is meant, and whether it is now.
 - `src/emergency/person_hurt/words.rs`: The word lists that tell a person or pet hurt or trapped now from ordinary job talk.
+- `src/emergency/safe_reply.rs`: Whether a reply says everyone is safe, which ends the SAFE hold of a 911 text.
 - `src/emergency/safety_call.rs`: Decides whether a message may trigger the safety voice call, and queues it.
-- `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.
-- `src/flag_inputs.rs`: The repeat-requester flag's input, read-only.
-- `src/golden_run.rs`: The intake golden run.
-- `src/handlers.rs`: A request's timers and replies outside the question flow: the no-reply reminder and close, the LIST reply and the call-back clock.
-- `src/job_answers.rs`: CARD-023's reader of a job's intake answers for the business job page.
+- `src/emergency_count.rs`: The night count of businesses, and the emergency-or-regular choice after it.
+- `src/flag_inputs.rs`: Finds homeowners who ask for quotes again and again and never pick.
+- `src/golden_run.rs`: Scores the keyword reading against a stored set of example messages.
+- `src/handlers.rs`: A request's timers and side replies: no-reply reminder and close, LIST, HELP and call-back.
+- `src/job_answers.rs`: Reads a job's trade-question answers for the business's job page.
 - `src/job_consent.rs`: Whether a job's homeowner may be texted about it.
-- `src/job_language.rs`: The language a homeowner page or text about a job is shown in.
-- `src/job_texts.rs`: The sender of the homeowner texts a job event asks for: the `jobs.homeowner_text` handler.
-- `src/lib.rs`: Intake (`laftly-intake`, layer 7): inbound requests, conversation state and homeowner consent (docs/architecture.md section 3).
-- `src/limits.rs`: Rate limits on new requests, and the shared limit check every module's limits run through.
-- `src/matching.rs`: The keyword second opinion, the numbered trade question and its word answers.
-- `src/models.rs`: Row types and queries of the `intake` schema.
-- `src/not_covered_counts.rs`: The weekly digest's not-covered roll-up by trade.
-- `src/opted_out_live.rs`: The handler on `intake.opted_out_live_job`.
-- `src/order.rs`: INT-043's one intake order for the four text paths, and the steps of it that write the card's facts.
-- `src/order_dispatch.rs`: The one walker of INT-043's order on the text paths after the consent text.
-- `src/order_dispatch/cards.rs`: Step 12: her card built, shown, edited, shown again, and the timer that sends it.
-- `src/order_dispatch/coverage.rs`: Step 5: her town, the trade, and the coverage line for each of her jobs.
-- `src/order_dispatch/follow_up.rs`: A description sent after her card: more about the same job, or a new one.
-- `src/order_dispatch/page.rs`: The walker's page path: her first description, each later step and an open question shown again.
+- `src/job_language.rs`: Which language a homeowner's page or text about a job is shown in.
+- `src/job_texts.rs`: Sends the texts a job event owes the homeowner, such as first quote and pick lapsed.
+- `src/lib.rs`: Turns a homeowner's text or web chat into a request that businesses can quote.
+- `src/limits.rs`: Rate limits on new requests, and the shared check every module's limits run through.
+- `src/link_shutoff.rs`: Shuts off a homeowner's quote-page links when an address they were sent to is replaced.
+- `src/matching.rs`: Reads the trade and job type from keywords, and asks when they are unclear.
+- `src/models.rs`: Row types and queries of the `intake` database tables.
+- `src/not_covered_counts.rs`: Counts requests no business could take, by trade, for the owner's weekly digest.
+- `src/opted_out_live.rs`: What happens to a homeowner's open jobs after they opt out of texts.
+- `src/order.rs`: The one order of the intake steps, and the steps that write the job card's facts.
+- `src/order_dispatch.rs`: Walks one text request through the intake steps, in order, after the consent text.
+- `src/order_dispatch/cards.rs`: Step 12: the job card built, shown, edited, shown again, and the timer that sends it.
+- `src/order_dispatch/coverage.rs`: Step 5: the town, the trade, and the coverage line for each job of the request.
+- `src/order_dispatch/follow_up.rs`: A description sent after the card: more about the same job, or a new one.
+- `src/order_dispatch/page.rs`: The walker's page path: the first description, each later step, an open question again.
 - `src/order_dispatch/pairs.rs`: The stored trade and job type pairs of a request: written, read back and rebuilt.
 - `src/order_dispatch/second_job.rs`: A request's second job: SPLIT, ALSO and TAMBIÉN, and what a reply to its questions does.
-- `src/order_dispatch/sinks.rs`: Where a step's messages go: her phone by text, or the page's own reply.
+- `src/order_dispatch/sinks.rs`: Where a step's messages go: the homeowner's phone, or the page's own reply.
 - `src/order_dispatch/timing.rs`: Steps 6 to 8 and 11: how soon, the emergency choice, the trade questions and a smell answer.
-- `src/order_dispatch/trade_questions.rs`: Step 5's questions when her words leave the trade or the job type open.
-- `src/order_dispatch/unsure.rs`: INT-040's clarification: when it waits, what it asks and the demand it records.
-- `src/photos.rs`: The photo asks of a request: sending them, showing each photo, her replies and the picture task's step.
-- `src/photos/confirmation.rs`: Which photos of a job she confirmed, and her upload page's presses and upload check.
-- `src/photos/page.rs`: Steps 9 and 10 on the web page: shows the open question and takes her answer.
+- `src/order_dispatch/trade_questions.rs`: Step 5's questions when the homeowner's words leave the trade or the job type open.
+- `src/order_dispatch/unsure.rs`: Asks what the job is when the job type is still unsure, and records it as demand if no one can.
+- `src/photos.rs`: Asks for photos of the job, shows each one back, and reads the homeowner's answer.
+- `src/photos/confirmation.rs`: Which photos the homeowner confirmed, and the presses and checks of the upload page.
+- `src/photos/page.rs`: Steps 9 and 10 on the web page: shows the open question and takes the answer.
 - `src/photos/stage.rs`: Where steps 9 and 10 of a request stand, read from its marker rows.
 - `src/photos/wording.rs`: The words of every photo text, in English and draft Spanish.
-- `src/picture_text.rs`: The `intake.picture_text` task: a homeowner's picture text taken off the texting provider outside the webhook's transaction.
-- `src/purge.rs`: `intake`'s part of the retention purge.
-- `src/question_bank.rs`: The request's question set, one question at a time.
-- `src/quote_updates.rs`: The sender of the quote-count update text: the `quotes.count_update` handler.
-- `src/refusal_inputs.rs`: The pure reading of a homeowner's kept words that feeds `routing::route`'s refusals.
-- `src/replies.rs`: The dispatcher of a homeowner's inbound text inside an open request.
-- `src/request_wait.rs`: The no-job request clock, superseded by the first job's own clock.
-- `src/resubscribe.rs`: START into a still-open request.
-- `src/routing.rs`: What happens right after the ZIP and area check.
-- `src/routing_confidence.rs`: Routing confidence.
-- `src/rules.rs`: Pure rules for the first reply to a request.
-- `src/safety_text.rs`: The one INT-004 911 text.
-- `src/scorecard_inputs.rs`: The pilot scorecard's request inputs from `intake`.
-- `src/service.rs`: The first reply to a request, the 911-list screen on every message, its consent record and the terms acceptance at a pick.
-- `src/status.rs`: Intake's reading of other modules' status enums: every `match` on one lives here and names every variant, so a new status does not build until it is handled.
-- `src/summary_step.rs`: The homeowner's card approval step: she sees the job card before it goes out.
-- `src/text_failed_urgency.rs`: A failed text's call-back urgency.
-- `src/text_pick_reply.rs`: A homeowner's "<number> YES" text from her own phone in an open request.
-- `src/web_chat.rs`: The web-chat conversation.
-- `src/web_dispatch.rs`: Web dispatch after the Verify code.
-- `src/web_update_choice.rs`: Once-per-request web update selection.
-- `src/web_update_store.rs`: Web step 11a markers and address storage.
-- `src/zip_step.rs`: The ZIP and area check, step 4 of the intake order.
-- `src/tests/`: in-crate tests (27 files).
+- `src/picture_text.rs`: Fetches the pictures of a homeowner's text from the texting provider, after the webhook.
+- `src/purge.rs`: Clears a homeowner's contact details and intake answers when their keeping time is over.
+- `src/question_bank.rs`: Asks a trade's questions one at a time, from the question bank.
+- `src/quote_updates.rs`: Sends the "you have more quotes" update when a business's new quote is shown.
+- `src/refusal_inputs.rs`: Reads whether a moving job leaves Arizona, from the homeowner's own words.
+- `src/replies.rs`: Decides what a homeowner's text means inside an open request, and who handles it.
+- `src/reply_words.rs`: The word lists and tests every reader of a homeowner's short answer shares.
+- `src/request_wait.rs`: Reminds, then closes, a request that stopped before it had a job.
+- `src/resubscribe.rs`: Handles START, and a second CANCEL, from a homeowner whose request is still open.
+- `src/routing.rs`: Decides whether we can take a job, and tells the homeowner how many businesses can.
+- `src/routing_confidence.rs`: Decides whether the trade and job type are sure enough to go on, or need a question.
+- `src/rules.rs`: The intake rules that need no database: what to send first, and how to read a reply.
+- `src/safe_again.rs`: Asks again for SAFE when a reply didn't clearly say so.
+- `src/safety_text.rs`: The words of the 911 text, and the rules for when it may go.
+- `src/scorecard_inputs.rs`: Counts requests, finished intakes and approved cards for the owner's scorecard.
+- `src/service.rs`: The first reply to a request, the 911 screen, consent records and the pick's terms record.
+- `src/status.rs`: Every place intake reads another module's status, so a new status can't slip by unread.
+- `src/street_words.rs`: Drops the Spanish articles in street names, so an address doesn't read as Spanish.
+- `src/summary_step.rs`: Shows the homeowner the job card, and waits for approval before it goes out.
+- `src/text_failed_urgency.rs`: Whether a homeowner we can no longer text has an urgent job.
+- `src/text_pick_reply.rs`: Picks a quote when the homeowner texts "<number> YES" from their own phone.
+- `src/trade_opinion.rs`: Checks the keyword trade against the AI's reading, and asks when the two disagree.
+- `src/trade_reply.rs`: Reads the reply to the numbered trade question: which trade it names or refuses.
+- `src/trade_rules.rs`: The keyword rules that carry every enabled trade, data only.
+- `src/trade_rules_garage.rs`: The keyword rules for garage doors, data only.
+- `src/web_chat.rs`: The web chat's conversation, from the first message to the request it opens.
+- `src/web_chat/code_limits.rs`: The limits on sending and trying phone codes in the web chat.
+- `src/web_dispatch.rs`: Runs a web chat turn through the intake steps once the phone code is right.
+- `src/web_update_choice.rs`: Asks a web homeowner, once per request, how to send quote updates.
+- `src/web_update_store.rs`: Stores a web homeowner's choice of email or text updates, and the email address.
+- `src/zip_step.rs`: The ZIP question: which town the job is in, and whether we serve it.
+- `src/tests/`, `src/order_dispatch/tests/`: the crate's own tests.

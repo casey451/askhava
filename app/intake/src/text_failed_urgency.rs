@@ -1,13 +1,9 @@
-//! A failed text's call-back urgency (INT-023, TXT-015): whether the homeowner with a vault
-//! contact has an urgent job, for `messaging`'s outbox sender when her texts are given up with no
-//! email on file. The composition passes [`contact_urgent`] to the sender as its urgency source,
-//! since `messaging` never reads `intake`.
+//! Whether a homeowner we can no longer text has an urgent job.
 //!
-//! The request asked about is her open one or, when none is open, her latest one closed within the
-//! call-back window ([`CALL_BACK_DAYS`] days before now); it is urgent by the rule
-//! [`queue_call_back`](crate::handlers::queue_call_back) uses
-//! ([`counts_urgent`](crate::handlers::counts_urgent)). No such request is not urgent. A read
-//! error is an error, never a guess.
+//! `messaging` asks when it gives up on a text and there is no email on file, so the owner's
+//! call-back alert can say how soon. The server passes this in, because `messaging` never reads
+//! this crate. A read error stays an error: urgency is never guessed.
+//! Requirements: INT-023, TXT-015.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

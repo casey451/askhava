@@ -1,13 +1,11 @@
-//! How her reply to the numbered trade question reads: the option it names, or the ones it refuses.
-//! Requirements: INT-012, INT-013, INT-015.
+//! Reads the reply to the numbered trade question: which trade it names or refuses.
 //!
-//! An option is named by its number, unless the words name only another one, or by a non-generic word
-//! of its label or a keyword phrase of its trade. Three ways of refusing one are read, each inside
-//! its own clause: a negation right before it ("not plumbing", "no es plomeria"), a denial ("I don't
-//! think it's plumbing", any naming), and a wish ("I don't want a plumber", "no quiero plomero"). A
-//! wish counts only against a trade's own name: "I don't want a leak" still tells of a leak. "I don't
-//! know, plumbing I guess" refuses nothing.
+//! A trade is named by its number, or by a word of its label or a keyword of the trade. It is
+//! refused by "not plumbing", "I don't think it's plumbing" or "I don't want a plumber", each read
+//! inside its own clause. "I don't want a leak" still tells of a leak, and "I don't know, plumbing
+//! I guess" refuses nothing.
 //! "Which fits best?" (`matching::Candidates::fit_step`) reads its replies without any of this.
+//! Requirements: INT-012, INT-013, INT-015.
 
 use crate::matching::{TradeAnswer, lone_number, names_trade, not_sure, rule_hits};
 use crate::reply_words::{self, CLAUSE, NEGATIONS, trade_negated};
@@ -73,7 +71,7 @@ const WISHES_NO: &[&str] = &[
 ];
 
 /// Spanish and other names of a trade that refuse it here but do not choose it: the option labels
-/// are English until T825 (`matching::names_trade`), and "techo" is a ceiling too.
+/// are English only for now (`matching::names_trade`), and "techo" is a ceiling too.
 const REFUSED_NAMES: &[(&str, &[&str])] = &[
     (
         "plumbing_repair",

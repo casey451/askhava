@@ -1,16 +1,9 @@
-//! The school and grade half of the INT-038 age check (TD-INT-66).
+//! The school and grade half of the under-18 check ("I'm in 7th grade").
 //!
-//! Every own-school and grade form, each right after an own-school lead, read from the same
-//! scrubbed, unfolded words as `age::age_stop`. One deterministic grammar, no AI and no confirm
-//! question (D-6047 A). Each candidate joins the lowest-wins choice in `age::age_stop`.
-//!
-//! The words are cut at whitespace, then at an inner `/` or dash (`high-school` reads as `high
-//! school`; `pick-up` and `drop-off` stay one key); each token keeps a folded key (marks dropped,
-//! so `6.º` is `6o` and `pick-up` is `pickup`), whether it is capitalised or the scrubber's `[removed]` (a
-//! name word before a school), and whether a clause ends after it (`,` `.` `;` `:` `!` `?` `(` `)`, a dash, an emoji or other
-//! non-ASCII mark but a quote). A token is also cut after any inner run of marks (`school😭my`).
-//! A token with no letters or digits (an emoji, a lone mark) is dropped; if it ends a clause, it
-//! ends the clause of the word before it.
+//! Fixed rules, no AI and no "are you sure?" question. It reads the scrubbed words as typed, since
+//! a capital letter or a full stop can tell a school's name from a street. Each age it finds joins
+//! the choice in `age::age_stop`, where the lowest age wins.
+//! Requirements: INT-038.
 
 use crate::age::{AgeStop, HEDGES, gerund};
 use crate::rules::fold;
@@ -328,7 +321,7 @@ fn grade_tier(n: u8) -> Option<AgeStop> {
     }
 }
 
-/// The index after an `I'm` form at `i` (`im`, `iam`, `i am`, `i m`), as T898 reads it.
+/// The index after an `I'm` form at `i` (`im`, `iam`, `i am`, `i m`).
 fn im_form(w: &[Word], i: usize) -> Option<usize> {
     match (key(w, i), key(w, i + 1)) {
         ("im" | "iam", _) => Some(i + 1),

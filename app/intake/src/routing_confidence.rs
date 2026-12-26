@@ -1,17 +1,9 @@
-//! Routing confidence (INT-040, AI-017): when intake goes on, when it asks
-//! the INT-013 trade question and then the INT-014 job-type question, and when a job goes out
-//! marked "Job type not certain".
+//! Decides whether the trade and job type are sure enough to go on, or need a question.
 //!
-//! The keyword rules, and the AI reading while AI-008 allows it, each give a trade and job type
-//! with a confidence ([`keyword_scored`] for the rules). [`decide`] goes on only when the readings
-//! agree at or above the high-confidence setting ([`HIGH_CONFIDENCE`] by default); otherwise it
-//! builds the trade question (`matching::second_opinion`'s options). After both questions,
-//! [`after_fit`] turns `Candidates::fit_step`'s result into what goes out: one chosen job type, or
-//! every remaining candidate marked [`NOT_CERTAIN`], which `quotes::api::rules::match_job` sends
-//! only to a business whose license covers every candidate (CARD-001), so never to one covering
-//! part of the job or outside the trade. [`unsure_reach`] says when none does: no card goes, and
-//! the homeowner's text and the owner's OPS-041 email are T215's. No license class is
-//! read or guessed here (AI-017).
+//! Intake goes on only when the readings agree at or above the high-confidence setting. After the
+//! questions, a job that is still unclear goes out marked "Job type not certain", only to a
+//! business licensed for every candidate. No license class is read or guessed here.
+//! Requirements: AI-008, AI-017, CARD-001, INT-013, INT-014, INT-040, OPS-041.
 
 use crate::matching::{FitStep, KeywordReading, Opinion, Reading, TradeQuestion, second_opinion};
 
@@ -19,7 +11,7 @@ use crate::matching::{FitStep, KeywordReading, Opinion, Reading, TradeQuestion, 
 pub const HIGH_CONFIDENCE: f64 = 0.8;
 /// INT-040, INT-013: from this confidence an AI trade that differs from her words' is worth
 /// the trade question; below [`HIGH_CONFIDENCE`] it is offered only, never applied for her. A first
-/// value from a small measurement, checked again by T137.
+/// value from a small measurement; it has not been checked on real messages yet.
 pub const ASK_CONFIDENCE: f64 = 0.5;
 /// The card marker for a job sent with every remaining candidate (INT-040, CARD-007).
 pub const NOT_CERTAIN: &str = "Job type not certain";
@@ -139,11 +131,12 @@ pub enum UnsureReach {
     /// The marked card goes to this many businesses covering every candidate.
     Cards(usize),
     /// No business covers every candidate: no card goes; the homeowner is asked for more and the
-    /// owner gets the OPS-041 email (T215's).
+    /// owner gets the OPS-041 email.
     NoneCovers,
 }
 
-/// INT-040: from the number of businesses `quotes::api::rules::match_job` reached.
+/// Reads the number of businesses `quotes::api::rules::match_job` reached. Only tests call this:
+/// the live path is `order_dispatch::unsure` (INT-040).
 #[must_use]
 pub fn unsure_reach(recipients: usize) -> UnsureReach {
     if recipients == 0 {

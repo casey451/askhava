@@ -1,8 +1,7 @@
-//! Reads her answers in the emergency flow: how soon,
-//! emergency or regular, and the beep. SAFE is `safe_reply`'s.
-//! Requirements: INT-006, INT-015, INT-030, INT-037.
+//! Reads the answers to "How soon?", emergency or regular, and what the alarm does.
 //!
-//! The tests for an unclear, questioned or negated answer are `reply_words`'.
+//! SAFE is read in `safe_reply`, and unclear or negated answers by the tests in `reply_words`.
+//! Requirements: INT-006, INT-015, INT-030, INT-037.
 
 use super::{Folded, GOING_OFF};
 use crate::reply_words;
@@ -167,7 +166,7 @@ fn names_a_day(text: &Folded) -> bool {
 
 /// The "How soon?" answer in a reply: its number as the first word, a "by <day>", or the option's
 /// own words, a negated option ("not urgent", "not today") never counting; `None` otherwise
-/// (INT-030). Other word answers are T040's.
+/// (INT-030). Other word answers are read by `conversation::record_answer`.
 #[must_use]
 pub fn urgency(words: &str) -> Option<Urgency> {
     let (text, first) = answer_text(words);

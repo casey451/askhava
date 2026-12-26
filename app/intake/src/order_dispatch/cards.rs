@@ -1,4 +1,4 @@
-//! Step 12: her card built, shown, edited, shown again, and the timer that sends it.
+//! Step 12: the job card built, shown, edited, shown again, and the timer that sends it.
 //!
 //! Requirements: CARD-007, INT-004, INT-005, INT-017, INT-025, INT-029, INT-030, INT-039, INT-041,
 //! INT-043, INT-044, JOB-006, LIC-017, LIC-018, PRIV-008, QH-001, QH-004, TXT-011.
@@ -222,9 +222,12 @@ async fn emergency_after_address(
     questions(tx, &TextSink(secret), request, original, (settings, false)).await
 }
 
-/// INT-041, INT-043, INT-029, CARD-007, PRIV-008: step 12, as the module comment
-/// says: the active job's card built from her kept words and shown, with the wait
-/// before it goes out as shown. Empty when the step is skipped.
+/// Step 12: builds the active job's card from the homeowner's kept words and shows it, which also
+/// starts the wait before it goes out as shown (INT-041, INT-043, CARD-007, PRIV-008).
+///
+/// Skipped, with nothing built or sent, when the request has no job, when the coverage was never
+/// told, when the job was chosen as an emergency (its card went at once, INT-029), while a 911
+/// text waits for SAFE, or when the consent guard refuses the request. Then the result is empty.
 ///
 /// # Errors
 ///
@@ -273,10 +276,10 @@ async fn show_regular_card(
     })
 }
 
-/// The prepared regular page card or the shared routing refusal; T860 owns presentation.
+/// The web page's card, ready to show, or the reply that refuses the job.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageCard {
-    /// Card revision committed; not yet shown. The job is for the internal T860 handoff.
+    /// The card is stored but not shown yet: `web_dispatch` shows it and names this job.
     Built(Uuid, laftly_quotes::api::JobCard),
     /// The shared routing refusal's reply.
     Replies(Vec<PageReply>),
@@ -536,7 +539,7 @@ async fn danger(tx: &mut PgConnection, conversation: Uuid) -> Result<Option<Dang
     }))
 }
 
-/// INT-041, JOB-006, QH-001, R11, R12: the `CARD_TIMER_KIND` handler
+/// INT-041, JOB-006, QH-001: the `CARD_TIMER_KIND` handler
 /// `server` registers on the worker clock in place of `summary_step::run_card_timer_at`. One
 /// transaction: the card-timer step runs as a savepoint (it locks the homeowner first, as a reply
 /// does), then [`timer_next`] queues the second job's first question from stored rows, so the
@@ -569,7 +572,7 @@ pub async fn run_card_timer_next_at(
 /// stored `card.<job>` row, not the timer's return), the second live job's first question, once:
 /// the `second_asked.<job>` marker (no inbox ID) is written with it, so a rerun or an earlier SEND
 /// leaves nothing to do. Not a direct reply: queued without the QH-004 exemption, so the sender
-/// holds it to 8 a.m. Its outbox subject is the request and the job (TXT-011's key, R13).
+/// holds it to 8 a.m. Its outbox subject is the request and the job (TXT-011's key).
 async fn timer_next(
     tx: &mut PgConnection,
     secret: &SecretString,

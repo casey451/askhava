@@ -1,24 +1,9 @@
-//! The photo asks of a request (INT-044, PRIV-015, PRIV-025, CARD-013).
+//! Asks for photos of the job, shows each one back, and reads the homeowner's answer.
 //!
-//! After the trade questions the request gets one [`PHOTO_ASK_TEMPLATE`] text: "A photo or two
-//! helps businesses quote. No photo is fine too.", the job type's photo asks (the set's `photos`,
-//! at most [`MAX_PHOTO_ASKS`], in order), the upload link on her portal page and PRIV-015's line;
-//! never while a 911 text waits for SAFE. Each photo is checked by `privacy::api::prepare_upload` or
-//! `take_picture_text` (the on-server checks); [`after_photo`] gives the one re-ask for a file that
-//! did not decode or is too small, the PRIV-025 reply for HEIC, else the preview text
-//! ([`PHOTO_CHECK_TEMPLATE`]) showing it as it will appear on the card. Her YES confirms it shows no
-//! person and no house number; REMOVE takes it off; no answer leaves it off with a note
-//! ([`photo_answer`], [`left_off_note`]). A request with no photo goes on the same way.
-//! [`photo_text`] also sends the design texts of `design.rs` (INT-045, INT-046).
-//!
-//! Her portal page's buttons: [`press_photo`] takes "Send this photo" and
-//! "Take it off" about the job's newest photo with no [`PHOTO_OK`] row. A confirmation is one
-//! `intake.intake_answer` row (`photo_ok`, the photo's ID in its 32-digit form as the choice); a
-//! photo with no such row never goes on the card (INT-044, CARD-013). A removal is
-//! `privacy::api::delete_photo`, of her own job's photo only. Both, and an upload, are refused
-//! once her card was shown ([`card_went_out`]): a shown card keeps its photo IDs.
-//! [`press_photo`] checks and writes in one transaction under `models::lock_homeowner`, and
-//! [`confirmed_photos`] names only photos stored on the job asked about.
+//! A photo goes on the card only after the homeowner said it shows no person and no house number.
+//! No photo is fine too, and nothing changes once the card was shown.
+//! Nothing is asked while a 911 text waits for SAFE.
+//! Requirements: CARD-013, INT-044, INT-045, INT-046, PRIV-015, PRIV-025.
 
 use jiff::Timestamp;
 use laftly_catalog::api::photo_asks;
@@ -59,6 +44,10 @@ pub use wording::{
 };
 
 /// What to do after one photo was taken (INT-044).
+///
+/// `privacy` checks every photo on our own server first (`prepare_upload` for the page,
+/// `take_picture_text` for a text). The homeowner then sees it exactly as it will stand on the
+/// card, and only a YES puts it there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PhotoStep {
     /// Stored: show her the preview.
@@ -67,7 +56,9 @@ pub enum PhotoStep {
     ReAsk,
     /// Send the HEIC reply.
     Heic,
-    /// Leave it off; go on without it.
+    /// Leave it off; go on without it. The file was refused, was too large, or failed again
+    /// after the one re-ask. A photo is never needed, so the request goes on without one and
+    /// nothing waits for it.
     LeftOff,
 }
 
@@ -83,8 +74,11 @@ pub fn after_photo(taken: PhotoTaken, reasked: bool) -> PhotoStep {
     }
 }
 
-/// INT-044, CARD-013: her reply to a preview: YES (or SÍ) confirms it shows no person and no house
-/// number, REMOVE (or QUITAR) removes it; anything else is no confirmation.
+/// Reads the reply to a preview: YES (or SÍ) confirms that it shows no person and no house number,
+/// REMOVE (or QUITAR) removes it, and anything else is no confirmation (INT-044, CARD-013).
+///
+/// A photo without that YES stays off the card. The words that would tell the homeowner so
+/// ([`left_off_note`]) are not connected yet.
 #[must_use]
 pub fn photo_answer(words: &str) -> HomeownerAnswer {
     let word = crate::rules::fold(words.trim().trim_end_matches(['.', '!']));
@@ -95,9 +89,14 @@ pub fn photo_answer(words: &str) -> HomeownerAnswer {
     }
 }
 
-/// INT-044 to INT-046, PRIV-015, PRIV-025: queues one photo or design text to the request's
-/// homeowner in its language; `None`, sending nothing, without its own SMS consent (CON-021,
-/// TXT-034), while a 911 text waits for SAFE or once the request is closed.
+/// Queues one photo or design text to the request's homeowner, in the request's language.
+/// Returns `None` and sends nothing when the request has no SMS consent of its own, while a 911
+/// text waits for SAFE, or once the request is closed.
+///
+/// The first of them is the photo ask: "A photo or two helps businesses quote. No photo is fine
+/// too.", the job type's own photo asks from the question bank (at most [`MAX_PHOTO_ASKS`]), the
+/// link to the upload page, and the line that says what to leave out of the picture
+/// (INT-044 to INT-046, PRIV-015, PRIV-025, CON-021, TXT-034).
 ///
 /// # Errors
 ///
@@ -134,7 +133,8 @@ pub const PHOTO_PENDING: &str = "photo_pending";
 /// may not depend on `portals`), with `{job}` the job number (INT-044).
 pub const UPLOAD_PATH: &str = "/h/requests/{job}/photos";
 
-/// The choices of `conversation`'s `question` rows.
+/// The choices of `conversation`'s `question` rows, oldest first. For photo markers a choice is a
+/// photo's ID as 32 hex digits, never a file name or a link.
 async fn choices(
     db: &mut PgConnection,
     conversation: Uuid,

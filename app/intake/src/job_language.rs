@@ -1,11 +1,8 @@
-//! The language a homeowner page or text about a
-//! job is shown in (TXT-039, CON-026, PICK-016).
+//! Which language a homeowner's page or text about a job is shown in.
 //!
-//! [`job_language`] finds the request that holds the job (the lookup `job_texts` uses: the
-//! `job.<trade>.<property>` answer naming the job, or the request's first job), reads that
-//! request's stored language (`service::request_language`) and the stored "Spanish conversations"
-//! switch (`messaging::api::spanish_switch`), and answers Spanish only when both say so. A job no
-//! request holds is English. `portals`' pick review step reads it; the texts will too.
+//! Spanish only when the job's request is stored as Spanish and the "Spanish conversations" switch
+//! is on. Anything else, a job no request holds included, is English.
+//! Requirements: CON-026, PICK-016, TXT-039.
 
 use laftly_messaging::api::{Language, spanish_switch};
 use sqlx::PgConnection;

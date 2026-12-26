@@ -1,15 +1,14 @@
 //! The daily delete of web chat sessions that started over a week ago.
-//! Requirements: PRIV-010, CON-022, CON-025.
 //!
 //! A session's browser binding ends an hour after it starts, or 24 hours after its code, so a week
 //! later no page can use it. A session that an `intake.consent_record` names is part of that
 //! consent's evidence: its row stays as long as the record does, without its key and browser
 //! digests. Once the record itself is purged (CON-022) the next run deletes the session too.
-//!
 //! `intake.conversation.first_inbox_id` can hold a session's ID too (`web_chat` stores it when the
 //! page gave no message ID) and keeps it after the session has gone. It has no foreign key: it only
 //! names the message that opened the request, and the one query that reads it against sessions
 //! (`web_dispatch::originating_photo_session`) starts from a page with a live key.
+//! Requirements: CON-022, CON-025, PRIV-010.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

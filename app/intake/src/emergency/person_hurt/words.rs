@@ -1,8 +1,8 @@
 //! The word lists that tell a person or pet hurt or trapped now from ordinary job talk.
-//! Requirements: INT-002.
 //!
 //! Every word is folded: lower case, no accents, no apostrophes ("she's" is "shes", "my son's" is
 //! "my sons"). English and Spanish stand together, since one message may mix them.
+//! Requirements: INT-002.
 
 /// People and pets beside the `FAMILY` of the SAFE reply. One with an "s" more is a plural or an
 /// owner. No wild animal: a bird in the vent is a job.

@@ -1,21 +1,10 @@
-//! The second opinion on a keyword trade at step 5, and the numbered trade question.
-//! Requirements: INT-013, INT-015, INT-012, INT-040,
-//! INT-021, INT-032, AI-011, AI-028, AI-029.
+//! Checks the keyword trade against the AI's reading, and asks when the two disagree.
 //!
-//! `order_dispatch::trade_check` calls [`gate`] first, before any job type question, coverage
-//! line, card or release. Once per request it hands her kept words, scrubbed and then with any
-//! ZIP cut (`order::without_zip`), to the AI turn (`ai_turn::hand_off`). When the AI reads
-//! another trade than the request's first, `gate` asks `trade_question`: the AI's trade first, then
-//! the keyword trades, at most three, asked at most twice, with INT-015's fallback; one she refused
-//! by name gives way to the first option she did not. A trade the AI is only fairly sure of
-//! (0.5 to under 0.8) comes last, with no job type, and only she can choose it.
-//! No reading, or the same trade, goes on as before.
-//!
-//! The state is `intake.intake_answer` rows holding catalog codes only, never her words:
-//! `trade_opinion` (`asked` at each asking, then one of `none`, `agreed`, `named`, `chosen` or
-//! `fallback`), `trade_option`, `trade_fallback`, `trade_refused`, `trade_ai_job`,
-//! `trade_ai_unsure`, `trade_held` and `trade_was`. Another trade chosen moves the same job ([`retrade`]): before the coverage line only
-//! answer rows name a job's trade, so its number, its emergency flag and its kept words stay.
+//! A wrong trade sends the job to the wrong businesses, so `order_dispatch::trade_check` calls
+//! [`gate`] before any job type question, coverage line or card. The AI is asked once per request.
+//! Only the homeowner can choose a trade the AI is just fairly sure of. No reading changes nothing.
+//! The stored rows hold catalog codes, never the homeowner's words.
+//! Requirements: AI-011, AI-028, AI-029, INT-012, INT-013, INT-015, INT-021, INT-032, INT-040.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::PgConnection;
@@ -34,7 +23,9 @@ use crate::service::TextIn;
 
 /// The numbered trade question (INT-013).
 pub(crate) const TRADE_QUESTION: &str = "trade_question";
-/// The step marker of the second opinion.
+/// The step marker of the second opinion: `asked` at each asking, then the one choice that settled
+/// it (`none`, `agreed`, `named`, `chosen` or `fallback`). All the state of this file is
+/// `intake_answer` rows with catalog codes, never the homeowner's words.
 const OPINION: &str = "trade_opinion";
 /// No opinion was taken: AI off, silent, failed or unsure, or none was needed.
 const NONE: &str = "none";
@@ -69,7 +60,8 @@ pub(crate) enum Gate<T> {
     Go(Place),
 }
 
-/// Where the second opinion of a request stands.
+/// Where the second opinion of a request stands, counted from its [`OPINION`] rows, so it survives
+/// a restart between two texts.
 struct Opinion {
     /// How many times the trade question was asked.
     asked: i64,
@@ -94,7 +86,7 @@ async fn opinion(tx: &mut PgConnection, conversation: Uuid) -> Result<Opinion, I
 
 /// AI-029: whether step 5 of `conversation` at `place` still waits for the AI turn's
 /// reading: her trade is unread, or its second opinion was neither taken nor asked. A request
-/// already past it (asked "Which fits best?" or its job type before this rule) waits for none.
+/// already past it (asked "Which fits best?" or its job type) waits for none.
 pub(crate) async fn awaits_reading(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -113,7 +105,15 @@ pub(crate) async fn awaits_reading(
 }
 
 /// INT-013, INT-040, INT-021, AI-011, AI-028, AI-029: the second opinion on the first
-/// trade of `place`, as the module comment says; none when [`none_needed`].
+/// trade of `place`; none when [`none_needed`].
+///
+/// Once per request the kept words, scrubbed and with any ZIP cut, go to the AI turn. When the AI
+/// reads another trade than the request's first, the numbered question offers the AI's trade
+/// first, then the keyword trades, at most three. It is asked at most twice, then INT-015's
+/// fallback applies. A trade the homeowner refused by name gives way to the first one they did
+/// not refuse. One the AI is only fairly sure of (0.5 to under 0.8) comes last, with no job
+/// type. When a different trade is chosen, the same job moves to it ([`retrade`]) and keeps its
+/// number, emergency mark and words: before the coverage line only answer rows name a job's trade.
 pub(crate) async fn gate<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -201,7 +201,7 @@ async fn look<S: Seam>(
 }
 
 /// Whether no opinion is taken: an ALSO already opened the second trade's job, step 5 was
-/// past its first question before this rule, or she already chose an emergency.
+/// past its first question, or the homeowner already chose an emergency.
 async fn none_needed(
     tx: &mut PgConnection,
     conversation: Uuid,

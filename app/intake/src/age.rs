@@ -1,12 +1,10 @@
-//! The INT-038 own-age check.
+//! Reads a homeowner's stated age, to stop a request from someone under 18.
 //!
-//! One deterministic grammar, no AI and no confirm question, over the scrubbed words both paths
-//! pass (`rules.rs:31`, `web_chat.rs:126`). The words are cut into lexemes (folded words, digit
-//! runs, single marks and the scrubber's `[removed]`), so case, punctuation and spacing survive.
-//! A lead ("I'm", "my age", "I turned", "tengo", "cumplí", "soy ... de", "I have" and the rest),
-//! then a number (digits or a number word), then a unit decide one candidate age; the boundary
-//! after it and the Spanish exclusions drop durations and comparisons ("tengo 20 años trabajando
-//! aquí"). Every candidate, and the school form, joins one choice: the lowest age wins.
+//! Fixed rules, no AI and no "are you sure?" question. A lead ("I'm", "my age", "tengo"), then a
+//! number, then a unit make one possible age. The words after it drop durations and comparisons
+//! ("tengo 20 años trabajando aquí").
+//! The lowest age found wins, the school half's included.
+//! Requirements: INT-038.
 
 use crate::age_school::school_stop;
 use laftly_privacy::api::REMOVED;

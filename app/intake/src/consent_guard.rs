@@ -1,16 +1,10 @@
-//! The consent guard for request texts (CON-005,
-//! CON-007, CON-021, CON-001, INT-004).
+//! Decides whether a text about a request may be queued at all.
 //!
-//! [`request_text`] takes a request and the kind of text about to be queued for it and answers
-//! [`Delivery::Outbox`], or refuses with [`IntakeError::NoConsent`] (fail closed): a request text
-//! goes only when the request has an `sms` consent record of its own
-//! (`models::sms_consented`). Named exemptions only: the consent text of a carrier-inbound first
-//! text ([`TextKind::CarrierConsent`]), the INT-004 safety text of a carrier-inbound request with
-//! no `sms` record yet ([`TextKind::CarrierSafety`]; a web request's safety text is shown on
-//! the page until her first carrier text), the carrier keyword replies
-//! ([`TextKind::CarrierKeyword`]), and the business sign-up reply
-//! ([`TextKind::BusinessSignup`]). A `web_chat` record alone
-//! never authorizes a request text.
+//! It refuses unless the request has its own SMS consent record. A web chat record never counts.
+//! The only exceptions are the consent text itself, the 911 text to someone who texted in, replies
+//! to carrier keywords and the business sign-up reply.
+//! Every request text must pass here; `handlers::queue_body` does it.
+//! Requirements: CON-001, CON-005, CON-007, CON-021, INT-004.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -32,10 +26,10 @@ pub enum TextKind {
     Request,
 }
 
-/// How a guarded request text goes: today only through the outbox.
+/// How a guarded request text goes. The outbox is the only way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Delivery {
-    /// Queue it in the outbox as before.
+    /// Queue it in the outbox.
     Outbox,
 }
 

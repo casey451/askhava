@@ -1,25 +1,11 @@
-//! INT-043's one intake order for the four text paths, and the steps of it that write the card's
-//! facts (INT-043, TXT-041, INT-041,
-//! INT-029, PRIV-008, CARD-007).
+//! The one order of the intake steps, and the steps that write the job card's facts.
 //!
-//! [`order`] is the "Intake order" table of `docs/spec/intake.md` as data: regular, urgent, 911
-//! list and night (web chat is T103's). `conversation::after_questions` reads its steps 9
-//! to 11 from here. Step 4 is T251's `zip_step` (INT-049).
-//!
-//! The database steps: [`keep_words`] stores each describing text's words through
-//! `quotes::api::keep_description` after scrubbing the already-scrubbed words again (it can only
-//! remove more); [`answer_narrowing`] stores a trade answer and, in its transaction, the
-//! narrowing facts row (a refused row is logged with IDs only and changes nothing);
-//! [`show_built_card`] builds the step-12 card from her stored words, stores it with `keep_card`
-//! and shows it in one transaction; [`choose_with_card`] stores the emergency path's card before
-//! `answer_choice` can release the job (INT-029); [`spanish_line`] sends TXT-041's line once;
-//! [`ask_last_question`] asks step 11, the name and address, once per request (INT-027).
-//! [`bank_turn`] is step 8 for `order_dispatch`: `BankRun` cannot be rebuilt from
-//! rows, so each text replays the job's stored `bank.<question ID>` answers (`bank.<job, 32
-//! hex>.<question ID>` for a request's later job) AI-off, keyed on the question ID,
-//! hears the reply and stores its answer through [`answer_narrowing`]; [`answer_day`] stores the
-//! day after "By a certain day" (INT-030).
-//! No raw words are stored and none go into a log line.
+//! `order` is the "Intake order" table of `docs/spec/intake.md` as data. Change the order there and
+//! here together, nowhere else.
+//! Words are scrubbed again before they are kept, and none go in a log line. The card is stored
+//! before anything can release the job. The trade questions run without AI: each text replays the
+//! stored answers.
+//! Requirements: CARD-007, INT-027, INT-029, INT-030, INT-041, INT-043, INT-049, PRIV-008, TXT-041.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_ai::api::WriteSources;
@@ -581,8 +567,8 @@ pub(crate) async fn bank_turn(
         return Ok(BankTurn::Done);
     };
     let stored = job_bank_answers(db, (conversation, job)).await?;
-    // OPS-040: record the set on opening, never infer a historical version
-    // from a reply or from answers left by an earlier build.
+    // OPS-040: the version of the question set is recorded when it opens. Once a reply or an answer
+    // is there it can't be told any more: the set may have changed since.
     if reply.is_none() && stored.is_empty() {
         laftly_jobs::api::record_question_set(db, job, category, set.version)
             .await

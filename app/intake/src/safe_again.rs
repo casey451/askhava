@@ -1,13 +1,9 @@
-//! Asks again for SAFE while the hold of a 911 text waits (INT-004, INT-005, INT-025).
+//! Asks again for SAFE when a reply didn't clearly say so.
 //!
-//! A reply the reader cannot be sure of keeps the hold, so she has to be told that it did.
-//! [`after_reply`] runs once per carrier reply, after everything else the reply does
-//! (`replies::reply_in`), whichever path took it: the first reply of a hold that is neither SAFE nor a
-//! new hazard gets the `safe_again` text. It goes once per hold, and a second time only when she
-//! answers with a bare "ok" or "yes"; after that only the no-reply reminder names SAFE
-//! ([`reminder_template`]). Each one is kept as a step row that names the hold and her reply, so the
-//! same reply handled twice sends nothing more. The web chat page repeats its warning by itself
-//! (`web_dispatch::finish`) and never comes here. No words are logged or stored.
+//! An unclear reply keeps the job on hold, so the homeowner has to hear that. The text goes once
+//! per hold, and once more only after a bare "ok" or "yes". The web page repeats its own warning
+//! and never comes here. No words are logged or stored.
+//! Requirements: INT-004, INT-005, INT-025.
 
 use laftly_messaging::api::{Exemption, expire_answered_rows, render};
 use secrecy::SecretString;

@@ -1,25 +1,12 @@
-//! What happens right after the ZIP and area check: a town outside the service area closes the
-//! request early, a trade that is not open, a move that starts or ends outside Arizona and a home
-//! watch request for rent collection or leasing all move it to Not covered (INT-016, INT-017,
-//! INT-018, INT-022, LIC-017, LIC-018; rust brain R1, R5, R11).
+//! Decides whether we can take a job, and tells the homeowner how many businesses can.
 //!
-//! [`route`] is the pure decision; [`apply`] carries it out in one transaction: the request closes,
-//! eligible jobs move to `ClosedEarly` or `NotCovered`, the one reply is queued, a request nobody
-//! covers yet is logged as recruiting demand (OPS-041 reads it) and an audit row is written.
-//!
-//! Once the trade check passes, [`tell_coverage`] takes the `quotes::api::coverage`
-//! count (as CARD-001 and CARD-004 would send the card then) and queues the INT-017 count line, the
-//! INT-032 SPLIT offer, or moves the request to Not covered when no active business in the town
-//! covers it ([`Why::NobodyCovers`], logged as recruiting demand; only the told job when another
-//! job of the request is still live). [`split_request`] opens the second trade's job on a SPLIT or
-//! DIVIDIR reply, so each trade goes out as its own request.
-//!
-//! Every recruiting-demand row also queues one [`NOT_COVERED_KIND`] task in
-//! the same transaction, holding the trade, the town, the request number and the count of
-//! requests not covered so far this Arizona month, never a homeowner detail; `businesses`'
-//! `coverage_notice` emails it to the owner inbox (OPS-041). With pest control switched off
-//! (LIC-012), a pest request closes early with the fee-free pointer to the Department's
-//! license search ([`Why::PestSwitchedOff`], [`PEST_OFF_TEMPLATE`]), logging no demand.
+//! It refuses a town outside the area, a trade that is not open, a move that leaves Arizona, and
+//! rent collection or leasing. `route` only decides; `apply` closes the request and queues the one
+//! reply, in one transaction.
+//! A request nobody covers is logged with its trade and town, for the owner to recruit from, never
+//! with a homeowner detail.
+//! Requirements: CARD-001, CARD-004, INT-016, INT-017, INT-018, INT-022, INT-032, LIC-012, LIC-017,
+//! LIC-018, OPS-041.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -144,6 +131,7 @@ pub enum TownRefused {
     },
 }
 
+/// Not connected yet: nothing changes the towns list from a settings page, so nothing calls this.
 /// The settings check for the towns list: Arizona towns only (INT-022).
 ///
 /// # Errors
@@ -541,14 +529,12 @@ pub fn is_split_reply(words: &str) -> bool {
     matches!(fold(words).as_str(), "split" | "dividir")
 }
 
-/// INT-032: on a SPLIT or DIVIDIR reply, opens the job of the request's second trade
-/// (`second.trade`, with the request's own description in `second.words`) through the one
-/// job-opening path, so each trade is matched and sent as its own request; any other reply opens
-/// nothing ([`Opened::Refused`]).
+/// Only tests call this: `order_dispatch::second_job` reads a live SPLIT, and checks that one was
+/// offered, which this does not.
 ///
-/// It trusts its caller: it does not check that a SPLIT offer was made. The conversation wiring
-/// must call it only for the reply that follows a [`tell_coverage`] `Coverage::Split` offer of the
-/// same request; a SPLIT or DIVIDIR at any other point would open a second job.
+/// On a SPLIT or DIVIDIR reply, opens the job of the request's second trade (`second.trade`, with
+/// the request's own description in `second.words`); any other reply opens nothing
+/// ([`Opened::Refused`]) (INT-032).
 ///
 /// # Errors
 ///
@@ -627,7 +613,7 @@ async fn month_count(db: &mut PgConnection, at: Timestamp) -> Result<i64, Intake
     .map_err(|_| IntakeError::Database)
 }
 
-/// The recruiting-demand rows of request `conversation` (INT-017, OPS-041).
+/// The recruiting-demand rows of request `conversation`, for tests (INT-017, OPS-041).
 ///
 /// # Errors
 ///

@@ -1,17 +1,10 @@
-//! The intake golden run (OPS-040, INT-040): every row of
-//! `docs/catalog/intake_golden.yaml` is routed with no human and the share that reaches the right
-//! trade, job type and first question is stored once per catalog version in
-//! `intake.golden_result`, which the monthly report reads through `intake::api`.
+//! Scores the keyword reading against a stored set of example messages.
 //!
-//! The run uses the AI-off path (keyword rules, [`HIGH_CONFIDENCE`]) because the build has no real
-//! model; a row is right only when [`decide`] goes on with no question at the row's trade and job
-//! type and the trade's set opens with the row's question. [`catalog_version`] is a fingerprint of
-//! the compiled-in catalog, question bank and golden set, so a new build with a changed file runs
-//! once (the worker calls [`run_golden`] at start-up). `test_set.csv` uses the knowledge base's
-//! own trade and job-type codes, which map to no catalog job type yet, so it is not run here.
-//! The 90% target is the report's; nothing here blocks on it.
-//! The share is the keyword path's, on rows the keyword rules were written beside: it is not the
-//! launch path's accuracy, which held-out text and the AI reading decide.
+//! The worker runs it at start-up, once per version of the catalog, question bank and example set,
+//! and stores the share that reaches the right trade, job type and first question.
+//! The keyword rules were written beside these examples and no AI takes part, so the score is not
+//! the accuracy to expect from real messages. Nothing blocks on it.
+//! Requirements: INT-040, OPS-040.
 
 use jiff::Timestamp;
 use laftly_catalog::api::{QuestionBank, question_bank};

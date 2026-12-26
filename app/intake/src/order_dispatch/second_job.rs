@@ -95,9 +95,12 @@ pub(super) async fn secondary_answer<S: Seam>(
         .map(Some)
 }
 
-/// INT-032: SPLIT or ALSO before the step's answer, as the module comment says;
-/// `Some` with the texts queued when the reply was taken as one (the step then reads nothing of
-/// it), `None` otherwise. No words are kept.
+/// Reads SPLIT or ALSO before the open step sees the reply (INT-032). `Some` with the texts queued
+/// when it opened the second job, and the open question is then asked again; `None` otherwise.
+///
+/// SPLIT or DIVIDIR counts only as the first reply after a SPLIT offer. ALSO or TAMBIÉN counts
+/// only when the first text named two trades and the second has no job yet, and never while the
+/// name-and-address question is open. No words are kept.
 pub(super) async fn second_job(
     tx: &mut PgConnection,
     secret: &SecretString,

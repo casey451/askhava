@@ -1,27 +1,10 @@
-//! The ZIP and area check, step 4 of the intake order (INT-049, INT-048, INT-022, INT-019,
-//! PRIV-028).
+//! The ZIP question: which town the job is in, and whether we serve it.
 //!
-//! [`ask_zip`] texts `zip_question` (English or Spanish, draft copy for the copy panel, WORD-028)
-//! and records that it asked. The two texts are fixed here ([`zip_body`]), as the photo texts
-//! are, until the template files can take new keys without a done test's list changing.
-//! [`answer_zip`] reads the reply: one 5-digit ZIP ([`read_zip`]) that
-//! `catalog::api::town_for_zip` maps to a service-area town (a reviewed extra ZIP with no centroid
-//! included; its job then has no location and cards match by towns only) is stored on the
-//! property with that town ([`ZipStep::Stored`]); a ZIP in the reviewed Arizona centroid table that
-//! belongs to no service-area town closes the request through `routing::apply`'s out-of-area close
-//! ([`ZipStep::OutOfArea`]); any other reply (no ZIP, two ZIPs, a well-formed ZIP Laftly does not
-//! know) is asked once more with `zip_again` ([`ZipStep::AskedAgain`]) and after that waited on
-//! ([`ZipStep::Waiting`]): nothing closes, INT-019's no-reply wait still applies.
-//!
-//! The ZIP is stored only in `intake.property` (with the vault contact ID and the town, never an
-//! address). It goes into no AI call, card, log line, audit value or error. `order_dispatch`
-//! calls this step on the text paths.
-//!
-//! The page variants ([`ask_zip_for_page`], [`answer_zip_for_page`]) open one transaction and run
-//! `page_request_check` before the step: the request is locked (and refused when closed or
-//! missing), `handlers::page_reply`'s web-request check is called for the chat session, and the
-//! sender must be the request's homeowner contact; a refusal is [`IntakeError::UnknownRequest`]
-//! and nothing is kept.
+//! An unreadable reply is asked once more, then waited on. An Arizona ZIP outside the service area
+//! closes the request. The ZIP is stored with the town only: it goes into no AI call, card, log
+//! line or error.
+//! On the page, the request is locked and checked against the chat session before anything is kept.
+//! Requirements: INT-019, INT-022, INT-048, INT-049, PRIV-028, WORD-028.
 
 use laftly_catalog::api::{town_for_zip, zip_location};
 use laftly_core::api::brand;
@@ -38,10 +21,10 @@ use crate::service::{Queued, TextIn, request_language};
 
 /// INT-049: the ZIP question's template ID.
 pub const ZIP_QUESTION_TEMPLATE: &str = "zip_question";
-/// INT-049: the one re-ask's template ID (from the twin's re-ask line).
+/// INT-049: the one re-ask's template ID.
 pub const ZIP_AGAIN_TEMPLATE: &str = "zip_again";
 /// The English and draft Spanish words of each ZIP text after the opening, as (template ID,
-/// English, Spanish): the cold read's and the copy panel's wording (WORD-028, WORD-029).
+/// English, Spanish) (WORD-028, WORD-029).
 const TEXTS: [(&str, &str, &str); 2] = [
     (
         ZIP_QUESTION_TEMPLATE,
@@ -248,8 +231,12 @@ async fn ask_zip_with<S: Sink>(
     Ok(queued)
 }
 
-/// INT-049, INT-022, INT-019, PRIV-028: takes the homeowner's reply to the ZIP question, as the
-/// module comment says. A stored property holds the vault contact ID, the town and the ZIP.
+/// Takes the homeowner's reply to the ZIP question (INT-049, INT-022, INT-019, PRIV-028).
+///
+/// One 5-digit ZIP of a service-area town is stored on the property, with that town and the vault
+/// contact ID ([`ZipStep::Stored`]). A known Arizona ZIP outside the area closes the request
+/// ([`ZipStep::OutOfArea`]). Anything else, two ZIPs or an unknown one included, is asked once more
+/// ([`ZipStep::AskedAgain`]) and then waited on ([`ZipStep::Waiting`]).
 ///
 /// # Errors
 ///

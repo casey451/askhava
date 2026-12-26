@@ -1,4 +1,4 @@
-//! Where a step's messages go: her phone by text, or the page's own reply.
+//! Where a step's messages go: the homeowner's phone, or the page's own reply.
 //!
 //! [`Seam`] is what every step needs of either way, [`TimingSink`] what the timing questions add.
 //! Requirements: INT-006, INT-030, INT-039.

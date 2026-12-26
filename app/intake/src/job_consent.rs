@@ -1,13 +1,9 @@
-//! Whether a job's homeowner may be texted about it (CON-005, CON-021).
+//! Whether a job's homeowner may be texted about it.
 //!
-//! [`job_sms_consented`] resolves the request that holds the job only through
-//! `handlers::request_of_subject` (`intake.request_job`, kept after a close, or the request's
-//! own job; one request or none), so it answers whether or not that request is still
-//! open, and then asks the one per-request predicate D-5848 made the gate of every request text:
-//! an `sms` consent record of that request's own (`models::sms_consented`). A `web_chat` record
-//! never counts, and a job no request holds (or two do) is never texted. `calls`' who's-calling
-//! text and `picks`' missed-call text read it through the `calls::api::JobSms` the composition
-//! passes in, because they may not call `intake`.
+//! The job's own request must have an SMS consent record. A web chat record never counts, and a job
+//! that no request holds, or two do, is never texted. `calls` and `picks` ask this through a
+//! function the server passes in, because they may not call this crate.
+//! Requirements: CON-005, CON-021.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

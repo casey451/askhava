@@ -1,6 +1,6 @@
 //! The stored trade and job type pairs of a request: written, read back and rebuilt.
 //!
-//! Codes only, never her words.
+//! Codes only, never the homeowner's words.
 //! Requirements: CARD-001, INT-007, INT-014, INT-049.
 
 use std::collections::BTreeMap;
@@ -68,7 +68,7 @@ pub(crate) async fn write_pairs(
 }
 
 /// A replacement owns a complete snapshot, including cross-trade boundary pairs.
-/// Before any replacement the original T716 partition is the source of the initial candidates.
+/// Before any replacement, the first text's own rows give the candidates (`legacy_rows`).
 pub(crate) async fn stored_pairs(
     tx: &mut PgConnection,
     conversation: Uuid,

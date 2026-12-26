@@ -1,44 +1,11 @@
-//! A request's timers and replies outside the question flow: the no-reply reminder and close, the
-//! LIST reply and the call-back clock
-//! (INT-019, INT-021, INT-023, TXT-031).
+//! A request's timers and side replies: no-reply reminder and close, LIST, HELP and call-back.
 //!
-//! INT-019: every job opened in Intake gets two [`NO_REPLY_KIND`] tasks counted from its wait's
-//! start (`jobs`' `timer_from`): the reminder at 24 hours, moved to 8 a.m. Arizona when it falls in
-//! quiet hours, and the close at 72 hours. A homeowner message restarts the wait (`jobs`'
-//! `restart_timer`) and queues a fresh pair, so the old pair finds `timer_from` moved and does
-//! nothing. The close moves the job to Closed early at the 72-hour mark (or finds `jobs`' own
-//! Intake timer did), closes the request once all its jobs are final, and texts the INT-019 line,
-//! held to 8 a.m. at night. Consent is the first text, so every request with a consent
-//! record gets both texts; the reminder goes once per job (the outbox key over template, contact
-//! and job), a SAFE hold's once per hold of the request (its subject is the request and
-//! the hold).
-//!
-//! CON-021, CON-007, CON-005, TXT-034: [`queue_body`] is the one guarded sink of
-//! request texts (`conversation::queue_text` renders and calls it). It resolves the request from
-//! `subject[0]` only (a request ID, or a job ID through `intake.request_job`, closed requests
-//! included; never by contact), checks the request's own vault contact, and asks
-//! the guard (`consent_guard::may_queue`): an `sms` request
-//! goes to the outbox, a `web_chat`-only request too under the guard's chat exemption until T801,
-//! anything else is refused with nothing queued. [`page_reply`] is web dispatch's sink: a web
-//! request's reply returned as [`PageReply`] for the page, never an outbox row.
-//!
-//! INT-021: intake never calls the AI (no `laftly-ai` dependency), so every step already
-//! runs at once on the AI-off path: keyword rules and the fixed questions, no hold, no "we have
-//! your message" text, no retry. TXT-031: [`answer_list`] answers LIST or LISTA with `quotes`' LIST
-//! lines, recording each page's PICK-016 Terms line in `picks`. INT-023: [`queue_call_back`] raises the call-back alert to the owner with its deadline
-//! ([`call_back_due`], [`counts_urgent`]); no app path calls it yet (only
-//! `tests/integration/tests/intake_timeouts.rs`): the failed-text path and web chat
-//! will. [`answer_list`]'s caller is `replies.rs`'s `receive_reply`.
-//!
-//! OPS-036, CON-034: a HELP keyword only records its time
-//! ([`note_help`]); [`help_answered`] tells `receive_reply` whether the next message follows
-//! a HELP within 24 hours, and [`help_follow_up`] opens or joins her help request for a follow-up
-//! that is not a plain-word question. A business text that is not a command ([`business_help`]),
-//! a business's "Ask about a charge" event ([`run_help_request_opened`]) and a help email
-//! `privacy` read ([`receive_help_email`]) open one at once. Each keeps the scrubbed words in
-//! `privacy.message_body` (her job, else the request's own ID), opens or joins the request in
-//! `ops`, and for a request notified now queues `messaging`'s notification with the job fields
-//! ([`job_fields`]) and the words passed through `quotes`' CARD-008 gate (PRIV-030).
+//! It also holds `queue_body`, the one place that puts a request's text in the outbox. Every such
+//! text must go through it: it finds the request by ID, never by contact, and asks the consent
+//! guard first.
+//! Not connected yet: `queue_call_back` (see `docs/status.md`).
+//! Requirements: CARD-008, CON-005, CON-007, CON-021, CON-034, INT-019, INT-021, INT-023, OPS-036,
+//! PICK-016, PRIV-030, TXT-031, TXT-034.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
@@ -381,10 +348,10 @@ async fn close_if_done(
 }
 
 /// Queues `template` about the job to the request's homeowner, only when the consent guard lets
-/// a request text go: her own `sms` record, or T856's chat exemption for a `web_chat`-only request
-/// (CON-007, CON-021), in the request's language while the stored "Spanish
-/// conversations" switch is on (TXT-002, TXT-039, D-6192 TR-15: `render` keeps Spanish when off
-/// only for a `spanish_stays_on` template), so a Spanish request gets English once it is off.
+/// a request text go: the request has its own `sms` consent record, so a request made only in the
+/// web chat gets none (CON-007, CON-021). The text is in the request's language while the stored
+/// "Spanish conversations" switch is on. Once it is off, a Spanish request gets English, except
+/// for the few templates `render` keeps in Spanish (TXT-002, TXT-039).
 async fn tell(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -775,13 +742,15 @@ pub struct CallBack {
     pub raised: bool,
 }
 
+/// Not connected yet: no text path or page calls this (see `docs/status.md`). A text that fails
+/// three times raises its own alert in `messaging` instead.
 /// Queues the call-back alert to the owner for request `conversation`, asked at `requested_at`,
 /// whose homeowner can be reached by neither text nor email (INT-023): urgency read
 /// from the request (emergency choice, "How soon?" Today, or a 911-list match before "How soon?"),
 /// one `ops` alert ([`CALL_BACK_URGENT_ALERT`] or [`CALL_BACK_ALERT`], severity normal, the
 /// request by ID only) and one `call_back` answer row, in one transaction. Safe to call twice: the
 /// homeowner row is locked and a second call raises nothing. `days` is the setting (default
-/// [`CALL_BACK_DAYS`]). The callers are the failed-text path (TD-TXT-05) and web chat.
+/// [`CALL_BACK_DAYS`]; TD-TXT-05).
 ///
 /// # Errors
 ///

@@ -1,23 +1,11 @@
-//! The 911-list stem matcher and the pure answers of the emergency flow (INT-002, INT-003,
-//! INT-025, INT-030, INT-037).
+//! Matches a message against the 911 list, before anything else reads it.
 //!
-//! [`check`] runs on every inbound message before anything else (`service::receive_text`). It
-//! folds the words (lower case, Spanish accents and apostrophes dropped), removes street-address
-//! patterns first so "100 Smoketree Test Ave" is not smoke, and never looks at the answer to the
-//! name-and-address question. It holds only the INT-004 911 list: a gas or propane smell or hiss, a
-//! CO alarm or detector going off, smoke, fire, flames or a burning smell, a sparking, smoking or burning outlet,
-//! plug, cord, switch, breaker or panel, a downed power line, and a person or pet hurt or trapped
-//! now (`person_hurt.rs`), which has its own words. Floods, heat, no heat, symptoms
-//! and a detector that chirps are not on it; a smoke or CO alarm said only to beep gets the
-//! INT-037 question instead. The AI's emergency field never stands in for this match (INT-026).
-//!
-//! [`is_safe_reply`], [`urgency`], [`choice`] and [`beep_is_alarm`] read the homeowner's answers
-//! to the SAFE request, "How soon?", the emergency-or-regular choice and the INT-037 question,
-//! with the negation, not-sure, hedge and question tests of `reply_words`.
-//!
-//! CALL-019, CALL-022: [`safety_call_trigger`] is the narrower
-//! voice-call trigger, and [`enqueue_safety_call`] queues the one `core.task` event `calls`
-//! handles to place the safety voice call, since intake may not call `calls`.
+//! The list: a gas smell, a carbon monoxide alarm, smoke or fire, a sparking or burning outlet or
+//! cord, a downed power line, and a person or pet hurt or trapped. Floods, heat and sickness are
+//! not on it. An alarm that only beeps gets a question instead.
+//! The AI never stands in for this match. Street names are taken out first, so "Smoketree Ave" is
+//! not smoke.
+//! Requirements: CALL-019, CALL-022, INT-002, INT-003, INT-004, INT-025, INT-026, INT-030, INT-037.
 
 mod answers;
 mod folded;
