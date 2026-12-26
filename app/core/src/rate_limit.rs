@@ -1,23 +1,12 @@
-//! Rate-limit counters and the client IP they are keyed on (SEC-014, SEC-015, SEC-040).
+//! Counts requests against a limit, and works out which address a request came from.
 //!
-//! [`hit`] raises one `core.rate_limit` counter per bucket and fixed window with a single atomic
-//! `INSERT … ON CONFLICT … DO UPDATE … RETURNING`, so concurrent requests on any number of web
-//! processes count exactly (SEC-040); [`hit_on`] runs the same upsert on the caller's connection,
-//! so the count commits or rolls back with the caller's transaction. A bucket is a scope
-//! plus an IP ([`ip_bucket`]) or a blind-index hash a module computes; never a plaintext phone or
-//! email (postgres brain P12).
+//! [`hit`] raises one counter in one statement, so requests at the same moment on several servers
+//! count exactly. A counter is named by an IP address or a keyed hash, never by a plain phone or
+//! email. [`ClientIpPolicy::client_ip`] trusts only the one header the host sets, never
+//! `X-Forwarded-For`, which anyone can write. Cloudflare's header counts only for listed host names
+//! and only when the request came from Cloudflare's own addresses. Counters are deleted daily.
 //!
-//! [`ClientIpPolicy::client_ip`] takes the IP from the one header the host's edge sets and
-//! overwrites, named by `LAFTLY_CLIENT_IP_HEADER` (default `x-real-ip`, to be measured on the test
-//! project, OPS-050), never from a client-supplied `X-Forwarded-For`. `CF-Connecting-IP` counts
-//! only on a hostname listed in `LAFTLY_PROXIED_HOSTS` (empty at launch: every hostname is
-//! DNS-only, SEC-053) and only when the edge saw the request come from Cloudflare's published
-//! ranges ([`CLOUDFLARE_RANGES`]).
-//!
-//! A bucket name can hold a client address, so rows are not kept: the daily [`PRUNE_KIND`] task
-//! ([`run_prune_at`]) deletes windows that started more than [`LONGEST_WINDOW`] plus a day ago,
-//! [`PRUNE_BATCH`] rows per statement ([`prune_batch`]), and queues the next day's run first
-//! (SEC-014, SEC-040). No index serves it: a table pruned daily holds a few days of rows.
+//! Requirements: OPS-050, SEC-014, SEC-015, SEC-040, SEC-053.
 
 use std::net::{IpAddr, Ipv6Addr};
 

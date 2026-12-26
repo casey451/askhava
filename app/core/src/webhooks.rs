@@ -1,20 +1,9 @@
-//! The one webhook dedupe helper every module uses (SEC-017, SEC-039).
+//! Makes sure a vendor's repeated webhook changes nothing the second time.
 //!
-//! `core` cannot write into another module's table, so the helper is a pattern plus two types.
-//! Each module that takes a webhook owns `<module>.webhook_event` with the columns
-//! `source text, event_key text, received_at timestamptz, PRIMARY KEY (source, event_key)`, kept
-//! at least as long as the consent log (SEC-039), and in the transaction that applies the event
-//! writes its own literal macro:
-//!
-//! ```sql
-//! INSERT INTO <module>.webhook_event (source, event_key, received_at) VALUES ($1, $2, $3)
-//! ON CONFLICT (source, event_key) DO NOTHING RETURNING event_key
-//! ```
-//!
-//! fetched with `fetch_optional` and read with [`Dedupe::from_returning`]: on
-//! [`Dedupe::Repeat`] it commits nothing more and answers the vendor 200, so the same event
-//! arriving 100 times changes nothing after the first. The key is built by [`EventKey`]: the
-//! vendor's event ID, or for Twilio (MessageSid, MessageStatus) and (CallSid, step) (SEC-039).
+//! Each module that takes webhooks owns a `webhook_event` table and writes the event's key to it in
+//! the same transaction as the change; [`Dedupe`] shows the statement and reads its answer. The key
+//! is the vendor's event ID, or for Twilio a pair such as message and status ([`EventKey`]).
+//! Requirements: SEC-017, SEC-039.
 
 use thiserror::Error;
 
@@ -73,6 +62,19 @@ fn checked(part: &str) -> Result<&str, WebhookError> {
 }
 
 /// Whether this delivery is the event's first (SEC-017).
+///
+/// A query may name only its own module's tables, so `core` can't write the row itself. Each module
+/// that takes webhooks owns `<module>.webhook_event` with the columns
+/// `source text, event_key text, received_at timestamptz, PRIMARY KEY (source, event_key)`, kept
+/// at least as long as the consent log (SEC-039). In the transaction that applies the event it
+/// runs:
+///
+/// ```sql
+/// INSERT INTO <module>.webhook_event (source, event_key, received_at) VALUES ($1, $2, $3)
+/// ON CONFLICT (source, event_key) DO NOTHING RETURNING event_key
+/// ```
+///
+/// The answer, read with `fetch_optional`, goes to [`Dedupe::from_returning`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[must_use = "a Repeat means the event was already applied and the caller must change nothing"]
 pub enum Dedupe {

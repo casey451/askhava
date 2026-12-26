@@ -1,17 +1,11 @@
-//! One business's picked-to-finished counts for
-//! the portal's "Your numbers" panel (BIZ-025).
+//! Counts how one business's connected jobs ended, for "Your numbers" in the portal.
 //!
-//! `jobs` stores no check-in reply and `jobs.job` names no business, so [`finished_counts`] takes
-//! the `(job, connected_at)` pairs `picks::api::connections` lists for one business, among the jobs
-//! [`left_connected`] gives for the month, and reads each job's `jobs.status_history`. For each pair it finds the move into Connected that pair belongs
-//! to (the last one at or before `connected_at`; none recorded, `connected_at` itself) and then the
-//! first move out of Connected after it, so a later reconnect under another business's pick is
-//! never credited to this one. That move is classed as `rules::connected_move` maps the replies
-//! (JOB-015): to Done is DONE, to Quotes ready is NO (a day-3 NO under email contact or the
-//! 72-hour no-call return), to Closed is the third figure (NO, PROBLEM, a timeout or a request).
-//! Each pair counts once, in the Arizona month of that move out, never the month of the pick. So
-//! only jobs that left Connected in the month have their history read, however many jobs the
-//! business was ever connected to.
+//! No reply is stored and a job names no business, so [`finished_counts`] takes the business's
+//! connections from `picks` and reads the job's history. For each it finds the first move out of
+//! Connected after that connection, so a later reconnect with another business is never credited to
+//! this one. Each counts once, in the month of that move. Only jobs that left Connected in the
+//! month are read, however many the business ever had.
+//! Requirements: BIZ-025, JOB-015.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

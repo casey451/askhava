@@ -1,14 +1,10 @@
-//! `privacy.message_body`: the scrubbed words of an inbound text kept for a reason, today a day-3
-//! check-in PROBLEM (JOB-016, TXT-020, PRIV-006).
+//! Keeps the scrubbed words of the few messages the owner must read, and deletes them later.
 //!
-//! [`keep_problem_words`] stores one row per `messaging.inbox` row, bound to the job, in the
-//! caller's transaction (the delivery's, so Twilio is answered only after the words are stored). It
-//! takes only a [`ScrubbedText`], which only `scrub` makes, so raw words cannot be stored. The one
-//! read is [`problem_words`], for the owner's [`OwnerSessionProof`] only (the weekly digest and
-//! the owner portal); there is no business or homeowner read. Rows go 30 days after they are made
-//! ([`CUT_WORDS_KIND`], the daily step, TXT-020), with the job's PRIV-008 text stage
-//! ([`run_words_purge`]) and with "Delete my data" for each of her jobs and help requests
-//! ([`delete_job_words`], PRIV-011).
+//! These are a check-in that reported a problem and a request for help. It takes only
+//! [`ScrubbedText`], so raw words can't be stored. Only the signed-in owner can read them. They go
+//! after 30 days, with the job's text, or when the homeowner deletes their data.
+//!
+//! Requirements: JOB-016, PRIV-006, PRIV-008, PRIV-011, TXT-020.
 
 use std::collections::HashMap;
 use std::fmt;

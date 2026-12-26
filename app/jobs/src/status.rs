@@ -1,8 +1,9 @@
-//! The twelve job statuses and the arrows between them (JOB-001, JOB-002, SEC-031).
+//! The twelve statuses of a job and the arrows between them.
 //!
-//! Every `match` on a status lives here and names every variant, so a new status does not build
-//! until each place handles it (`docs/architecture.md` section 4 rule 5). The arrows are the
-//! diagram of `docs/architecture.md` section 6, and nothing else may move a job.
+//! Every `match` on a status lives here and names every one, so a new status does not build until
+//! each place handles it. The arrows are the diagram in `docs/architecture.md` section 6; nothing
+//! else may move a job.
+//! Requirements: JOB-001, JOB-002, SEC-031.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants

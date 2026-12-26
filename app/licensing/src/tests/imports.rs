@@ -1,6 +1,6 @@
-//! The pure list readers in `src/imports.rs` (CARD-015, LIC-006, LIC-007, LIC-010): the header
-//! check, skipped and counted malformed rows, the truncated-list refusals (D-905), quoted fields, field
-//! limits, dates and statuses. Every license number, business and owner name here is fake.
+//! Tests the readers of the daily license lists.
+//! Bad headers, bad rows, cut-off lists, quoted fields, limits and dates. Every name is fake.
+//! Requirements: CARD-015, LIC-006, LIC-007, LIC-010.
 
 use crate::imports::{
     CITY_HEADER, ImportError, ROC_HEADER, normalise_license_number, parse_city_list,

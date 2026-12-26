@@ -1,29 +1,13 @@
-//! The retention purge's vault side: holds, the photo purge, the contact purge and "Delete my data"
-//! (PRIV-007, PRIV-009, PRIV-011).
+//! Deletes homeowners' data: the timed clean-up, holds, and "Delete my data".
 //!
-//! `privacy` calls only `adapters` and `ops`, so it never reads another module's tables: the job's
-//! close date reaches it on a `core.task` (`handlers.rs`), a dispute's hold comes from `payments`
-//! and a complaint's from `businesses`' events, and the module that knows a job's contact calls
-//! [`purge_contact`]. The contact purge clears name, email, address, on-site contact and her stated
-//! names and keeps the phone, sealed, with its homeowner-phone index, for the consent and
-//! opt-out records. A whole contact, row and all, is deleted only by `typed_contact`: one made
-//! from a typed number that nobody proved, after 48 hours (PRIV-032).
+//! `privacy` never reads another crate's tables, so a job's close date and a dispute's or
+//! complaint's hold are told to it. Clearing a contact keeps the sealed phone, which the consent
+//! and opt-out records need. A photo's file is deleted only after its row is gone, and a daily
+//! sweep finds files with no row. Lock order: (1) the retention lock, (2) `intake`'s homeowner row,
+//! (3) the contact row. Keep it: a hold then lands wholly before or wholly after a deletion, never
+//! in between.
 //!
-//! Retention lock order (`docs/architecture.md` section 8): (1) the transaction-scoped
-//! retention advisory key ([`lock_retention_for_purge`] exclusive for a purge's decide-and-clear
-//! transaction, shared inside every [`place_hold`] and [`release_hold`]); (2) `intake`'s homeowner
-//! row; (3) the vault contact row, which [`purge_contact`]'s `UPDATE` locks last. A hold therefore
-//! commits wholly before or wholly after a purge's decision, never between its read and its clear.
-//!
-//! Sealed photo objects (PRIV-009): [`purge_photos`] queues one
-//! [`PHOTO_DELETE_KIND`] task per deleted row in the rows' own transaction, so the object delete
-//! runs only after the rows' delete commits and a failed delete is retried by the task, never
-//! blocking the rows. The daily [`ORPHAN_SWEEP_KIND`] lists `photos/` and queues the same delete,
-//! a day later, for every object without a `privacy.photo` row (`store_photo` writes the object
-//! before its row); the delete re-checks that no row names the object, so only objects at least
-//! a day old with no row ever go. The sweep queues the next day's before it lists, so a sweep that
-//! fails for good never ends the daily chain. "Delete my data" also deletes her kept
-//! message words, of her jobs and of her help requests (PRIV-006, PRIV-030).
+//! Requirements: PRIV-006, PRIV-007, PRIV-009, PRIV-011, PRIV-030, PRIV-032.
 
 use std::sync::Arc;
 

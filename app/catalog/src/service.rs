@@ -1,11 +1,10 @@
-//! Storing the catalog and switching categories (LIC-001, LIC-002, LIC-003, LIC-004, AI-017).
+//! Stores the catalog in the database and switches categories on and off.
 //!
-//! Every function takes the caller's connection. Loading never switches an existing category on:
-//! the switch is the owner's setting, and the file only decides where a new category starts
-//! (LIC-003). It does switch off, with a system audit row, a category that is now not offered, has
-//! a ROC kind with no classes, or is gone from the file (LIC-003, LIC-004, AI-017). Switching writes the new state and an `ops` audit row in one transaction (LIC-002).
-//! Switching on stores `switched_on_at`, which [`trades_opened`] reads for the free first win's
-//! join dates (FEE-010).
+//! Loading never switches an existing category on, because that is the owner's choice; the file
+//! decides only where a new one starts. Loading does switch off a category that is now not offered,
+//! lacks its license classes or is gone from the file. A switch commits with its audit row.
+//!
+//! Requirements: AI-017, FEE-010, LIC-001, LIC-002, LIC-003, LIC-004.
 
 use std::collections::HashMap;
 

@@ -1,28 +1,12 @@
-//! Late job cards for a business that became
-//! eligible (CARD-018, CARD-024, CARD-020).
+//! Sends the cards of open jobs to a business that has just become able to take them.
 //!
-//! `businesses` queues one `businesses.became_eligible` task (`business` only) when a business
-//! moves into a status that receives cards, or adds a town, a job type or a tick
-//! (`businesses::api::BECAME_ELIGIBLE_KIND`). [`run_became_eligible`] handles it: [`late_cards`]
-//! lists the jobs whose card went out (`quotes.shown_card` with `sent_at`) in a category the
-//! business ticked and whose card it does not hold, and for each, in one transaction, locks the
-//! job's row (`jobs::api::lock_for_quote_change`), goes on only while the job `takes_late_cards`
-//! (Open or No quotes yet), builds the pool from the stored card and the job's town as the card
-//! sender does, of the business itself alone (`late_pool_at`), reads the job's card holders
-//! apart from the pool, so a paused one still keeps overflow off, records the card (sent now, so its 24 hours start
-//! now) and queues its notice: `queue_card_notice`, or
-//! `queue_emergency_card` for an emergency job's card. A rerun records nothing new and the notices
-//! are deduplicated per job and business, so nothing goes twice (JOB-006).
+//! `businesses` queues one task when a business is activated or adds a town, a job type or a tick.
+//! Each open job is locked, matched again and carded once; a second run adds nothing. No card goes
+//! before the welcome email, so the task waits for it. Known gap: the ZIP, the size of the job and
+//! the homeowner's language are in `intake`, which this crate can't read. So a late card matches by
+//! town only, has no Spanish line, and never goes to a business that set a largest job.
 //!
-//! No card goes before the welcome email (CON-020), which `businesses` queues on the first
-//! activation and sends later: while an eligible business may not get cards yet and its status
-//! moved less than [`WELCOME_WAIT`] ago, the run queues the task again for [`WELCOME_RECHECK`]
-//! later (`businesses::api::queue_eligible`) and sends nothing.
-//!
-//! Known gap: the job's ZIP, the homeowner's band answer and her language live in
-//! `intake`, a higher layer this crate cannot read, so a late card matches by towns only (no
-//! radius reach), with no band floor, and without the CARD-012 Spanish line. So no business with
-//! a largest-job limit gets a late card while the band is unknown (CARD-001, BIZ-049).
+//! Requirements: BIZ-049, CARD-001, CARD-012, CARD-018, CARD-020, CARD-024, CON-020, JOB-006.
 
 use std::collections::BTreeSet;
 
@@ -45,7 +29,7 @@ use crate::rules::match_job_covered;
 
 /// Business texting is off until a business number exists, as in the card sender.
 const BUSINESS_TEXTING_ON: bool = false;
-/// The handler's fixed failure sentences (no values, rust brain R5).
+/// The handler's fixed failure sentences (no values).
 const BAD_PAYLOAD: &str = "businesses.became_eligible payload is not a business";
 const FAILED: &str = "the late card sender failed";
 /// CON-020: how long after a status move the run waits for the welcome email.

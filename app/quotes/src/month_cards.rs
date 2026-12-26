@@ -1,12 +1,6 @@
-//! Last month's job cards per business for the
-//! monthly missed-cards email (BIZ-044, BIZ-025).
-//!
-//! [`last_month_cards`] takes the Arizona calendar month before the one holding `now`
-//! ([`last_month`]) and, for every business that got at least one job card in it, counts the cards
-//! sent to it (`quotes.job_card.sent_at` in the month), the cards it quoted (a quote of this
-//! business on the card's job, withdrawn or not) and the cards that ended without its quote (no
-//! such quote and the card's own [`QUOTE_WINDOW`] over by `now`), as BIZ-025's "Your numbers"
-//! panel counts them (`business_numbers.rs`). IDs and counts only, no homeowner detail.
+//! Counts last month's cards per business, for the monthly email about missed ones.
+//! It counts them exactly as "Your numbers" in the portal does. IDs and counts only.
+//! Requirements: BIZ-025, BIZ-044.
 
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;

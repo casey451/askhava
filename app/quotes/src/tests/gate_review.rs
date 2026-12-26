@@ -1,7 +1,8 @@
-//! TD-CARD-11 and TD-PICK-03 (CARD-005, CARD-008, PICK-007; D-7641): the lines an independent
-//! review wrote to compare the gate with the version before it. Each ordinary note and each contact
-//! is read by the quote check, and an answer that changes is a rule that changed. Every number,
-//! street and domain here is made up.
+//! Tests the last check on a card's text against lines written by an independent review.
+//!
+//! An answer that changes here is a rule that changed. Every number, street and domain is made up.
+//! Test design: TD-CARD-11, TD-PICK-03.
+//! Requirements: CARD-005, CARD-008, PICK-007.
 
 use super::card_lines::cut_and_whole;
 use crate::api::final_gate;

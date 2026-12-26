@@ -1,17 +1,12 @@
-//! Logging that cannot show personal data (PRIV-016, PRIV-017, PRIV-028).
+//! Logging that can't show personal data.
 //!
-//! Every event is one line of JSON with `message` and `level` at the top level
-//! (`flatten_event(true)`), the shape Railway's log viewer parses (PRIV-016).
-//! Request spans carry the request ID and the matched route template, never
-//! the URI, so tokens in paths never reach a log (PRIV-028, rust-production
-//! R15). Contact values live in [`Redacted`], whose `Debug` and `Display` print
-//! a marker (R6). Sentry runs with `send_default_pii` off and every event and
-//! breadcrumb passes [`scrub_event`] first; Sentry's own log forwarding is
-//! switched off, since the JSON log on stdout is the only log store (PRIV-017).
-//! The JSON layer has its own filter, which drops sqlx's `sqlx::query` target at every level
-//! (a slow statement arrives at WARN with the full SQL text) and lets through only sqlx's
-//! slow-acquire WARN line, whose fields are numbers; the database metrics layer gets a separate
-//! filter (`db_metrics`).
+//! Every log entry is one line of JSON on standard output. A request is logged by its ID and its
+//! route template, never its address, so a token in a link never reaches a log. A contact value
+//! lives in [`Redacted`], which prints a marker. Error reports to Sentry pass [`scrub_event`]
+//! first. sqlx's own events hold SQL text, so a filter drops them. Only its slow-connection
+//! warning, which is numbers only, gets through.
+//!
+//! Requirements: PRIV-016, PRIV-017, PRIV-028.
 
 use std::fmt;
 use std::sync::Arc;
@@ -34,7 +29,12 @@ use crate::settings::{Environment, Settings, expose};
 
 /// What a [`Redacted`] value and a scrubbed piece of text print instead.
 pub const REDACTED: &str = "[redacted]";
+/// The longest request ID, in characters, that a log line may carry. A caller can send its own ID,
+/// so a long or odd one is replaced and never logged.
 const MAX_REQUEST_ID: usize = 64;
+/// The fewest digits in a row that a scrubbed text treats as a phone number. A shorter number,
+/// such as a job number, stays readable. Longer ones that are not phones are hidden too, on
+/// purpose.
 const MIN_PHONE_DIGITS: usize = 7;
 /// Sentry contexts that describe the machine, not a person; any other context
 /// (such as the tracing fields of an error event) is dropped (PRIV-017).
@@ -165,7 +165,7 @@ pub fn json_filter(level: Level) -> Targets {
 }
 
 /// The metrics layer's filter: sqlx's statement and acquire events at every level and nothing
-/// else.
+/// else, because they are the only events the counters read.
 #[must_use]
 pub fn metrics_filter() -> Targets {
     Targets::new()

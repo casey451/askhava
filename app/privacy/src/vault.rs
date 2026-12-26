@@ -1,16 +1,13 @@
-//! The contact vault: sealing, the blind index, audited reads, key rotation and the read-rate alarm (PRIV-001 to PRIV-004, PRIV-024, SEC-047).
+//! The vault for contact details: sealing, finding a phone, audited reads and key changes.
 //!
-//! Each contact field is sealed on its own with AES-GCM (256-bit key) under the active `VAULT_KEY`, a
-//! fresh random 96-bit nonce from the OS source and associated data naming the table, column, row
-//! and key version, so a sealed value moved to another row or column never opens (PRIV-002,
-//! PRIV-024). The phone is found by an HMAC-SHA256 digest under a key derived per purpose from
-//! `VAULT_INDEX_KEY` (`homeowner-phone|v1`), never by its plaintext (postgres brain P12). Every key
-//! version stays readable, so rows sealed under v1 open while v2 is active and [`rotate_batch`]
-//! moves them over (PRIV-024). Every plaintext read handed to a reader writes one `ops.audit_log`
-//! row per field in its own transaction and counts toward the SEC-047 check, [`check_read_rates`].
-//! A homeowner's stated names (`privacy.stated_name`) are sealed the same way, their
-//! associated data naming that table and the contact, found by a `stated-name|vN` digest, and
-//! moved to the active versions by [`rotate_batch`] too.
+//! Each field is sealed on its own with AES-GCM and a fresh random nonce, bound to its table,
+//! column and row, so a sealed value that is moved never opens. A phone is found by a keyed digest,
+//! never by its text. Every key version stays readable while [`rotate_batch`] moves rows to the new
+//! one. Every read that hands out plaintext writes one audit row per field and counts toward
+//! [`check_read_rates`], which raises an alert when too much is read. Stated names are kept the
+//! same way.
+//!
+//! Requirements: PRIV-001, PRIV-002, PRIV-003, PRIV-004, PRIV-024, SEC-047.
 
 use std::collections::BTreeMap;
 
@@ -53,9 +50,12 @@ const STATED_LABEL: &str = "stated-name";
 
 type KeyBytes = Zeroizing<[u8; 32]>;
 
-/// The vault's keys: every version of `VAULT_KEY` and `VAULT_INDEX_KEY`, the highest active
-/// (PRIV-002, PRIV-024). Built once at start-up from the host's variables; it has no `Debug`, so
-/// no key can reach a log (PRIV-016).
+/// The vault's keys: every version of `VAULT_KEY` and `VAULT_INDEX_KEY` (PRIV-002, PRIV-024).
+///
+/// The highest version of each is the active one, used for everything new. The older ones stay so
+/// that rows not moved yet can still be opened.
+/// Built once at start-up from the host's variables. It has no `Debug`, so no key can reach a log
+/// (PRIV-016).
 pub struct Vault {
     seal_keys: BTreeMap<u16, Aes256Gcm>,
     index_keys: BTreeMap<u16, KeyBytes>,
@@ -211,7 +211,7 @@ impl Vault {
 
     /// The blind-index digests of `value` for `purpose` under every index key version, the active
     /// first: HMAC-SHA256 under the key derived as HMAC(`VAULT_INDEX_KEY` vN, `<purpose>|vN`)
-    /// (PRIV-024). Equality-only; it leaks which rows share a value (postgres brain P12).
+    /// (PRIV-024). Equality-only; it leaks which rows share a value.
     #[must_use]
     pub fn blind_index(&self, purpose: IndexPurpose, value: &str) -> Vec<(u16, [u8; 32])> {
         self.index_for(purpose.label(), value)

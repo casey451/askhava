@@ -1,15 +1,9 @@
-//! The quote-count update trigger (TXT-017): each quote that becomes shown on a
-//! job already Quotes ready queues one `quotes.count_update` `core.task`, in the same transaction
-//! as the quote that became shown.
+//! Queues the "you have more quotes" update when another quote appears.
 //!
-//! [`crate::intake::submit_quote`] (a quote confirmed at once) and
-//! [`crate::intake::confirm_quote_at`] (an AI-read quote confirmed on the read-back screen) call
-//! [`queue_if_new`]. The first quote's text stays `jobs::api::first_quote`'s (TXT-016): a job that
-//! was Open or No quotes yet under its row lock queues nothing, and so does Awaiting confirm (no
-//! update follows a pick, TXT-042). A quote already shown before the write (a re-confirm, a form
-//! edit) queues nothing. The payload is the job ID only (PRIV-002); one task per job and business
-//! (the dedupe key). The handler that applies TXT-017's 3-hour gap and sends the text is T583's;
-//! until then the kind is listed in `tests/task_kinds_deferred.json`.
+//! It is queued with the quote, one per job and business. The first quote is not counted here; its
+//! text is `jobs::api::first_quote`'s. After a pick nothing is queued. `intake` runs the task,
+//! keeps updates 3 hours apart and sends the text.
+//! Requirements: PRIV-002, TXT-016, TXT-017, TXT-042.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};
@@ -21,7 +15,7 @@ use sqlx::types::Uuid;
 use crate::models::{self, QuotesError};
 use crate::notify::QuotesIn;
 
-/// The `core.task` kind of the quote-count update event (TXT-017); its handler is T583's.
+/// The `core.task` kind of the quote-count update event (TXT-017); `intake::quote_updates` runs it.
 pub const COUNT_UPDATE_KIND: &str = "quotes.count_update";
 
 /// TXT-017, PICK-006: true when `business`'s quote on `job` is shown now (confirmed, not

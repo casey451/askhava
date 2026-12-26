@@ -1,14 +1,10 @@
-//! Listing Twilio's sent log for the replay
-//! after a restore (OPS-015, OPS-017).
+//! Lists the texts Twilio has already sent, for the replay after a restore.
 //!
-//! Twilio stores no custom key on a message, and its Messages list filters only by `To`, `From`
-//! and `DateSent` (whole UTC days), so the replay never asks for the app's derived key: it lists
-//! every message of the account over a window ([`SmsSentLog::list_sent`]: `DateSent>` and
-//! `DateSent<`, and `From` only when a number is asked for, following `next_page_uri`) and keeps
-//! those whose send time falls inside it. The account's log holds texts it received too; their `To`
-//! is one of its own numbers, so none is taken for a text to a person. The recipient and body come back as secrets; only `messaging` compares them
-//! with its outbox rows (`messaging::api::replay_match`). A separate trait over [`SmsAdapter`],
-//! so no existing texting fake changes. A read, so it takes no idempotency key.
+//! Twilio keeps no key of ours on a message, and its list filters only by number and whole UTC day.
+//! So this lists every message in a window, page by page, and keeps those sent inside it. Received
+//! texts are in the same log; they are addressed to one of the account's own numbers. Numbers and
+//! bodies come back as secrets, and only `messaging` compares them with its own records.
+//! Requirements: OPS-015, OPS-017.
 
 use std::future::Future;
 
@@ -43,7 +39,7 @@ pub struct SentMessage {
 
 /// Listing the texts already sent (OPS-017).
 pub trait SmsSentLog: SmsAdapter {
-    /// Every message sent from `from`, or from any number with `None` (L-2251: a number may have
+    /// Every message sent from `from`, or from any number with `None` (Laftly's number may have
     /// changed since), with a send time from `window.0` through `window.1`, all pages; a message
     /// with no send time yet is left out.
     fn list_sent(

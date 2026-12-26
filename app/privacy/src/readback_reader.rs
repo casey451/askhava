@@ -1,13 +1,11 @@
-//! The CALL-005 read-back: the homeowner's first name and street, and nothing else, for `calls`
-//! (CALL-005, CALL-025, PRIV-003, PRIV-004).
+//! Gives `calls` a homeowner's first name and street, and nothing more, for the read-back.
 //!
-//! [`read_for_readback`] opens the name and the address of one contact under the registered
-//! `(Reader::Calls, Purpose::CallReadback)` grant, audited per field like every vault read, and
-//! cuts them down here, so the full name never leaves the vault crate: the first word of the name
-//! and the address's street line (up to its first comma, or with none up to its last street-type
-//! word, else less a trailing ZIP and state). The town goes only when a comma follows
-//! the street or a street-type word ends it; otherwise it can remain. `calls` asks only after two bad PINs from a
-//! phone linked to the business holding the job's open line, on an A-attested call.
+//! The full name and address are cut down here, so they never leave this crate, and each read is
+//! audited. The town goes when a comma or a street word shows where the street ends; otherwise it
+//! can stay. `calls` asks only after two wrong PINs, from a linked phone of the business that holds
+//! the job.
+//!
+//! Requirements: CALL-005, CALL-025, PRIV-003, PRIV-004.
 
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;

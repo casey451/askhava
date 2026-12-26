@@ -1,5 +1,5 @@
-//! Which adapter errors prove that a send never went (SEC-018, TXT-011, TXT-014):
-//! one copy for every sender that must not send twice.
+//! Says which adapter errors prove that a message never left, so sending again is safe.
+//! Requirements: SEC-018, TXT-011, TXT-014.
 
 use crate::base::AdapterError;
 

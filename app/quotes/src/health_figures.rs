@@ -1,13 +1,8 @@
-//! The quotes figures of the owner health page (OPS-008, OPS-009).
+//! Counts the month's job cards and those that got no quote, for the owner's health page.
 //!
-//! [`card_figures`] counts, in one query, the job cards sent in a window `[from, to)` (the page
-//! passes this Arizona month) and the cards that ended without a quote: the card's own 24-hour
-//! window ([`QUOTE_WINDOW`]) over by `to` with no unwithdrawn quote of its business on the job (a
-//! withdrawn quote counts as none; BIZ-044), and that share in thousandths, `None`
-//! for a window with no card. [`spot_check_cards`] draws up to `n` distinct random cards of the
-//! window for OPS-009's monthly spot-check, with only the owner card view's fields: card ID, job
-//! ID, trade (the sent card's `quotes.shown_card.category`) and send time. Counts and IDs only,
-//! never a business's or homeowner's name, contact or words (PRIV-005).
+//! [`spot_check_cards`] draws a few random cards for the owner's monthly check of card quality. IDs
+//! and counts only, never a name or a word of the job.
+//! Requirements: BIZ-044, OPS-008, OPS-009, PRIV-005.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

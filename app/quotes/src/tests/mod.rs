@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-quotes`.
+//! Unit tests for `laftly-quotes`.
 
 mod card_lines;
 mod gate_review;

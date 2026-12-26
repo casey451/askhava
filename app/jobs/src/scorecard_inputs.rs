@@ -1,15 +1,9 @@
-//! The pilot scorecard's request inputs from `jobs` (OPS-039).
+//! Counts requests for the owner's pilot scorecard. Read only; counts and IDs.
 //!
-//! Read-only, counts and IDs only, each over a half-open window (`from` counted, `to` not) on a
-//! job's `created_at`. [`requests_per_week`] counts the requests started in each Arizona week
-//! (Monday 00:00 in `America/Phoenix`, which keeps no daylight time), per trade and with no trade
-//! yet. [`jobs_by_trade`] lists, per trade, the requests that reached their cards: the trade is the
-//! job's catalog category in its first `jobs.job_facts` row, written when its cards go out, so a
-//! request with a trade is a routable one (a trade with a business that covers it, D-468's rules
-//! tab). The job IDs are what the readers of schemas that store no trade take (`intake`, `calls`,
-//! `businesses`), so the scorecard puts each input per trade and in total. Nothing
-//! here reaches a card or routing. OPS-046's email readers and its daily deferral alert
-//! are `messaging`'s, not these.
+//! [`requests_per_week`] counts the requests started in each Arizona week, by trade.
+//! [`jobs_by_trade`] lists the requests that reached businesses, by trade; the counts of quotes,
+//! calls and texts are then taken over those jobs. Nothing here changes a card or who receives one.
+//! Requirements: OPS-039, OPS-046.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

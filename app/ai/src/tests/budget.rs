@@ -1,8 +1,9 @@
-//! AI-028's per-step budgets and backstops on the reservations, and the 1,600-character cut
-//! (TD-AI-18; AI-021, AI-028, D-1154, D-7244). Steps with no AI call yet (reword, follow-up,
-//! EDIT card, concept prompt, photo screening) are proven on [`admit`]: the last reservation is
-//! admitted, the next refused with a `budget` row; their AI-off paths are their builders' (T394).
-//! Fake data only.
+//! Tests the AI call budgets and the cut at 1,600 characters.
+//!
+//! Each step's last allowed call is admitted and the next is refused with a `budget` row. Fake data
+//! only.
+//! Test design: TD-AI-18.
+//! Requirements: AI-021, AI-028.
 
 use std::sync::Mutex;
 

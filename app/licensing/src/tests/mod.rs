@@ -1,4 +1,4 @@
-//! In-crate tests for `laftly-licensing`.
+//! Unit tests for `laftly-licensing`.
 
 mod agency_rules;
 mod city_list;

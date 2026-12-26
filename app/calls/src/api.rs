@@ -1,32 +1,14 @@
 //! The public face of `laftly-calls`: everything other crates may call.
 //!
-//! The masked-number pool (CALL-001, CALL-002, CALL-017): [`assign_number`] gives a connected
-//! job its [`Line`] from the fixed pool in settings, built on standard programmable voice only
-//! (CALL-021); and [`automated_call_gate`], the suppression-list check before an automated call
-//! (CON-035, CALL-014). [`route_with`] and [`answer_call`], PIN routing and the paid-business
-//! read-back (CALL-003 to CALL-005, CALL-025). [`dial_twiml`], never recorded (CALL-006);
-//! [`finished_call`], [`log_finished_call`] and [`call_log`], the call log, and the pure
-//! [`talked`] and [`business_attempt`] rules (CALL-007, CALL-008). [`close_line`] and
-//! [`close_expired`] (CALL-009, CALL-010), [`gate`] and [`phone_works`] (CALL-012),
-//! [`request_link`] (CALL-011) and [`greeting_twiml`] (CALL-020). [`PinWait`],
-//! [`pin_prompt_twiml`] and [`pin_heard`] (CALL-013, CALL-023); [`may_code_call`] and
-//! [`code_call_twiml`] (CALL-014, CALL-015); [`SafetySwitch`], [`place_safety_call`],
-//! [`safety_call_key`] and [`safety_call_answered`] (CALL-019, CALL-022, OPS-028); [`ring_owner`]
-//! and [`owner_bridge_twiml`] (OPS-028). A random stored PIN per line ([`stored_pin`]),
-//! the stored per-day PIN tries and the inbound voice turn ([`voice_turn`], [`voice_confirm`],
-//! [`readback_twiml`], [`hangup_twiml`]) (CALL-003 to CALL-005, CALL-025, SEC-017).
-//! [`call_start_confirmed`] and each logged call's `started_at` (FEE-022).
-//! [`DIALED_STATUS_PATH`], [`voice_turn_reporting`], [`voice_confirm_reporting`],
-//! [`dialed_line`] and [`line_parties`], the dialed leg's status callbacks (CALL-008).
-//! [`link_after_dial`], the LINK notice and one pending link after a blocked call connected
-//! a line, and [`LINK_REQUEST_LIFE`] (CALL-011, CALL-003). [`queue_safety_key_retry`]
-//! and [`run_safety_key_retry`], the safety key kept through a database error (CON-035).
-//! [`safety_switch`], [`turn_safety_switch_on`] and [`turn_safety_switch_off`], the stored
-//! owner-portal switch and approval, gated by [`SAFETY_CONDITIONS`] (CALL-019, CALL-022).
-//! [`run_close_line`], `jobs`' queued line close after a cancel or a check-in PROBLEM or NO,
-//! and the daily [`CLOSE_EXPIRED_KIND`] sweep (CALL-009, CALL-010).
-//! [`place_owner_alert_call`], OPS-035's say-only call to the owner per critical alert, and
-//! [`bridge_owner`], the owner portal's bridge press, with [`alert_facts`] (OPS-028).
+//! It gives a connected job its masked number and closes it again, answers a call to that number
+//! and routes it, asks for a PIN where it must, logs finished calls, links a staff phone after a
+//! blocked call, sends the text that says who will call, and places the safety call and the calls
+//! to the owner. No function here gives out a phone number: a caller gets a line, a script or a yes
+//! or no.
+//!
+//! Requirements: CALL-001, CALL-002, CALL-003, CALL-004, CALL-005, CALL-006, CALL-007, CALL-008,
+//! CALL-009, CALL-010, CALL-011, CALL-012, CALL-013, CALL-014, CALL-015, CALL-017, CALL-019,
+//! CALL-020, CALL-021, CALL-022, CALL-023, CALL-025, CON-035, FEE-022, OPS-028, OPS-035, SEC-017.
 
 pub use crate::call_back::{CallBack, call_back_dial, call_back_unavailable_twiml};
 pub use crate::close_tasks::{

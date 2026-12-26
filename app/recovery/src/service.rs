@@ -1,18 +1,11 @@
-//! The restore drill: an operator-supplied plain dump restored into a fresh database, then the
-//! replay, recorded in `recovery.restore_drill` (OPS-013, OPS-018, OPS-019).
+//! The restore drill: restores an operator's decrypted backup, then replays what it missed.
 //!
-//! The app host cannot read an export back (PRIV-029) and holds no private key (PRIV-024), so
-//! nothing here reads storage or decrypts: the operator fetches the object, runs `age -d` with
-//! the key kept off the host, and hands [`Drill`] the plain `pg_dump -Fc` file and the fresh
-//! database's URL (its roles already made by `scripts/bootstrap_roles.sql`, OPS-051).
-//! [`run_drill`] runs `pg_restore --single-transaction --exit-on-error` (found by `pg_tool`, the
-//! password only in `PGPASSWORD`, SEC-052), so a failed restore leaves no object and nothing is
-//! recorded, then the replay on the restored database. While a vendor cannot be reached the whole
-//! replay is waited for and run again, never guessed (OPS-018): it is safe to repeat, and a
-//! drill that ran out of rounds is recorded as `failed` with one High `RESTORE_FAILED_ALERT`.
-//! What the replay listed for the owner in `recovery.replay_item` raises one High
-//! [`REPLAY_LISTED_ALERT`] about the run (OPS-019); an unmatched charge's refund is the nightly
-//! reconcile's (FEE-032). The drill row and its alert commit together.
+//! This machine can't read or decrypt a backup, so the operator fetches it, decrypts it with the
+//! key kept elsewhere, and passes the plain file and an empty database to [`Drill`]. A failed
+//! restore leaves nothing behind and records nothing. While a vendor can't be reached the whole
+//! replay waits and runs again, which is safe; when it runs out of time the drill is recorded as
+//! failed, with a High alert. Rows the owner must look at raise [`REPLAY_LISTED_ALERT`].
+//! Requirements: FEE-032, OPS-013, OPS-018, OPS-019, OPS-051, PRIV-024, PRIV-029, SEC-052.
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};

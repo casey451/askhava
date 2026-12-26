@@ -1,4 +1,4 @@
-//! Key rotation: moves sealed rows and digests to the active key versions, one batch at a time.
+//! Moves sealed rows and digests to the active key versions, one batch at a time.
 //!
 //! [`rotate_batch`] is safe to run again; every row it moves is audited.
 //! Requirements: PRIV-024.

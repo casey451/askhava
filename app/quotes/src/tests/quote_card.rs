@@ -1,5 +1,6 @@
-//! The quote card's pure cases (TD-PICK-18, TD-PICK-29, TD-PICK-44; PICK-003, PICK-004,
-//! PICK-005, PICK-040, PICK-041, PICK-044). Made-up businesses and quotes only.
+//! Tests the lines of a quote card. Made-up businesses and quotes only.
+//! Test design: TD-PICK-18, TD-PICK-29, TD-PICK-44.
+//! Requirements: PICK-003, PICK-004, PICK-005, PICK-040, PICK-041, PICK-044.
 
 use jiff::civil::date;
 use laftly_core::api::brand;

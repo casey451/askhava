@@ -1,9 +1,9 @@
-//! Adapter mode, base URLs, the fixed masked pool, derived keys, and the Twilio
-//! clients over HTTP against `stand_ins/server.py` (SEC-018, SEC-032, CALL-017;
-//! TD-SEC-03, TD-CALL-01, TD-SEC-13).
+//! Tests the adapter settings, the masked number pool, the keys and the Twilio clients.
 //!
-//! Pairs only, never `std::env::set_var` (R16). Every number is a fake
-//! 555-style test number; the stand-in Twilio SID is `AC` and 32 zeros.
+//! The clients run over HTTP against `stand_ins/server.py`. Settings are passed as pairs, never
+//! through `std::env::set_var`. Every number is a fake 555 one.
+//! Test design: TD-SEC-03, TD-CALL-01, TD-SEC-13.
+//! Requirements: CALL-017, SEC-018, SEC-032.
 
 use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;

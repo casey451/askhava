@@ -1,6 +1,8 @@
-//! Unit tests for the Twilio media delete (INT-044, SEC-018, SEC-032; T794, D-5251): a recording
-//! local server stands in for Twilio, so a test sees every request that left, or that none did.
-//! Fake SIDs and numbers only.
+//! Tests the delete of a picture text's media at Twilio.
+//!
+//! A local server records every request, so a test sees what left, or that nothing did. Fake data
+//! only.
+//! Requirements: INT-044, SEC-018, SEC-032.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;

@@ -1,17 +1,12 @@
-//! The retention purge's start: each closed job's close date handed to `privacy` as `core.task`
-//! events (PRIV-007 to PRIV-009).
+//! Starts the timed clean-up of a closed job's data.
 //!
-//! `privacy` may not read `jobs`, so this file queues one [`PURGE_DUE_KIND`] task per stage, due
-//! at the close plus 30 days (photos), 180 days (contact details) and 1,096 days (scrubbed job
-//! text: three years, never short by a leap day), payload `{"job", "stage"}`; the composition runs
-//! `privacy::api::run_purge_due` on them. The close date is the job's `status_at` once it reaches a
-//! final status. A daily sweep ([`SWEEP_KIND`]) queues them for every job in a final status, with
-//! no look-back limit, so a worker outage of any length is caught on the next sweep; each task's
-//! dedupe key is its job and stage and `core.task` keeps the key, so a job is queued once however
-//! often it is swept. The sweep reads final jobs in pages of [`SWEEP_PAGE`] and hands on
-//! only those with a stage whose key `core.task` does not hold yet (`core::api::keys_not_queued`),
-//! and each run queues the next day's sweep before it reads anything, at the worker's clock, so a
-//! run that fails for good never ends the chain.
+//! `privacy` may not read `jobs`, so this queues one task per step, counted from the day the job
+//! closed: photos after 30 days, contact details after 180, job text after three years. A daily
+//! sweep looks at every closed job with no limit on how far back, so a long outage is caught up.
+//! Each job and step is queued once ever. A sweep queues the next day's first, so a failed run
+//! never ends the chain.
+//!
+//! Requirements: PRIV-007, PRIV-008, PRIV-009.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

@@ -1,16 +1,11 @@
-//! The sign-up read of a business's own public record: its names for BIZ-016's name check and
-//! its contacts for the identity code (BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011,
-//! LIC-048).
+//! Reads a business's own public record once, at sign-up.
 //!
-//! [`read_own_record`] makes one `adapters::api::LicenseRecords::lookup_record` call for one
-//! license number, never retried, and reads one row of [`RECORD_HEADER`] into an [`OwnRecord`]
-//! (no `Debug`; every contact a `SecretString`). Nothing from the record is written anywhere: no
-//! table, audit row, log line or error holds a name, number or contact (LIC-010, PRIV-016);
-//! the only write is the subject-less `licensing.record_unreadable` alert, at most one per
-//! Arizona day, when a read fails or misreads (a misread never counts, LIC-008).
-//! [`city_match_number`] finds the city license number a no-license or pest business's record is
-//! read under, and [`bound_roc_number`] the ROC number `check_license` bound at the license match.
-//! Names and city numbers share LIC-011's comparison with `rules.rs`.
+//! The names are for the name check and the contacts for the identity code. Nothing from the record
+//! is written anywhere: no table, audit row, log line or error holds a name, number or contact. A
+//! failed read raises at most one alert a day and names no business. [`city_match_number`] and
+//! [`bound_roc_number`] give the number the record is read under.
+//!
+//! Requirements: BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048, PRIV-016.
 
 use laftly_adapters::api::{AdapterError, LicenseRecords};
 use laftly_ops::api::{Severity, raise_alert_once_a_day};

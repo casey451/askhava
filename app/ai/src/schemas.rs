@@ -1,14 +1,12 @@
-//! What `ai` sends and what it accepts back (AI-005, AI-010, AI-021, AI-022, AI-025).
+//! The shape of what we send the AI, and the checks on what it answers.
 //!
-//! The intake reading's shape comes from one file, `schemas/intake_reading.json` (T167's):
-//! the request's `output_config` sends it without `$schema` and `$id`, [`FIELDS`] lists
-//! it for the Rust type and `tests/schemas.rs` fails on any difference among the three (AI-022).
-//! The file holds no keyword the Claude API refuses, so ranges live in code. A reply is
-//! used only when it parses into exactly those fields (serde `deny_unknown_fields`), its
-//! confidences lie in 0 to 1, and its trimmed, lower-cased trade and job type are open in the catalog (AI-005). Every
-//! AI-written text passes [`screen_text`] before use, or the caller's fixed template goes instead
-//! (AI-021). Homeowner and quote text go inside one fixed tag with that tag's name escaped in
-//! the text (AI-025).
+//! The shape of a reading lives in `schemas/intake_reading.json`. The request, the Rust type and
+//! [`FIELDS`] must agree with it, and `tests/schemas.rs` fails when they differ. An answer is used
+//! only when it has exactly those fields, its confidences lie between 0 and 1, and its trade is
+//! open in the catalog. Every AI-written text passes [`screen_text`] first. People's text goes
+//! inside one fixed tag, with that tag's name escaped in the text.
+//!
+//! Requirements: AI-005, AI-010, AI-021, AI-022, AI-025.
 
 use std::collections::{BTreeMap, BTreeSet};
 

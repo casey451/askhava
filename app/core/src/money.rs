@@ -1,7 +1,8 @@
-//! Parse typed dollar amounts for quote prices and job limits.
+//! Reads a dollar amount that a person typed, for quote prices and job limits.
 //!
-//! Requirements: BIZ-049, PICK-053. Validate grouping before removing separators
-//! so a mistyped price cannot silently become a different number of dollars.
+//! It checks the thousands separators before it removes them, so a mistyped price can't quietly
+//! become a different number of dollars.
+//! Requirements: BIZ-049, PICK-053.
 
 /// Accept one to eight ASCII digits, optionally grouped in thousands, with an
 /// optional leading dollar sign and an optional two-digit cents fraction.

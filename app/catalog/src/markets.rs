@@ -1,13 +1,12 @@
-//! Markets as reviewed data and job locations
-//! by ZIP centroid (INT-048, INT-022, LIC-011).
+//! Reads the markets file: which towns and ZIP codes are served, and where they lie.
 //!
-//! `docs/catalog/markets.yaml` and `data/zcta_centroids_az.csv` (the Census Gazetteer's Arizona
-//! ZCTA internal points) are compiled in, so nothing reads a folder at run time. [`parse_markets`]
-//! checks the markets file as `loader::parse` checks the categories: it refuses a duplicate market
-//! ID, a town in two markets, a ZIP under two towns, an unknown IANA time zone, a market with no
-//! towns and a state other than AZ without a decision ID. No code here names a market:
-//! every market value comes from the file. [`store`] writes `catalog.market`, `market_town` and
-//! `zcta_centroid`; it never sets `launched_at`, a launch being a later owner action.
+//! `docs/catalog/markets.yaml` and the census list of ZIP centers are compiled in.
+//! [`parse_markets`] refuses a town in two markets, a ZIP under two towns, an unknown time zone,
+//! and a state other than Arizona without a recorded decision. No code here names a market: every
+//! value comes from the file. [`store`] never sets the launch date, because launching is the
+//! owner's action.
+//!
+//! Requirements: INT-022, INT-048, LIC-011.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -237,7 +236,7 @@ fn check_market(m: &MarketDef) -> Result<(), MarketRefused> {
     Ok(())
 }
 
-/// A decision ID: `D-` then one or more ASCII digits, such as `D-1515` (INT-048).
+/// Whether `d` is the ID of an entry in `docs/decisions.md`: `D-` then only digits (INT-048).
 fn is_decision_id(d: &str) -> bool {
     d.strip_prefix("D-")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))

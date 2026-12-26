@@ -1,11 +1,10 @@
-//! The worker's health as the task queue shows
-//! it, for `/healthz` (OPS-007, TD-OPS-02).
+//! Says whether the background worker is doing its work, for the `/healthz` page.
 //!
-//! No table records the worker's heartbeat: the queue itself shows whether work is being done.
-//! [`queue_health`] reads, from `core.task` alone, the oldest task that is due and waiting (no
-//! `done_at`, no `dead_at`, no live lease, attempts left, so a row no claim can take, waiting for
-//! the reaper, never counts: T778, D-5081 F35) and the newest sign of a worker (the newest finish or
-//! lease). `server`'s probe judges it; `server` may name no `core.` table itself.
+//! There is no heartbeat table: the queue itself shows it. [`queue_health`] reads the oldest task
+//! that is due and waiting, and the newest sign of a worker. A task nobody can claim any more does
+//! not count as waiting. `server` judges the answer.
+//! Test design: TD-OPS-02.
+//! Requirements: OPS-007.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

@@ -1,8 +1,6 @@
-//! A job by the number its texts carry (JOB-024).
-//!
-//! [`job_by_number`] is the reverse of `job_number`: the owner types a job number on the release
-//! page and `portals` resolves it here, since neither `portals` nor `picks` may read the `jobs`
-//! schema. An unknown number is `None`, never an error.
+//! Finds a job by the number its texts carry.
+//! The owner types that number on the release page. An unknown number is `None`, never an error.
+//! Requirements: JOB-024.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

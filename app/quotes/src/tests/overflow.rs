@@ -1,9 +1,9 @@
-//! TD-LIC-03 (CARD-004) and the pure cases of TD-CARD-05 (CARD-016) and TD-INT-25, TD-INT-29
-//! (INT-017, INT-032): "jobs nobody else covers", the owner pauses and the coverage count,
-//! through `rules::match_job`, `rules::card_under` and `rules::coverage`.
+//! Tests "jobs nobody else covers", the owner's pauses and the count of businesses.
 //!
-//! ROC cover comes from the shipped license map. All IDs are generated and the towns are public
-//! place names; no homeowner data.
+//! License cover comes from the shipped license map. All IDs are generated and the towns are public
+//! place names.
+//! Test design: TD-LIC-03, TD-CARD-05, TD-INT-25, TD-INT-29.
+//! Requirements: CARD-004, CARD-016, INT-017, INT-032.
 
 use std::collections::BTreeSet;
 

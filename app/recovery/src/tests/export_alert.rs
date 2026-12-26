@@ -1,7 +1,8 @@
-//! OPS-013, PRIV-029, D-5081: a failed or timed-out nightly export raises one High
-//! `recovery.export_failed` alert per Arizona day, about no record (so it names no path, key or
-//! size) and never a safe-mode kind; a stored export raises none. Fake data only; the fake
-//! `pg_dump` is written through a waited-on child shell, never in-process (D-4864).
+//! Tests that a failed or stuck nightly backup raises one High alert a day, and a good one none.
+//!
+//! The alert names no path, key or size and never starts safe mode. The fake `pg_dump` is written
+//! by a child process, because a file this process still holds open can't be run. Fake data only.
+//! Requirements: OPS-013, PRIV-029.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};

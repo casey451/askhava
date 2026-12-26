@@ -1,15 +1,13 @@
-//! The AI-019 code checks every AI-written question, job card and project file passes (AI-019,
-//! AI-021, CARD-008, WORD-003, WORD-022).
+//! Checks every question, job card and project file the AI writes before anyone sees it.
 //!
-//! [`check_output`] runs, in order: the AI-021 screen (length cap, CARD-010 list, URL ban), then
-//! on a folded copy (accents dropped, lower-cased, spaces collapsed) dollar amounts and price
-//! words, the English and Spanish cause words, the WORD-022 phrases of
-//! `data/word_022_phrases.json` (kept equal to `scripts/trace_spec.py` by
-//! `tests/docs/test_word_022_phrases.py`), the WORD-003 claims, the business names the caller
-//! passes (D-493: `ai` cannot call `businesses`), a fact absent from her own words (a number or a
-//! capitalized name, a sentence-start word too unless it is an ordinary opener of
-//! `data/sentence_openers.json`), and last the CARD-008 contact shapes. Any hit refuses the whole text; the
-//! writer then uses the fixed template or her scrubbed words.
+//! [`check_output`] looks, in order, for: too much text, banned words and links; prices; words that
+//! state a cause; promises Laftly may not make; business names (the caller passes them, because
+//! this crate may not ask `businesses`); a number or name the homeowner never gave; and contact
+//! details. Any hit refuses the whole text, and the fixed wording or the homeowner's own words are
+//! used instead. The phrase list in `data/word_022_phrases.json` must match
+//! `scripts/trace_spec.py`; a test checks.
+//!
+//! Requirements: AI-019, AI-021, CARD-008, CARD-010, WORD-003, WORD-022.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;

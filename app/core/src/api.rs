@@ -1,16 +1,12 @@
 //! The public face of `laftly-core`: everything other crates may call.
 //!
-//! Settings (SEC-001, SEC-002, SEC-003, SEC-036), the clock and business clock
-//! (JOB-007), the database pool, migrations and the guarded-update outcome
-//! (JOB-004), and logging with `Redacted` contact values and the Sentry
-//! scrubber (PRIV-016, PRIV-017, PRIV-028), the numbers-only database metrics, the task queue and its `unfinished` and `due_or_running` reads (JOB-006, PRIV-007, LIC-039), its dead-letter reads and one-row revive (OPS-004, JOB-006) and the rate-limit counters with
-//! the client IP they are keyed on (SEC-014, SEC-040), and the test-control router and clock,
-//! whose routes exist only under the `test-control` feature (SEC-035), derived IDs and link tokens
-//! (CARD-017, PICK-028, SEC-037) and the webhook dedupe outcome and event key (SEC-017, SEC-039), and
-//! the brand as data: `brand()`, `install_brand` and `Brand::fill` (WORD-001, WORD-008), and
-//! the published homeowner Terms, `homeowner_terms()` (TERMS-016), and the one text
-//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text`,
-//! and the number words a phone number can be spelled in, [`spoken_digits`] over [`number_tokens`].
+//! Settings, the clock and Arizona time, the database pool and migrations, logging that hides
+//! personal data, the task queue, rate limits, derived IDs and link tokens, the webhook repeat
+//! check, the brand, the published Terms, and the one way every screen reads text ([`fold_text`]).
+//! The test-control routes exist only when the crate is built with the `test-control` feature.
+//! Requirements: CARD-017, JOB-004, JOB-006, JOB-007, LIC-039, OPS-004, PICK-028, PRIV-007,
+//! PRIV-016, PRIV-017, PRIV-028, SEC-001, SEC-002, SEC-003, SEC-014, SEC-017, SEC-035, SEC-036,
+//! SEC-037, SEC-039, SEC-040, TERMS-016, WORD-001, WORD-008.
 
 pub use crate::brand::{Brand, BrandError, BrandEs, brand, install as install_brand};
 pub use crate::clock::{

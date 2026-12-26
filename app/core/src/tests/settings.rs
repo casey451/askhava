@@ -1,7 +1,9 @@
-//! Settings refuse to start on bad configuration (SEC-001, SEC-002, SEC-003, SEC-036; TD-SEC-15, TD-SEC-13).
+//! Tests that a program refuses to start on bad settings.
 //!
-//! Every case passes pairs, never `std::env::set_var` (R16). Fake keys are
-//! built at run time so no key-shaped literal sits in the source (SEC-001).
+//! Settings are passed as pairs, never through the environment. Fake keys are built at run time, so
+//! nothing shaped like a key sits in the source.
+//! Test design: TD-SEC-15, TD-SEC-13.
+//! Requirements: SEC-001, SEC-002, SEC-003, SEC-036.
 
 use secrecy::ExposeSecret;
 

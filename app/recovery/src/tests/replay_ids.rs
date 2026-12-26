@@ -1,8 +1,10 @@
-//! TD-OPS-04 (OPS-015, OPS-016, OPS-017): the replay against the served stand-in (texts) and a
-//! fake Stripe list (charges). A text sent before the restore whose outbox row lost its `sent`
-//! state is found in Twilio's sent log by recipient, sender, body digest and send time, never by a
-//! key, and marked sent, never resent; an ambiguous one is listed for Casey; an unreachable Stripe
-//! is waited for; unmatched and refunded charges are flagged. Fake data only.
+//! Tests the replay against the texting stand-in and a fake list of Stripe charges.
+//!
+//! A text sent before the restore is found by its contents and marked sent, never sent again. A
+//! text that fits two rows is listed for the owner. An unreachable Stripe is waited for. Fake data
+//! only.
+//! Test design: TD-OPS-04.
+//! Requirements: OPS-015, OPS-016, OPS-017.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};

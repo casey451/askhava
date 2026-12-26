@@ -1,12 +1,9 @@
-//! The carrier-restricted content list (CARD-010, AI-021).
+//! The words that phone carriers restrict, in English and Spanish.
 //!
-//! The CTIA SHAFT categories (sex, hate, alcohol, firearms, tobacco) plus cannabis and other
-//! drugs, in English and Spanish. `quotes` removes every phrase on it from a description
-//! before it goes on a job card (CARD-010), and `ai` refuses any AI-written text holding one
-//! (AI-021). Matching is on whole words, case-insensitive, so "Essex" or "gunk" never match, and
-//! a hit names the list entry, never the text around it. Words that are also everyday
-//! trade words ("weed" in a yard, "joint" in a pipe, "nail gun", "pistola de calor", a "wine"
-//! fridge, "crack" in a wall) are left off on purpose.
+//! Sex, hate, alcohol, firearms, tobacco and drugs. `quotes` takes these phrases out of a
+//! description, and `ai` refuses a text that holds one. Only whole words match. Words that are
+//! everyday trade words ("weed" in a yard, "nail gun", a "wine" fridge) are left off on purpose.
+//! Requirements: AI-021, CARD-010.
 
 /// Every phrase on the list, lower-case, one or more whole words (CARD-010).
 pub const RESTRICTED_WORDS: &[&str] = &[

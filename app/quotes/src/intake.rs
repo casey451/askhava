@@ -1,11 +1,10 @@
-//! Taking in a business's quote: the 24-hour window, the checks a quote passes and the stored
-//! record (PICK-001, PICK-002, PICK-007, FEE-043, FEE-044), and the first
-//! confirmed quote's move of the job to Quotes ready (JOB-009, JOB-011, TXT-016).
+//! Takes in a business's quote: checks it, stores it and moves the job on.
 //!
-//! [`parse_quote`] is pure: it turns the form's [`QuoteForm`] into a checked [`Quote`] or a
-//! [`Bounce`] for the business. It never computes a fee: the fee preview is `payments`'.
-//! [`submit_quote`] checks the business's own window and the job's status, stores the
-//! quote and schedules the every-window-ended check (`crate::handlers`).
+//! [`parse_quote`] turns the form into a [`Quote`] or a [`Bounce`] that says what to fix.
+//! [`submit_quote`] checks the business's own 24 hours, stores the quote and, for the first one,
+//! moves the job to "quotes ready". No fee is worked out here.
+//!
+//! Requirements: FEE-043, FEE-044, JOB-009, JOB-011, PICK-001, PICK-002, PICK-007, TXT-016.
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -28,8 +27,9 @@ async fn first_quote(db: &mut PgConnection, job: Uuid, now: Timestamp) -> Result
         .map_err(|_| QuotesError::Job)
 }
 
-/// PICK-008: takes the job's row lock (`jobs::api::lock_for_quote_change`) before a quote
-/// is shown, so two quotes confirmed at once never read the same highest shown number.
+/// Takes the job's row lock (`jobs::api::lock_for_quote_change`) before a quote is shown, so two
+/// quotes confirmed at once never read the same highest shown number, and each gets a place of
+/// its own in the list (PICK-008).
 async fn lock_job(
     db: &mut PgConnection,
     job: Uuid,
@@ -154,7 +154,7 @@ impl DayPart {
 }
 
 /// The price as the business entered it, in cents (PICK-002, PICK-053, FEE-043, FEE-044). Its
-/// `Debug` shows tier prices but never tier names, which the business typed (rust brain R6).
+/// `Debug` shows tier prices but never tier names, which the business typed.
 #[derive(Clone, PartialEq, Eq)]
 pub enum Price {
     /// One price.
@@ -226,7 +226,7 @@ impl std::fmt::Debug for Price {
 
 /// What the quote form (or the read-back of a text quote) sends, before any check (PICK-002).
 /// Its `Debug` leaves out the notes and original wording, which may hold the contact detail the
-/// check refuses (PICK-007, rust brain R6).
+/// check refuses (PICK-007).
 #[derive(Clone, PartialEq, Eq)]
 pub struct QuoteForm {
     /// The price.
@@ -268,7 +268,7 @@ pub struct QuoteRules {
     pub certified: bool,
 }
 
-/// Why a quote goes back to the business. No variant carries the text (rust brain R6).
+/// Why a quote goes back to the business. No variant carries the text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bounce {
     /// A phone number, link, email, spelled-out number or contact wording (PICK-007).
@@ -320,7 +320,7 @@ impl Bounce {
     }
 }
 
-/// A checked quote: only [`parse_quote`] makes one (rust brain R2).
+/// A checked quote: only [`parse_quote`] makes one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Quote {
     pub(crate) format: Format,
@@ -612,7 +612,7 @@ pub enum Submitted {
 /// card's 24 hours are still open and the job takes quotes (an edit only before any pick,
 /// PICK-051), confirmed unless the AI read it
 /// (PICK-006), and schedules the every-window-ended check (TXT-042, JOB-025). One
-/// transaction. M02, FEE-005, D-6227: every quote, AI-read or not, takes the job's row lock
+/// transaction. Every quote, AI-read or not, takes the job's row lock (FEE-005)
 /// before it reads the status and the edit facts, so a pick, Confirm or final move committed
 /// while it waits is seen: a late edit gets `EditClosed`, a late first quote `NotTaking`.
 /// A quote confirmed at once then calls `jobs::api::first_quote` (before the quote row):

@@ -1,13 +1,8 @@
-//! One business's card and quote counts for
-//! the portal's "Your numbers" panel (BIZ-025).
+//! Counts one business's cards and quotes this month, for "Your numbers" in the portal.
 //!
-//! [`quote_numbers`] counts, for one business and one Arizona month `[from, to)` the caller gives
-//! (`to` is now): the job cards sent to it in the month; of those, the cards that ended without a
-//! quote (its own 24-hour window, [`QUOTE_WINDOW`], over by `to` with no quote of this business on
-//! the job, withdrawn or not); the quotes it sent in the month; and, for each trade (the
-//! sent card's category in `quotes.shown_card`) of the jobs it got a card for in the month, the
-//! typical (median) number of quotes per job over every job of that trade whose card went out in
-//! the month, in tenths ([`median_tenths`]). IDs and counts only.
+//! The cards it got, those that ran out with no quote from it, the quotes it sent and, for each of
+//! its trades, the typical number of quotes on a job. IDs and counts only.
+//! Requirements: BIZ-025.
 
 use std::collections::BTreeMap;
 

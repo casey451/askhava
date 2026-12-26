@@ -1,31 +1,12 @@
-//! The business's "LINK <PIN>" reply that links a blocked phone (CALL-011, CALL-003, CALL-012,
-//! CALL-025).
+//! Links a blocked staff phone, by a "LINK 1234" text or by the link in an email.
 //!
-//! `link_after_dial` stores one pending link per line after a blocked call connected it
-//! (`calls.link_request`, the caller's keyed `sender-dir` digests only). [`link_reply`] is called
-//! by the inbound text route, in the delivery's transaction, for a text from a linked business
-//! phone that [`link_pin`] reads as `LINK` and 4 digits. It links only when, in order: the
-//! replying phone has fewer than 3 refused LINK replies this Arizona day (counted by its keyed
-//! digest in `calls.link_reply_refusal`, never its number; past 3 the PIN is never compared, so
-//! the reply is no PIN oracle), it is the business's main phone (CALL-012), and a live pending link
-//! (`now < expires_at`, never used) on an open line of that same business has a stored PIN equal
-//! to the digits, and no other live pending link of it does. Then, in a savepoint:
-//! `businesses::api::link_by_reply` adds a staff phone linked as by the owner (BIZ-033) with its
-//! audit row, `messaging::api::sender_put_pending` files the pending digests under it (a digest
-//! another phone holds refuses), the pending link is marked used and its digests deleted. A
-//! transaction lock on the replying phone's digest serialises its LINK replies.
-//! Anything else is [`LinkReply::Refused`] with no change but one more refusal counted. Pending
-//! links no longer live and used ones of the business are deleted when met. Nothing here logs or stores a number or a PIN (PRIV-002, PRIV-016).
+//! [`link_reply`] needs the business's main phone and the PIN of the line that the blocked call
+//! reached. After 3 refused replies a day the PIN is not compared at all, so nobody can use replies
+//! to guess it. [`link_by_action`] links for a signed-in person of the same business, with no PIN;
+//! a member's phone still waits for the owner's approval. Phones are stored only as keyed digests.
+//! Never log or store a number or a PIN here.
 //!
-//! [`link_by_action`] links the same pending link for the signed-in person who
-//! pressed the email's "Link this phone" link, with no PIN: a live, unused pending link of the
-//! person's own business is locked, then, in a savepoint, `businesses::api::link_pending_phone`
-//! adds the phone (the owner's approved; a "Confirm and billing" member's waiting for the
-//! owner, CALL-012, BIZ-033), the digests are filed, a member's line is held out of the sender
-//! directory (`messaging::api::sender_hold`) until the owner's `approve_phone` releases it, and
-//! the pending link is marked used with its digests deleted. Anything else is
-//! [`LinkAction::Refused`] with no change at all (no refusal is counted: the session, not a PIN,
-//! proves the person).
+//! Requirements: BIZ-033, CALL-003, CALL-011, CALL-012, CALL-025, PRIV-002, PRIV-016.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

@@ -1,7 +1,7 @@
-//! TD-PICK-03 (PICK-007): a quote whose notes, wording or tier names hold phone digits, a link, an
-//! email, spelled-out numbers or "text me" / "call me" wording goes back to the business, and the
-//! line it reads names no value. Every number and address here is made up (555 numbers,
-//! `example.com`).
+//! Tests that a quote with a way to reach the business goes back to it.
+//! The message it reads never repeats what was found. Every number and address is made up.
+//! Test design: TD-PICK-03.
+//! Requirements: PICK-007.
 
 use laftly_catalog::api::RESTRICTED_WORDS;
 use laftly_licensing::api::{LicenseKind, QuoteRefusal};

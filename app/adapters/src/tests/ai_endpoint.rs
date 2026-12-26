@@ -1,4 +1,5 @@
-//! TD-AI-23: AI endpoint selection, destination and credential redaction.
+//! Tests which AI address and key may be used, and that the key never shows.
+//! Test design: TD-AI-23.
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};

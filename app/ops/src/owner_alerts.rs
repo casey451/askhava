@@ -1,14 +1,9 @@
-//! The owner portal's pushed-alert list and Casey's acknowledgement (OPS-001, OPS-035).
-//! [`pushed_alerts`] reads the push facts (`ops.alert_push`, `ops.alert_ack`,
-//! migration 0192): every alert that pushed to Casey's phone, newest push first; [`alert_subject`]
-//! gives one alert's kind, severity and subject (the call handlers read it) and
-//! [`alert_raised_at`] its raise time (the complaint count's binding). None returns a
-//! contact detail: IDs, code names and times only (PRIV-006). [`acknowledge_pushed_alert`] is the
-//! safe-mode acknowledgement T310 serves: an open pushed alert, other than a text-delivery alert
-//! (only the delivery path acknowledges those, OPS-025), is resolved with its `casey` ack row and
-//! an [`OWNER_ACK_ACTION`] audit row in one transaction, which ends safe mode's clock for it.
-//! [`waiting_alerts`] (OPS-029, OPS-052) reads the open alerts with no push row,
-//! which wait in the portal and the digest; the portal lists them with no acknowledgement.
+//! Lists the alerts that went to the owner's phone, and records "I've seen it".
+//!
+//! [`acknowledge_pushed_alert`] closes an alert and stops its clock toward safe mode. It refuses
+//! the text-delivery alert, which only better delivery closes. [`waiting_alerts`] lists the open
+//! ones that were never pushed. IDs, code names and times only, never a contact detail.
+//! Requirements: OPS-001, OPS-025, OPS-029, OPS-035, OPS-052, PRIV-006.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -166,10 +161,10 @@ pub async fn alert_raised_at(
     Ok(raised.map(|at| at.to_jiff()))
 }
 
-/// OPS-001, OPS-023: Casey (`owner`) acknowledges the open pushed alert `alert` at `at`: its
-/// `resolved_at`, a `casey` `ops.alert_ack` row and one [`OWNER_ACK_ACTION`] audit row commit
-/// together. Returns false, writing nothing, for an unknown, unpushed, resolved or text-delivery
-/// alert, so a second press is safe.
+/// Records that the `owner` has seen the open pushed alert `alert` at `at`, and closes it: its
+/// `resolved_at`, one `ops.alert_ack` row and one [`OWNER_ACK_ACTION`] audit row commit together
+/// (OPS-001, OPS-023). Returns false, writing nothing, for an unknown, unpushed, resolved or
+/// text-delivery alert, so a second press is safe.
 ///
 /// # Errors
 ///

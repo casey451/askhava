@@ -1,12 +1,12 @@
 //! The public face of `laftly-catalog`: everything other crates may call.
 //!
-//! Load the reviewed catalog file, read a category with its job types, license rule and fee rule,
-//! list the categories that are on, test the not-offered kinds, and switch a category as the owner
-//! (LIC-001 to LIC-005, AI-017), and read the carrier-restricted word list `quotes` and `ai` screen
-//! with (CARD-010, AI-021), and when each listed category was last switched on, [`trades_opened`]
-//! (FEE-010), and every stored category with its plural display name and the
-//! not-offered names for the site, [`category_list`] (WEB-015, WEB-023). No function takes a license class: classes come from the file
-//! only.
+//! It loads the reviewed catalog file, reads a category with its job types, license rule and fee
+//! rule, lists the categories that are on and the kinds not offered, and switches a category for
+//! the owner. It also gives the restricted-word list that `quotes` and `ai` screen with. No
+//! function takes a license class: classes come from the file only.
+//!
+//! Requirements: AI-017, AI-021, CARD-010, FEE-010, LIC-001, LIC-002, LIC-003, LIC-004, LIC-005,
+//! WEB-015, WEB-023.
 
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;

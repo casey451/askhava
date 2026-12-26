@@ -1,10 +1,9 @@
-//! The final-status event (PICK-026): a move into a final status queues one
-//! [`FINAL_STATUS_KIND`] task `{job, status, at}` in the move's transaction, so `picks` (which
-//! `jobs` may not call) ends the job's waiting picks and tells every quoter but the connected one
-//! "This job is no longer active." once. `at` is the move's time, the same value written to
-//! `jobs.status_history`, as RFC 3339 text: the close time `picks` hands to QH-007's expiry, since
-//! `picks` may not read the history. `server` registers `picks::api::run_final_status`
-//! under the kind.
+//! Tells `picks` when a job is over, so waiting picks end and the other quoters hear it once.
+//!
+//! A move into a final status queues one task in the same transaction, because `jobs` may not call
+//! `picks`. The task carries the time of the move, exactly as the job's history has it.
+//!
+//! Requirements: PICK-026, QH-007.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};

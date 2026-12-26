@@ -1,6 +1,7 @@
-//! TD-A11Y-05 (A11Y-030; D-4326): a package fault names the first faulty package's name or price
-//! field, no package at all names `tier1_name`, and a range fault names the bad end, each with
-//! today's words. Package names and amounts are made up.
+//! Tests that a mistake in a price form points at the first wrong field.
+//! Package names and amounts are made up.
+//! Test design: TD-A11Y-05.
+//! Requirements: A11Y-030.
 
 use crate::api::{
     Format, PACKAGE_NAME_LIMIT, PackagePart, Period, Price, PriceFields, PriceProblem, RangeEnd,

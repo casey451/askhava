@@ -1,13 +1,13 @@
-//! Giving a connected job its masked number, and the list check before an automated call
-//! (CALL-001, CALL-002, CALL-014, CALL-017, CALL-021, CON-035).
+//! Gives a connected job its masked number, and checks the opt-out list before an automated call.
 //!
-//! [`assign_number`] takes a number only from the [`MaskedPool`] settings hold: the app never buys
-//! one, and the voice adapter dials out only from a [`PoolNumber`] (CALL-017, CALL-021). Under one
-//! advisory lock it prefers a number no other open line of the same homeowner or business uses,
-//! the least used first; with none free it shares the least-crowded one (calls then route by PIN,
-//! CALL-004) and raises the one number-pool alert unless one is open. Each side
-//! is shown only the pool number, never the other's (CALL-002). [`automated_call_gate`] answers
-//! whether an automated call may dial a homeowner: never after an opt-out (CON-035, CALL-014).
+//! [`assign_number`] takes a number only from the fixed pool in settings. Under one lock it prefers
+//! a number that no other open line of the same homeowner or business uses; with none free it
+//! shares the least crowded one, where a PIN tells the jobs apart, and alerts the owner once.
+//! Neither side ever learns the other's own number.
+//!
+//! [`automated_call_gate`] never lets an automated call reach someone who opted out.
+//!
+//! Requirements: CALL-001, CALL-002, CALL-004, CALL-014, CALL-017, CALL-021, CON-035.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, PoolNumber};

@@ -1,10 +1,6 @@
-//! The withdrawn quotes still held on a homeowner's jobs, for her "Download my data" file
-//! (PRIV-031).
-//!
-//! A withdrawal only sets `withdrawn_at` (`edit_withdraw`), so the business's words stay stored
-//! while `page_quotes` blanks them on her page. [`withdrawn_quotes`] reads those words back for the
-//! jobs the caller names (her own, from `intake::api::jobs_of_contact`); `page_quotes` and her page
-//! are unchanged.
+//! Reads the words of withdrawn quotes, for the homeowner's "Download my data" file.
+//! The homeowner's page hides them, but they are still stored, so the file must hold them.
+//! Requirements: PRIV-031.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;

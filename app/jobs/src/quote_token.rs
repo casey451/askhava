@@ -1,23 +1,13 @@
-//! Quote-page link tokens: reuse, issue, re-issue, revoke and resolve (SEC-037, PICK-028).
+//! Issues, replaces, shuts off and looks up the link to a homeowner's quote page.
 //!
-//! The token is `core`'s [`link_token`] of kind `QuotePage` over the job ID and a fresh 128-bit
-//! salt; `jobs.quote_token` keeps the salt, the secret's version and the token's SHA256, never
-//! the token. An ordinary message calls [`live_or_issue`], which gives back the job's live token,
-//! so the links already sent and the page she has open keep working. [`issue`] is the
-//! deliberate replacement: it revokes the live token in the same transaction, so the old one
-//! resolves to nothing (the caller answers 404), as does a revoked one; neither ever comes back,
-//! because a new token always has a new salt. [`replace_for`] is [`issue`] for a job whose link went
-//! to an address she has since replaced; it notes the browser she did it in, and [`moved_to`] sends
-//! that browser alone on from the dead link to the live one. Each issue and revoke writes an audit row in its transaction (JOB-005). The salt
-//! with the job ID and the secret reproduces the token on replay; its copy to the off-database
-//! stream waits for an `ops` stream event that can carry it.
+//! Only the token's hash and salt are stored, never the token. [`live_or_issue`] gives back the
+//! working link, so links already sent keep working. [`issue`] replaces it, and the old one then
+//! answers 404 for good. After [`replace_for`], [`moved_to`] sends only the browser that asked on
+//! to the new link. Lock order for anything that touches a link: the homeowner, their request, the
+//! waiting pick, the job (several in ID order), the token, then the stored address. Keep it, or two
+//! requests can deadlock.
 //!
-//! Lock order, for every transaction that touches a link: her `intake.homeowner` row, her
-//! request, the waiting pick, the job (several jobs in ID order), the job's token row, which
-//! nothing locks before the job, then her stored address. Every function here that writes takes the job
-//! row itself: [`issue`], [`live_or_issue`] and [`locked_live`] share it (`FOR KEY SHARE`, what a
-//! new token's foreign key needs), [`revoke`] and [`replace_for`] take it alone (`FOR UPDATE`), so
-//! a shut-off waits for every message in flight and then sees the token it made.
+//! Requirements: JOB-005, PICK-028, SEC-037.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

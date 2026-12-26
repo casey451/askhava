@@ -1,8 +1,9 @@
-//! Logs and Sentry events hold no contact value (PRIV-016, PRIV-017, PRIV-028; TD-PRIV-13).
+//! Tests that logs and error reports hold no contact value.
 //!
-//! The sentinels are the values of `tests/fixtures` (T010, D-109), repeated
-//! here because `core` is layer 0 and depends on no other first-party crate.
-//! Log output is captured from the real JSON layer into a buffer.
+//! The planted values repeat those of `tests/fixtures`, because this crate depends on no other of
+//! ours. The output is captured from the real JSON layer.
+//! Test design: TD-PRIV-13.
+//! Requirements: PRIV-016, PRIV-017, PRIV-028.
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};

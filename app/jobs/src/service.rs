@@ -1,22 +1,14 @@
-//! Job lifecycle orchestration: create a job, move it along an arrow, and run its timers
-//! (JOB-002, JOB-003, JOB-005, JOB-006; rust brain R11, R12).
+//! Creates a job, moves it along an arrow and runs its timers.
 //!
-//! A move, its `jobs.status_history` row, its audit row and the next status's timer commit in one
-//! transaction (R11). A timer is a `core.task` of kind [`TIMER_KIND`] carrying the job ID, status and
-//! version; when it fires it re-checks all three and does nothing if the job moved on (JOB-006).
-//! A later task that must count a wait from a later event (a reply, a decline, a visit date, the end
-//! of a HOLD or a pause) calls [`restart_timer`], which supersedes the pending timer.
-//! Every job gets its number in the transaction that creates it and keeps it for ever; after a
-//! restore the replay raises the counter with [`raise_number_floor`] (JOB-024).
+//! A move, its history row, its audit row and the next timer commit together. A timer carries the
+//! job's status and version, and does nothing if the job has moved on. [`restart_timer`] restarts a
+//! wait. When two events hit one job at once, the first statement of a move, `UPDATE ... WHERE
+//! status = from`, makes the second wait for the row. It then finds the status changed, writes
+//! nothing and answers [`Guarded::MovedOn`]. A lost move is never retried from the new status; the
+//! caller decides. `tests/integration/tests/job_races.rs` tries every pair in both orders.
 //!
-//! Same-moment collisions (JOB-004, TD-JOB-02): a move's first statement is the guarded
-//! `UPDATE … WHERE status = from`, which takes the job's row lock. Two events that try to move one
-//! job at once (a pick and a close, two picks, a timer and a reply, a cancel and a Confirm) queue
-//! on that lock; when the first commits, Postgres re-checks the second's `WHERE` against the
-//! committed row, finds the expected status gone and updates nothing, so the second writes no
-//! history, audit row, timer or text and answers [`Guarded::MovedOn`]. A move that lost never
-//! retries from the job's new status; the caller decides what "moved on" means for it.
-//! `tests/integration/tests/job_races.rs` stages every pair in both orders.
+//! Test design: TD-JOB-02.
+//! Requirements: JOB-002, JOB-003, JOB-004, JOB-005, JOB-006, JOB-024.
 
 use std::collections::HashMap;
 
@@ -157,10 +149,10 @@ fn all_found<T>(
     }
 }
 
-/// After a restore, makes every later job number higher than `highest_texted`, the highest job
-/// number the replay found in the vendors' sent-message records (JOB-024, OPS-015). The
-/// restored counter only moves up, so a number texted after the backup is never issued again.
-/// The replay calls it before the app takes new jobs.
+/// Not connected yet: the replay after a restore does not call this. It makes every later job
+/// number higher than `highest_texted`, the highest one found in the vendors' sent messages. The
+/// counter only moves up, so a number texted after the backup would never be issued again
+/// (JOB-024, OPS-015).
 ///
 /// # Errors
 ///
@@ -200,7 +192,7 @@ pub async fn move_to(
 
 /// The move itself, optionally fenced on the job's version and timer version (a timer's, JOB-006).
 /// `text` is the homeowner text the move sends, by template ID; its event commits with the move,
-/// so a move that does not apply sends nothing (JOB-010 to JOB-012, JOB-025, R11). The guarded
+/// so a move that does not apply sends nothing (JOB-010 to JOB-012, JOB-025). The guarded
 /// update is the transaction's first statement, so the row lock is the first lock a move takes and
 /// two racing moves never wait on each other in opposite orders; the loser rolls back having
 /// written nothing (JOB-004).

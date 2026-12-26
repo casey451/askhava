@@ -1,15 +1,12 @@
-//! The masked call's TwiML and its finished-call
-//! log (CALL-006, CALL-007, CALL-008).
+//! Builds the script that bridges a masked call, and logs the call when it ends.
 //!
-//! [`dial_twiml`] is the one TwiML that bridges a masked call: it always says `do-not-record` and
-//! holds no recording verb (CALL-006). [`finished_call`] reads the provider's verified status
-//! callback; [`log_finished_call`] appends it to `calls.call_log` once per call SID, so a repeated
-//! callback logs nothing twice (JOB-006); [`call_log`] reads a line's log back for `picks`, each
-//! call with its start. FEE-022: [`call_start_confirmed`] joins the dialed
-//! leg's SID to the start the voice webhook stored in `calls.call_start` (or stores the start
-//! when that write was lost), and [`call_log`] joins each logged call to it by the dialed SID.
-//! [`dial_twiml`] asks for the dialed leg's status callbacks at
-//! [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
+//! [`dial_twiml`] is the only script that bridges a call. It always says `do-not-record` and has no
+//! recording step; keep it so. [`log_finished_call`] stores a call once per call ID, so a repeated
+//! report from Twilio logs nothing twice. [`call_log`] gives `picks` a line's calls with their
+//! start times, and [`call_start_confirmed`] fills in a start whose first write was lost. Twilio
+//! reports progress to [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
+//!
+//! Requirements: CALL-006, CALL-007, CALL-008, FEE-022, JOB-006.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

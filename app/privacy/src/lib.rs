@@ -1,12 +1,11 @@
-//! Privacy (`laftly-privacy`, layer 2): the contact vault, the inbound reader and the scrubber (PRIV-001 to PRIV-004, PRIV-024, PRIV-026, SEC-030, SEC-046, SEC-047, AI-002 to AI-004, AI-020).
+//! The vault for contact details, and the scrubber that removes them from text (`laftly-privacy`).
 //!
-//! Every homeowner contact field is kept here only, sealed field by field under `VAULT_KEY`, and
-//! every other record refers to it by ID (PRIV-001, PRIV-002). Plaintext leaves only through
-//! [`api`], audit-logged with its reader and purpose (PRIV-003, PRIV-004). Other crates reach
-//! the vault only through [`api`]; the release and realm reads need proof types only `privacy`'s
-//! once-per-process mints make (`docs/architecture.md` section 4, rule 4). Raw
-//! homeowner text is read only by `reader`, and only `scrub` makes `ScrubbedText`, the one text
-//! type `ai` accepts (AI-004).
+//! Every homeowner contact field is kept here only, each sealed on its own, and every other record
+//! refers to it by ID. This is layer 2. Other crates use only [`api`], and reading a detail leaves
+//! an audit row. Only `reader` sees a homeowner's raw words, and only `scrub` makes `ScrubbedText`,
+//! the one kind of text the AI crate accepts (`docs/architecture.md` section 4, rule 4).
+//! Requirements: AI-002, AI-003, AI-004, AI-020, PRIV-001, PRIV-002, PRIV-003, PRIV-004, PRIV-024,
+//! PRIV-026, SEC-030, SEC-046, SEC-047.
 
 pub mod api;
 mod business_contacts;

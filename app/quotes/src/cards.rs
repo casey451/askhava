@@ -1,17 +1,12 @@
-//! The anonymous job card: what a business sees of a job (CARD-005 to CARD-009, PRIV-006).
+//! Builds the anonymous job card: all that a business sees of a job before it is picked.
 //!
-//! A [`JobCard`] holds the town, the kind of place, the screened card photos and the card text,
-//! and nothing else: no field exists for a name, phone, email, street address, on-site contact or
-//! original photo. The text is the approved description (the AI card or the scrubbed words,
-//! INT-041), then one line per card-field answer (LIC-040), the "How soon?" answer
-//! (INT-030), the 911 line when that text was sent and any concept image label
-//! (INT-046), each field through the final gate ([`crate::gate::final_gate`], CARD-008) and the
-//! whole text through it again last. A description left with fewer than the setting's words
-//! (default 5) becomes "<Category> job (details on the job page)" (CARD-009).
-//!
-//! [`JobCard::text_for`] is the text one business gets: the stored text, then "Homeowner prefers
-//! Spanish" for a business that speaks Spanish (CARD-012), "No introduction fee for this job." for
-//! a fee-free job type (FEE-045) and "Sent to <N> businesses." (CARD-019), all fixed wording.
+//! A [`JobCard`] has a town, a kind of place, photos and text. It has no field for a name, phone,
+//! email or street address, and the text passes the final check in [`crate::gate::final_gate`]
+//! twice. When too few words are left, the card says only what trade it is. [`JobCard::text_for`]
+//! adds the fixed lines for one business, such as "Homeowner prefers Spanish" and how many
+//! businesses got the card.
+//! Requirements: CARD-005, CARD-006, CARD-007, CARD-008, CARD-009, CARD-012, CARD-019, FEE-045,
+//! INT-030, INT-041, INT-046, LIC-040, PRIV-006.
 
 use sqlx::types::Uuid;
 

@@ -1,10 +1,10 @@
-//! The Verify adapter: Twilio Verify behind one trait (SEC-018, SEC-032).
+//! The codes adapter: sends a one-time code through Twilio Verify and checks it.
 //!
-//! Sends a one-time code by text, email or, only for a homeowner's tap, a call
-//! (that rule is the caller's), and checks it. Sending acts outside and
-//! takes a derived key; `check_` is a read-only prefix for the architecture
-//! test. A `To` Verify cannot take (a phone not in E.164, as typed with
-//! spaces, brackets or dashes) is refused before any request.
+//! A code goes by text or email, or by a call when the homeowner tapped for one (the caller's
+//! rule). Sending takes a derived key; checking only reads. A phone number that is not in the
+//! international `+1...` form is refused before any request leaves.
+//!
+//! Requirements: SEC-018, SEC-032.
 
 use std::future::Future;
 

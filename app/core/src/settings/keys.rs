@@ -1,7 +1,6 @@
 //! The name of every `LAFTLY_*` setting, and the defaults of most optional ones.
-//!
 //! The parser refuses a name that is not on [`KEYS`], so each new setting starts here.
-//! Requirements: SEC-001, SEC-002, FEE-046, OPS-009, OPS-039, OPS-040, WEB-028.
+//! Requirements: FEE-046, OPS-009, OPS-039, OPS-040, SEC-001, SEC-002, WEB-028.
 
 pub(super) const PREFIX: &str = "LAFTLY_";
 pub(super) const APP_ENV: &str = "LAFTLY_APP_ENV";
@@ -125,7 +124,7 @@ pub(super) const KEYS: &[&str] = &[
     // OPS-035's alert address, read as a `SecretString` by `laftly_server`'s alert email sender
     // and never logged.
     "LAFTLY_ALERT_EMAIL",
-    // OPS-041's owner-inbox address for the not-covered email (and T524's weekly digest), read
+    // OPS-041's owner-inbox address for the not-covered email and the weekly digest, read
     // as a `SecretString` by `laftly_server` and never logged.
     "LAFTLY_OWNER_INBOX_EMAIL",
     // The homeowner line's one configured number, parsed by `laftly_server` for `messaging`'s
@@ -180,7 +179,7 @@ pub(super) const KEYS: &[&str] = &[
     // Read by `server bootstrap-owner` alone, from
     // the host variable, never stored (SEC-044).
     "LAFTLY_OWNER_BOOTSTRAP_TOKEN",
-    // OPS-039's go and stop lines and D-458's paid-introduction ladder, each optional with its
+    // OPS-039's go and stop lines and its steps by paid introductions, each optional with its
     // `docs/PREBUILD.md` default in `SCORECARD_DEFAULTS`.
     "LAFTLY_SCORECARD_QUOTED_24H_GO",
     "LAFTLY_SCORECARD_QUOTED_24H_STOP",
@@ -254,7 +253,7 @@ pub(super) const DEFAULT_HOME_NUMBERS_MIN_JOBS: u32 = 50;
 pub const DEFAULT_SPOT_CHECK_EVERY_DAYS: u32 = 30;
 /// OPS-040's default golden-set target: 90% of rows reach the right job type with no human.
 pub const DEFAULT_GOLDEN_TARGET_PERCENT: u32 = 90;
-/// OPS-039's go and stop lines and D-458's ladder with their `docs/PREBUILD.md` section 7 defaults,
+/// OPS-039's go and stop lines and paid-introduction steps, with their `docs/PREBUILD.md` defaults,
 /// in whole percent, hours, dollars, minutes or counts as each key names; a missing key takes its
 /// default. `portals::api::ScorecardLines::from_pairs` reads them by key.
 pub(super) const SCORECARD_DEFAULTS: [(&str, u32); 39] = [

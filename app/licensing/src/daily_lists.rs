@@ -1,34 +1,14 @@
-//! The daily ROC and city license lists, run by the worker (LIC-006, LIC-007,
-//! LIC-008, LIC-010, LIC-039, CARD-015).
+//! Fetches the state and city license lists every day and checks every active business.
 //!
-//! [`DAILY_LISTS_KIND`] is one task chain per list ([`DailyList`]), seeded by
-//! [`schedule_daily_lists`] only when the list has no task due or running. A new run fetches its
-//! list through `LicenseSource` and records it with `import_roc_list` or `import_city_list` dated
-//! the list day (the Arizona day of the latest run hour at or before the run, so a list fetched
-//! between midnight and the run hour is the previous day's), so a second run for the same list day
-//! records nothing new. A fetch or import failure is a failing list: its failure start is the run
-//! hour on the day after its latest recorded list (`licensing.list_import` keeps successful
-//! imports only), or, for a list never recorded, the start carried in the task's payload. A
-//! failing run first commits, in one transaction, the next run (every `retry_every`, with the
-//! failure start, this run's time and the lookup cursor already moved past this run's batch) and,
-//! when that slot is new, `alert_list_failure`'s alerts due since the last run (no new table);
-//! only then, and only when the slot was new, it runs `lookup_while_list_fails` (ROC only)
-//! for that batch within `sweep_budget`, so a slow agency site or a handler timeout can never lose
-//! the chain, an alert or the cursor, and a retried run repeats no lookups. The pairs come
-//! from the caller's [`ActiveLicenses`] (`businesses`, wired by `server`). A good list ends the
-//! failure and queues the next run hour before any active checks. The ROC run checks every
-//! active ROC business (`check_once`), a page of `batch` at a time until
-//! `sweep_budget` is spent, counted from the run's start; the rest go on in a run at the next `retry_every` slot, whose payload
-//! carries the cursor and its list day. An individual failure gets its own [`ACTIVE_CHECK_KIND`]
-//! task. A continuation uses that day's stored ROC import
-//! without fetching it again. Every slot lies on one grid anchored at the run hour and
-//! its dedupe key names the list and the instant, so a retried run lands on its own slot
-//! (JOB-006, R11).
+//! Each list is one chain of tasks. A run stores the list, queues the next day's run, and then
+//! checks businesses a page at a time until [`DailyListSettings`]'s time is up; the rest go on in a
+//! later run. A list that can't be fetched or read is failing: the run first commits its retry and
+//! its alerts, and only then makes slow live lookups, so a slow agency site can never lose the
+//! chain or an alert. Every slot lies on one time grid and its key names the instant, so a repeated
+//! run lands on its own slot and does nothing twice. [`recheck_paused`] and [`roc_standing`] serve
+//! `businesses`.
 //!
-//! LIC-008: [`roc_standing`] gives `businesses` one business's latest check and,
-//! when that check is not after it, the ROC list's failure start; [`recheck_paused`] is the
-//! database-only daily check of a business the list run skips because it is paused; [`next_slot`]
-//! is the grid `businesses.license_standing` runs on.
+//! Requirements: CARD-015, JOB-006, LIC-006, LIC-007, LIC-008, LIC-010, LIC-039.
 
 use std::future::Future;
 use std::ops::RangeInclusive;

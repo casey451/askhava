@@ -1,16 +1,14 @@
-//! The public face of `laftly-privacy`: the contact vault and the capabilities that open it.
+//! The public face of `laftly-privacy`: the contact vault and the few ways to open it.
 //!
-//! Plaintext leaves the vault only through the read functions here, each audit-logged with its
-//! reader and purpose (PRIV-003, PRIV-004). `messaging` and `calls` read with [`read_contact`]
-//! under a registered grant; the release needs a [`ReleaseProof`] (SEC-030), the homeowner realm a
-//! [`HomeownerSessionProof`] and the owner realm an [`OwnerSessionProof`] with a purpose (SEC-046);
-//! `picks`' released view reads with [`read_released`] for a [`BusinessSessionProof`].
-//! The proofs have private fields and no `Clone` or `Default`, so no other crate can build one;
-//! each is made only by its mint, and each mint can be taken once per process: [`release_mint`]
-//! by `server` for `payments`, [`session_mint`] by `server` for `portals`' session
-//! extractors. The architecture test fails any other crate that names a mint (TD-SEC-10).
-//! Raw homeowner text enters only through [`read_inbound`] and [`read_inbound_email`] (PRIV-026),
-//! and [`scrub`] is the only maker of [`ScrubbedText`] (AI-002 to AI-004, AI-020).
+//! A contact detail leaves the vault only through the read functions here, and each read is written
+//! to the audit log with its reader and purpose. The strongest reads also need a proof: a paid
+//! release, or a signed-in homeowner, business or owner. A proof can't be built outside this crate,
+//! and each kind has one maker that can be taken once per process; the architecture test fails any
+//! other use. A homeowner's raw words enter only through [`read_inbound`], and only [`scrub`] makes
+//! the [`ScrubbedText`] that the AI may see.
+//!
+//! Test design: TD-SEC-10.
+//! Requirements: AI-002, AI-003, AI-004, AI-020, PRIV-003, PRIV-004, PRIV-026, SEC-030, SEC-046.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -389,7 +387,7 @@ async fn gated(
 ///
 /// Here, not in `src/tests/`, because only this module can build a proof without a mint: the
 /// mints are once per process and their names are banned outside `privacy`, `payments`, `server`
-/// and `portals`, and `release_mint()`'s once-test is T192's. No other test in
+/// and `portals`. `src/tests/release_mint_once.rs` tests `release_mint()`. No other test in
 /// this crate may call `session_mint()`.
 #[cfg(test)]
 mod realm_tests {

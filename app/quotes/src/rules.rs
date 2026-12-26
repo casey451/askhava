@@ -1,25 +1,15 @@
-//! Who receives a job card (CARD-001 to CARD-003, LIC-035, LIC-043). Pure functions, no database.
+//! Decides who receives a job card. No database.
 //!
-//! A business receives the card when it is active and verified, serves one of the job's Arizona
-//! offer towns (its own town or a neighbouring one, by the same rules, CARD-002), ticked at least
-//! one candidate job type, and its licenses cover every candidate job type: ROC cover comes only
-//! from the license map (`licensing::api::ClassMap`, so a subclassification gets only its own
-//! scope, LIC-035) and every other license rule from `licensing::api::eligibility_for_request`.
-//! There is no cap on recipients (CARD-003). The largest-job and recurring-work skips of CARD-001
-//! (BIZ-049) are T155's.
+//! A business must be active, serve the town or reach it by its radius, tick one of the possible
+//! job types, and hold a license for all of them. There is no cap. The owner's pauses skip a trade,
+//! a town or everything. When nobody fits, the card goes to licensed businesses that asked for
+//! "jobs nobody else covers" ([`match_job`]). [`match_job_held`] is the same for a second run. A
+//! function ending in `_in_reach` also matches by radius; the one without it goes by town only.
+//! [`coverage`] counts the same match, so the number a homeowner is told is the number that get the
+//! card.
 //!
-//! T184 added [`match_job`]: an owner pause for everything, a candidate's trade, the job's own
-//! town or every offer town a business serves skips it (CARD-016); when no business's checklist
-//! gets the card, it goes to the licensed businesses with "jobs nobody else covers" on, ticks
-//! aside (CARD-004); and [`coverage`] counts the same match for the INT-017 line or
-//! offers INT-032's SPLIT. [`match_job_held`] is the rerun: a card holder whose checklist
-//! covers the job keeps overflow off.
-//!
-//! T249 added radius matching (CARD-024): each `_in_reach` twin takes a [`Reach`], and a
-//! business passes the town test when it serves an offered Arizona town or, for a job whose own
-//! town is in Arizona, the job's ZIP centroid is within its radius of its base ZIP centroid
-//! (inclusive). Every other check is unchanged, so a radius only adds reach. The functions without
-//! the suffix are their twin with the empty `Reach`: towns only.
+//! Requirements: BIZ-049, CARD-001, CARD-002, CARD-003, CARD-004, CARD-016, CARD-024, INT-017,
+//! INT-032, LIC-035, LIC-043.
 
 use std::collections::BTreeSet;
 

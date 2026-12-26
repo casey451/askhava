@@ -1,9 +1,9 @@
-//! A stated age survives the scrub whatever the common-words setting says (TD-AI-33; AI-002,
-//! AI-003, INT-038; D-6062, D-6087, D-6090, D-6102).
+//! Tests that a stated age survives the scrub, whatever the common-words setting says.
 //!
-//! Every case runs twice, through `privacy::api::scrub`: with `CommonWords::default()` and with a
-//! replaced setting that holds none of the exempt words, as an owner might set it. Each run's
-//! mismatches are collected so one failure lists every broken case. All names are fake.
+//! Every case runs with the default words and with a list that holds none of them. Each run lists
+//! every broken case at once. All names are fake.
+//! Test design: TD-AI-33.
+//! Requirements: AI-002, AI-003, INT-038.
 
 use secrecy::SecretString;
 

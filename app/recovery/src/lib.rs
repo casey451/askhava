@@ -1,15 +1,12 @@
-//! Recovery (`laftly-recovery`, layer 8): the nightly encrypted export and the backup checks
-//! (`docs/architecture.md` sections 3 and 10; OPS-013, OPS-051, PRIV-018, PRIV-024, PRIV-029).
+//! Backups, and getting back from one (`laftly-recovery`, layer 8).
 //!
-//! T109 built the nightly export (`backup`): `pg_dump -Fc` as the read-only `laftly_backup`
-//! role, encrypted to an offline `age` recipient, stored under `exports/`, each result one
-//! `recovery.backup_check` row and one `ops` audit entry.
-//! T110 built the replay after a restore (`replay`): texts and charges rebuilt from Twilio's and
-//! Stripe's records with derived IDs, so nothing replayed sends or charges twice (OPS-015 to
-//! OPS-017). T648 built the monthly test restore into a throwaway database (`restore`; OPS-013,
-//! OPS-051). T206 built the restore drill (`service`): an operator's plain dump restored into a
-//! fresh database, then the replay, recorded in `recovery.restore_drill` (OPS-018, OPS-019).
-//! Other crates reach it only through [`api`].
+//! `backup` makes the nightly encrypted export. `restore` restores a fresh dump into a throwaway
+//! database once a month, to prove that it works. After a real restore, `replay` rebuilds the texts
+//! and charges the backup missed from Twilio's and Stripe's own records, and sends and charges
+//! nothing. `service` is the drill that does a restore and a replay together. Other crates use only
+//! [`api`].
+//! Requirements: OPS-013, OPS-015, OPS-016, OPS-017, OPS-018, OPS-019, OPS-051, PRIV-018, PRIV-024,
+//! PRIV-029.
 
 pub mod api;
 mod backup;

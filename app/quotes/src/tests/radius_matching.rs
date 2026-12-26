@@ -1,9 +1,9 @@
-//! TD-CARD-13's pure cases (CARD-024, CARD-001, CARD-002, INT-022, INT-017, INT-032; D-1519):
-//! radius matching through `rules::card_for_in_reach`, `rules::match_job_held_in_reach` and
-//! `rules::coverage_in_reach`, with a Phoenix metro fixture of several towns.
+//! Tests matching by distance, with several towns around Phoenix.
 //!
-//! The centroids are fixture points near each town's public map location, not the reviewed table;
-//! ROC cover comes from the shipped license map. All IDs are generated; no homeowner data.
+//! The points are fixtures near each town, not the reviewed table. License cover comes from the
+//! shipped map. All IDs are generated.
+//! Test design: TD-CARD-13.
+//! Requirements: CARD-001, CARD-002, CARD-024, INT-017, INT-022, INT-032.
 
 use std::collections::{BTreeMap, BTreeSet};
 

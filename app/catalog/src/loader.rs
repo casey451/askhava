@@ -1,11 +1,11 @@
-//! Reads and checks `docs/catalog/categories.yaml` before anything is stored (LIC-001, LIC-003,
-//! LIC-004, LIC-042, AI-017).
+//! Reads `docs/catalog/categories.yaml` and refuses a bad value before anything is stored.
 //!
-//! The file is compiled in, so the running service never depends on a folder at run time. Parsing is
-//! pure: a category whose code or name is on the not-offered list is forced off here, and a duplicate
-//! code, an unknown license kind, quote format or job-type kind, or a fee tier outside $25 to $75 is
-//! refused, and a category, job type or keyword that covers a warranty, protection plan or guarantee is
-//! refused (LIC-042), so the tables never hold a value the review did not set.
+//! The file is compiled in, so a running program never needs the folder. A category on the
+//! not-offered list is forced off here. A duplicate code, an unknown license or job kind, a
+//! fee step for visits outside $25 to $75, or anything that covers a warranty or guarantee is
+//! refused.
+//!
+//! Requirements: AI-017, LIC-001, LIC-003, LIC-004, LIC-042.
 
 use std::collections::BTreeSet;
 

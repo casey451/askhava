@@ -1,19 +1,13 @@
-//! The plain-code scrubber and `ScrubbedText` (AI-002, AI-003, AI-004, AI-020).
+//! Takes names, phones, emails, addresses and codes out of a text before any AI sees it.
 //!
-//! Every text bound for the AI, homeowner or business (quote wording too), passes
-//! [`scrub`] first. It matches on a normalized copy: NFKC, Unicode format characters (category Cf,
-//! the tag block included) removed, Arabic-Indic and Devanagari digits read as ASCII digits, curly
-//! apostrophes made straight (AI-020). It then removes, each run replaced by [`REMOVED`]: up to two
-//! words after "this is", "my name is", "I'm", "im", "it's", "soy", "me llamo" or "mi nombre es"
-//! unless the first is a common word; any phone-shaped run of 7 or more digits, digits and
-//! English or Spanish number words mixed ("nine two eight", "9two8", "twenty-eight", "double
-//! five", "555-O1l2"); emails, "at"/"dot" spelled emails, @handles, links and bare domains; street
-//! numbers with their street names or a capitalised name ("2150 Mesquite"); gate codes;
-//! sign-off names; and the vault name and every name the person stated earlier (AI-003, AI-020).
-//! No word of `messaging`'s opt-out, HELP and START lists ([`NEVER_A_NAME`]) is ever cut, kept or
-//! removed as a name, so an opt-out after a name is still heard (CON-010).
-//! [`ScrubbedText`] has a private field and no public constructor, so only this crate can make one
-//! and `ai` never receives unscrubbed text (AI-004; `tests/security/ui/forge_scrubbed_text.rs`).
+//! It works on a normalized copy, so odd digits, invisible marks and spelled-out numbers count like
+//! plain ones. Each thing it cuts becomes [`REMOVED`]. `numbers`, `names`, `streets` and `ages`
+//! hold the rules and `words` the lists; the vault's name and every name stated earlier are cut
+//! too. No opt-out, HELP or START word is ever cut as a name, so an opt-out after a name is still
+//! heard. [`ScrubbedText`] can be made only here, so the AI crate can't receive a text that was not
+//! scrubbed.
+//!
+//! Requirements: AI-002, AI-003, AI-004, AI-020, CON-010.
 
 use std::collections::HashSet;
 use std::fmt;
@@ -22,6 +16,8 @@ use secrecy::{ExposeSecret, SecretString};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+// `ages` marks what must stay before the others cut: a number that is somebody's age has to reach
+// the check that stops a child from using the service.
 mod ages;
 mod names;
 mod numbers;
@@ -35,7 +31,11 @@ use numbers::{mark_codes, mark_contacts, mark_digit_runs, mark_spelled_emails};
 use streets::{mark_bare_houses, mark_streets};
 pub use words::{DEFAULT_COMMON_WORDS, NEVER_A_NAME, REPLY_WORDS};
 
-/// What replaces each removed run of words.
+/// What replaces each removed run of words, whatever was in it.
+///
+/// One mark for everything, so the text does not say whether a name, a phone or an address stood
+/// there.
+/// Several removed words in a row leave one mark.
 pub const REMOVED: &str = "[removed]";
 
 /// Text that passed [`scrub`]; the only text type `ai` accepts (AI-004). Its field is private and
@@ -45,7 +45,7 @@ pub struct ScrubbedText {
     text: String,
 }
 
-/// AI-004, PRIV-016 (CR-VAULT V08): a fixed redacted form, so no processed word reaches a
+/// AI-004, PRIV-016: a fixed redacted form, so no processed word reaches a
 /// log or panic message through `{:?}`.
 impl fmt::Debug for ScrubbedText {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -146,8 +146,8 @@ pub use laftly_core::api::is_invisible as is_format;
 /// "928", "928‒555" and "12―34" are one run, and a joiner or selector inside a word leaves it
 /// whole. The scrub cuts on this copy and returns it, so what it checked is what the AI sees
 /// (AI-002, AI-020).
-/// Before D-7425 its own short lists missed Bengali or Thai digits, a figure dash and a combining
-/// grapheme joiner; `phone_shaped`'s joiners are dashes.
+/// It is `core`'s normalization, never a list of its own, which would miss some script's digits or
+/// some kind of dash; `phone_shaped`'s joiners are dashes.
 pub(crate) fn normalize(raw: &str) -> String {
     laftly_core::api::unify_text(raw)
 }

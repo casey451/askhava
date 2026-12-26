@@ -1,13 +1,10 @@
-//! Each trade's requests this calendar month,
-//! reported to `ops` for the coverage alert (OPS-006).
+//! Counts each trade's requests this month and reports them to `ops`, once an hour.
 //!
-//! `ops` reads nothing above it, so once an hour [`REQUEST_COUNTS_KIND`] counts this Arizona
-//! calendar month's requests per trade (a job's catalog category, from its first `jobs.job_facts`
-//! row, written when its cards go out) and calls `ops::api::record_request_counts`, which alerts
-//! the owner for a trade with a request and fewer than 2 active businesses. A request that never
-//! reached its cards has no category yet and is not counted. The worker queues the first run at
-//! start (`schedule_request_counts`, one dedupe key per hour, so a restart queues nothing more);
-//! each run queues the next.
+//! `ops` may read nothing above it, so it has to be told. It alerts the owner when a trade has a
+//! request and fewer than 2 active businesses. A request that never got as far as its cards has no
+//! trade yet and is not counted. Each run queues the next.
+//!
+//! Requirements: OPS-006.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

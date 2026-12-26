@@ -1,15 +1,10 @@
-//! Blanking the homeowner's feedback words (PRIV-009, PRIV-011, JOB-017).
+//! Blanks the words of a homeowner's feedback, after 3 years or on "Delete my data".
 //!
-//! `jobs.feedback.body` is her own unscrubbed text, so it goes with the job text at the 3-year
-//! purge and with "Delete my data". The row, its share tick, its removal and its author mark stay
-//! as JOB-017's record of owner actions; only the words become empty, with
-//! `body_purged_at` set. Migration 0175's trigger lets that happen once and never undoes it, and
-//! `api::feedback::shown` leaves a purged row out.
-//!
-//! On the text stage the composition asks `privacy` whether the job is held (an open dispute or
-//! complaint) and passes the answer to [`feedback_text_stage`]: a held job keeps its words and
-//! queues [`FEEDBACK_PURGE_KIND`] a day later, which asks again, until the hold is released.
-//! `jobs` never names `privacy`.
+//! The words are stored as written, so they go when the job text goes. The row stays, with its
+//! marks, as a record of what the owner did. A database trigger allows the blanking once and never
+//! undoes it. A job in an open dispute or complaint keeps its words, and the task asks again a day
+//! later. The caller asks `privacy` about that, because `jobs` may not.
+//! Requirements: JOB-017, PRIV-009, PRIV-011.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{NewTask, enqueue};

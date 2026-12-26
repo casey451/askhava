@@ -1,23 +1,24 @@
 # `laftly-licensing` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
 
 - `src/api.rs`: The public face of `laftly-licensing`: everything other crates may call.
-- `src/card_facts.rs`: The license facts one quote card shows for one business and one job category.
-- `src/class_changes.rs`: The class changes between recorded ROC lists, for the daily license-map re-apply.
-- `src/class_map.rs`: The license class map.
-- `src/daily_lists.rs`: The daily ROC and city license lists, run by the worker.
-- `src/garage_door.rs`: The garage door half of the handyman block.
-- `src/handlers.rs`: The one throttled live lookup and what happens when a lookup or a list fails.
-- `src/handyman.rs`: The handyman limits.
-- `src/holder.rs`: One business's licenses as the rules read them, and the sign-up writers for its other-agency licenses.
-- `src/imports.rs`: Reading the daily ROC and city license lists.
-- `src/lib.rs`: Licensing (`laftly-licensing`, layer 3): which business may receive a card on its licenses, for agency-licensed, no-license and boundary job types.
-- `src/lines.rs`: The license lines on a quote card.
-- `src/models.rs`: The records `licensing`'s rules read and return.
-- `src/own_record.rs`: The sign-up read of a business's own public record: its names for BIZ-016's name check and its contacts for the identity code.
-- `src/pest_report.rs`: A homeowner's wrong-license report pauses a pest business's pest jobs until it sends a license number the homeowner or Casey can find on the Department's search.
-- `src/rules.rs`: Who may receive a card on licenses alone.
-- `src/service.rs`: Storing the daily lists and running each business's daily check.
-- `src/tests/`: in-crate tests (11 files).
+- `src/card_facts.rs`: Reads the license facts that one quote card shows for a business.
+- `src/city_list.rs`: Finds a few businesses' own names in the city's long license list.
+- `src/class_changes.rs`: Finds the licenses whose classes changed between two daily state lists.
+- `src/class_map.rs`: Which state license classes cover which job types, read from the reviewed license map.
+- `src/daily_lists.rs`: Fetches the state and city license lists every day and checks every active business.
+- `src/garage_door.rs`: Finds garage door work in the homeowner's own words, because a handyman may never get it.
+- `src/handlers.rs`: Looks a license up live, and says what happens when a lookup or a daily list fails.
+- `src/handyman.rs`: The limits on what a handyman may quote or be sent.
+- `src/holder.rs`: Reads a business's licenses as the rules need them, and stores those given at sign-up.
+- `src/imports.rs`: Reads the text of the daily state and city license lists into rows. No database.
+- `src/lib.rs`: Which business may receive a card on its licenses (`laftly-licensing`, layer 3).
+- `src/lines.rs`: Writes the license lines on a quote card.
+- `src/models.rs`: The types the licensing rules read and return.
+- `src/own_record.rs`: Reads a business's own public record once, at sign-up.
+- `src/pest_report.rs`: Not connected yet: pauses a business's pest jobs when a homeowner reports its license as wrong.
+- `src/rules.rs`: Decides who may receive a card on licenses alone.
+- `src/service.rs`: Stores the daily license lists and runs each business's daily check.
+- `src/tests/`: unit tests (11 files).
 - `templates/`: 1 file.

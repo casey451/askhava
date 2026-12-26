@@ -1,10 +1,9 @@
-//! TD-LIC-02 property tests (CARD-001, CARD-002, CARD-003, LIC-035; rust brain R17): for generated
-//! businesses and jobs, a card goes exactly when the business is active, verified, serves an
-//! Arizona offer town (its own or a neighbouring one), its classes cover every candidate job type
-//! as the license map says and it ticked one; any number of qualified businesses all get one.
+//! Tests over random businesses and jobs that a card goes to exactly those who qualify.
 //!
-//! The oracle reads the license map per class and job type and whether the generated status is
-//! the active one, never `rules`. Towns and IDs are public place names and generated values; no homeowner data.
+//! The expected answer is worked out from the license map here, never from `rules`. No homeowner
+//! data.
+//! Test design: TD-LIC-02.
+//! Requirements: CARD-001, CARD-002, CARD-003, LIC-035.
 
 use std::collections::BTreeSet;
 

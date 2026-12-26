@@ -1,22 +1,11 @@
-//! The safety call's key press, kept when the
-//! database fails (CON-035, CALL-022, PRIV-016).
+//! Keeps the key pressed on a safety call when the database fails.
 //!
-//! The safety call's `Gather` action (`server`'s `voice_status`) takes "press 9" through
-//! [`safety_key_once`]. When that step fails, the route queues [`SAFETY_KEY_RETRY_KIND`] with
-//! [`queue_safety_key_retry`]: the whole [`SafetyCall`] (IDs and the arrival time only) and the
-//! key, never her phone or any body (PRIV-016), one task per call (its dedupe key is the alert).
-//! [`run_safety_key_retry`] re-runs [`safety_key_once`], which takes a key once per call, so a
-//! repeat changes nothing; the core queue retries it up to [`SAFETY_KEY_RETRY_ATTEMPTS`] claims,
-//! and a failure on the last one raises one High [`SAFETY_KEY_LOST_ALERT`] about the call's alert
-//! ([`safety_key_lost`], no phone). If checkout or alert storage fails, the hourly
-//! [`recover_safety_key_alerts`] retries only the alert for each unmarked dead task.
-//!
-//! Twilio and the key (checked for D-4051): Twilio retries no voice action (`Gather`) on a non-2xx
-//! answer; it speaks an application error or fetches the number's fallback URL, and the stand-in
-//! (`stand_ins/twilio.py`) models no `Gather` or `Redirect`. So when the step and the
-//! queue both fail (a pool that cannot hand out a connection fails both), the route answers 200
-//! with a bounded `<Redirect>` back to itself, and after the last one a spoken STOP line and the
-//! same alert when one can be raised.
+//! "Press 9" on that call opts the person out, so it must not be lost. When [`safety_key_once`]
+//! fails, the route queues a task holding IDs, a time and the key, never a phone number. After
+//! [`SAFETY_KEY_RETRY_ATTEMPTS`] tries it raises one High [`SAFETY_KEY_LOST_ALERT`]. Twilio does
+//! not repeat this request after an error. So if the queue fails too, the route sends the call back
+//! to itself a few times, then says to text STOP.
+//! Requirements: CALL-022, CON-035, PRIV-016.
 
 use jiff::Timestamp;
 use laftly_core::api::{

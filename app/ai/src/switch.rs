@@ -1,14 +1,12 @@
-//! The AI-008 gate: when the app may call the AI at all, the owner's "AI on scrubbed text"
-//! switch, and the AI-014 weekly counts (AI-008, AI-014).
+//! Decides whether the app may call the AI at all, and counts the week's AI use.
 //!
-//! Outside the live project (build, `Ci`, the Railway test project on fake data) the AI may run.
-//! In live it runs only once the newest provider-terms row holds a zero-retention signed date on
-//! or before today in Arizona (a newer row without one closes the gate again), or while the
-//! switch is on and [`Readiness::missing`] finds nothing missing: the newest provider-terms row
-//! says inputs are not used for training and holds the flagged-content retention period and a
-//! Console spend limit of at most 3 times the expected monthly cost, and the privacy-policy version
-//! in force today in Arizona holds the AI-018 sentence. Otherwise intake runs keyword-only
-//! ([`AiOff::SwitchOff`]) and the adapter is never called.
+//! With test data the AI may run. With real data it runs only when the provider's zero-retention
+//! agreement is signed and in force, or when the owner has turned the switch on and nothing in
+//! [`Readiness::missing`] is missing: terms that bar training on our data, a spend limit, and a
+//! privacy policy that tells people. A newer terms row without a signed date closes it again. When
+//! it is closed the app reads requests by keyword only, and the adapter is never called.
+//!
+//! Requirements: AI-008, AI-014, AI-018.
 
 use laftly_core::api::Environment;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};

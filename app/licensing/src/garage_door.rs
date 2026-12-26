@@ -1,13 +1,10 @@
-//! The garage door half of the handyman block (LIC-005): garage door work never goes to a
-//! handyman at any price, read from the homeowner's own words in English and Spanish so a wrong
-//! trade reading cannot send one.
+//! Finds garage door work in the homeowner's own words, because a handyman may never get it.
 //!
-//! It fails closed: any words naming a garage door count, whatever is said about it, with two ways
-//! out. One is work beside the door ("the drywall by the garage door"); the other is paint, a
-//! rubber seal or trim ("the weather strip on my garage door"). Neither holds when the same words
-//! name a fault or a part under tension. A door fault with a garage or opener nearby counts too
-//! ("a bang in the garage and now the door won't open"); a room's door does not. Pure functions
-//! over words `handyman` has already folded and split.
+//! It is on the safe side: any words that name a garage door count, in English and Spanish. The
+//! ways out are work beside the door ("the drywall by the garage door") and paint, a rubber seal or
+//! trim, and neither holds when the same words name a fault or a part under tension. The words
+//! arrive already folded and split by `handyman`.
+//! Requirements: LIC-005.
 
 use std::ops::Range;
 

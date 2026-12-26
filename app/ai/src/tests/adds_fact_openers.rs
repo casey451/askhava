@@ -1,7 +1,9 @@
-//! TD-AI-26 (AI-019, T323, D-2209, D-3083): a capitalized word that starts a sentence, or a label
-//! ending in a colon, is an added fact when her words never named it, unless it is an ordinary
-//! opener of `data/sentence_openers.json`; the bank's and the card's fixed texts never trip it.
-//! Fake data only.
+//! Tests that a capitalized word the homeowner never wrote counts as an added fact.
+//!
+//! Ordinary sentence openers in `data/sentence_openers.json` are allowed, and the fixed wording
+//! never trips the check. Fake data only.
+//! Test design: TD-AI-26.
+//! Requirements: AI-019.
 
 use laftly_catalog::api::{question_bank, service_area_towns};
 use laftly_core::api::brand;

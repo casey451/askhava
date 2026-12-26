@@ -1,16 +1,11 @@
-//! Storing the daily lists and running each business's daily check (CARD-015, LIC-006, LIC-007,
-//! LIC-010, LIC-027).
+//! Stores the daily license lists and runs each business's daily check.
 //!
-//! Every function takes the caller's connection. An import writes its `licensing.list_import` row
-//! and every row in one transaction, each row with its source and list date; a second run for the
-//! same list and day records nothing (R12). The lists are read only by license number or matched
-//! against one business's own names, never listed out (LIC-010). The daily job calls an import per
-//! list, then `businesses` calls [`check_license`] for every ROC-licensed business. The read-back
-//! here is the ROC's only; other agencies' read-back comes with the lookup (LIC-027 is partial).
-//! `record_lookup` stores a read live lookup from `handlers` as a check (LIC-007, LIC-008).
-//! `check_once` is the daily list run's check of one business, skipped when a check
-//! against the latest list's date exists, and [`latest_check_allows_card`] is the card pool's
-//! reading of a business's latest check overall.
+//! An import writes all its rows or none, and a second one for the same list and day writes
+//! nothing. Lists are read by number or against one business's own names, never listed out.
+//! [`check_license`] records a business's check, and `check_once` skips one already made against
+//! the latest list. [`latest_check_allows_card`] is what the card sender asks.
+//!
+//! Requirements: CARD-015, LIC-006, LIC-007, LIC-008, LIC-010, LIC-027.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -40,6 +35,9 @@ pub struct ImportSummary {
 }
 
 /// The result of one daily check of a business's ROC license (CARD-015, LIC-007).
+///
+/// Only [`DailyCheck::Active`] lets a card go. The other two are kept apart because a number that
+/// is missing from a list may be a gap in the list, while an inactive one is a fact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DailyCheck {
     /// The latest list shows it Active.
@@ -51,6 +49,8 @@ pub enum DailyCheck {
 }
 
 /// How fresh a daily check must be for a card; the caller sets both limits (CARD-015).
+///
+/// Two limits, because a check made today can still have read an old list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Freshness {
     /// The check must have run at or after this instant.

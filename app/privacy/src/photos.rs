@@ -1,22 +1,13 @@
-//! Homeowner photos: checked by their bytes, decoded under limits, re-encoded with no metadata,
-//! sealed under the vault key and served only through short-lived links (PRIV-013, PRIV-014,
-//! PRIV-023, PRIV-025, PRIV-028).
+//! Checks a homeowner's photo, makes a clean copy, seals it and serves it by a short-lived link.
 //!
-//! The one way in is [`clean`]: [`sniff`] reads the type and size from the bytes (never the name)
-//! and refuses HEIC (by the `ftyp` box's major or compatible brands) before any decoder runs; the
-//! wait for one of two decode permits and the decode in `spawn_blocking` share one time limit, and
-//! the header must pass [`MAX_SIDE`], [`MAX_PIXELS`] and the [`MAX_ALLOC`] budget for the pixel
-//! buffers this module allocates before any pixel is read; only the primary frame is kept, the orientation is applied, and the pixels are written out as a fresh JPEG, so
-//! EXIF, GPS, XMP, IPTC, maker notes and anything appended after the image are gone. Only a
-//! [`CleanPhoto`] is screened, stored, sent to AI or put on a card. [`store_photo`] seals it under
-//! `VAULT_KEY` with associated data naming its job and photo ID before the `storage` adapter writes
-//! it; [`issue_link`] gives a token for the path `/photos/<token>` that [`open_link`] honours for
-//! [`LINK_TTL_SECS`]. The photo-ask wording and the texting provider's media delete are T212's.
+//! [`clean`] is the only way in. It reads the type from the bytes, never the name, refuses a
+//! picture too big to decode safely, and writes the pixels out as a new JPEG, so location and other
+//! hidden data are gone. Only a [`CleanPhoto`] is ever stored, shown or put on a card. A photo is
+//! sealed for its own job and ID. [`open_link`] honors a link for [`LINK_TTL_SECS`] only.
+//! [`rotate_photos`] moves photos to a new key and deletes the old copy only after the new one is
+//! saved.
 //!
-//! Key rotation: [`rotate_photos`] re-seals photos under an older `VAULT_KEY` version as new
-//! objects and moves each row in a fenced update, deleting the old object only after it commits, so
-//! the drill (run `rotate_batch` and `rotate_photos` until both return 0, then drop the old key)
-//! leaves every photo readable (PRIV-023, PRIV-024).
+//! Requirements: PRIV-013, PRIV-014, PRIV-023, PRIV-024, PRIV-025, PRIV-028.
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -408,8 +399,11 @@ pub async fn store_photo<S: StorageAdapter>(
     Ok(id)
 }
 
-/// Issues a link token for `photo`, live for [`LINK_TTL_SECS`] from `at`; only its SHA256 is
-/// stored. Put it in the path with [`photo_path`], never a query string (PRIV-014, PRIV-028).
+/// Issues a link token for `photo`, live for [`LINK_TTL_SECS`] from `at`.
+///
+/// Only the token's SHA256 is stored, so the database alone never opens a photo. Put it in the
+/// path with [`photo_path`], never in a query string (PRIV-014, PRIV-028).
+/// Each call makes a new token; the older ones stay live until they expire.
 ///
 /// # Errors
 ///
@@ -447,18 +441,24 @@ pub async fn issue_link(
     Ok(token)
 }
 
-/// The app's photo route path for `token`: the token in the path, never the query (PRIV-028).
+/// The app's photo route path for `token` (PRIV-028).
+///
+/// The token goes in the path and never in the query, because the log keeps a request's route
+/// template and a query string is easily copied into other systems' logs.
 #[must_use]
 pub fn photo_path(token: &LinkToken) -> String {
     format!("/photos/{}", token.as_str())
 }
 
-/// The photo a live link opens at `now`, read from storage and opened, with an audit row; an
-/// unknown or expired token is [`PhotoError::LinkDead`], which the route answers with 404
-/// (PRIV-014, PRIV-023). A connection inside a transaction (sqlx's or a raw `BEGIN`) is
-/// refused first, and the `privacy.photo_opened` row is written in its own transaction that has
-/// committed before the bytes are returned, so no caller can hold the plaintext and roll the
-/// audit back; a failed audit returns no bytes (PRIV-003, PRIV-028).
+/// Gives the photo that a live link opens at `now`.
+///
+/// An unknown or expired token is [`PhotoError::LinkDead`], which the route answers with 404.
+/// Whoever holds a live link can open it; the link is not tied to one viewer.
+///
+/// The `privacy.photo_opened` audit row commits in a transaction of its own before the bytes are
+/// returned, and a failed audit returns no bytes. So a connection that is already inside a
+/// transaction is refused first: its caller could hold the photo and roll the audit row back
+/// (PRIV-003, PRIV-014, PRIV-023, PRIV-028).
 ///
 /// # Errors
 ///
@@ -503,8 +503,8 @@ pub async fn open_link<S: StorageAdapter>(
     Ok(CleanPhoto(plain))
 }
 
-/// PRIV-023, D-6222, D-6392 (CR-VAULT V09): [`open_link`]'s recheck. The link stays a bearer link
-/// with no viewer binding; inside the audit's transaction its photo row, still the one read
+/// [`open_link`]'s second look, after the photo was read from storage (PRIV-023). The link stays
+/// open to whoever holds it; inside the audit's transaction its photo row, still the one read
 /// before, is share-locked so a purge or delete waits for the audit's commit, and a photo purged,
 /// deleted or moved to another key since the object read is [`PhotoError::LinkDead`], no bytes.
 async fn lock_live_link(

@@ -1,28 +1,13 @@
-//! When a masked line closes, who may use a staff phone on it, the LINK request after a blocked
-//! call and the Laftly number's greeting
-//! (CALL-009 to CALL-012, CALL-018, CALL-020).
+//! Decides when a masked line closes and which staff phones may use it.
 //!
-//! [`close_line`] closes a job's open line when the job is cancelled, the business no-shows or a
-//! complaint is filed; [`close_expired`] closes every line 30 days ([`LINE_DAYS`]) after it opened
-//! (CALL-009). A cancel tells the business by one business notice and counts no no-show strike
-//! (CALL-010): calls records no strike for any reason, and only [`CloseReason::Cancelled`] queues
-//! a notice. Each close writes one audit row naming its reason, in the same transaction, and a
-//! second close finds nothing open and does nothing (JOB-006).
+//! [`close_line`] closes a job's line on a cancel, a no-show or a complaint, and [`close_expired`]
+//! after [`LINE_DAYS`] days. Each close writes one audit row; a second close does nothing. Only a
+//! cancel tells the business, and this file records no strike. A staff phone works only after the
+//! owner approved it ([`phone_works`]); until then it hears the PIN prompt. [`request_link`] tells
+//! the business once per line about a blocked phone. [`greeting_twiml`] is all a call to Laftly's
+//! own number hears: a greeting, then a hang-up.
 //!
-//! [`phone_works`] is the BIZ-033 gate: a phone a member other than the owner linked works only
-//! once the owner approved it; [`gate`] turns such a caller into [`Party::Unlinked`], so it hears
-//! the PIN prompt like any unlinked phone (CALL-012). The approval itself is recorded by the
-//! YES and Approve paths; the caller passes it in. [`request_link`] queues, after a
-//! blocked call from an unlinked phone, one LINK notice: by email to the owner and every
-//! "Confirm and billing" member, and by text ("Reply LINK <PIN>") only to the business's
-//! signed-up main phone and only when the business chose text ([`LINK_TEXT_TO`]), naming only the
-//! last 4 digits of the blocked number and
-//! the line's PIN, once per line (CALL-011).
-//!
-//! The pool never looks at how the homeowner chose to be reached, so an email-preferred homeowner
-//! gets a line like anyone (CALL-018). [`greeting_twiml`] is all a call to the Laftly number
-//! hears: the greeting in English then Spanish, then a hang-up, with no voicemail, no recording
-//! and no forward (CALL-020).
+//! Requirements: BIZ-033, CALL-009, CALL-010, CALL-011, CALL-012, CALL-018, CALL-020, JOB-006.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -130,7 +115,7 @@ async fn audit_close(
 }
 
 /// Queues one business notice of `template` with `values` about `line`, once per line and
-/// template (the dedupe key holds only IDs, no personal data, R13), emailed to the owner and every
+/// template (the dedupe key holds only IDs, no personal data), emailed to the owner and every
 /// "Confirm and billing" member (BIZ-019); `fields` adds payload fields such as
 /// `text_to`. Returns whether it was queued (`false`: already queued for this line).
 async fn notify(

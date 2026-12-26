@@ -1,17 +1,12 @@
-//! AI-028's per-step call budgets below the AI-021 daily cap, and the pool-taking reading entry
-//! the app calls (AI-021, AI-028, AI-029).
+//! Keeps AI calls inside their budgets, and is the way the app asks for a reading.
 //!
-//! A call is for one [`CallScope`]: the request (conversation), its job, the homeowner's vault
-//! contact and the [`Step`]. [`admit`] reserves the step's budgets (and the per-day and per-job
-//! backstops) in one short transaction, each reservation one statement that adds a use only while
-//! the budget has room, so concurrent calls (a replayed webhook among them) never pass a budget
-//! together; a refusal rolls back every reservation, makes no call and records outcome `budget`;
-//! it still counts as a use of those budgets for the daily purge (`touch`).
-//! Only then is the AI-021 slot of the Arizona day reserved, so a `budget` refusal never takes a
-//! cap slot. The card call has no budget but its EDIT count and no backstop; a quote read has its
-//! own budget per business per job and no backstop. [`read_scoped`] reads the AI-008 switch, the
-//! budgets and the cap each on its own short connection, awaits the provider with no connection
-//! held, then takes one again to record the call (AI-029).
+//! Each step of a request has its own small budget below the daily cap, and so do each job and day.
+//! [`admit`] reserves them in one short transaction, so calls at the same moment can't pass a
+//! budget together. A refusal makes no call and records the outcome `budget`. The daily cap is
+//! reserved last, so a refused call never uses up a place in it. [`read_scoped`] holds no database
+//! connection while it waits for the AI provider.
+//!
+//! Requirements: AI-008, AI-021, AI-028, AI-029.
 
 use laftly_core::api::{Environment, SettingsError};
 use sqlx::types::Uuid;
