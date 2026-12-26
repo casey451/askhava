@@ -5,6 +5,7 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/api.rs`: Everything other crates may use from `laftly-site`: its routers and their settings.
 - `src/assets.rs`: The site's static files, compiled into the program: stylesheet, fonts, photos and marks.
 - `src/chat.rs`: The request page at `/request`: the web chat a homeowner starts with.
+- `src/chat/field_limits.rs`: Limits on the size and number of messages the request page accepts.
 - `src/home_numbers.rs`: Keeps the home page's numbers for a while, so a busy page doesn't read them each time.
 - `src/legal_pages.rs`: The terms, privacy and texting-terms pages, and the two "your data" pages.
 - `src/lib.rs`: The public website: its pages, its static files and the web chat at `/request`.
