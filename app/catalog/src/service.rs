@@ -16,8 +16,9 @@ use sqlx::{Connection, PgConnection};
 use crate::loader::normalize;
 use crate::models::{Catalog, CatalogError, Category, CategoryDef, JobType};
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Stores the catalog in one transaction: the not-offered list, then each category with its job

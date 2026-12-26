@@ -74,8 +74,11 @@ pub enum Returned {
     Soft,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
-    r.map_err(|_| EmailCheckError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        EmailCheckError::Database,
+    ))
 }
 
 /// The 6-digit code of one mailbox check send, keyed from its row and send time, never stored.

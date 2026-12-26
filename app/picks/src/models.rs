@@ -47,8 +47,9 @@ pub enum PicksError {
     MovedOn,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, PicksError> {
-    r.map_err(|_| PicksError::Database)
+    r.map_err(laftly_core::api::database_failure(PicksError::Database))
 }
 
 /// A new pick waiting for Confirm: job, business, quote number, inbound text (a text pick).

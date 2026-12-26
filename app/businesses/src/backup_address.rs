@@ -52,8 +52,11 @@ pub fn backup_changed_words(spanish: bool) -> [String; 2] {
 const CODE_ACTION: &str = "businesses.backup_code";
 const FIELD: &str = "backup_mailbox_id";
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
-    r.map_err(|_| EmailCheckError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        EmailCheckError::Database,
+    ))
 }
 
 fn code_of(secret: &SecretString, id: Uuid, sent: Timestamp) -> String {

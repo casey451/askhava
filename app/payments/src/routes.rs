@@ -551,8 +551,8 @@ async fn early_dispute(pool: &PgPool, pick: Uuid) -> Acted {
 struct OpsOrDb;
 
 impl From<sqlx::Error> for OpsOrDb {
-    fn from(_: sqlx::Error) -> Self {
-        Self
+    fn from(error: sqlx::Error) -> Self {
+        laftly_core::api::database_failure(Self)(error)
     }
 }
 

@@ -23,6 +23,7 @@ use super::press_reply::{PressReply, press_reply};
 use super::routes::ConfirmRoute;
 use super::save_card::{SavePlan, save_plan, store_reported, with_save};
 use super::stripe_calls::{Catching, ConfirmSettings, taken};
+use super::{ConfirmFailure, database};
 
 /// Makes one charge attempt of the stored fee and builds the reply. Only a bank approval carries a
 /// client secret. With the save box ticked, a paid press also stores the card (FEE-014, FEE-016,
@@ -32,7 +33,7 @@ pub(super) async fn charge<S, R>(
     settings: &ConfirmSettings,
     mine: &Mine,
     attempt: Attempt<'_>,
-) -> Result<PressReply, ()>
+) -> Result<PressReply, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
@@ -68,20 +69,20 @@ async fn confirm_once<S, R>(
     settings: &ConfirmSettings,
     mine: &Mine,
     (plan, attempt): (SavePlan, Attempt<'_>),
-) -> Result<Confirmed, ()>
+) -> Result<Confirmed, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
     // Read first and let go: no connection is held while Stripe is asked.
     let emergency = {
-        let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
+        let mut db = route.hooks.pool.acquire().await.map_err(database())?;
         laftly_jobs::api::current(&mut db, mine.fee.job)
             .await
-            .map_err(|_| ())?
+            .map_err(|_| ConfirmFailure::Pick)?
             .emergency
     };
-    let press = press_of(mine, attempt.card, attempt.id, emergency).ok_or(())?;
+    let press = press_of(mine, attempt.card, attempt.id, emergency).ok_or(ConfirmFailure::Terms)?;
     let catching = Catching {
         stripe: &route.hooks.stripe,
         approval: route.approval.as_ref(),
@@ -129,12 +130,13 @@ pub(super) fn stripes_answer(
 /// (FEE-020, FEE-021, PICK-044).
 pub(super) fn press_outcome(
     paid: Result<ChargeOutcome, ChargeError>,
-    reconciled: Result<(), ()>,
-) -> Result<ChargeOutcome, ()> {
+    reconciled: Result<(), ConfirmFailure>,
+) -> Result<ChargeOutcome, ConfirmFailure> {
     let outcome = match paid {
         Ok(outcome) => outcome,
         Err(ChargeError::Stripe) => ChargeOutcome::StripeDown,
-        Err(_) => return Err(()),
+        Err(ChargeError::Database) => return Err(ConfirmFailure::Database),
+        Err(_) => return Err(ConfirmFailure::Payment),
     };
     if reconciled.is_err() {
         tracing::warn!("confirm press answered; the ended-pick reconcile after it failed");
@@ -143,19 +145,23 @@ pub(super) fn press_outcome(
 }
 
 /// [`reconcile_ended_press`], tried once more when it fails.
-async fn reconcile_twice(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
+async fn reconcile_twice(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ConfirmFailure> {
     match reconcile_ended_press(pool, pick, at).await {
-        Err(()) => reconcile_ended_press(pool, pick, at).await,
+        Err(_) => reconcile_ended_press(pool, pick, at).await,
         done => done,
     }
 }
 
 /// Ends the PaymentIntent of a pick that ended while the press was running (FEE-020, FEE-021,
 /// PICK-044).
-async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
-    let mut tx = pool.begin().await.map_err(|_| ())?;
+async fn reconcile_ended_press(
+    pool: &PgPool,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<(), ConfirmFailure> {
+    let mut tx = pool.begin().await.map_err(database())?;
     laftly_picks::api::end_intent_if_ended(&mut tx, pick, at)
         .await
-        .map_err(|_| ())?;
-    tx.commit().await.map_err(|_| ())
+        .map_err(|_| ConfirmFailure::Pick)?;
+    tx.commit().await.map_err(database())
 }
