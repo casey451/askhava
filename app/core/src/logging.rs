@@ -281,10 +281,76 @@ pub fn scrub_breadcrumb(mut crumb: Breadcrumb) -> Breadcrumb {
 /// digits of any script, white space and number separators (a phone number)
 /// with [`REDACTED`] (PRIV-017, L-2638). It over-redacts long numbers such as dates on purpose; names
 /// and streets cannot be told apart from text, which is why they travel as
-/// [`Redacted`].
+/// [`Redacted`]. URL escapes are decoded only to recognize contact details. Never write the
+/// decoded text back to a log: even an unrelated escape could turn into a line break.
 #[must_use]
 pub fn scrub_text(text: &str) -> String {
-    masked(text, in_number)
+    if !text.contains('%') {
+        return masked(text, in_number);
+    }
+
+    // A URL can contain several fields. Keep the original spelling of other words.
+    let mut safe = String::with_capacity(text.len());
+    for word in text.split_inclusive(char::is_whitespace) {
+        if word.contains('@') || (word.contains('%') && has_encoded_contact(word)) {
+            safe.push_str(&redact_word(word));
+        } else {
+            safe.push_str(word);
+        }
+    }
+    // A number can span multiple words separated by both encoded and ordinary spaces.
+    // When its original boundaries are ambiguous, withhold the whole entry.
+    if safe.contains('%') && has_encoded_contact(&safe) {
+        REDACTED.to_owned()
+    } else {
+        masked(&safe, in_number)
+    }
+}
+
+/// Check each layer, including a URL nested inside another URL. Bound the work on long input.
+fn has_encoded_contact(text: &str) -> bool {
+    let mut current = text.to_owned();
+    for _ in 0..3 {
+        let next = decode_once(&current);
+        if next == current {
+            return false;
+        }
+        if masked(&next, in_number) != next {
+            return true;
+        }
+        current = next;
+    }
+    // Further nested escapes are ambiguous. Keep them out of the log.
+    decode_once(&current) != current
+}
+
+/// One pass of `%XX` decoding; a `%` not followed by two hex digits stays as it is.
+fn decode_once(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let escape = bytes.get(i + 1..i + 3).and_then(hex_byte);
+        match (b, escape) {
+            (b'%', Some(decoded)) => {
+                out.push(decoded);
+                i += 3;
+            }
+            _ => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The byte two ASCII hex digits spell, or `None` (a sign such as `+1` is not hex).
+fn hex_byte(pair: &[u8]) -> Option<u8> {
+    if !pair.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()
 }
 
 /// [`scrub_text`] for a person's own copy of her words: a phone number is only digits, spaces and
