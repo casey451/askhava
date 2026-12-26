@@ -1,19 +1,9 @@
-//! Closing a job at the homeowner's word (JOB-018 to JOB-023).
+//! Closes jobs when the homeowner says so, by text or with the page's button.
 //!
-//! [`answer_close`] reads one homeowner text with [`close_reading`]: "CLOSE 1042" (or CERRAR)
-//! closes that job, "CLOSE ALL" every open job; a cancel-intent message closes the only open job
-//! and says so, or, with several open jobs, asks "Close which?" with each number and an ALL
-//! option and closes nothing until answered (a lone open number or ALL then answers it; any other
-//! lone number is left to the normal intake; any other reply that closes nothing drops the
-//! question, so it never answers days later; nor does one asked 24 hours or more before);
-//! a message that only mentions cancelling gets the
-//! JOB-023 how-to-close line, naming the open number it holds, and closes nothing. An
-//! opt-out (bare "cancel" included) changes no job: `messaging` already answered it.
-//! [`close_from_page`] is the quote page's close button. A close moves the job to Cancelled from
-//! any status before Done (JOB-018), with its audit row, and closes the request once every job is
-//! final. [`answer_close_for_page`] locks the homeowner, then the request, and runs the session
-//! check, so a refused session keeps nothing. `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
-//! the reply's transaction, so its `begin` is a savepoint.
+//! "CLOSE 1042" or "CLOSE ALL" closes at once. A plain wish to cancel closes the only open job, or
+//! asks which. A bare "cancel" is an opt-out and closes nothing. An unanswered "Close which?"
+//! lapses after 24 hours, so a number sent days later never closes a job.
+//! Requirements: JOB-018 to JOB-023.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
@@ -44,6 +34,8 @@ pub const JOB_CLOSED_TEMPLATE: &str = "job_closed";
 /// Several jobs closed by CLOSE ALL (JOB-021).
 pub const JOBS_CLOSED_TEMPLATE: &str = "jobs_closed";
 /// The `intake_answer` question that marks a "Close which?" waiting (`asked`) or done (`answered`).
+/// While it waits, a lone open number or ALL answers it. Any other lone number is left to the
+/// normal intake, and any other reply that closes nothing drops the question.
 const WHICH_QUESTION: &str = "close_which";
 
 /// What [`answer_close`] did.
@@ -61,11 +53,17 @@ pub enum Closing {
     Nothing,
 }
 
-/// One open job of a request: ID and number. Read the status again under lock to cancel.
+/// One open job of a request: ID and number. The status can change after this is read, so read it
+/// again under the job's lock before a cancel.
 type Open = (Uuid, i64);
 
 /// Answers one homeowner text about closing (JOB-018 to JOB-023), in one
 /// transaction under the homeowner lock. Returns what it did and the text it queued, if any.
+///
+/// A message that only mentions cancelling closes nothing and gets the line that says how to
+/// close. An opt-out, a bare "cancel" included, was already answered by `messaging` and changes no
+/// job here. A close moves the job to Cancelled from any status before Done, and the request closes
+/// once all its jobs are final.
 ///
 /// # Errors
 ///
@@ -79,6 +77,8 @@ pub async fn answer_close(
     answer_close_with(db, (&ToOutbox(secret), None), msg).await
 }
 
+/// Not connected yet: the web chat never calls this, so "CLOSE" typed there closes nothing. The
+/// button on the quote page does work ([`close_from_page`]).
 /// [`answer_close`] for a web chat request (TXT-034, CON-005): the same closes, marks and
 /// transaction, but the reply is returned for the page of chat session `session` and nothing is
 /// queued.

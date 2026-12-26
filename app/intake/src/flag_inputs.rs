@@ -1,10 +1,8 @@
-//! The repeat-requester flag's input (OPS-034), read-only.
+//! Finds homeowners who ask for quotes again and again and never pick.
 //!
-//! A request is one `intake.conversation`, counted when opened in `[from, to)`. A homeowner is
-//! her vault contact ID (`intake.homeowner.contact_id`), never a phone. "Never picked" means no
-//! request of hers in the window has a `picks.pick` row on its job, read through
-//! `picks::api::picked_jobs`, so `intake` queries no `picks` table; a request not yet carded has
-//! no job and so no pick. Vault IDs and counts only; no contact field (PRIV-028).
+//! The owner's digest flags them. Read-only, and it returns vault IDs and counts only. Whether a
+//! job was picked is asked through `picks`, never read from its tables.
+//! Requirements: OPS-034, PRIV-028.
 
 use std::collections::BTreeMap;
 

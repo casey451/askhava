@@ -1,10 +1,8 @@
-//! The weekly digest's not-covered roll-up
-//! by trade (OPS-041, OPS-030, INT-017).
+//! Counts requests no business could take, by trade, for the owner's weekly digest.
 //!
-//! [`not_covered_by_trade`] counts the requests closed as not covered (one
-//! `intake.recruiting_demand` row per request and trade) in a half-open window, `from` counted and
-//! `to` not, each request once per trade. It returns trade codes and counts only, never a town, a
-//! request number or a homeowner detail. The per-request email's monthly count is `routing`'s.
+//! Each request counts once per trade. It returns trade codes and counts only, never a town, a
+//! request number or a homeowner detail.
+//! Requirements: INT-017, OPS-030, OPS-041.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

@@ -1,40 +1,11 @@
-//! `intake`'s part of the retention purge: on `privacy`'s [`PURGE_KIND`] event it clears the job's
-//! homeowner contact (contact stage, 180 days after close) and deletes the job's intake answers
-//! (text stage, 3 years after close) (PRIV-007, PRIV-008).
+//! Clears a homeowner's contact details and intake answers when their keeping time is over.
 //!
-//! `intake` knows which homeowner a job belongs to (`intake.conversation.job_id`, and
-//! `intake.request_job` for every job a request opened), so it is the one
-//! that calls `privacy::api::purge_contact`, which keeps the phone with its consent records.
-//! The contact belongs to the homeowner, not the job, so it stays while another request
-//! of hers is live (open, or closed less than 180 days ago; an open request with no job counts as
-//! ended at its last answer) or while any of her jobs has an unreleased `privacy.retention_hold`;
-//! the job or request that blocked it clears it at its own purge. A request that never got a job
-//! (refused or abandoned) has no `jobs` purge task, so the daily sweep ([`sweep_requests`]) queues
-//! [`REQUEST_PURGE_KIND`] 180 days after it ended. Consent records and terms acceptances
-//! are never deleted here (CON-022, PRIV-010).
-//!
-//! [`PURGE_KIND`]: laftly_privacy::api::PURGE_KIND
-//!
-//! Decide and clear are one transaction under the retention lock order (second audit B03,
-//! `docs/architecture.md` section 8): (1) the retention advisory key, exclusive
-//! (`privacy::api::lock_retention_for_purge`; every hold placement and release takes it shared);
-//! (2) the homeowner row (`models::lock_homeowner`, which every request-opening writer takes);
-//! (3) the vault contact row (`purge_contact`'s `UPDATE`, a savepoint here). Eligibility is read
-//! only after (1) and (2) are held, so a request or hold that committed first is seen and one that
-//! comes later waits for the clear. No outside call is made inside the transaction.
-//!
-//! A hold still on its way counts as a hold: an unfinished (pending, running or
-//! dead-lettered) contact-stage `jobs.purge_due` or `privacy.purge_recheck` task of another of her
-//! jobs (the composition places `payments`' dispute holds on those tasks) or any unfinished
-//! `businesses.complaint_hold` event (its key names the complaint, not the job), read through
-//! `core::api::unfinished` before the locks are taken: a task's `done_at` is written only after
-//! its handler's hold committed, so "finished" read first means its hold is visible to the locked
-//! `any_held` read, and the `core.task` scans never run under the exclusive key. While one is
-//! unfinished nothing is cleared and the purge queues itself again [`WAIT_AGAIN`] later under a
-//! dedupe key naming the task that queued it, so it repeats until the task finishes and never
-//! depends on another job's purge to come back. A dead-lettered purge-stage task raises its own
-//! alert (`alert_if_last`); a dead-lettered complaint hold event does not yet, so a
-//! purge it keeps back repeats hourly, keeping the details, until it is cleared.
+//! Contact details go 180 days after a job closes, answers after 3 years. The contact belongs to
+//! the person, not the job, so another live request or a hold on any of their jobs keeps it.
+//! Keep the lock order: retention lock, homeowner row, vault row. Eligibility is read only under
+//! the first two, so a hold placed meanwhile is never missed. Consent records are never deleted
+//! here.
+//! Requirements: CON-022, PRIV-007, PRIV-008, PRIV-010.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -157,6 +128,13 @@ async fn standing(
 /// PRIV-007: true while a hold-producing task is unfinished: any complaint hold event, or
 /// a contact-stage purge task (where `payments`' dispute holds are placed) of any of `jobs` but
 /// `own` (the task that handed this purge on has placed its own).
+///
+/// A hold that is still on its way counts as a hold. Call this before the locks are taken: a task
+/// is marked done only after its hold has committed, so one read as finished here has a hold that
+/// the locked read then sees. While one is unfinished nothing is cleared, and the purge queues
+/// itself again [`WAIT_AGAIN`] later. A failed purge task raises an alert after its last attempt. A
+/// failed complaint hold raises none, so a purge it keeps back repeats, and keeps the contact
+/// details, until someone clears it.
 async fn hold_on_its_way(
     db: &mut PgConnection,
     jobs: &[Uuid],

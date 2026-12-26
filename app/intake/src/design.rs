@@ -1,14 +1,9 @@
-//! Design categories: the look pictures, the project file and the concept image's rounds
-//! (INT-045, INT-046).
+//! Design jobs: which trades they are, and the words of the look and concept image steps.
 //!
-//! [`is_design_category`] reads `design: true` from `docs/catalog/categories.yaml` (compiled in),
-//! for range categories only. There the request asks [`LOOK_ASK_TEMPLATE`] after the photos; her
-//! look pictures are taken as photos (INT-044). Until the AI may read photos she is asked to
-//! describe the look in a few words ([`LOOK_DESCRIBE_TEMPLATE`]), which becomes the project file
-//! (`privacy::api::ProjectFile`). While the "Concept images" switch is on, `privacy::api::make_concept`
-//! makes one image from that file only, and [`CONCEPT_OFFER_TEMPLATE`] shows it with its label and
-//! INT-046's question; [`concept_step`] reads her reply: YES puts it on the card, SKIP goes on
-//! without it, anything else is a change, at most `CONCEPT_CHANGES` (3), a fourth refused.
+//! The homeowner is asked for pictures of the look, or a few words on it.
+//! Not connected yet: the concept image. Its texts and its reply reader are here, but nothing makes
+//! or shows an image.
+//! Requirements: INT-044, INT-045, INT-046.
 
 use std::sync::OnceLock;
 
@@ -17,9 +12,11 @@ use serde::Deserialize;
 
 /// "Have any pictures of the look you want? Screenshots are fine." (INT-045).
 pub const LOOK_ASK_TEMPLATE: &str = "look_ask";
-/// The look in a few words, before the AI may read photos (INT-045).
+/// The look in a few words (INT-045). It is asked as long as the AI may not read photos, which no
+/// setting allows yet.
 pub const LOOK_DESCRIBE_TEMPLATE: &str = "look_describe";
-/// The concept image's link with its label and INT-046's question.
+/// The concept image's link with its label and INT-046's question. Not connected yet: no code sends
+/// this text, because nothing makes the image (`make_concept` in `privacy` has no caller).
 pub const CONCEPT_OFFER_TEMPLATE: &str = "concept_offer";
 /// INT-046's question, word for word.
 pub const CONCEPT_QUESTION: &str =
@@ -41,8 +38,11 @@ struct Row {
     design: bool,
 }
 
-/// INT-045: whether `category` is marked `design: true` with range quotes; an unknown code
-/// or an unreadable file is not.
+/// Whether `category` is marked `design: true` in the catalog and quotes in ranges (INT-045).
+///
+/// Such a request is asked for pictures of the look after the photos, or for a few words on it.
+/// An unknown code is not a design category. Neither is anything when the file can't be read: the
+/// request then only misses a question.
 #[must_use]
 pub fn is_design_category(category: &str) -> bool {
     static DESIGN: OnceLock<Vec<String>> = OnceLock::new();
@@ -73,7 +73,8 @@ pub enum ConceptStep {
     NoMoreChanges,
 }
 
-/// INT-046: her reply to the image of change round `changes` (0 for the first image).
+/// Not connected yet: only tests call this, since no concept image is ever made.
+/// Reads the reply to the image of change round `changes` (0 for the first image) (INT-046).
 #[must_use]
 pub fn concept_step(words: &str, changes: u8) -> ConceptStep {
     let word = crate::rules::fold(words.trim().trim_end_matches(['.', '!']));

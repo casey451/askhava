@@ -1,18 +1,9 @@
-//! A homeowner's "<number> YES" text from her own phone in an open request (PICK-015, PICK-016,
-//! PICK-031, TERMS-016, INT-002).
+//! Picks a quote when the homeowner texts "<number> YES" from their own phone.
 //!
-//! `replies::in_request` calls [`text_pick_reply`] after the close by text and before the
-//! name-and-address answer, `receive_text` and the order dispatcher; a pick ends the reply as
-//! `Reply::Picked`, `None` falls through unchanged. "From her phone" is read from the data: the
-//! text's ID is a `messaging.inbox` row whose `messaging.inbox_contact` sender is `msg.contact`;
-//! a page-sent ID, even one equal to another sender's inbox row, is not, so web
-//! chat never picks. A 911-list match never picks (`receive_text` keeps the only 911 screen, INT-002). The
-//! pick is `service::answer_text_pick` (its `begin()` a savepoint in the reply's transaction),
-//! logged by `picks` with channel `text`, its terms acceptance with channel `text_pick`.
-//!
-//! [`answer_opted_out_pick`] is the same text from a number on the
-//! suppression list: `server`'s opt-out screen hands it here, and `picks::api::opted_out_yes`
-//! stores a pick with channel `page` and queues no text (PICK-030, CON-013).
+//! A pick needs proof of the phone, so the sender is read from the stored inbound text, and the web
+//! chat can never pick this way. A message that matches the 911 list never picks.
+//! A number that opted out still gets its pick stored, but no text.
+//! Requirements: CON-013, INT-002, PICK-015, PICK-016, PICK-030, PICK-031, TERMS-016.
 
 use jiff::Timestamp;
 use laftly_core::api::homeowner_terms;

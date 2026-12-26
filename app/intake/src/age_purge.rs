@@ -1,5 +1,8 @@
-//! INT-038: sender-wide age-stop job links and under-13 purge.
-//! Durable links survive a request closing. Consent, opt-out and IDs-only records stay.
+//! Finds and clears a sender's data when the under-18 stop needs it.
+//!
+//! Job links stay after a request closes, so every job of the sender is found. Under 13, the
+//! content of all their requests goes. Consent, opt-out and IDs-only records stay.
+//! Requirements: INT-038.
 
 use jiff::Timestamp;
 use laftly_privacy::api::{purge_contact, purge_photos};

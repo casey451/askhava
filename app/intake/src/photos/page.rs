@@ -1,8 +1,8 @@
-//! Steps 9 and 10 on the web page: shows the open question and takes her answer.
-//! Requirements: INT-044, INT-045, INT-027.
+//! Steps 9 and 10 on the web page: shows the open question and takes the answer.
 //!
-//! The page uses the same stages as the texts but never sends one. A photo waiting for her answer
+//! The page uses the same stages as the texts but never sends one. A photo waiting for an answer
 //! needs its own button press ([`page_photo_steps`]).
+//! Requirements: INT-027, INT-044, INT-045.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

@@ -1,15 +1,14 @@
 //! Shuts off a homeowner's quote-page links when an address they were sent to is replaced.
-//! Requirements: SEC-037, TXT-018, INT-050, PICK-018.
 //!
 //! An update or shared address takes links before anyone confirms it, so a mistyped one may hand a
-//! stranger her page. The vault address is one per homeowner, so every job of hers is covered.
-//! Both functions run in the transaction that stores the new address. An email still queued for
-//! the old update address is dropped at send, because it names the replaced address row
+//! stranger the homeowner's page. The vault address is one per homeowner, so every job of theirs is
+//! covered. Both functions run in the transaction that stores the new address. An email still
+//! queued for the old update address is dropped at send, because it names the replaced address row
 //! (`messaging`'s `email_address`).
-//!
-//! The lock order is in `jobs`' `quote_token` module: take her homeowner row before writing the
-//! address (each function takes it again), and, in a transaction that also picks, her waiting picks
-//! and jobs before the pick (`portals`' `pick_flow::store`).
+//! The lock order is in `jobs`' `quote_token` module: take the homeowner row before writing the
+//! address (each function takes it again), and, in a transaction that also picks, the homeowner's
+//! waiting picks and jobs before the pick (`portals`' `pick_flow::store`).
+//! Requirements: INT-050, PICK-018, SEC-037, TXT-018.
 
 use jiff::Timestamp;
 use laftly_core::api::IdSecret;

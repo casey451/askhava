@@ -1,8 +1,8 @@
 //! Reads the words of one message for the person-hurt entry: who is meant, and whether it is now.
-//! Requirements: INT-002.
 //!
 //! Every look reaches at most a few words back or forward, so a long message is still read in one
 //! quick pass.
+//! Requirements: INT-002.
 
 use super::words::{
     ADJECTIVES, BODY, DETERMINERS, DONE, FELL, FINGERS, GOES_ON, HARMED, HEALING, HEIGHTS, HELP,

@@ -1,4 +1,4 @@
-//! INT-040's clarification: when it waits, what it asks and the demand it records.
+//! Asks what the job is when the job type is still unsure, and records it as demand if no one can.
 //!
 //! Requirements: INT-019, INT-040, OPS-041, WORD-028.
 

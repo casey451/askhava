@@ -1,47 +1,11 @@
-//! The dispatcher of a homeowner's inbound text inside an open request.
+//! Decides what a homeowner's text means inside an open request, and who handles it.
 //!
-//! `server`'s inbound-text route calls [`receive_raw_reply`] (as [`receive_reply`]) last, after
-//! `messaging` recorded the text once (TXT-012), the reader scrubbed it, the opt-out check let it
-//! through (CON-008) and the HELP reply was queued (CON-018). In an open request a text that is
-//! only LIST or LISTA, optionally with a request number, gets `answer_list`'s lines (TXT-031); any
-//! other reply first restarts each Intake job's 72-hour no-reply wait at the reply (`hear`,
-//! INT-019). A clear text (no 911-list match, INT-002) then goes to `answer_close`
-//! (JOB-019 to JOB-023): a CLOSE or CERRAR text, a cancel-intent message or a lone
-//! open number answering "Close which?" that closes jobs or asks which ends the reply as
-//! [`Reply::Closed`]; a mere mention adds the JOB-023 line and goes on. A clear "<number> YES"
-//! from her phone (an inbox row whose carrier-recorded sender is her contact; web chat
-//! never) with a live job picks (`text_pick_reply`, [`Reply::Picked`], PICK-015). Everything else goes to `receive_text` as before, so
-//! consent and the 911 screen keep their own paths; a text that is not clear never reaches
-//! `answer_close` or a pick. The INT-032 "That's 2 jobs" wiring stays D-999's open
-//! gap. Before all of that, a check-in answer on one of her Connected jobs goes to
-//! `check_in_replies` in the same transaction (JOB-015).
-//!
-//! The name and address (INT-027, INT-002): [`receive_raw_reply`], the
-//! route's entry, also holds the raw text and the vault. While her request's name-and-address
-//! question is open (`conversation::name_address_open`), a reply that is not LIST or a CLOSE
-//! goes to `take_name_address` with the raw text, never the scrubbed words, the AI or a log; it
-//! is screened with `Asked::NameAndAddress` only when [`reads_as_address`] holds (a name and a
-//! house number with no 911-list words around the street), else as any reply, so a
-//! hazard keeps the 911 path; a SAFE is never her answer. Any other reply in an open request that
-//! moved on (no 911 text or alarm question opened) and is no close goes last to
-//! `order_dispatch::reply_step`, which walks INT-043's order (the ZIP, the trade check, step 11);
-//! a first text goes to `order_dispatch::first_text`, which asks the ZIP after the consent text
-//! (CON-031).
-//!
-//! The under-18 stop (INT-038, INT-002): a clear text stating an age under 18 in
-//! an open request is stopped (`conversation::stop_if_under_18`) before the close and
-//! name-and-address steps; a text that is not clear, or a first text, is stopped after its screen,
-//! so a 911 text goes first. Under 13 the stop also clears her vault contact's name and address.
-//!
-//! After HELP (CON-034, CON-018, OPS-036, INT-002): in an open request a
-//! clear reply that no command parser takes (LIST, CLOSE or CERRAR with or without a number, a
-//! lone number or ALL, `<n> YES`), states no age under 18 and is no raw answer to her open
-//! name-and-address question is checked by `after_help`. Within 24 hours of an auto-answer it opens or joins her
-//! help request (`help_follow_up`, one notification); else, within 24 hours of her HELP, a
-//! plain-word question (`messaging::api::help_question`, never AI) gets its auto-answer, queued
-//! under its own template ID with one `help.auto_answered` audit row (the digest line) and no
-//! help request, and any other message opens or joins the help request. A 911-list match keeps
-//! today's path, so the safety text goes first.
+//! The inbound-text route calls it last, after opt-out and HELP. The order matters: a check-in
+//! answer, a follow-up to HELP, LIST, the age stop, CLOSE, the "<number> YES" pick, the open
+//! name-and-address question, then the next intake step. A message on the 911 list skips the others
+//! and gets the 911 text first. A raw name or address goes to the vault, never to the AI or a log.
+//! Requirements: CON-008, CON-018, CON-031, CON-034, INT-002, INT-019, INT-027, INT-032, INT-038,
+//! INT-043, JOB-015, JOB-019 to JOB-023, OPS-036, PICK-015, TXT-012, TXT-031.
 
 use jiff::Timestamp;
 use laftly_core::api::{IdSecret, brand};
@@ -80,6 +44,33 @@ use crate::service::{
 use crate::text_pick_reply::text_pick_reply;
 
 /// What [`receive_reply`] did with one inbound text.
+///
+/// A text is tried in this order, and the first match ends it:
+/// 1. A message on the 911 list skips every step but the screen, so the 911 text goes first. The
+///    same words are never a check-in answer, a close or a pick (INT-002).
+/// 2. An answer to a check-in on a Connected job, with or without an open request (JOB-015).
+/// 3. After HELP: a plain-word question gets its fixed answer, and any other message that no
+///    command below takes goes to the owner as a help request (CON-034, OPS-036). HELP never
+///    calls the AI.
+/// 4. LIST or LISTA, with or without a request number (TXT-031).
+/// 5. A stated age under 18 (INT-038). From here on the reply also restarts the 72-hour wait of
+///    each job still in Intake (INT-019).
+/// 6. CLOSE or CERRAR, a wish to cancel, or the answer to "Close which?" (JOB-019 to JOB-023). A
+///    mere mention of cancelling only adds the line that says how to close, and goes on.
+/// 7. "<number> YES" from the homeowner's own phone, for a job with quotes (PICK-015).
+/// 8. The answer to the open name-and-address question. It is read from the raw text and goes to
+///    the vault, never to the AI or a log (INT-027).
+/// 9. Anything else goes through the 911 screen and the consent text, then to
+///    `order_dispatch::reply_step` for the open intake step, or to `first_text` when it opened the
+///    request (INT-043, CON-031).
+///
+/// The order puts safety first, and then the readers that need an exact form before the steps that
+/// take any words. "1042" after "Close which?" is a close, and "2 YES" after HELP is still a pick.
+/// Put a new command before step 8, or an open question takes it as its answer. Every step that
+/// ends the reply is one variant below.
+///
+/// Before any of this, `messaging` has recorded the text once, the reader has scrubbed it, and an
+/// opt-out or HELP was already answered (TXT-012, CON-008, CON-018).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Reply {
     /// A LIST or LISTA text in an open request: the list or which-request texts queued (TXT-031).
@@ -115,6 +106,11 @@ pub enum Reply {
 
 /// The raw text of a reply and the vault its name-and-address answer is written to (INT-027).
 /// No `Debug`: it holds the raw text.
+///
+/// The raw text is needed because the scrubber takes names and addresses out of the words every
+/// other step reads. While the name-and-address question is open, a reply with a name and a
+/// house number, and no 911 word around the street, is screened as an address, so "100 Smoketree
+/// Ave" is not smoke. Any other reply is screened as usual, and SAFE is never read as an answer.
 #[derive(Clone, Copy)]
 pub struct RawReply<'a> {
     /// The raw text as it came in, read only by `take_name_address`.
@@ -123,8 +119,10 @@ pub struct RawReply<'a> {
     pub vault: &'a Vault,
 }
 
+/// [`receive_raw_reply`] without the raw text, for tests: `server` calls that one.
+///
 /// Handles one inbound homeowner text that `messaging` let through (TXT-031, INT-019,
-/// JOB-015), in one transaction. A check-in answer (DONE, NO,
+/// JOB-015), in one transaction, in the order [`Reply`] gives. A check-in answer (DONE, NO,
 /// PROBLEM and the rest) on one of her Connected jobs with a check-in due, whether or not a
 /// request is open, gives [`Reply::CheckedIn`]: a PROBLEM's scrubbed words are stored before the
 /// answer is applied. Otherwise, with an open request: LIST or LISTA (alone or with
@@ -150,7 +148,7 @@ pub async fn receive_reply(
 
 /// As [`receive_reply`], with the raw text and the vault, so an answer to her open
 /// name-and-address question goes onto her own vault contact and a reply that reaches step 11
-/// asks it once (INT-027, INT-029, INT-002, PRIV-001). The route's entry.
+/// asks it once (INT-027, INT-029, INT-002, PRIV-001). The inbound-text route calls this.
 ///
 /// # Errors
 ///
@@ -165,7 +163,9 @@ pub async fn receive_raw_reply(
     reply_in(db, secret, (msg, Some(raw)), (settings, names)).await
 }
 
-/// The one body of [`receive_reply`] and [`receive_raw_reply`], in one transaction. A text that
+/// The one body of [`receive_reply`] and [`receive_raw_reply`], in one transaction. On an error
+/// nothing is kept and the delivery fails, so the provider sends the text again. No step here may
+/// act outside that transaction: a resend would do it twice. A text that
 /// states an age under 18 (INT-038) ends the reply with the INT-038 text and no last
 /// question: a clear one in an open request as [`Reply::UnderAge`], before the close and
 /// name-and-address steps; any other (a 911-list match, or a first text) after `receive_text` or
@@ -787,6 +787,7 @@ async fn auto_answer<S: Sink>(
     Ok(Some(queued))
 }
 
+/// Not connected yet: nothing calls this, so a HELP question typed in the web chat gets no answer.
 /// CON-034, TXT-034: the auto-answer to `asked` for a web chat request (the page of chat
 /// session `session`; `secret` signs the quote link), with its digest audit row once; nothing is
 /// queued. `None` for the quotes or close question with no job to name.

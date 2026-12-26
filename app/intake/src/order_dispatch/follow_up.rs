@@ -1,4 +1,4 @@
-//! A description sent after her card: more about the same job, or a new one.
+//! A description sent after the card: more about the same job, or a new one.
 //!
 //! Requirements: INT-010, INT-022, INT-032, INT-043, PRIV-008, PRIV-028.
 

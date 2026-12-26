@@ -1,8 +1,8 @@
 //! Decides whether a message may trigger the safety voice call, and queues it.
-//! Requirements: CALL-019, CALL-022, INT-004, PRIV-002.
 //!
 //! Narrower than the 911 list: [`safety_call_trigger`] calls only on a match that list already
 //! made, and [`enqueue_safety_call`] queues one task for `calls`, which intake may not call.
+//! Requirements: CALL-019, CALL-022, INT-004, PRIV-002.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};

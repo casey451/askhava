@@ -1,19 +1,18 @@
 //! Whether a reply says everyone is safe, which ends the SAFE hold of a 911 text.
-//! Requirements: INT-005, INT-025.
 //!
-//! It fails closed: a reply is the safe reply only when every word of it is known here and the words
-//! say so. No list of dangers can be complete ("my son's insde", "wife upstairs"), so there is none:
-//! an unknown word, a typo, an odd mark, a question or a negation keeps the hold, which costs her one
-//! more text; a hold ended by mistake sends cards before she is safe.
-//!
+//! It fails closed: a reply is the safe reply only when every word of it is known here and the
+//! words say so. No list of dangers can be complete ("my son's insde", "wife upstairs"), so there
+//! is none: an unknown word, a typo, an odd mark, a question or a negation keeps the hold, which
+//! costs one more text; a hold ended by mistake sends cards before they are safe.
 //! [`Reader`] walks the words once, left to right, as a row of small parts: a courtesy ("yes",
 //! "thanks for your help"), a statement ("we're all out and safe", "ya salimos"), a family one ("my
 //! kids and I are safe") or a loose word ("now", "safe").
+//! Requirements: INT-005, INT-025.
 
 use crate::reply_words::{self, CLAUSE};
 
 /// Yes and ok, harmless anywhere and never the safe reply by themselves: they may only mean "got it",
-/// so she is asked again (D-7635 amends D-128).
+/// so the homeowner is asked again.
 const YES: &[&[&str]] = &[&["yes"], &["si"], &["yep"], &["yeah"]];
 const OKAY: &[&[&str]] = &[&["ok"], &["okay"]];
 /// Thanks, harmless anywhere.
@@ -27,7 +26,7 @@ const THANKS: &[&[&str]] = &[
     &["gracias"],
 ];
 /// The only phrases with a negation that a safe reply may hold; they say nothing of safety by
-/// themselves (D-7635 narrows D-7406's negation test by these).
+/// themselves. Any other negation keeps the hold.
 const FIXED: &[&[&str]] = &[
     &["nobody", "is", "hurt"],
     &["nobodys", "hurt"],
@@ -106,7 +105,7 @@ const QUIET: &[char] = &[
 ];
 
 /// Whether a reply is the safe reply (INT-025): a safe phrase with only
-/// harmless words beside it, as the module comment says ("SAFE", "we're all fine, thanks", "todos
+/// harmless words beside it ("SAFE", "we're all fine, thanks", "todos
 /// bien, ya salimos", "my kids and I are safe", "yes we are"). A bare "ok" or "yes", "I'm ok but my son
 /// isn't", "wife upstairs, I'm safe", "almost safe" and "safe?" are not, nor is any word it does not
 /// know.

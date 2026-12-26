@@ -1,23 +1,10 @@
-//! The homeowner's card approval step: she sees the job card before it goes out (INT-041,
-//! CARD-007).
+//! Shows the homeowner the job card, and waits for approval before it goes out.
 //!
-//! After matching and the card gate (`quotes::api::build_card`), [`show_card`] texts her the card
-//! itself when the whole text fits in [`MAX_CARD_SEGMENTS`], else the link text to her page, and
-//! queues one [`CARD_TIMER_KIND`] task that watches the text until it is sent, then waits the
-//! wait from there (default [`AUTO_SEND_AFTER`], a setting read into the text), so the wait never
-//! starts before she has the card. An emergency job skips the step. [`answer_card`]
-//! reads her reply: SEND, OK, YES or ENVIAR approves the card at once; EDIT or CAMBIAR asks what
-//! to change (the caller then builds the new card and calls [`show_card`] again). With no reply
-//! the timer approves the shown card only while her request stays open.
-//!
-//! State is `intake_answer` rows under `card.<job>`: `shown.<digest>.<show>`, `edit`,
-//! `sent.<digest>`, the digest being 32 hex digits of the SHA256 of the card text, so no homeowner
-//! text is stored here (PRIV-001), and `<show>` the row's own time in microseconds: each show is
-//! its own text and its own timer, so a timer of an earlier show never approves a later one. Rows
-//! are written in time order (`next_time`), so the latest row is the state. Approval enqueues one
-//! [`CARDS_APPROVED_KIND`] event per job for the card sender, which sends only a card for which
-//! [`approved_card`] holds: the card the businesses get equals, character for character, the card
-//! she was shown (TD-INT-23, TD-AI-17).
+//! Businesses may get only the card the homeowner saw, letter for letter, so approval is tied to a
+//! digest of that text. With no reply the card goes out by itself, 30 minutes (a setting) after the
+//! text was sent.
+//! Each showing has its own timer: a timer for an older card must never approve a newer one.
+//! Requirements: CARD-007, INT-041, PRIV-001.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
@@ -46,17 +33,22 @@ pub const CARD_LINK_TEMPLATE: &str = "card_link";
 pub const CARD_EDIT_TEMPLATE: &str = "card_edit";
 /// Where [`CARD_SHOWN_TEMPLATE`] holds the card; the card is outside the template (TXT-004).
 pub const CARD_SLOT: &str = "[card]";
-/// The `core.task` kind of the no-reply auto-send (INT-041).
+/// The `core.task` kind of the no-reply auto-send (INT-041). The task first watches the card text
+/// until it is sent and only then starts the wait, so the time never runs before the homeowner
+/// has the card.
 pub const CARD_TIMER_KIND: &str = "intake.card_timer";
 /// INT-041: page auto-send runs from successful render, never an outbox status.
 pub const PAGE_CARD_TIMER_KIND: &str = "intake.page_card_timer";
-/// The event the card sender handles once a job's card is approved (INT-041, CARD-007).
+/// The event the card sender handles once a job's card is approved (INT-041, CARD-007). There is
+/// one per job, and the sender sends only a card for which [`approved_card`] holds.
 pub const CARDS_APPROVED_KIND: &str = "intake.cards_approved";
 /// INT-041's default wait before the cards go out as shown (a setting).
 pub const AUTO_SEND_AFTER: SignedDuration = SignedDuration::from_mins(30);
 /// The card is texted in full only when the whole text fits in this many segments (INT-041).
 pub const MAX_CARD_SEGMENTS: usize = 2;
-/// How often a card timer looks again for the card text to be sent.
+/// How often a card timer looks again for the card text to be sent. The outbox may hold the text
+/// for quiet hours or a retry. A text that failed or was not delivered ends the timer without an
+/// approval, since the homeowner never saw the card.
 pub const RECHECK_AFTER: SignedDuration = SignedDuration::from_mins(1);
 /// The audit action of a SEND, OK, YES or ENVIAR reply (the homeowner approved).
 pub const APPROVED_ACTION: &str = "intake.card_approved";
@@ -65,7 +57,9 @@ pub const AUTO_SENT_ACTION: &str = "intake.card_auto_sent";
 const BAD_PAYLOAD: &str = "bad intake card timer payload";
 const FAILED: &str = "the intake card timer failed";
 
-/// A reply to the card text (INT-041).
+/// A reply to the card text (INT-041). Any other reply sends nothing, and the timer goes on. After
+/// [`CardReply::Edit`] the caller builds a new card from what the homeowner wants changed and shows
+/// it with [`show_card`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardReply {
     /// SEND, OK, YES or ENVIAR: the cards go now.
@@ -86,6 +80,12 @@ pub fn card_reply(words: &str) -> Option<CardReply> {
 }
 
 /// 32 hex digits of the SHA256 of a card text: what approval stores and checks (CARD-007).
+///
+/// The state of a job's card is kept as `intake_answer` rows named `card.<job>`, whose choice is
+/// `shown.<digest>.<show>`, `edit` or `sent.<digest>`. The digest stands in for the card, so no
+/// word of the homeowner's is stored here (PRIV-001). `<show>` is the row's own time in
+/// microseconds, so the timer of an earlier show can never approve a later one. Rows are written in
+/// time order, and the newest row is the state.
 #[must_use]
 pub fn card_digest(card: &str) -> String {
     sha256_hex(card)[..32].to_owned()
@@ -352,8 +352,8 @@ pub async fn run_card_timer_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// CARD-007, TD-AI-17: true only when `card` is, character for character, the card approved for
-/// `job`. The card sender checks it before any business gets the card.
+/// CARD-007 (TD-AI-17, TD-INT-23): true only when `card` is, letter for letter, the card approved
+/// for `job`. The card sender checks it before any business gets the card.
 ///
 /// # Errors
 ///

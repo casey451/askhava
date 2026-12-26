@@ -1,35 +1,10 @@
-//! The daily consent sweep, `intake.consent_sweep`
-//! (CON-022, CON-035, CON-036, PRIV-024).
+//! The daily sweep that deletes consent and message records 5 years after the last message.
 //!
-//! CON-022 keeps a number's consent records, its STOP and START events (`messaging.optout_event`)
-//! and its message logs (a HELP is its inbox row and its reply's outbox row) 5 years after the last
-//! message to that number, and no longer; for a number with no message they run from its newest
-//! consent or opt-out event. Our own addition: a consent, an opt-out event or a request
-//! opened later than the last message counts too, so the newest of them all decides. Once a day this
-//! sweep lists the numbers whose last message is strictly older than 1,827 days on the database clock
-//! (`messaging::api::due_numbers`), those with no message whose newest record is ([`quiet_contacts`])
-//! and the contacts waiting in `intake.consent_phone_wait`, leaves out those with a newer consent or
-//! request ([`without_newer_events`]), and for each, in one READ COMMITTED transaction
-//! ([`sweep_number`]): re-checks the suppression list under the per-number opt-out lock
-//! (`messaging::api::still_unlisted`, its very first statement), then locks the message log
-//! even without a listing key (busy logs wait for the next run), reads whether the number is still
-//! past the 5 years (`intake.consent_number_due`, migration 0270), deletes its old opt-out events and
-//! consent records through the two `SECURITY DEFINER` functions and then its message log, writes one
-//! `ops` audit row of IDs only per deleted row, and, as its last write, clears the locked vault phone
-//! of a number that answered "still unlisted" (`privacy::api::clear_consent_phone`). A listed number
-//! keeps its phone, its suppression row and the opt-out event that row points to, since PRIV-024's
-//! key rotation rebuilds the suppression digest from the phone.
-//!
-//! The listing key is built before the transaction from the contact's homeowner-phone digests in
-//! `privacy.contact_index` ([`due_number`]; no plaintext read). A contact missing a digest
-//! under a configured `VAULT_INDEX_KEY` version (a rotation not yet run for it) has no key: its rows
-//! still go, its phone is kept, and it waits in `intake.consent_phone_wait` until a later run, after
-//! the rotation, clears it. An opt-out by any channel that commits before the re-check keeps
-//! the phone; one that waits on the lock commits after the clear and lists the number by digest with
-//! no phone behind it, still refused every text (accepted in D-4418). The phone clear takes the
-//! contact row with `NOWAIT`: when another transaction holds it, the whole number's transaction rolls
-//! back and the number is left for the next day ([`SweepStep::Busy`]). No outside call is made inside
-//! the transaction.
+//! The newest of a number's messages, consents, opt-outs and requests starts the 5 years. Each
+//! number is one transaction. It first checks the opt-out list under that number's lock: a number
+//! that opted out keeps its phone, because a key change rebuilds the listing from it.
+//! Deletes go through two database functions, and each leaves an audit row of IDs only.
+//! Requirements: CON-022, CON-035, CON-036, PRIV-024.
 
 use std::sync::Arc;
 

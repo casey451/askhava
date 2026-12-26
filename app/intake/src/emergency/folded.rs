@@ -1,7 +1,7 @@
-//! A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
-//! Requirements: INT-002, INT-037, CALL-022.
+//! A message folded for the 911-list matcher, and the word and phrase tests over it.
 //!
-//! Moved out of `emergency.rs` as it was; the word lists stay there.
+//! Folding drops case, accents and apostrophes. The word lists are in `emergency.rs`.
+//! Requirements: CALL-022, INT-002, INT-037.
 
 use super::{NOT_SMOKE, NOT_SMOKE_WORDS};
 

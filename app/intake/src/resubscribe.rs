@@ -1,23 +1,10 @@
-//! START into a still-open request (CON-001, CON-015).
+//! Handles START, and a second CANCEL, from a homeowner whose request is still open.
 //!
-//! A homeowner who opted out and texts the provider's START (`messaging`'s
-//! `Outcome::Resubscribed`) while her request is still open is a new request as CON-015 says:
-//! she gets the consent text again before anything else, and "START" is never heard as an
-//! answer to the open question. [`restart_after_start`] queues the request's own consent text
-//! once more under the START inbox row, records it as sent (the CON-005 record and the
-//! `intake.consent_sent` audit row), then, in the same transaction and under the same homeowner
-//! lock, hands the request to `order_dispatch::ask_open_again`, so her open
-//! question follows as its own text (CON-031): the ZIP question, "How soon?" or the shown card
-//! again; nothing while a 911 text waits for SAFE (INT-005) or when nothing is open, and nothing
-//! before the ZIP question was first asked (the INT-037 alarm path). The re-ask
-//! queues the question's text only and writes no asked or answer row, so it is not counted as an
-//! ask (the ZIP step's one re-ask is kept) and no row carries the START inbox ID. A resent START
-//! delivery queues nothing more. With no open request it does nothing, and the caller's usual
-//! path opens a new request from the consent text.
-//!
-//! [`pause_on_repeat_cancel`] is the other half of an opt-out from a number already
-//! listed: a sole CANCEL or CANCELAR still pauses her live jobs and withdraws a waiting pick as
-//! `on_opt_out` does, but queues no `intake.opted_out_live_job`.
+//! After START the consent text goes again before anything else, and then the open question. START
+//! is never read as an answer, and the repeated question doesn't count as an ask. A START delivered
+//! twice queues nothing more.
+//! A CANCEL from a number already opted out still pauses the jobs and withdraws a waiting pick.
+//! Requirements: CON-001, CON-005, CON-015, CON-031, INT-005, INT-037.
 
 use laftly_core::api::sha256_hex;
 use laftly_messaging::api::{NewText, Relation, enqueue, render};

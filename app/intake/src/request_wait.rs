@@ -1,4 +1,8 @@
-//! INT-019, INT-049: the no-job request clock, superseded by the first job's own clock.
+//! Reminds, then closes, a request that stopped before it had a job.
+//!
+//! The reminder goes after 24 hours and the close after 72. Once a job opens, the job's own
+//! no-reply timer in `handlers` takes over.
+//! Requirements: INT-019, INT-049.
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};

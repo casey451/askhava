@@ -1,4 +1,4 @@
-//! Step 5's questions when her words leave the trade or the job type open.
+//! Step 5's questions when the homeowner's words leave the trade or the job type open.
 //!
 //! Requirements: AI-028, AI-029, INT-005, INT-007, INT-009, INT-012, INT-013, INT-014, INT-015,
 //! INT-016, INT-017, INT-040, INT-043, INT-049, LIC-017, PRIV-008, TXT-003.
