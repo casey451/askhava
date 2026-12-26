@@ -51,6 +51,7 @@ mod digest_counts;
 mod dispute_steps;
 mod email_code;
 mod emergency_emails;
+mod fee_shown;
 mod final_status_end;
 mod flag_inputs;
 mod handlers;

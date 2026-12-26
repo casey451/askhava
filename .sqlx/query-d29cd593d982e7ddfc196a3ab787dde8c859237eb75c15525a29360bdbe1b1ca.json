@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL,\n             tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 32500]::bigint[]",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d29cd593d982e7ddfc196a3ab787dde8c859237eb75c15525a29360bdbe1b1ca"
+}

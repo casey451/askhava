@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE picks.pick SET tier_index = 1, tier_name = 'Plus', tier_cents = 32500",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "58f7b3f11a940aa1e13f6429fb0cac46a5c6d9aaca72c2b3eb6e967254662b23"
+}

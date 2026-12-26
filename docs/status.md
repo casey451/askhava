@@ -63,7 +63,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 ## Known bugs
 
-- The Confirm page says the price "gets set on site" even when the quote was a firm price. The fee charged is right; the reason shown is wrong.
 - "Read the business terms" on the sign-up and "Why was I charged" pages leads to a missing page (`/terms/business`). The terms are at `/terms#business-terms`.
 - The web chat prints "Laftly: Laftly:" before each reply, and its answer box keeps the label of the first question.
 - On a job's page in the business portal, "Send a quote" and "Change your quote" lead back to the same page. The quote form opens only from the link in the job card email.

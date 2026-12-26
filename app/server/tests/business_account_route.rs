@@ -1060,6 +1060,34 @@ async fn td_sec_49_why_charged_shows_no_basis_line_under_flat_fees_when_the_tier
     assert!(!page.text.contains("fee basis from your quote"), "{page:?}");
 }
 
+/// TD-SEC-49 (FEE-031, PICK-053): the charge of a picked package shows the basis from that
+/// package's price.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn td_sec_49_why_charged_shows_the_chosen_packages_price(pool: PgPool) {
+    let x = person(&pool, "owner@x.example", None).await;
+    let app = app(&pool);
+    let (pick, job) = picked(&pool, x.by.business).await;
+    let quoted = sqlx::query!(
+        "UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL,
+             tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 32500]::bigint[]"
+    );
+    let quoted = quoted.execute(&pool).await.expect("package quote");
+    assert_eq!(quoted.rows_affected(), 1);
+    let chosen = sqlx::query!(
+        "UPDATE picks.pick SET tier_index = 1, tier_name = 'Plus', tier_cents = 32500"
+    );
+    let chosen = chosen.execute(&pool).await.expect("package pick");
+    assert_eq!(chosen.rows_affected(), 1);
+    charge(&pool, (x.by.business, job, pick)).await;
+    let path = format!("/b/charges/{pick}");
+    let page = send(&app, (&Method::GET, &path), &x.jar, "").await;
+    assert!(
+        page.text
+            .contains("The fee basis from your quote is $325.00. That is under $500.00"),
+        "{page:?}"
+    );
+}
+
 /// A pool of `pool`'s database that holds one connection and waits 1 s for it, so a request that
 /// holds one connection while it takes another fails instead of passing (L-0046).
 async fn pool_of_one(pool: &PgPool) -> PgPool {

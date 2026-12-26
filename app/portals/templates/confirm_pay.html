@@ -26,8 +26,8 @@
 </div>
 {% endif %}{% endif %}<h2>Before you confirm</h2>
 <ul>
-{% if let Some(line) = package %}<li id="package-line">{{ line }}</li>
-{% endif %}{% if paid %}<li id="fee-line">Introduction fee by job size: ${{ fee_dollars }}. {{ basis }}</li>
+{% if let Some(line) = words.package %}<li id="package-line">{{ line }}</li>
+{% endif %}{% if paid %}<li id="fee-line">Introduction fee by job size: ${{ fee_dollars }}.{% if let Some(line) = words.set_by %} {{ line }}{% endif %}</li>
 {% else %}<li id="fee-line">{{ no_fee_line }}</li>
 {% endif %}<li id="refund-line">{{ refund }}</li>
 <li id="terms-version">You're agreeing to business terms version {{ terms.version }}. <a href="/terms#business-terms">Read the business terms</a></li>
