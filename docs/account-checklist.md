@@ -281,6 +281,7 @@ rest before Spanish conversations are switched on. A person reading the first gr
 - [ ] First, the Spanish texts that are on at launch: the 911 texts, among them the one for
   someone hurt or trapped (D-7690) and the "is everyone safe" texts (D-7635), the reply to
   AYUDA, the opt-out confirmation and the "we answer in English for now" line.
+- [ ] The request page’s Spanish 911 reminder and the updated home page warning about someone hurt or trapped.
 - [ ] The Spanish texting consent line on the home page (D-5402) and on the request page (D-7048).
 - [ ] The Spanish pages: home, how it works, business and sign-up (D-4126, D-4561, D-6312,
   D-7682) and the two data pages (D-4027).

@@ -1706,6 +1706,10 @@ mod tests {
 
     /// The page asking `ask` with `notice`, her words and number given, rendered with no pool.
     fn shown(ask: Ask, notice: Option<Notice>) -> String {
+        chat_page(ask, notice).render().expect("page")
+    }
+
+    fn chat_page(ask: Ask, notice: Option<Notice>) -> RequestPage {
         let (notice, error) = notice.unwrap_or(("", false));
         let turn = Turn {
             csrf: String::new(),
@@ -1715,7 +1719,7 @@ mod tests {
             number: TYPED.to_owned(),
             photo: None,
         };
-        let page = RequestPage {
+        RequestPage {
             banner_shown: false,
             ai_on: false,
             live_number: String::new(),
@@ -1729,8 +1733,24 @@ mod tests {
             error,
             message: String::new(),
             words: WORDS.to_owned(),
-        };
-        page.render().expect("page")
+        }
+    }
+
+    /// The warning stays above the message box even when a failed send restores the words.
+    #[test]
+    fn message_box_has_both_emergency_reminders() {
+        for notice in [None, Some(EMPTY), Some(FAILED), Some(TRY_LATER)] {
+            for verified in [false, true] {
+                let mut page = chat_page(Ask::Message, notice);
+                page.verified = verified;
+                let html = page.render().expect("page");
+                let (before, _) = html.split_once("<textarea").expect("message box");
+                assert!(before.contains("If anyone is hurt or in danger, call 911 now."));
+                assert!(
+                    before.contains("Si alguien está herido o en peligro, llame al 911 ahora.")
+                );
+            }
+        }
     }
 
     /// The opening tag of the element with `id` in `html`.

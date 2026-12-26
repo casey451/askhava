@@ -743,14 +743,12 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 .chat-consent p { margin-block: 8px; }
 @media (min-width: 768px) {
   .chat-consent { max-width: 880px; }
-  .chat-consent p { max-width: none; }
-}
-@media (min-width: 768px) and (max-width: 1023px) {
-  .chat-consent p { font-size: 16px; line-height: 24px; }
+  .chat-consent p { max-width: none; font-size: 16px; line-height: 24px; margin-block: 4px; }
 }
 .chat-consent > p:last-child { margin-bottom: 0; }
 .chat-intro ~ p, .chat-intro ~ div > p { margin-block: 8px; }
 .form-card.chat-form { margin-top: 8px; padding-top: 16px; }
+.chat-form .note-911 { padding: 4px 8px; line-height: 24px; }
 .chat-form textarea { display: block; }
 .chat-form > p { margin-block: 8px; }
 .chat-form > p:first-of-type { margin-bottom: 4px; }
