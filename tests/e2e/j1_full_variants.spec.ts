@@ -6,7 +6,8 @@
 // texts are proven by the rows the app queued (body from the row or the fake carrier by MessageKey),
 // never by carrier delivery. The shared steps live in ./j1_full (D-3892).
 import { createDecipheriv, randomBytes, randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -147,6 +148,41 @@ async function spanishCard(j: Journey): Promise<void> {
   expect((await notice(j, "request_out")).body).toMatch(SPANISH.cardsOut);
   const extra = (await messages(j)).filter((m) => !j.seen.has(m.id));
   expect(extra.map((m) => m.template), "only card_link and request_out after the contact").toEqual([]);
+}
+/**
+ * D-6968 (9) requires the Spanish check-in to be queued when LISTO closes the job.
+ * Hold the sender's next task in this test's database. The worker claims with SKIP LOCKED,
+ * so check-in, final status and email still run. The app alone writes the outbox and
+ * expires the check-in. Ending psql's input rolls back the lock even if a check fails.
+ */
+async function spanishDayThree(j: Journey): Promise<void> {
+  // The preceding call notice must reach the fake carrier before the sender is held.
+  const call = await notice(j, "whos_calling");
+  await daytime(j.control);
+  await j.control.advanceClock(61);
+  await expect.poll(() => psql(`SELECT status FROM messaging.outbox WHERE id='${call.id}'`),
+    { timeout: 60_000, message: "the call notice was sent before the check-in" }).toBe("sent");
+  const sender = spawn("psql", [process.env.DATABASE_URL ?? "", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]);
+  const closed = new Promise<number | null>((resolve, reject) => {
+    sender.once("close", resolve);
+    sender.once("error", reject);
+  });
+  const lines = createInterface({ input: sender.stdout });
+  try {
+    sender.stdin.write(`BEGIN;
+      SELECT count(*) FROM (SELECT id FROM core.task WHERE kind='messaging.send_due'
+        AND done_at IS NULL AND dead_at IS NULL AND lease_owner IS NULL FOR UPDATE) held;
+`);
+    const held = await lines[Symbol.asyncIterator]().next();
+    expect(Number(held.value), "the next sender is held until LISTO").toBeGreaterThan(0);
+    await dayThree(j, MOUSE, SPANISH);
+    await expect.poll(() => psql(`SELECT status FROM messaging.outbox
+      WHERE recipient_id='${j.contact}' AND template_id='check_in_day3'`)).toBe("expired");
+  } finally {
+    sender.stdin.end();
+    lines.close();
+    expect(await closed, "the sender lock was released").toBe(0);
+  }
 }
 /** M07: every reached text is its exact Spanish registry or intake-local line; null language metadata is no proof. */
 async function spanishEvidence(j: Journey): Promise<void> {
@@ -343,7 +379,7 @@ test("TXT-002 TXT-039 Spanish homeowner: served switch, every text from the Span
     await test.step("PICK-016/017 Spanish Terms line, call code", () => step6Pick(j, MOUSE, SPANISH));
     await test.step("PICK-022/023 SEC-017 payment and release", () => pay(j));
     await test.step("CALL-007 person-placed masked call", () => maskedCall(j));
-    await test.step("JOB-017 PICK-026 day-three LISTO", () => dayThree(j, MOUSE, SPANISH));
+    await test.step("JOB-017 PICK-026 day-three LISTO", () => spanishDayThree(j));
     await test.step("TD-PRIV-02 TD-BIZ-22/25 closing evidence", () => closingChecks(j));
     await test.step("TXT-002 every text exactly Spanish", () => spanishEvidence(j));
   } finally {
