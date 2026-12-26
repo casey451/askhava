@@ -1,3 +1,5 @@
 # Searches with ripgrep (rg, and tools built on it) skip these. Add --no-ignore to include them.
 # The build's generated task prompts: about 27 MB that repeats rules found in docs/spec/.
 /kit/prompts/T*.md
+# Old papers from the build. Nothing in the product needs them.
+/docs/archive/
