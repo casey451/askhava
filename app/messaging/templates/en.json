@@ -55,6 +55,12 @@
     "segments": 2,
     "text": "{brand_short}: {brand} isn't an emergency service. If you smell gas, see smoke or fire, a CO alarm is going off, or a power line is down, get everyone out and call 911 from outside. Reply SAFE when you're safe."
   },
+  "emergency_hurt": {
+    "audience": "homeowner",
+    "safety_desk": true,
+    "segments": 1,
+    "text": "{brand_short}: {brand} isn't an emergency service. If anyone is hurt or trapped, call 911 now. Reply SAFE when everyone is safe."
+  },
   "safe_again": {
     "audience": "homeowner",
     "safety_desk": true,

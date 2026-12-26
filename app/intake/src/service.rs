@@ -439,7 +439,7 @@ async fn open_request(
     for send in &decided.texts {
         let (template, language, subject, kind) = match *send {
             Send::Safety(language) => (
-                SAFETY_TEMPLATE,
+                check_template(step.check),
                 language,
                 vec![id, msg.inbox_id],
                 TextKind::CarrierSafety,
@@ -464,6 +464,14 @@ async fn open_request(
     };
     audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_sent", id).await?;
     Ok(Some(handled(Some(id), texts, decided.then, screened)))
+}
+
+/// The 911 text of what the screen found (INT-004, D-7690).
+fn check_template(found: Check) -> &'static str {
+    match found {
+        Check::Match(hazard) => hazard.template(),
+        Check::BeepQuestion | Check::Clear => SAFETY_TEMPLATE,
+    }
 }
 
 /// CON-001, QH-004, D-6192 TR-08: the consent text that opens a request is a direct reply to her
@@ -733,7 +741,8 @@ async fn clear_reply(
 /// A 911-list match in a reply (INT-004, INT-005, D-982): the INT-004 warning goes once per hold,
 /// so while an earlier one still waits for SAFE (by text, on the page or refused) the match is
 /// recorded unstamped and the hold stays ("we're safe outside but still smell gas" keeps the cards
-/// held and gets nothing more); otherwise the warning goes and the new hold is recorded. On the
+/// held and gets nothing more), except that gas, fire and the like after the person-hurt text alone
+/// still get the general text (D-7690); otherwise the warning goes and the new hold is recorded. On the
 /// page it is shown (`warned_by` 'page'); a text first asks the guard with the step's kind
 /// (D-5989, D-6101), and a refusal is a value, not an error: the hold, its audit row and the
 /// call-back alert are kept with `warned_by` 'none' and no text.
@@ -744,7 +753,8 @@ async fn match_reply(
     hazard: Hazard,
     said: &mut Vec<Said>,
 ) -> Result<Screened, IntakeError> {
-    if models::release_state(tx, id).await?.waiting_safe {
+    let waiting = models::release_state(tx, id).await?.waiting_safe;
+    if waiting && !needs_general_text(tx, id, hazard).await? {
         let at = step.msg.received_at;
         models::insert_event(tx, (id, step.msg.inbox_id), hazard.code(), None, at).await?;
         return Ok(Screened::Matched(hazard));
@@ -760,9 +770,24 @@ async fn match_reply(
         if warned == Warned::Page {
             keep_page_language(tx, id, language, step.msg.received_at).await?;
         }
-        said.push(say(tx, step, id, (SAFETY_TEMPLATE, language), &[]).await?);
+        said.push(say(tx, step, id, (hazard.template(), language), &[]).await?);
     }
     record_match(tx, step, id, hazard, warned).await
+}
+
+/// INT-004, D-7690: whether `hazard` needs the general text though request `id` waits for SAFE: the
+/// hold has only sent the person-hurt text, which does not say to get everyone out.
+async fn needs_general_text(
+    tx: &mut PgConnection,
+    id: Uuid,
+    hazard: Hazard,
+) -> Result<bool, IntakeError> {
+    let events = models::events(tx, id).await?;
+    let told = events
+        .iter()
+        .filter(|e| e.text_queued_at.is_some() && e.safe_at.is_none())
+        .any(|e| e.matched != Hazard::PersonHurt.code());
+    Ok(hazard != Hazard::PersonHurt && !told)
 }
 
 /// The guard's answer for an INT-004 text of `kind` in request `id` (CON-021, D-5989):
@@ -873,7 +898,8 @@ async fn paused_page_emergency(
     }
     let stored = stored_language(tx, conversation).await?;
     let language = safety_language(words, None, stored);
-    queue_paused_safety(tx, pair, language, msg.received_at)
+    let text = (check_template(emergency::check(words, false)), language);
+    queue_paused_safety(tx, pair, text, msg.received_at)
         .await
         .map_err(|_| IntakeError::Database)?;
     let Some(alert) = raised.alert else {

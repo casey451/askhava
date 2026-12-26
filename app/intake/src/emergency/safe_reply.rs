@@ -82,7 +82,7 @@ const SAID: &[&[&str]] = &[
 /// Family, harmless only as the subject of its own safe statement, and a safe phrase only with herself
 /// in it: "my kids and I are safe" is one, "my kids are safe" says nothing of her (D-7635).
 #[rustfmt::skip]
-const FAMILY: &[&str] = &[
+pub(super) const FAMILY: &[&str] = &[
     "family", "husband", "wife", "spouse", "partner", "kid", "kids", "child", "children", "son", "sons",
     "daughter", "daughters", "baby", "babies", "mom", "mother", "dad", "father", "parents", "brother",
     "brothers", "sister", "sisters", "grandma", "grandmother", "grandpa", "grandfather", "grandkids",

@@ -87,6 +87,7 @@ fn spanish_only_while_the_setting_is_on_except_the_stay_on_texts() {
 fn the_required_stay_on_texts_are_flagged() {
     for stays in [
         "emergency_911",
+        "emergency_hurt",
         "help_reply",
         "opt_out_confirmation",
         "spanish_not_yet",
@@ -105,7 +106,15 @@ fn td_int_69_the_danger_texts_are_marked_for_the_safety_desk() {
         .into_iter()
         .filter(|id| registry().for_safety_desk(id))
         .collect();
-    assert_eq!(marked, ["emergency_911", "safe_again", "safe_reminder"]);
+    assert_eq!(
+        marked,
+        [
+            "emergency_911",
+            "emergency_hurt",
+            "safe_again",
+            "safe_reminder"
+        ]
+    );
 }
 
 /// TD-TXT-01, BIZ-018: language is per person; the owner phone English and a team phone Spanish.

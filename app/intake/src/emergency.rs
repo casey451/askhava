@@ -6,7 +6,8 @@
 //! patterns first so "100 Smoketree Test Ave" is not smoke (D-165), and never looks at the answer to the
 //! name-and-address question. It holds only the INT-004 911 list: a gas or propane smell or hiss, a
 //! CO alarm or detector going off, smoke, fire, flames or a burning smell (D-4777), a sparking, smoking or burning outlet,
-//! plug, cord, switch, breaker or panel, and a downed power line. Floods, heat, no heat, symptoms
+//! plug, cord, switch, breaker or panel, a downed power line, and a person or pet hurt or trapped
+//! now (D-7690, `person_hurt.rs`), which has its own words. Floods, heat, no heat, symptoms
 //! and a detector that chirps are not on it (D-436); a smoke or CO alarm said only to beep gets the
 //! INT-037 question instead. The AI's emergency field never stands in for this match (INT-026).
 //!
@@ -20,6 +21,7 @@
 
 mod answers;
 mod folded;
+mod person_hurt;
 mod safe_reply;
 mod safety_call;
 
@@ -27,9 +29,13 @@ mod safety_call;
 pub(crate) use answers::BEEP_TWO_LISTS;
 pub use answers::{Choice, Urgency, beep_is_alarm, choice, urgency};
 use folded::Folded;
+#[cfg(test)]
+pub(crate) use person_hurt::words::ALL as PERSON_WORD_LISTS;
 pub(crate) use safe_reply::is_bare_yes;
 pub use safe_reply::is_safe_reply;
 pub use safety_call::{SAFETY_CALL_KIND, SafetyCallAsk, enqueue_safety_call, safety_call_trigger};
+
+use crate::rules::{HURT_TEMPLATE, SAFETY_TEMPLATE};
 
 /// One entry of the 911 list (INT-002); [`Hazard::code`] is stored in `intake.emergency_event`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,9 +50,21 @@ pub enum Hazard {
     Electrical,
     /// A downed or sparking power line.
     PowerLine,
+    /// A person or a pet hurt, or trapped and unable to get out (D-7690).
+    PersonHurt,
 }
 
 impl Hazard {
+    /// Every entry.
+    pub const ALL: [Self; 6] = [
+        Self::Gas,
+        Self::CoAlarm,
+        Self::SmokeFire,
+        Self::Electrical,
+        Self::PowerLine,
+        Self::PersonHurt,
+    ];
+
     /// The stored code of the entry (`intake.emergency_event.matched`).
     #[must_use]
     pub fn code(self) -> &'static str {
@@ -56,6 +74,25 @@ impl Hazard {
             Self::SmokeFire => "smoke_fire",
             Self::Electrical => "electrical",
             Self::PowerLine => "power_line",
+            Self::PersonHurt => "person_hurt",
+        }
+    }
+
+    /// The entry stored as `code`, `None` for another event such as `beep_question`.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|entry| entry.code() == code)
+    }
+
+    /// The template of the 911 text this entry gets (INT-004, D-7690): "get everyone out" is wrong
+    /// for someone who may not be safe to move, so a person hurt or trapped has a text of its own.
+    #[must_use]
+    pub fn template(self) -> &'static str {
+        match self {
+            Self::PersonHurt => HURT_TEMPLATE,
+            Self::Gas | Self::CoAlarm | Self::SmokeFire | Self::Electrical | Self::PowerLine => {
+                SAFETY_TEMPLATE
+            }
         }
     }
 }
@@ -457,6 +494,9 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     if let Some(hazard) = hazard(&text) {
         return Check::Match(hazard);
     }
+    if names_person_hurt(words) {
+        return Check::Match(Hazard::PersonHurt);
+    }
     let beeps = text.any_stem(BEEP_WORDS) && home_alarms(&text).any_stem(ALARM_WORDS);
     if beeps && !text.any_stem(CHIRP_WORDS) && !text.any_whole_phrase(BATTERY_CLUES) {
         Check::BeepQuestion
@@ -465,12 +505,20 @@ pub fn check(words: &str, address_answer: bool) -> Check {
     }
 }
 
+/// Whether the message says a person or a pet is hurt or trapped now (INT-002, D-7690), the entry
+/// [`check`] reports last. It reads the words with their street addresses: "the tree fell on my leg
+/// elm st" would lose "my leg" with the street (D-3438), and no street name matches by itself.
+pub(crate) fn names_person_hurt(words: &str) -> bool {
+    person_hurt::person_hurt(&Folded::screen(words))
+}
+
 /// One 911-list entry's test: true when the folded message names that entry (INT-002).
 type HazardTest = fn(&Folded) -> bool;
 
 /// The 911-list entries in the order [`hazard`] reports them, each with its own test (INT-002,
 /// D-982). Every test reads the whole message, so [`safety_call_trigger`] can ask for each entry
-/// whatever comes first (CALL-022, D-7414).
+/// whatever comes first (CALL-022, D-7414). [`names_person_hurt`] is not among them, so a person hurt
+/// never starts the voice call and never makes a street name a hazard (D-7690).
 const HAZARD_TESTS: [(Hazard, HazardTest); 5] = [
     (Hazard::PowerLine, power_line),
     (Hazard::Gas, gas),

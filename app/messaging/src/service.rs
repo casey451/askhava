@@ -157,11 +157,12 @@ pub async fn enqueue(
     insert(db, secret, text, exempt).await
 }
 
-/// The text kinds QH-004 lets go at any hour, by template ID: the INT-004 911 text, the STOP,
+/// The text kinds QH-004 lets go at any hour, by template ID: the two INT-004 911 texts, the STOP,
 /// HELP and START replies and the INT-033 after-hours notice (D-2628). [`enqueue`] stores them
 /// exempt, so no producer passes anything.
-pub const ANY_HOUR_TEMPLATES: [&str; 7] = [
+pub const ANY_HOUR_TEMPLATES: [&str; 8] = [
     "emergency_911",
+    "emergency_hurt",
     "help_reply",
     "opt_out_confirmation",
     "start_reply",

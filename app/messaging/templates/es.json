@@ -72,6 +72,14 @@
     "text": "{brand_short}: {brand} no es un servicio de emergencia. Si huele a gas, ve humo o fuego, suena una alarma de monóxido de carbono (CO) o hay un cable de luz caído, saque a todos y llame al 911 desde afuera. Responda SEGURO cuando esté a salvo.",
     "spanish_stays_on": true
   },
+  "emergency_hurt": {
+    "audience": "homeowner",
+    "draft": true,
+    "safety_desk": true,
+    "segments": 1,
+    "text": "{brand_short}: {brand} no es un servicio de emergencia. Si hay alguien herido o atrapado, llame al 911 ahora. Responda SEGURO cuando todos estén a salvo.",
+    "spanish_stays_on": true
+  },
   "safe_again": {
     "audience": "homeowner",
     "draft": true,

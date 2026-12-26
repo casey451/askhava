@@ -125,13 +125,17 @@ async fn count(db: &mut PgConnection, sql: &'static str) -> i64 {
 /// A homeowner (stored in the vault with [`HER`]) whose plumbing text opened job #n, a critical
 /// alert about her inbound text and its `messaging.inbox_contact` row: the alert and job number.
 async fn alerted(db: &mut PgConnection) -> (Uuid, i64) {
+    alerted_about(db, "my water heater is leaking all over the garage").await
+}
+
+/// [`alerted`] with her words.
+async fn alerted_about(db: &mut PgConnection, words: &str) -> (Uuid, i64) {
     let phone = Some(SecretString::from(HER));
     let new = NewContact {
         phone,
         ..NewContact::default()
     };
     let contact = store_contact(db, &vault(), &new).await.expect("contact");
-    let words = "my water heater is leaking all over the garage";
     let msg = TextIn {
         inbox_id: Uuid::from_u128(0x484),
         contact,
@@ -419,6 +423,30 @@ async fn ops_028_the_bridge_rings_through_the_stand_in(pool: PgPool) {
         !twiml.contains(CASEY) && !twiml.contains(MAIN),
         "his number never shown"
     );
+}
+
+/// OPS-028, INT-004 (D-7690): when her text was about a person trapped, the owner hears the person-hurt
+/// words, never "get everyone out".
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn the_bridge_reads_the_words_of_a_person_hurt(pool: PgPool) {
+    let fake = stand_in();
+    let clock = Arc::new(ManualClock::new(at(60)));
+    let registry = worker(fake.1, Some(CASEY), clock.clone());
+    let mut db = pool.acquire().await.expect("conn");
+    let (alert, _) = alerted_about(&mut db, "my dad is trapped under the water heater").await;
+    let jar = signed_in(&mut db).await;
+    let owner = principal(&mut db, &jar, 60).await;
+    let form = BridgeForm {
+        alert: alert.to_string(),
+        press: Uuid::from_u128(0x0b20).to_string(),
+    };
+    let pressed = owner_bridge_press(&mut db, &owner, &form, at(60)).await;
+    assert_eq!(pressed, Ok(true));
+    assert_eq!(run_due(&pool, &registry, &clock).await, vec![true]);
+    let placed = calls(fake.1).await;
+    let (_, twiml) = &placed[0];
+    assert!(twiml.contains("hurt or trapped, call 911 now"), "{twiml}");
+    assert!(!twiml.contains("get everyone out"), "{twiml}");
 }
 
 /// TD-OPS-10's call case (OPS-035, OPS-004, QH-004; D-3880, D-3890): at 02:00 and with the texting

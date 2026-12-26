@@ -26,6 +26,10 @@ Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43.
 - `src/emergency.rs`: The 911-list stem matcher: its word lists, the address screen and the match.
 - `src/emergency/answers.rs`: Reads her answers in the emergency flow: SAFE, how soon, emergency or regular, and the beep.
 - `src/emergency/folded.rs`: A message folded for the 911-list matcher, and the word, stem and phrase tests over it.
+- `src/emergency/person_hurt.rs`: Tells whether a message says a person or a pet is hurt, or trapped and can't get out, now.
+- `src/emergency/person_hurt/injury.rs`: Falls and injuries that people also give as the reason for a job, and harm told by what did it.
+- `src/emergency/person_hurt/reader.rs`: Reads the words of one message for the person-hurt entry: who is meant, and whether it is now.
+- `src/emergency/person_hurt/words.rs`: The word lists that tell a person or pet hurt or trapped now from ordinary job talk.
 - `src/emergency/safety_call.rs`: Decides whether a message may trigger the safety voice call, and queues it.
 - `src/emergency_count.rs`: The INT-033 night count and the texts that offer the emergency-or-regular choice.
 - `src/flag_inputs.rs`: The repeat-requester flag's input, read-only.

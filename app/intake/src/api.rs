@@ -162,7 +162,8 @@ pub use crate::routing_confidence::{
 };
 pub use crate::safe_again::{SAFE_AGAIN_TEMPLATE, SAFE_REMINDER_TEMPLATE};
 pub use crate::safety_text::{
-    SAFETY_WITHIN, open_request_language, safety_outgoing, safety_text, sent_in_time,
+    SAFETY_WITHIN, open_request_language, safety_outgoing, safety_template_of, safety_text,
+    sent_in_time,
 };
 pub use crate::scorecard_inputs::{
     CardApprovals, IntakeCompletion, SourceCount, StopCount, cards_approved, intake_completion,
@@ -232,11 +233,12 @@ pub mod rules {
     };
     pub use crate::rules::{
         AgeStop, CONSENT_CALL_TEMPLATE, CONSENT_TEMPLATE, CloseReading, CloseTarget,
-        DISCLOSURE_TEMPLATE, Inbound, JOIN_SHARE_PERCENT, JOIN_WINDOW, NAME_ADDRESS_TEMPLATE, Plan,
-        SAFETY_TEMPLATE, Send, Settings, Then, UNDER_18_TEMPLATE, accepts_word_answer, age_stop,
-        asks_who, cancel_like, close_reading, consent_language, consent_template, follow_up_joins,
-        joins_open_job, language_code, language_from_code, number_named, opens_job, pick_option,
-        plan, reads_spanish, shares_words, split_name_address, wanted_language,
+        DISCLOSURE_TEMPLATE, HURT_TEMPLATE, Inbound, JOIN_SHARE_PERCENT, JOIN_WINDOW,
+        NAME_ADDRESS_TEMPLATE, Plan, SAFETY_TEMPLATE, Send, Settings, Then, UNDER_18_TEMPLATE,
+        accepts_word_answer, age_stop, asks_who, cancel_like, close_reading, consent_language,
+        consent_template, follow_up_joins, is_safety_template, joins_open_job, language_code,
+        language_from_code, number_named, opens_job, pick_option, plan, reads_spanish,
+        shares_words, split_name_address, wanted_language,
     };
     pub use crate::safety_text::safety_language;
 }

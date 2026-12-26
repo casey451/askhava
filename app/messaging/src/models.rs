@@ -417,7 +417,7 @@ pub(crate) async fn due(
          COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox \
          WHERE status = 'queued' AND (recipient_kind = 'homeowner' OR $3) \
          AND (not_before IS NULL OR not_before <= $1) \
-         ORDER BY created_at, template_id <> 'emergency_911', template_id <> ALL($4::text[]), id \
+         ORDER BY created_at, template_id NOT IN ('emergency_911', 'emergency_hurt'), template_id <> ALL($4::text[]), id \
          LIMIT $2",
         now.to_sqlx() as _,
         limit,

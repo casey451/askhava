@@ -84,8 +84,13 @@ impl Folded {
         text
     }
 
+    /// The message with a "|" between its clauses, for a [`Folded::screen`] text.
+    pub(super) fn clauses(&self) -> &str {
+        self.1.as_ref().unwrap_or(&self.0)
+    }
+
     pub(super) fn without_equipment(&self, other: &[&str]) -> String {
-        Self::remove(self.1.as_ref().unwrap_or(&self.0), NOT_SMOKE, other)
+        Self::remove(self.clauses(), NOT_SMOKE, other)
     }
 
     /// Check both lists against the original words. Removing one phrase first

@@ -13,7 +13,7 @@ use crate::order_dispatch::{
 };
 use crate::photos::{self, PHOTO_ANSWERED, PHOTO_ASK_TEMPLATE, PHOTO_REASKED, PHOTO_SHOWN};
 use crate::replies::RawReply;
-use crate::rules::{AgeStop, Inbound, SAFETY_TEMPLATE, Settings, age_stop, wanted_language};
+use crate::rules::{AgeStop, Inbound, Settings, age_stop, is_safety_template, wanted_language};
 use crate::service::{Asked, Screened, TextIn, request_language, screen_for_page};
 use crate::summary_step::{self, AUTO_SEND_AFTER, CARD_SHOWN_TEMPLATE, CARD_SLOT};
 use crate::web_chat::{ChatError, ChatIn};
@@ -1005,18 +1005,14 @@ pub(crate) async fn finish(
     if models::page_warned(db, ids.0).await?
         && !replies
             .first()
-            .is_some_and(|r| r.template == SAFETY_TEMPLATE)
+            .is_some_and(|r| is_safety_template(r.template))
     {
+        let template = crate::safety_text::waiting_template(db, ids.0).await?;
         let language = crate::safety_text::page_warning_language(db, ids.0).await?;
-        let body = render(
-            SAFETY_TEMPLATE,
-            language,
-            settings.spanish_conversations_on,
-            &[],
-        )
-        .map_err(|_| IntakeError::Template)?
-        .body;
-        replies.insert(0, page_reply(db, ids, (SAFETY_TEMPLATE, body)).await?);
+        let body = render(template, language, settings.spanish_conversations_on, &[])
+            .map_err(|_| IntakeError::Template)?
+            .body;
+        replies.insert(0, page_reply(db, ids, (template, body)).await?);
     }
     Ok(replies)
 }

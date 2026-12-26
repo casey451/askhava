@@ -16,6 +16,7 @@ mod golden_run;
 mod intake_timeouts;
 mod job_texts;
 mod page_timing_safety;
+mod person_hurt;
 mod prop_consent_first;
 mod prop_keyword_boundary;
 mod prop_optout_no_close;

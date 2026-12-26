@@ -16,7 +16,7 @@ Each line is covered by automated tests on a real PostgreSQL database. The four 
 - **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log.
 - **When things break †.** A text that keeps failing goes by email instead, a Stripe outage never charges a business twice, and safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
-- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else.
+- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
@@ -58,10 +58,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 - **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
 - **Accessibility statement.** It says pages working with screen readers is checked automatically. No test uses a screen reader.
-
-## Emergency replies
-
-Today the safety reply covers gas, smoke or fire, carbon monoxide and smoke alarms, and electrical dangers. A message that says someone is hurt or trapped gets the normal questions. A "call 911" reply for that, in every trade, is approved and being added.
 
 ## Known bugs
 
