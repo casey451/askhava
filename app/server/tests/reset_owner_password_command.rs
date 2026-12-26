@@ -135,6 +135,15 @@ async fn a_refused_reset_changes_nothing(pool: PgPool) {
         assert!(said.contains("nothing was changed"), "{said}");
         assert_eq!(stored(&pool).await, (kept.clone(), [1, 0, 0, 0]), "{why}");
     }
+    let mut half = on(NAME, &pool);
+    half.env("VAULT_KEY", format!("1:{}", STANDARD.encode([1; 32])));
+    let half = run(half, &[NEW, NEW, &code]);
+    let said = String::from_utf8_lossy(&half.stderr);
+    assert!(
+        !half.status.success() && said.contains("the vault keys can't be used"),
+        "{said}"
+    );
+    assert_eq!(stored(&pool).await, (kept.clone(), [1, 0, 0, 0]));
     let old = totp_code(&key, Timestamp::now() - SignedDuration::from_mins(10));
     let (ok, _, said) = reset(&pool, &[NEW, NEW, &old], true);
     assert!(

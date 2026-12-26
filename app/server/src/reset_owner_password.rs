@@ -65,14 +65,24 @@ fn weak(problem: PasswordProblem) -> &'static str {
     }
 }
 
-/// Resets over the migration role's URL. Unusable vault keys count as none: a paper code needs none.
+/// Resets over the migration role's URL. Only an authenticator code needs the vault keys, so only it
+/// reads them.
 async fn reset(
     settings: &laftly_core::api::Settings,
     pairs: Vec<(String, String)>,
     (new, code): (&str, &ResetCode),
 ) -> io::Result<()> {
-    let vault = laftly_server::business_portal::vault_from_settings(settings, pairs);
-    let vault = vault.ok().flatten();
+    let vault = match code {
+        ResetCode::Paper(_) => None,
+        ResetCode::Authenticator(_) => {
+            laftly_server::business_portal::vault_from_settings(settings, pairs).map_err(|why| {
+                io::Error::other(format!(
+                    "the vault keys can't be used ({why}); use a paper recovery code; nothing was \
+                     changed"
+                ))
+            })?
+        }
+    };
     let url = settings
         .migration_database_url()
         .map_err(io::Error::other)?;
