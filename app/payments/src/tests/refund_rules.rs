@@ -1,5 +1,7 @@
-//! The automatic refund rules case by case (TD-FEE-13, TD-FEE-24; FEE-022 to FEE-025, FEE-035,
-//! CALL-007): attempt spacing, answered calls, replies, cancels and no-shows. Fake times only.
+//! Checks the automatic refund rules case by case: calls, replies, cancels and no-shows.
+//!
+//! Fake times only.
+//! Requirements: CALL-007, FEE-022 to FEE-025, FEE-035, TD-FEE-13, TD-FEE-24.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;

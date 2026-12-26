@@ -1,29 +1,12 @@
-//! The unknown-license clock: warn, pause and resume on the ROC list
-//! (LIC-008, CARD-015, OPS-030, BIZ-018).
+//! Warns and then pauses a business whose license can't be checked, and resumes it later.
 //!
-//! [`STANDING_KIND`] is one task chain: [`schedule_standing`] queues a run [`LAG`] after the next
-//! slot of the daily list grid (the run hour and each LIC-039 retry slot, `licensing`'s
-//! `next_slot`), keyed by that slot, and [`run_standing`] queues the next one first. Each run
-//! ([`apply_standing`]) does two things.
-//!
-//! First, every active business whose latest ROC check is Active and not after the list's failure
-//! start, once the clock reaches that start, stands where [`standing_at`] says: the pause moment
-//! is the check's `checked_at + pause_after`, the instant the card pool stops its ROC cards
-//! (`latest_check_allows_card`), and the warning moment is the earlier of
-//! `failure start + warn_after` and the pause moment. From the warning moment one
-//! [`LICENSE_UNKNOWN_KIND`] email is queued per spell (keyed by the business and the failure
-//! start) with a [`WARNED_ACTION`] audit row; from the pause moment the business is paused for
-//! `license` through `pause_for_rule` (system actor) in the same transaction as that email, so
-//! there is never a pause without a warning. A known Inactive or Not-listed check is not paused
-//! here: its ROC cards stop and Confirm refuses it (PICK-020).
-//!
-//! Second, every business paused for `license` gets `recheck_paused` (a database read of the
-//! latest recorded list; the list run checks only active businesses) and resumes with
-//! `Event::Resume` and no review when its latest check is Active and later than the pause and no
-//! pest report holds it; three complaints in the window keep it paused for `complaints`, and a
-//! pause that began as the owner's own returns to `self` (`lift_no_cover`'s order). This is also
-//! the way out of `lift_no_cover`'s `license` hold. Every pause and resume is a system-actor
-//! status audit row, which the weekly digest counts (OPS-030).
+//! When the state list fails, an active business is warned by email and later paused, at the
+//! moments [`standing_at`] gives. The pause falls when its cards would stop anyway, and an email
+//! always goes with it. A license known to be inactive is not paused here: its cards simply stop.
+//! Each run ([`apply_standing`]) also resumes a business once a later check finds its license
+//! active, unless complaints or a pest report still hold it, or the owner had paused it.
+//! [`run_standing`] queues the next run first, so a failed run doesn't end the chain.
+//! Requirements: BIZ-018, CARD-015, LIC-008, LIC-039, OPS-030, PICK-020.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};

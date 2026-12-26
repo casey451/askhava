@@ -1,13 +1,11 @@
-//! Complaint holds on the retention purge: `businesses` may not call `privacy`, so it queues a hold
-//! event for each open complaint on a job and a release event once its box has closed, which
-//! `privacy::api::run_complaint_hold` applies (PRIV-007).
+//! Keeps a job's contact details while a complaint about it is open.
 //!
-//! A complaint is open until its 5-day reply box closes and it is listed for Casey's digest
-//! (`listed_at`): a product choice (in `docs/for-casey-review.md`), since T083 records no
-//! resolution, so a complaint still unresolved after its box closes no longer holds the purge. The composition runs [`run_complaint_holds`] on `jobs`' contact-stage purge task
-//! and `privacy`'s re-checks, before `privacy` decides, so a complaint opened before the contact
-//! purge holds it and a closed one lets it go. Each event's dedupe key is the complaint and its
-//! state, so a complaint is held once and released once.
+//! `businesses` can't call `privacy`, so it queues one event to hold the details and one to let
+//! them go. A complaint counts as open until its 5-day reply time ends and it is listed for the
+//! owner. That is a product choice: nothing records how a complaint was resolved.
+//! The check runs before `privacy` decides what to delete. Each event has its own key, so it takes
+//! effect once.
+//! Requirements: PRIV-007.
 
 use jiff::Timestamp;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};

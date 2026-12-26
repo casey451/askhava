@@ -1,12 +1,9 @@
-//! The phones one team member linked, as the
-//! text-consent page shows them (CON-019, BIZ-036).
+//! Lists the phones a member linked, for the page where they agree to texts.
 //!
-//! [`member_text_lines`] lists each `businesses.staff_phone` row of a business whose `linked_by`
-//! is the member: its line ID, the number's last 4 digits (`number_end`, NULL for a phone whose
-//! number `businesses` never saw), its current number version (raised by `team::change_phone_at`)
-//! and whether `consent::may_text` holds for it now. The page draws its boxes from this
-//! list and its `POST` records only for a line in it, so a member never ticks the box for another
-//! member's or another business's phone. Only IDs and the last 4 digits leave here (PRIV-002).
+//! [`member_text_lines`] gives each phone's ID, last 4 digits, number version and whether it may be
+//! texted now. The page saves consent only for a phone on this list, so nobody can agree for
+//! someone else's phone.
+//! Requirements: BIZ-036, CON-019, PRIV-002.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

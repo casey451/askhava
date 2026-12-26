@@ -1,21 +1,14 @@
-//! The welcome and phone-stopped emails (CON-020, BIZ-017).
+//! Sends the welcome email, and the email that says a phone texted STOP.
 //!
-//! [`run_welcome`] handles `businesses.welcome` ([`crate::consent::request_welcome`]'s task): it
-//! queues one email to the owner's account address whose body is
-//! [`crate::consent::welcome_lines`] (ending with the contact-card link) in `messaging`'s
-//! shared layout, sends it through the email provider and only then calls
-//! [`crate::consent::welcome_sent`], so a job card waits for it (`may_get_cards`). An email the
-//! provider holds (OPS-038) makes the task wait until the hold ends ([`Ran::WaitUntil`]) with no
-//! attempt spent, so a hold to the daily reset never dead-letters the welcome and the next run
-//! marks it. It is an email,
-//! never a text, so it goes while the business-texting switch is off (TXT-035). [`run_phone_stopped`]
-//! handles `businesses.phone_stopped`: one email to the owner with
-//! [`crate::consent::stopped_email_line`] naming only the phone's last 4 digits. The handlers live
-//! here, not in `messaging`, which may not call `businesses`. The owner's address and the
-//! last 4 digits come through [`AccountDirectory`], which the composition implements, since
-//! `businesses` may not name `privacy` (as `team.rs`'s [`crate::team::SenderLink`]). Each email is
-//! keyed by its template, the owner's mailbox and the business (and the STOP's inbox row), so a
-//! retried task stores and sends it once. No address or number is stored or logged here.
+//! [`run_welcome`] sends the welcome and only then marks it sent
+//! ([`crate::consent::welcome_sent`]): a business gets no job cards before that. If the email
+//! provider holds it, the task waits without using up a try ([`Ran::WaitUntil`]).
+//! [`run_phone_stopped`] tells the owner which phone stopped, by its last 4 digits.
+//! The handlers live here because `messaging` can't call `businesses`. Addresses come through
+//! [`AccountDirectory`], which `server` implements, and are never stored or logged. A retried task
+//! sends one email.
+//!
+//! Requirements: BIZ-017, CON-020, OPS-038, TXT-035.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -43,6 +36,9 @@ const FAILED: HandlerError = HandlerError("business account email failed");
 
 /// What the composition reads for these emails from the vault and the address directory; neither
 /// value is stored or logged here.
+///
+/// This crate may not call `privacy`, so it never sees the vault: it asks for one address or 4
+/// digits at a time.
 pub trait AccountDirectory: Send + Sync + 'static {
     /// The address of sign-in mailbox `mailbox`, if one is on file.
     fn address(
@@ -61,6 +57,10 @@ pub trait AccountDirectory: Send + Sync + 'static {
 
 /// The account email sender: the email key, the footer's postal line, the provider, the daily
 /// limit, the directory and the clock.
+///
+/// Each email is keyed by its template, the owner's mailbox and the business. The one about a STOP
+/// adds the inbound text's ID, so two phones that stop give two emails. Both go while business
+/// texting is off: they are emails, never texts.
 pub struct AccountMailer<E, D> {
     /// `LAFTLY_ID_SECRET`, the email outbox key.
     pub secret: SecretString,

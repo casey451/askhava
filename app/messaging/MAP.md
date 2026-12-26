@@ -1,62 +1,65 @@
 # `laftly-messaging` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+What each file does, from the first line of its own header. `lib.rs` is the place to start, and `api.rs` lists what other crates may call.
 
-- `src/accepted_quote_email.rs`: The homeowner's copy of the quote she accepted, by email after the Confirm.
-- `src/alert_contact.rs`: The vault contact behind a critical safety alert's inbound text.
-- `src/alert_emails.rs`: The alert emails to Casey's alert address, the email-limit check and the hourly webhook-silence check.
-- `src/api.rs`: The public face of `laftly-messaging`: everything other crates may call.
-- `src/business_eligibility.rs`: The texting provider's written answer on business texting, as Casey files it in the owner portal.
-- `src/business_notices.rs`: Business notices by the business's chosen channels.
-- `src/checkin_email.rs`: The day-3 and day-14 check-ins by email in web-and-email mode.
-- `src/consent_alerts.rs`: Consent records kept, never exported, and each Arizona week's opt-out rate by audience with its alert.
-- `src/consent_purge.rs`: The `messaging` half of the CON-022 five-year purge.
-- `src/coverage_email.rs`: The owner-inbox email of one request no business covers.
-- `src/email.rs`: The email pipeline every sender uses: the sender, addresses, notices, daily limit and queueing.
-- `src/email/delivery.rs`: Sends one queued email: claims its row, reads the address, calls the provider, records the answer.
-- `src/email/webhooks.rs`: Stores the email provider's events once each and notices when they stop coming.
-- `src/email/wording.rs`: What each email says: the subject, the lines and the footer, rendered in the one layout.
-- `src/email_due.rs`: The queued-email drain: the `messaging.email_due` worker task that sends every queued email no handler sends itself.
-- `src/email_timing.rs`: The per-job notice log and its timing record.
-- `src/handlers.rs`: Twilio's inbound-text and status webhooks, de-duplicated by message ID.
-- `src/health_figures.rs`: The messaging figures of the owner health page.
-- `src/held_messages.rs`: What `messaging` holds for one homeowner's number, read for her own portal.
-- `src/help_answers.rs`: The plain-word auto-answers to a homeowner's next message after HELP.
-- `src/help_requests.rs`: The owner's HELP notification email.
-- `src/keywords.rs`: The HELP, INFO and AYUDA reply.
-- `src/lib.rs`: Messaging (`laftly-messaging`, layer 3): the text templates, quiet hours and the outbox, so far.
-- `src/mailbox_code_mail.rs`: The business mailbox code email.
-- `src/missed_cards.rs`: The monthly missed-cards account email's rule.
-- `src/mode.rs`: Controls texting availability and the per-homeowner safety call limit during a suspension.
-- `src/mode_state.rs`: The stored texting mode of each audience's line and the paused-emergency follow-up.
-- `src/models.rs`: The outbox, sender-directory, inbox, delivery-event, opt-out event and suppression rows and their queries, all in the `messaging` schema.
-- `src/open_cards_digest.rs`: When the daily open-cards email goes, and to whom.
-- `src/optout.rs`: The one suppression list and the opt-out flow.
-- `src/optout_email.rs`: The two emails an opted-out homeowner may get instead of a text.
-- `src/optout_link.rs`: Filing a number's opt-out and START events under the active `VAULT_INDEX_KEY` version.
-- `src/optout_records.rs`: A homeowner's opt-out and START records, for her "Download my data" file.
-- `src/outbox_sender.rs`: The outbox sender: the `messaging.send_due` worker task that sends queued homeowner texts once.
-- `src/purge.rs`: The day-31 message body delete at Twilio.
-- `src/quote_text_sent.rs`: The last quote update a recipient was told about a job, when it reached her and the count it told.
-- `src/receipt_email.rs`: The service's own receipt email for every charge, beside Stripe's.
-- `src/replay_sent.rs`: The replay's view of the outbox.
-- `src/retention.rs`: The message log and its 30-day body cut.
-- `src/retries.rs`: Text retries and what happens when they run out.
-- `src/rules.rs`: Quiet hours: when a text or a business email may go.
-- `src/scorecard_inputs.rs`: OPS-046's first-six-weeks email figures and the daily deferral check.
-- `src/send_cleanup.rs`: Recover known text refusals, blocks and holds by claimed attempt.
-- `src/send_window.rs`: When a non-urgent text to a homeowner may go, judged where her number may be read.
-- `src/sender_held.rs`: The hold on a phone waiting for the owner's approval.
-- `src/sender_pending.rs`: The sender-directory steps of a "LINK <PIN>" reply.
-- `src/service.rs`: The text outbox, carrier handoff and the sender directory.
-- `src/signin_mail.rs`: The business sign-in link email.
-- `src/spanish_switch.rs`: The stored owner-portal "Spanish conversations" switch and the records it rests on.
-- `src/status.rs`: A text's delivery status and how Twilio's status names fold into it.
-- `src/suppression_backlog.rs`: How many opt-out listings the suppression re-keying batch still has to move.
-- `src/suppression_recovery.rs`: Holds failed help-form and carrier opt-outs by blind index and recovers them from an ID-only task.
-- `src/suppression_rekey.rs`: Re-keying the suppression list to the active `VAULT_INDEX_KEY` version, and retiring an older version.
-- `src/suppression_versions.rs`: The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it.
-- `src/templates.rs`: The template registry: fixed English and Spanish texts chosen by ID and language.
-- `src/update_emails.rs`: Quote updates by email for a homeowner who chose it.
-- `src/tests/`: in-crate tests (9 files).
-- `templates/`: 3 files.
+- `src/accepted_quote_email.rs`: Emails the homeowner a copy of the quote they accepted, after the business confirms.
+- `src/alert_contact.rs`: Finds the homeowner behind a critical safety alert, by contact ID only.
+- `src/alert_emails.rs`: Emails the owner their alerts, and runs the hourly checks on email use and silent webhooks.
+- `src/api.rs`: Lists everything other crates may call in `laftly-messaging`.
+- `src/business_eligibility.rs`: Stores the texting provider's written answer on whether businesses may be texted.
+- `src/business_notices.rs`: Sends a business its notices, by email or text as each person chose.
+- `src/checkin_email.rs`: Not connected yet: writes the day-3 and day-14 check-ins as an email with answer buttons.
+- `src/consent_alerts.rs`: Measures each week's opt-out rate and alerts the owner when it is high.
+- `src/consent_purge.rs`: Deletes a number's old opt-out events and message logs 5 years after its last message.
+- `src/contact_records.rs`: Says what `messaging` holds for a vault contact, before that contact is deleted.
+- `src/coverage_email.rs`: Tells the owner by email about a request that no business covers.
+- `src/email.rs`: Stores and sends every email the product sends, once each.
+- `src/email/delivery.rs`: Sends one queued email: claims its row, reads the address, calls the provider, stores the answer.
+- `src/email/refusals.rs`: Raises one alert for an email the provider refused, even if the first try to raise it is lost.
+- `src/email/webhooks.rs`: Not connected yet: stores the email provider's events, such as a bounce or a complaint.
+- `src/email/wording.rs`: Writes what each email says: the subject, the lines and the footer, in the one layout.
+- `src/email_due.rs`: Sends every queued email that no other handler sends itself, once a minute.
+- `src/email_timing.rs`: Keeps a log of each notice sent to a business: when it went, was opened and was acted on.
+- `src/handlers.rs`: Records Twilio's inbound texts and delivery reports, once each.
+- `src/health_figures.rs`: Reads the texting and email figures for the owner's health page.
+- `src/held_messages.rs`: Reads what `messaging` holds about one homeowner's number, for their own portal.
+- `src/help_answers.rs`: Answers a homeowner's common questions after they text HELP.
+- `src/help_requests.rs`: Emails the owner when someone asks for help.
+- `src/keywords.rs`: Answers a text that says only HELP, INFO or AYUDA.
+- `src/lib.rs`: Holds every text and email the product sends, and the rules on when one may go.
+- `src/mailbox_code_mail.rs`: Emails a business the 6-digit code that proves its mailbox.
+- `src/missed_cards.rs`: Decides whether a business gets the monthly email about job cards it missed.
+- `src/mode.rs`: Decides whether each line may text now, and what happens when it may not.
+- `src/mode_state.rs`: Stores whether each texting line is on, and follows up emergencies while texting is off.
+- `src/models.rs`: Defines the `messaging` rows for texts, senders and opt-outs, and their queries.
+- `src/open_cards_digest.rs`: Decides when a person gets the open-cards email, and which cards it lists.
+- `src/optout.rs`: Keeps the one suppression list, and runs what happens when someone opts out.
+- `src/optout_email.rs`: Emails an opted-out homeowner when a text may not go.
+- `src/optout_link.rs`: Files old opt-out events under the current index key, so they can still be found.
+- `src/optout_records.rs`: Lists a homeowner's own opt-outs and restarts, for "Download my data".
+- `src/outbox_sender.rs`: Sends the queued texts, once each, and checks every rule again at that moment.
+- `src/purge.rs`: Deletes message bodies at Twilio 31 days after they were sent or received.
+- `src/quote_text_sent.rs`: Finds the last quote update a homeowner really got, and the count it told them.
+- `src/receipt_email.rs`: Emails a business the receipt for each introduction fee, beside Stripe's own.
+- `src/replay_sent.rs`: Matches texts of unknown outcome to Twilio's own log after a restore.
+- `src/retention.rs`: Cuts message bodies after 30 days, and keeps the rest of each row as the message log.
+- `src/retries.rs`: Retries a failed text three times, then finds another way to tell the person.
+- `src/rules.rs`: Decides when a text or email may go, and which words mean "stop".
+- `src/scorecard_inputs.rs`: Reads the first six weeks of email figures, and alerts when the provider delays too many.
+- `src/send_cleanup.rs`: Records that a text certainly did not go out, after a failure on our side.
+- `src/send_window.rs`: Tells other crates when a homeowner may be texted, without giving them the number.
+- `src/sender_held.rs`: Keeps a staff phone out of the sender directory until the owner approves it.
+- `src/sender_pending.rs`: Handles the two directory steps of a business's "LINK <PIN>" text.
+- `src/service.rs`: Stores each text once in the outbox, and keeps the directory of business phones.
+- `src/signin_mail.rs`: Emails a business member their sign-in link.
+- `src/spanish_switch.rs`: Stores the owner's switch for Spanish conversations, and what it needs before it can be on.
+- `src/status.rs`: Defines a text's delivery statuses, and how Twilio's names map to them.
+- `src/suppression_backlog.rs`: Counts the opt-outs still filed only under an old index key.
+- `src/suppression_recovery.rs`: Blocks a number at once when listing its opt-out failed, then lists it properly.
+- `src/suppression_rekey.rs`: Moves the suppression list to a new index key, so the old key can be retired.
+- `src/suppression_versions.rs`: Refuses to start the app if an opt-out is held only under a missing index key.
+- `src/templates.rs`: Loads every text from two files, English and Spanish, and checks them once.
+- `src/update_emails.rs`: Emails quote updates to a homeowner who chose email.
+- `src/tests/`: tests inside the crate (8 files).
+- `templates/`: the texts in English and Spanish (`en.json`, `es.json`) and the one email layout.
+- `area_codes.json`: every area code that may be texted, with its time zones.

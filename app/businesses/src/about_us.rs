@@ -1,20 +1,13 @@
-//! The "About us" line and the public business name screen (BIZ-022, PICK-007, PICK-041,
-//! WORD-003).
+//! Checks a business's "About us" line and public name before a homeowner can see them.
 //!
-//! `businesses` cannot call `quotes`, so the PICK-007 contact rule and the channel rule are
-//! applied here: no phone number (seven or more digits, however split; three number words in a
-//! row, or seven digits and number words mixed), no link or email, whole, split or spelled out
-//! (`contact_shapes`), no "call me" or "call us" contact wording, no
-//! direction to another channel ("find us on", "follow us", search, Google, Facebook, Yelp), none of the WORD-003 claims, no carrier-restricted phrase (CARD-010) and, on a
-//! no-license card, no license claim in English or Spanish ("licensed", "con licencia", a license
-//! number). Word lists match whole words, so "Asbestos" is not "best". A refused line
-//! goes back with its reason.
-//!
-//! Every check reads the line as a homeowner sees it: through `core`'s one normalization
-//! (`fold_text`: NFKC, invisible characters dropped, every script's digits and every dash in ASCII,
-//! accents dropped, lower-cased), so "９２８", "lla\u{301}mame" and "acme.\u{200B}com" read as
-//! their plain forms; a bidi control, which draws the line in another order than any check reads
-//! it, is refused as a hidden contact detail.
+//! Refused, each with its reason: a phone number however it is split or spelled, a link or email,
+//! "call me" wording, a pointer to another channel, claims the service doesn't allow, and a license
+//! claim from a business with no license.
+//! Every check reads the line as a homeowner would see it: `core`'s `fold_text` first drops
+//! invisible characters and accents, and turns every script's digits into plain ones. A character
+//! that changes the reading order is refused, because it could hide a phone number. Word lists
+//! match whole words only, so "Asbestos" is not "best".
+//! Requirements: BIZ-022, CARD-010, PICK-007, PICK-041, WORD-003.
 
 use laftly_catalog::api::restricted_match;
 use laftly_core::api::{
@@ -193,8 +186,8 @@ const ENGLISH_NUMBERS: &[&str] = &[
     "eighty",
     "ninety",
 ];
-/// Spoken digits beside [`spoken_digits`]' words (D-1025's list in `quotes::gate`, copied since
-/// `businesses` cannot call it).
+/// Spoken digits beside [`spoken_digits`]' words (the list in `quotes::gate`, copied because
+/// `businesses` can't call it).
 pub(crate) const NUMBER_WORDS: &[&str] = &["o", "hundred", "thousand", "double", "triple"];
 /// LIC-019: a license claim a no-license card may not make, English (either spelling) and
 /// Spanish, folded.

@@ -1,10 +1,9 @@
-//! The mailbox and staff phone IDs a business still uses, for the daily contact sweep (BIZ-037,
-//! BIZ-040, BIZ-051, SEC-024, PRIV-002).
+//! Lists the mailbox and phone IDs that businesses still use.
 //!
-//! `privacy` seals each sign-in address under an opaque mailbox ID and each texting number under
-//! its `businesses.staff_phone` line ID, but only this crate knows which IDs a business still
-//! names. [`contact_ids_in_use`] lists them for `server`'s sweep, which hands the list to
-//! `privacy::api::forget_unused`. It returns IDs only, never an address or a number (PRIV-016).
+//! `privacy` holds the addresses and numbers, but only this crate knows which are still needed.
+//! `server`'s daily sweep passes this list to `privacy::api::forget_unused`, which deletes the
+//! rest. So an ID left out here loses its address. IDs only.
+//! Requirements: BIZ-037, BIZ-040, BIZ-051, PRIV-002, PRIV-016, SEC-024.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

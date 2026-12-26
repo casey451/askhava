@@ -1,14 +1,11 @@
-//! OPS-046's first-six-weeks email figures and the daily deferral check.
+//! Reads the first six weeks of email figures, and alerts when the provider delays too many.
 //!
-//! The window starts on the Arizona day (UTC-7, no daylight time) of the first email the provider
-//! took (`messaging.email_outbox.sent_at`, the sending subdomain's first send) and lasts
-//! [`WINDOW_DAYS`] days. For each day so far, [`email_days`] gives totals only: sends (outbox rows
-//! sent that day), deferrals, bounces and complaints (distinct provider IDs with an
-//! `email.delivery_delayed`, `email.bounced` or `email.complained` event timed that day, so a
-//! provider retrying one email counts once). No address, recipient or template leaves here.
-//! The daily [`DEFERRAL_CHECK_KIND`] task queues its next run first, then checks every completed
-//! Arizona day in the window. Newly detected breaches share one High [`DEFERRAL_ALERT`] per
-//! Arizona day. Each affected date has an audit mark so a later run cannot alert for it again.
+//! The window starts on the day of the first email sent ([`WINDOW_DAYS`]). [`email_days`] gives
+//! each day's sends, delays, bounces and complaints as totals only. The daily check raises one
+//! [`DEFERRAL_ALERT`], and marks each day it covered so it never alerts twice for one.
+//! Delays, bounces and complaints come from the provider's events, which no route receives yet, so
+//! they read as zero (see `docs/status.md`).
+//! Requirements: OPS-046.
 
 use std::sync::Arc;
 

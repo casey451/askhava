@@ -1,31 +1,12 @@
-//! "That number is old" resumes when the record shows a new contact (BIZ-026,
-//! BIZ-002, QH-001, LIC-008).
+//! Restarts a sign-up that waits for its public record to show a new phone or address.
 //!
-//! [`run_record_resume`] is the daily [`RESUME_KIND`] run chain, due [`RESUME_LAG`] after the ROC
-//! list's run hour. Its payload carries the last ROC list it acted on and the last sign-up it
-//! queued (IDs only). When the latest recorded ROC list is newer, it queues one
-//! [`RESUME_ONE_KIND`] task per sign-up with `waiting_on_record_since` set, at most the batch
-//! ([`RESUME_BATCH_KEY`], default [`RESUME_BATCH`]) per list, in business ID order from the one
-//! after the last queued round to the start, so every waiting sign-up is reached in turn and those
-//! not reached on one list come first on the next; the dedupe key `<kind>.<business>.<list date>`
-//! gives one lookup per list. No column is added and no SQL here names `core` (TD-SEC-10):
-//! the start-up seed asks `core::api::due_or_running` whether a run is live and keys by due time.
-//!
-//! [`run_resume_one`] holds itself to 8 a.m. Arizona before any lookup outside 8 a.m. to 8 p.m.
-//! Arizona. It releases its checkout for the license lookup and rechecks the binding
-//! afterwards (a failed, misread or missing record does nothing and
-//! waits for the next list), then calls [`crate::signup::resume_wait`] and the identity chain with
-//! the record held in memory, so the code goes only to the new record contact. A text step
-//! whose record phone's area-code time is still outside 8 a.m. to 8 p.m. rolls back and re-queues
-//! under `<kind>.held.<business>.<list date>.<until>` (QH-001); an email or letter step is not held.
-//!
-//! The send is in three parts (SEC-018): the resume commits with a task that says
-//! the send began, Verify is called with no connection held, and the step is recorded. A run that
-//! ends in between sends nothing again, since Twilio does not honour our key: the retry finds no
-//! wait, and the task records the step [`SETTLE_AFTER`] later, so the person's page shows the code
-//! screen with the next way to get a code. On the record's last step there is no such task; the
-//! page then still offers the code, and a press sends it under the same key.
-//! Nothing from the record is stored or logged (PRIV-001).
+//! [`run_record_resume`] runs daily. When a newer license list is in, it queues one lookup per
+//! waiting sign-up, a batch at a time and in turn, so none is always last. [`run_resume_one`] reads
+//! the record and sends the code only to the new contact, between 8 a.m. and 8 p.m.
+//! Twilio doesn't recognise a repeated key, so a send that may have gone out is never repeated. A
+//! run that dies in between stores the step later ([`SETTLE_AFTER`]), and the page offers the next
+//! way to get a code. Nothing from the record is stored or logged.
+//! Requirements: BIZ-002, BIZ-026, LIC-008, PRIV-001, QH-001, SEC-018, TD-SEC-10.
 
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};

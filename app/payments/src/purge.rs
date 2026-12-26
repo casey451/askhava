@@ -1,11 +1,11 @@
-//! The retention purge's dispute step: at the contact purge, each bank dispute on the job's
-//! charged picks (`payments.dispute`) becomes a `privacy.retention_hold` through
-//! `privacy::api`, so contact details stay while a dispute is open (PRIV-007).
+//! Keeps a homeowner's contact details while a bank dispute on their job may be open.
 //!
-//! T066 records no dispute outcome, so a dispute counts as open until [`DISPUTE_OPEN_AFTER_DUE`]
-//! after its evidence due date, the time the card network takes to decide; after that its
-//! hold is released. Ledger rows hold IDs only and are kept 7 years, so this step deletes nothing
-//! (PRIV-010).
+//! At the contact purge, each dispute on the job's charged picks becomes a hold through
+//! `privacy::api`. This step doesn't look at how a dispute ended: it counts as open until
+//! [`DISPUTE_OPEN_AFTER_DUE`] after its evidence due date, and then the hold is released.
+//! Nothing is deleted here: ledger rows hold IDs only and are kept 7 years.
+//!
+//! Requirements: PRIV-007, PRIV-010.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError};

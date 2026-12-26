@@ -1,29 +1,14 @@
-//! The release minter: the only code that turns a payment into a [`ReleaseProof`] (PICK-022,
-//! SEC-030, SEC-039, SEC-049).
-//!
-//! `server` takes `privacy`'s once-per-process mint in `register_handlers()` and hands it to
-//! [`Minter::new`]; nothing else in the app holds one. [`Minter::mint`] turns only a
-//! [`Releasable`] into a proof, and [`paid_release`] makes one only from a [`VerifiedStripeEvent`], which only a webhook `adapters` signature-checked can become,
-//! of type `payment_intent.succeeded`, whose livemode matches the configured mode, whose account
-//! (when the event names one) is the configured one, for the pick's own PaymentIntent; the
-//! intent is then re-fetched from Stripe and must say succeeded, in the same mode, for exactly
-//! the fee the server fixed, with metadata naming this pick (SEC-049), and name its `ch_`
-//! `latest_charge` (else `ReleaseError::Stripe`, so Stripe resends). The success is stored
-//! on the latest attempt (with its FEE-042 evidence record, `charge` ledger entry and receipt)
-//! before the proof is made, and a pick that
-//! has ended, before or while the intent was fetched, is never cleared: its verified
-//! success and evidence are still stored, and its one late-success refund is queued in that
-//! transaction, so it answers `PickEnded` with the money on its way back (FEE-021); nor is
-//! a pick refunded or disputed after its success was stored, which ends nothing in
-//! `payments.pick_intent` (FEE-026). A
-//! redirect to a success page carries no verified event, so it can never make one (SEC-030).
-//! [`no_fee_release`] makes one from a recorded $0 decision only: a free first win, a
-//! repeat customer or a fee-free job type in the ledger (FEE-010, FEE-013, FEE-045), for the
-//! pick's own business and job as its `payments.pick_fee` row stores them, never for a
-//! pick with a PaymentIntent. [`held_release`] re-clears a pick held while safe mode
-//! was on by the same re-fetch, or the same $0 ledger check, and never clears a pick ended,
-//! refunded or disputed while held (OPS-024, FEE-026). Releasing
-//! once however often a proof arrives is the release's own record (PICK-022).
+//! Makes the proof that lets `picks` show a homeowner's details, and only after payment.
+//! [`Minter`] is the only holder of the right to make a [`ReleaseProof`], and it needs a
+//! [`Releasable`]. [`paid_release`] makes one from a signed Stripe event, and only after it reads
+//! the payment from Stripe again and finds it succeeded, in the right mode, for this pick and its
+//! exact fee. [`no_fee_release`] makes one from a $0 decision in the ledger. [`held_release`] does
+//! the same checks for a pick held during safe mode.
+//! A pick that has ended, or was refunded or disputed, is never cleared; a late payment is
+//! refunded.
+//! Never clear a pick from a redirect to a success page: it proves nothing.
+//! Requirements: FEE-010, FEE-013, FEE-021, FEE-026, FEE-042, FEE-045, OPS-024, PICK-022, SEC-030,
+//! SEC-039, SEC-049.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{PaymentIntent, PaymentsAdapter, VerifiedWebhook, WebhookVendor};
@@ -159,6 +144,21 @@ pub struct StripeAccount {
 /// unrefunded, undisputed success; `reclear_release` is called only by `server`'s
 /// `intake.address_in` handler after `picks::api::awaiting_address` found the wait row; never a
 /// public constructor, `Default` or `Clone`.
+///
+/// What a paid pick must pass. The event's signature was checked. It is a
+/// `payment_intent.succeeded` in our mode, for our account when it names one, about this pick's own
+/// PaymentIntent. Stripe is then asked again, and must say it succeeded, for exactly the stored
+/// fee, with this pick in its metadata and a charge ID. If the charge ID is missing the answer is
+/// an error, so Stripe sends the event again.
+///
+/// The success and its evidence are stored before the clearance is made. If the pick ended
+/// meanwhile, they are still stored, and one refund is queued in the same transaction: the money
+/// goes back.
+///
+/// A $0 pick must match a $0 entry in the ledger for the same business and job, and must have no
+/// PaymentIntent.
+///
+/// A proof can arrive more than once. Releasing only once is the job of `picks`' release row.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Releasable {
     pick: Uuid,

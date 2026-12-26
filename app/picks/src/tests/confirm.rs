@@ -1,5 +1,8 @@
-//! The pure Confirm-window rules (TD-PICK-09, TD-PICK-15, TD-JOB-03, TD-PICK-33, TD-PICK-28;
-//! PICK-019, PICK-020, PICK-033, PICK-034, PICK-035, PICK-037). Fake job numbers and links only.
+//! Checks the pure rules of the Confirm window.
+//!
+//! Fake job numbers and links only.
+//! Requirements: PICK-019, PICK-020, PICK-033, PICK-034, PICK-035, PICK-037, TD-JOB-03, TD-PICK-09,
+//! TD-PICK-15, TD-PICK-28, TD-PICK-33.
 
 use jiff::Timestamp;
 use laftly_licensing::api::LookupOutcome;

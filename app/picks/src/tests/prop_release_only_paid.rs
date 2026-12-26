@@ -1,6 +1,8 @@
-//! TD-PICK-10 and TD-INT-34 pure cases (PICK-022, PICK-023, PICK-024, PRIV-005, PRIV-020,
-//! BIZ-014, INT-029): a stateful property over random event orders; the view and the notice never
-//! carry the phone or any homeowner detail. Fake data only.
+//! Property tests: details are released only for a paid or $0 pick, and never the phone.
+//!
+//! They use random orders of events, and check the view and the notice. Fake data only.
+//! Requirements: BIZ-014, INT-029, PICK-022, PICK-023, PICK-024, PRIV-005, PRIV-020, TD-INT-34,
+//! TD-PICK-10.
 
 use laftly_privacy::api::{ContactDetails, Field, ReleaseBasis};
 use proptest::prelude::*;

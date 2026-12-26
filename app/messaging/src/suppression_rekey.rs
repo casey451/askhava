@@ -1,21 +1,15 @@
-//! Re-keying the suppression list to the active `VAULT_INDEX_KEY` version, and retiring an older
-//! version (PRIV-024, CON-035, CON-013).
+//! Moves the suppression list to a new index key, so the old key can be retired.
 //!
-//! `record` lists a number under the index key versions configured at that moment, so a number
-//! that opted out while only v1 existed has a v1 row only and v1 could never be dropped
-//! (`check_suppression_versions`). The order for an index key is: add the new version to
-//! `VAULT_INDEX_KEY`; run `privacy::api::rotate_batch` and [`rekey_suppression_batch`] until both
-//! return 0; call [`retire_index_version`] for the old version; only then drop it from the key.
-//!
-//! A number's rows are tied together by their `event_id`: `record` and the batch write one event
-//! on every row of a number, so a row under an older version whose event has no row under the
-//! active version is a number still to move. The batch reads the kept vault phone through
-//! `privacy::api::phone_for_index`, computes the number's digest under every configured version
-//! and, holding the per-number lock (`still_unlisted`, the same advisory lock `record` takes),
-//! writes the missing rows with the event and time of the number's earliest row. A listing whose
-//! phone no contact holds is counted in one warning and left, never guessed. No phone or digest is
-//! logged, audited or put in an error. Not closed: START lifts a listing without that
-//! lock, so a START racing the batch can leave the number listed until she texts START again.
+//! A number is listed under the key versions in use when it opted out. If a version is dropped
+//! while an opt-out is held only under it, that opt-out is lost and the person is texted again. The
+//! app refuses to start in that state (`suppression_versions`).
+//! The order for a new key: add it; run `privacy::api::rotate_batch` and
+//! [`rekey_suppression_batch`] until both return 0; call [`retire_index_version`] for the old one;
+//! only then drop the old one.
+//! The batch reads each phone from the vault and adds the missing rows, with the first opt-out's
+//! event and time. A listing whose phone no contact holds is counted and left. No phone or digest
+//! is logged or put in an error.
+//! Requirements: CON-013, CON-035, PRIV-024.
 
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use laftly_privacy::api::{IndexPurpose, Vault, phone_for_index};
@@ -75,6 +69,12 @@ fn database<E>(_: E) -> RekeyError {
 /// own transaction under its opt-out lock. `db` must be outside any transaction (the vault read
 /// audits and commits first, PRIV-003). Listings no contact's phone matches are skipped, so they
 /// never stall the run, and their count is logged once.
+///
+/// A number's rows are tied together by the opt-out event they name. A row under an old key
+/// whose event has no row under the active one is a number still to move. The number is
+/// worked out again under every key, and under its lock, the same one a new opt-out and a
+/// START take. So a START that crosses the batch is either seen by it or removes what it
+/// wrote.
 ///
 /// # Errors
 ///

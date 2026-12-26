@@ -1,9 +1,8 @@
-//! Team members, roles, staff phones and the notice-address lookup (TD-BIZ-34: BIZ-023,
-//! CALL-012; D-492, D-964), on a fresh database with fake IDs only.
+//! Checks team members, their roles, their phones and who gets each notice.
 //!
-//! The sender directory here is a stand-in [`SenderLink`] that accepts every number; the real one
-//! (`messaging::api::sender_add` with the vault) is exercised by
-//! `tests/integration/tests/sender_directory_sync.rs`.
+//! The sender directory here is a stand-in [`SenderLink`] that accepts every number. The real one
+//! is tested in `tests/integration/tests/sender_directory_sync.rs`. Fake IDs only.
+//! Requirements: BIZ-023, CALL-012, TD-BIZ-34.
 
 use jiff::Timestamp;
 use laftly_ops::api::{EXPORT_PAGE_MAX, export_audit};

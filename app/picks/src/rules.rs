@@ -1,8 +1,8 @@
-//! The pure pick rules: the pick code's clock, tries and cooldown, the Verify send caps, and the
-//! reading and plan of a "<number> YES" text pick (PICK-013, PICK-014, PICK-015, PICK-016,
-//! PICK-031, PICK-032, PICK-036, PICK-055, CON-029).
+//! Holds the pure pick rules: code tries and send caps, and how a "<number> YES" text is read.
 //!
 //! Nothing here reads a clock or a database: the service passes the stored rows and `now`.
+//! Requirements: CON-029, PICK-013, PICK-014, PICK-015, PICK-016, PICK-031, PICK-032, PICK-036,
+//! PICK-055.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
@@ -203,7 +203,7 @@ pub fn send_allowed(ask: SendAsk, n: SendCounts, threshold: i64) -> Result<(), S
 }
 
 /// A "<number> YES" text: the quote number and, when two numbers lead, the request number first
-/// ("1042 2 YES"), the answer D-068's which-request text asks for.
+/// ("1042 2 YES"), which is how we ask for it when a homeowner has several requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TextPick {
     /// The request number, when named.

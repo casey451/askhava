@@ -1,9 +1,8 @@
-//! TD-FEE-29 (FEE-046, D-444): the set-aside is 8.6% (a setting) of fees collected, to the cent;
-//! Casey's expenses show separately and never become ledger entries; collected, set aside,
-//! expenses and left add up; the monthly CSV has those columns. TD-FEE-16's and TD-FEE-33's
-//! money-view cases: the ledger lines, the processing fee line among them, come only from the
-//! ledger, and the app role can neither change nor delete an expense. The Stripe reconcile
-//! (FEE-030) is untouched by this task: `reconcile.rs` and its tests are unchanged.
+//! Checks the owner's money page: tax share, expenses and what is left always add up.
+//!
+//! Expenses never become ledger entries, the ledger lines come only from the ledger, and the app's
+//! role can't change or delete an expense. The monthly file has the same columns.
+//! Requirements: FEE-030, FEE-046, TD-FEE-16, TD-FEE-29, TD-FEE-33.
 
 use jiff::Timestamp;
 use jiff::civil::{Date, date};

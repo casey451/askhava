@@ -1,24 +1,24 @@
-//! The business's money notices: the FEE-020
-//! card-fix notice (FEE-020, BIZ-019, BIZ-037).
+//! Sends the business its card-problem notice and its receipt.
 //!
-//! `payments` cannot call `businesses` or `messaging`, so a decline or a bank approval in
-//! `payments` raises the `core.task` event `payments::api::CARD_FIX_KIND` with IDs, the attempt
-//! number and whether the bank must approve. [`run_card_fix_notice`] is the `picks` handler on
-//! it: it first asks `payments::api::card_fix_window` whether the pick still needs a fix (a pick
-//! paid or ended since, for example at the window's own end, gets no notice), then resolves the
-//! recipients, the owner and every "Confirm and billing" member, through
-//! `businesses::api::notice_addresses` (money purpose) and queues one [`BUSINESS_NOTICE_KIND`]
-//! task carrying their opaque address IDs, the job number, the pick (the Confirm link's subject)
-//! and the window's current deadline, for `messaging` to send by the business's chosen channels
-//! through the pipeline. A declined card uses [`CARD_FIX_TEMPLATE`], a card waiting on the
-//! bank [`CARD_APPROVAL_TEMPLATE`]. It is safe to run twice (JOB-006): the queued notice has a
-//! dedupe key per pick and attempt.
+//! `payments` can't call `businesses` or `messaging`, so it raises events and this file
+//! turns them into notices for the owner and "Confirm and billing" members.
+//! [`run_card_fix_notice`] first asks whether the pick still needs a fix, so a pick paid or
+//! ended since gets nothing. [`run_receipt_notice`] sends one receipt per pick that was
+//! charged.
 //!
-//! FEE-031, FEE-053: [`run_receipt_notice`] handles `payments::api::RECEIPT_KIND`.
-//! It reads the charge through `payments::api::receipt_for` (none for a pick that business was
-//! not charged for), resolves the same money recipients and queues one
-//! `messaging::api::RECEIPT_EMAIL_KIND` task with their address IDs, the job number, the fee and
-//! the charge description "Laftly introduction service, job <n>", once per pick.
+//! Both are safe to run twice: each queued notice has a dedupe key. Payloads carry address
+//! IDs, never addresses.
+//!
+//! Requirements: BIZ-019, BIZ-037, FEE-020, FEE-031, FEE-053, JOB-006.
+
+// Why the notices start here: a decline or a bank approval in `payments` queues a task with IDs,
+// the attempt number and whether the bank must approve. The recipients come from `businesses`, and
+// `messaging` sends by the channels the business chose. A declined card and one waiting on the
+// bank have different words, and both carry the Confirm link and the window's current end.
+//
+// The receipt event works the same way. Its charge is read back from `payments` first, and a pick
+// that business was not charged for gets no receipt. The email then names the fee, the job number
+// and "Laftly introduction service".
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};

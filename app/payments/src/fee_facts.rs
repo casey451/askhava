@@ -1,13 +1,13 @@
-//! The job facts the introduction fee by job size needs at the pick, resolved from the catalog
-//! (FEE-004, FEE-005, FEE-007, FEE-045, REC-001).
+//! Looks up the job facts that the introduction fee depends on.
 //!
-//! `picks` reads a job's latest stored category and candidate job types through `jobs::api` and
-//! passes the codes here; [`resolve_fee_facts`] looks them up through `catalog::api` (payments may
-//! call catalog, picks may not). With several candidates the category decides the visit tier,
-//! any fee-free candidate makes the pick fee-free, and the pick is one-time only when every
-//! candidate is one-time. No row, an unknown category or job type, or a set tier that is not a
-//! visit tier gives `None`: the facts are unsettled and the caller decides (a non-emergency pick
-//! is refused, an emergency one proceeds on [`JobFeeFacts::EMERGENCY_DEFAULT`] with an alert).
+//! `picks` passes a job's stored category and job type codes; [`resolve_fee_facts`] finds them in
+//! the catalog, which `picks` may not read. With several candidate job types, any fee-free one
+//! makes the pick free, and the pick is one-time only when all are.
+//!
+//! An unknown code gives `None`, never a guess. The caller then refuses a normal pick, and prices
+//! an emergency one on [`JobFeeFacts::EMERGENCY_DEFAULT`] with an alert.
+//!
+//! Requirements: FEE-004, FEE-005, FEE-007, FEE-045, REC-001.
 
 use laftly_catalog::api::{Category, category};
 use sqlx::PgConnection;

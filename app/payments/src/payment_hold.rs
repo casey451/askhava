@@ -1,13 +1,11 @@
-//! What `payments` still holds for a pick whose job waits in Payment pending (JOB-014, FEE-018,
-//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-022).
+//! Says whether `payments` still holds a pick whose job waits in Payment pending.
 //!
-//! `payments` runs the real payment waits on its own timers (FEE-020's card fix, FEE-018's
-//! 4-hour Stripe-down release, both stopped while charges are paused, FEE-038) and ends the pick
-//! itself through `payments.pick_ended`. `jobs`' Payment pending timer therefore never returns a
-//! job on its own: `picks::api::run_payment_returned` asks [`payment_held`] first, and only a pick
-//! nothing holds is ended (through [`end_pick_intent`], `payments`' own pick end). `picks` never
-//! reads safe mode or the charging switch itself (OPS-001); [`press_may_charge`] is the
-//! one question a Confirm press asks before it moves a job.
+//! `payments` runs the real waits on its own timers and ends the pick itself. So the job's own
+//! timer never returns a job alone: `picks` asks [`payment_held`] first, and ends only a pick that
+//! nothing holds, through [`end_pick_intent`]. [`press_may_charge`] is the one question a Confirm
+//! press asks before it moves a job.
+//! `picks` must never read safe mode or the charging switch: it asks here.
+//! Requirements: FEE-018, FEE-020, FEE-021, FEE-038, JOB-014, OPS-001, OPS-024, PICK-022.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

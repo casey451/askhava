@@ -1,13 +1,10 @@
-//! The withdrawn-pick notice to the business (PICK-032, CON-029, BIZ-037).
+//! Tells a business that its waiting pick was withdrawn.
 //!
-//! [`run_pick_withdrawn`] is the handler on `picks.pick_withdrawn`, which `service::end` queues in
-//! the transaction that cancels a waiting pick as `replaced` (a second "<number> YES" or a page
-//! re-pick, PICK-032) or `paused` (the homeowner's sole-word CANCEL, CON-029). It resolves the
-//! owner and every "Confirm and billing" member through `businesses::api::notice_addresses`
-//! (picks purpose, BIZ-037) and queues one `messaging.business_notice` task with their opaque
-//! address IDs and the job number, deduped per pick, so a repeat or a retried event sends nothing
-//! more. The cancel is final (`cancelled` never moves on), so the event's own facts still hold
-//! when it runs. The words are [`WITHDRAWN_TEMPLATE`]; no homeowner detail goes in the payload.
+//! `service::end` queues the event in the transaction that cancels the pick, because the homeowner
+//! picked again or texted CANCEL. [`run_pick_withdrawn`] queues one notice for the owner and
+//! "Confirm and billing" members, once per pick. The payload holds address IDs and the job number,
+//! never a homeowner detail.
+//! Requirements: BIZ-037, CON-029, PICK-032.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};

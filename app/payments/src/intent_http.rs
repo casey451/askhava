@@ -1,13 +1,10 @@
-//! [`IntentStripe`] over the one HTTP Stripe client, `StripePayments` (FEE-014, FEE-016,
-//! FEE-036, FEE-047).
+//! Creates, lists and confirms PaymentIntents over the one HTTP Stripe client.
 //!
-//! `create_intent` posts the pick's PaymentIntent with `confirm=false` and returns its `pi_…`;
-//! `customer_intents` reads the customer's intents from Stripe's paged list;
-//! `confirm_intent` confirms it on-session under one attempt's key and returns the intent as
-//! Stripe left it. Stripe's 402 decline stays an `AdapterError::Vendor { status: 402 }`, which
-//! `confirm_and_pay` reads as a decline; nothing here retries (FEE-016). The client secret the
-//! adapter returns is dropped here: `IntentStripe` answers only the IDs and the status, and the
-//! Confirm route reads the secret from the adapter for a bank approval.
+//! It implements [`IntentStripe`] for `StripePayments`. Nothing here retries. A 402 from Stripe
+//! stays a vendor error, which `confirm_and_pay` reads as a decline.
+//! The client secret is dropped here on purpose: callers get only the IDs and the status, and the
+//! Confirm route reads the secret itself when a bank must approve.
+//! Requirements: FEE-014, FEE-016, FEE-036, FEE-047.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{
@@ -71,7 +68,8 @@ mod tests {
 
     use crate::charge::IntentStripe;
 
-    /// How long TD-FEE-44 waits for the stand-in's listening line (same bound as D-1086).
+    /// How long TD-FEE-44 waits for the stand-in's listening line (the same 10 seconds as the other
+    /// stand-in tests).
     const STAND_IN_READY: Duration = Duration::from_secs(10);
 
     /// The stand-in on the free port it bound itself, killed on drop.

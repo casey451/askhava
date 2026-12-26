@@ -1,7 +1,8 @@
-//! TXT-011, TXT-014, CON-014: recover a known non-delivery by claim.
-//! The carrier is never called here. Unknown outcomes stay on the separate
-//! stale-claim path. An unreachable database can prevent even the marker or
-//! alert, so a failed write also emits an ID-only operational error.
+//! Records that a text certainly did not go out, after a failure on our side.
+//!
+//! The carrier is never called here. A text whose outcome is unknown takes the other path, in
+//! `outbox_sender`. If the database can't be reached, an error with IDs only is logged.
+//! Requirements: CON-014, TXT-011, TXT-014.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

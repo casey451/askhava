@@ -1,14 +1,11 @@
-//! The sign-up read of a business's own public record (BIZ-002, BIZ-016, LIC-008,
-//! LIC-010, LIC-011, LIC-048).
+//! Reads a business's own public record during sign-up.
 //!
-//! [`signup_record`] is the one composite the sign-up calls on the screens that need the
-//! name check or a record contact. It takes no number from the request: an ROC business is read
-//! under the number `licensing::api::check_license` bound at the license match
-//! (`bound_roc_number`); a city-list or pest business under the number its stored names
-//! (`businesses.business_name`) and stored city license number match on the latest city list
-//! (`city_match_number`). It makes one `licensing::api::read_own_record` and gives the BIZ-016 name
-//! flag, the [`RecordContacts`], the full record address for [`crate::signup::RecordSeen`] and the
-//! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016).
+//! [`signup_record`] takes no number from the request. A state-licensed business is read under the
+//! number bound when its license matched; a city-listed or pest business under the number its
+//! stored names match. That stops one business from reading another's record.
+//! It returns the name check, the contacts a code may go to ([`RecordContacts`]) and the masked
+//! contact. Nothing from the record is stored or logged.
+//! Requirements: BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048, PRIV-016.
 
 use laftly_adapters::api::LicenseRecords;
 use laftly_catalog::api::any_license_kind;

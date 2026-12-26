@@ -1,16 +1,14 @@
-//! The re-clear of a pick whose release waited for an emergency address (INT-029, PICK-022,
-//! SEC-030).
+//! Clears a pick again when an emergency job's missing address arrives.
 //!
-//! On an emergency job a release that comes before the address stores a `picks.address_wait` row
-//! and releases nothing; the proof it was given is consumed. When the address arrives, `server`'s
-//! `intake.address_in` handler first confirms that wait row (`picks::api::awaiting_address`), so
-//! the pick already had a proof `paid_release` or `no_fee_release` verified, and then calls
-//! [`reclear_release`] with the pick ID only. A pick with a `payments.pick_intent` row is cleared
-//! only from its own stored success (`Releasable::from_stored_success`); a pick with none only
-//! through `no_fee_release` with the pair of its own `payments.pick_fee` row. No redirect,
-//! homeowner message, new event or caller value but the pick can clear a pick. `payments` cannot
-//! read `picks` tables, so the wait-row precondition is the caller's; a source scan below keeps
-//! the callers to `server`'s sink and its test.
+//! A release that comes before the address shows nothing and uses up its proof. When the address is
+//! in, `server` confirms the stored wait (`picks::api::awaiting_address`) and calls
+//! [`reclear_release`] with the pick's ID and nothing else.
+//!
+//! A pick is cleared only from its own stored success or its own recorded $0 decision, never from a
+//! page redirect or a value the caller brings. `payments` can't read the wait row, so that check is
+//! the caller's. A test at the end of this file keeps `server` as the only caller.
+//!
+//! Requirements: INT-029, PICK-022, SEC-030.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -22,6 +20,8 @@ use crate::release_proof::{Releasable, ReleaseError, no_fee_release};
 /// its stored charge success when it has a PaymentIntent, else its recorded $0 decision
 /// for its own `payments.pick_fee` business and job. Call it only after
 /// `picks::api::awaiting_address` found the pick's wait row, in the transaction that then settles.
+///
+/// The pick already had a proof once: that is what the wait row says.
 ///
 /// # Errors
 /// [`ReleaseError::PickEnded`] or [`ReleaseError::NotPaid`] for a paid pick (see

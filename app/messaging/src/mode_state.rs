@@ -1,23 +1,13 @@
-//! The stored texting mode of each audience's line and the paused-emergency follow-up (TXT-021 to
-//! TXT-024, TXT-035, INT-004).
+//! Stores whether each texting line is on, and follows up emergencies while texting is off.
 //!
-//! `messaging.mode_state` (migration `0169_messaging_mode_state.sql`) is append-only: each change
-//! inserts a whole row for one audience and the line is its latest row; with none the homeowner
-//! line is on and the business line off (TXT-035). [`load_lines`] builds `mode::Lines` from it with
-//! the configured numbers the caller passes. The owner portal calls [`switch_on`],
-//! [`switch_off`], [`record_suspension`], [`record_restore`] and [`set_launch_channel`]: the provider
-//! announces a suspension by email and console, never by webhook, so the owner records it
-//! (automatic detection from send refusals is not built). Each change takes the table's advisory
-//! lock, writes nothing when it changes nothing, and writes its `ops.audit_log` row in the same
-//! transaction.
-//!
-//! An emergency message while the homeowner line is paused asks [`queue_paused_safety`] for a
-//! [`PAUSED_SAFETY_KIND`] task, because the vault refuses a read inside the inbound delivery's
-//! transaction (PRIV-003). [`run_paused_safety`] then reads her email on a bare connection and
-//! queues the INT-004 text by email when one is on file, else puts her on the owner's call list as
-//! a High [`CALL_BACK_ALERT`] on her contact ID (TXT-023, TXT-024, PRIV-006), once per inbox
-//! message. The worker registers it with [`SafetySender::call_list_only`] until a footer postal
-//! setting exists.
+//! `messaging.mode_state` only grows: the newest row per audience is the line's state. With no row,
+//! homeowner texting is on and business texting off. The owner records a suspension by hand,
+//! because the provider announces one by email only; finding one from refused sends is not built.
+//! Each change and its audit row share one transaction.
+//! While texting is off, an emergency queues [`run_paused_safety`]: it emails the safety text when
+//! an email is on file, else puts the homeowner on the owner's call list. It is a separate task
+//! because the vault refuses a read inside the webhook's transaction.
+//! Requirements: INT-004, PRIV-003, PRIV-006, TXT-021 to TXT-023, TXT-024, TXT-035.
 
 use std::sync::Arc;
 
@@ -449,7 +439,7 @@ pub async fn run_paused_safety(
         Some("es") => Language::Es,
         _ => Language::En,
     };
-    // A task queued before D-7690 names no template.
+    // A task queued by an older version may name no template.
     let template = match task.payload["template"].as_str() {
         Some(INT_004_HURT_TEMPLATE) => INT_004_HURT_TEMPLATE,
         _ => INT_004_TEMPLATE,

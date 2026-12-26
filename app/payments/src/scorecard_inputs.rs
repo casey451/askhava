@@ -1,13 +1,11 @@
-//! The pilot scorecard's money inputs (OPS-039, OPS-047, FEE-046),
-//! read-only, from `payments` tables only.
+//! Reads the money figures on the owner's pilot scorecard.
 //!
-//! No `payments` table stores a trade, so every reader takes the job IDs of one trade (or of all)
-//! from `quotes::api::jobs_by_trade` and a window, at or after `from` and before `to`, on the
-//! row's own money time (`ledger_entry.recorded_at`, `refund.requested_at`). Counts, sums in cents
-//! and shares only; a window with no matching row gives `None`. The one exception is
-//! [`charge_outcomes`], the refund and dispute rates as a cohort: of the charges recorded
-//! in the window, those whose job and business have a refund or dispute entry recorded by now, so
-//! no rate passes 100% and a recent window's rate can still rise.
+//! No `payments` table stores a trade, so each reader takes the trade's job IDs from `quotes`, and
+//! a window on the time the money moved. Read-only: counts, cents and shares, and `None` when
+//! nothing matches.
+//! [`charge_outcomes`] is different: it follows the charges made in the window and counts their
+//! refunds and disputes up to now, so a rate never passes 100% but a recent one can still rise.
+//! Requirements: FEE-046, OPS-039, OPS-047.
 
 use std::collections::{HashMap, HashSet};
 

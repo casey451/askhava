@@ -1,18 +1,11 @@
-//! The homeowner's copy of the quote she accepted, by email after the Confirm (PICK-042,
-//! PICK-054, SEC-028).
+//! Emails the homeowner a copy of the quote they accepted, after the business confirms.
 //!
-//! `intake`'s `picks.accepted_quote` handler gathers the words (the quote's number, type, amount,
-//! earliest visit and the business's own words, worded by `quotes`) and calls
-//! [`queue_accepted_quote`] with her vault contact and language. It reads her email on file under
-//! `messaging`'s send grant (outside any transaction, the vault's rule) only to learn whether one
-//! exists: none stores nothing. Otherwise it stores one email in the email outbox under an
-//! `email.send` key over the template, contact and pick; `send_email` with `EmailTo::Homeowner`
-//! reads the address again at send time, so the address never sits in a row, payload, log or
-//! error. The email is rendered inside `templates/email_layout.html` with the homeowner footer and
-//! offers "Add Laftly to your contacts" as a plain line with the brand's display name and domain
-//! (no link: an email may carry no `data:` card, and a home-page link would not add a contact), with
-//! no reward (PICK-054); no text carries it (TXT-008, TXT-009), and nothing here is in the text
-//! registry. The words say "picked": the homeowner picks, the business accepts (`docs/voice.md`).
+//! `intake` gathers the words and calls [`queue_accepted_quote`]. The address is read here only to
+//! learn whether there is one; `send_email` reads it again when it sends, so no address ever sits
+//! in a row, a payload or a log. With no email on file nothing is stored. One email goes per pick.
+//! It offers "Add Laftly to your contacts" in plain words, with no link and no reward. No text
+//! carries it. Say "picked", not "accepted": the homeowner picks, the business accepts.
+//! Requirements: PICK-042, PICK-054, SEC-028, TXT-008, TXT-009.
 
 use askama::Template;
 use jiff::Timestamp;

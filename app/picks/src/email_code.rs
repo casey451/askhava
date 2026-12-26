@@ -1,15 +1,15 @@
-//! The pick code by email when Laftly can't text the homeowner, and the "<number> YES" text from
-//! an opted-out homeowner's own phone (PICK-029,
-//! PICK-030).
+//! Sends the pick code by email when texting is off, and reads "<number> YES" after an opt-out.
 //!
-//! [`code_route`] says where a code goes: by text while texting is open, else by email only to an
-//! address from her own text or web-chat conversation, never one typed on the quote page (TXT-018).
-//! [`ConversationEmail::new`] refuses an address labelled [`EmailFrom::QuotePage`], but the label
-//! is the caller's: until `privacy` stores a source flag for each address, the caller
-//! must say truthfully where the address came from. The email code keeps PICK-013's limits
-//! (6 digits, 10 minutes, 5 tries, 15-minute cooldown) and PICK-055's caps on the same
-//! `picks.code_attempt` rows, counted by vault contact, never the address. [`opted_out_yes`]
-//! picks with no text back, only once the PICK-016 Terms line was sent for that request.
+//! A code goes by text while texting is open, else by email, and only to an address from the
+//! homeowner's own text or web chat, never one typed on the quote page. [`ConversationEmail::new`]
+//! trusts the caller's label ([`EmailFrom`]), so a caller must say truthfully where the address
+//! came from.
+//!
+//! The emailed code has the texted code's limits and shares its send caps, counted by vault
+//! contact. [`opted_out_yes`] picks without texting back, and only if the Terms line was sent for
+//! that request.
+//!
+//! Requirements: PICK-013, PICK-016, PICK-029, PICK-030, PICK-055, TXT-018.
 
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
@@ -63,8 +63,8 @@ pub enum CodeRoute {
     Nowhere,
 }
 
-/// PICK-029: by text while texting is open; otherwise by email only when the address came
-/// from her own conversation; a quote-page address or none gets nothing.
+/// Used only by tests. By text while texting is open, else by email, and only to an address from
+/// the homeowner's own conversation (PICK-029).
 #[must_use]
 pub fn code_route(texting: Texting, email: Option<EmailFrom>) -> CodeRoute {
     match (texting, email) {
@@ -159,9 +159,9 @@ pub async fn send_email_code<V: VerifyAdapter>(
     Ok(CodeSent::Sent)
 }
 
-/// Checks a code typed on the quote page against the emailed one (PICK-029, PICK-013, PICK-014):
-/// [`crate::service::check_code`] with the conversation address as the destination, so tries, expiry and the
-/// cooldown are the texted code's.
+/// Used only by tests: the page checks with `check_page_code`. Checks a code against the emailed
+/// one (PICK-029, PICK-013, PICK-014) with [`crate::service::check_code`] and the conversation
+/// address as the destination, so tries, expiry and the cooldown are the texted code's.
 ///
 /// # Errors
 ///

@@ -1,9 +1,9 @@
-//! TD-FEE-30 property case and TD-FEE-31 pure cases (PICK-048, PICK-056, FEE-014; D-401, D-480):
-//! the auto-confirm rule charges only a Verify-proven pick (quote-page code or portal session) of
-//! a ticked quote while Stripe's written answer is filed, with the tick's author, card, fee and
-//! version all unchanged; and no other code path in the workspace charges off-session: only
-//! `payments`' `off_session.rs` calls the off-session confirm, only `picks`' `auto_confirm.rs`
-//! calls `charge_off_session`, and no source asks Stripe for `off_session` on a charge.
+//! Property tests: no card is charged without a press, except by the auto-confirm rule.
+//!
+//! That rule needs a proven pick, Stripe's written answer and an unchanged tick. A scan of the
+//! source checks that no other code can make such a charge.
+//!
+//! Requirements: FEE-014, PICK-048, PICK-056, TD-FEE-30, TD-FEE-31.
 
 use std::fs;
 use std::path::{Path, PathBuf};

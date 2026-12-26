@@ -1,11 +1,11 @@
-//! The receipt of each charge: the IDs-only receipt event and the facts the "Why was I charged?"
-//! page reads (FEE-031, FEE-053).
+//! Asks for each charge's receipt, and reads the facts for "Why was I charged?".
 //!
-//! `payments` cannot call `messaging` or `businesses`, so [`queue_receipt`] raises one
-//! [`RECEIPT_KIND`] `core.task` per charged pick, carrying the pick, business and job IDs only, in
-//! the caller's transaction; `picks` (`money_notices.rs`) resolves the recipients and asks
-//! `messaging` for the email. [`receipt_for`] reads one charge, for its business only, from the
-//! FEE-042 evidence record: one pick, one charge, one receipt line (FEE-053).
+//! `payments` can't call `messaging` or `businesses`, so [`queue_receipt`] queues one
+//! task per charged pick, with IDs only, in the caller's transaction; `picks` turns
+//! it into the email. [`receipt_for`] reads one charge, and only for its own
+//! business.
+//!
+//! Requirements: FEE-031, FEE-042, FEE-053.
 
 use jiff::Timestamp;
 use laftly_core::api::{NewTask, enqueue};

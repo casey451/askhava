@@ -1,5 +1,7 @@
-//! CALL-001, PICK-022, R5: a write that fails after a release stood is logged by pick ID, since with
-//! the database down no alert can say it. Fake IDs only.
+//! Checks that a write lost after a release is logged by the pick's ID.
+//!
+//! With the database down, no alert could say it. Fake IDs only.
+//! Requirements: CALL-001, PICK-022.
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};

@@ -1,14 +1,11 @@
-//! [`ReconcileStripe`] over the one HTTP Stripe
-//! client, `StripePayments` (FEE-029, FEE-051).
+//! Reads Stripe's list of charges over the one HTTP Stripe client.
 //!
-//! `list_charges_page` is one `GET /v1/charges` page through the adapter's
-//! `list_charge_page`, in Stripe's own order (newest first) and with Stripe's cursor (the last
-//! charge listed, of any status); `list_charges` follows those pages to the end. Each listed
-//! charge becomes a [`StripeCharge`]: a pick ID that is not a UUID is no pick, and a missing
-//! PaymentIntent or balance transaction becomes an empty ID, which
-//! [`StripeCharge::is_well_formed`] refuses, so the reconcile raises its mismatch alert rather
-//! than guessing. `fetch_charge` overrides the trait's provided body (which would page the whole
-//! history per open charge) with the adapter's `GET /v1/charges/{id}`.
+//! It implements [`ReconcileStripe`] for `StripePayments`, in Stripe's own order and with Stripe's
+//! own cursor. A missing PaymentIntent or balance transaction becomes an empty ID, which
+//! [`StripeCharge::is_well_formed`] refuses, so the reconcile raises an alert and never guesses.
+//! `fetch_charge` replaces the trait's default, which would read the whole history for each open
+//! charge.
+//! Requirements: FEE-029, FEE-051.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, ListedCharge, StripePayments};
@@ -319,7 +316,7 @@ pub(crate) mod tests {
         command
     }
 
-    /// Unique pid-file path for one L-0724 startup case.
+    /// A pid-file path of its own for each test that starts the stand-in.
     fn temp_pid_file(label: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
             "l0724-{label}-{}-{}",

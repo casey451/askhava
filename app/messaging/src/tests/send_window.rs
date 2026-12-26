@@ -1,6 +1,8 @@
-//! The homeowner send window `intake` asks for (TD-QH-01: QH-001, QH-003, QH-006; D-1301). Fake
-//! numbers only: 555 exchanges under real area codes. The vault read and the suppression check of
-//! `send_window` run in `tests/integration/tests/homeowner_job_texts.rs`.
+//! Checks when a homeowner may be texted, by area code and time.
+//!
+//! The vault read and the suppression check are tested in
+//! `tests/integration/tests/homeowner_job_texts.rs`. Fake numbers only.
+//! Requirements: QH-001, QH-003, QH-006, TD-QH-01.
 
 use jiff::Timestamp;
 use proptest::prelude::*;

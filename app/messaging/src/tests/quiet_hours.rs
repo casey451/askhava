@@ -1,5 +1,7 @@
-//! Quiet-hours unit tests (TD-QH-01, TD-QH-02; QH-001 to QH-009, TXT-025). Fake numbers only: 555
-//! exchanges under real area codes, never a person's number.
+//! Checks quiet hours case by case.
+//!
+//! Fake numbers only: 555 exchanges under real area codes, never a person's number.
+//! Requirements: QH-001 to QH-009, TXT-025, TD-QH-01, TD-QH-02.
 
 use jiff::Timestamp;
 

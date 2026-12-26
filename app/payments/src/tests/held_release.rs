@@ -1,11 +1,10 @@
-//! TD-FEE-72 (OPS-024, FEE-021, PICK-022, SEC-030, FEE-026; T706, D-4419): on PostgreSQL,
-//! `held_release` re-clears a pick held while safe mode was on only from an intent re-fetched
-//! from Stripe that passes `check_intent`, or, for a pick with no PaymentIntent, its recorded $0
-//! decision. Every refused branch clears nothing; a pick ended in `payments` stores its success
-//! and queues one late-success refund (FEE-021, D-2290), however often it is called; a pick
-//! refunded or disputed while held clears nothing and queues no refund (FEE-026).
+//! Checks the release of a pick that was held while safe mode was on.
 //!
-//! Stripe is a fake: every fetch gives the same scripted answer and is counted. All IDs are fake.
+//! `held_release` clears a pick only after it reads the payment from Stripe again, or from a
+//! recorded $0 decision. A pick that ended gets one refund, however often it is asked. One that was
+//! refunded or disputed is not cleared and gets no second refund.
+//! Stripe is a fake whose reads are counted. All IDs are fake.
+//! Requirements: FEE-021, FEE-026, OPS-024, PICK-022, SEC-030, TD-FEE-72.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 

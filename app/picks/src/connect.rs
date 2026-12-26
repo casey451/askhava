@@ -1,27 +1,15 @@
-//! A confirmed pick's job moves: Awaiting confirm to Payment pending at the Confirm press,
-//! Payment pending to Connected at the settle, and the Payment pending wait's end, which defers
-//! to `payments`' hold (JOB-002, JOB-004, JOB-005, JOB-006, JOB-014, PICK-022, PRIV-005, FEE-018,
-//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-048).
+//! Moves a confirmed pick's job: to Payment pending at Confirm, then to Connected or back.
 //!
-//! [`confirm_move`] is the press's move (T664 calls it). [`connect_on_settle`] is `settle`'s, in
-//! the settle's transaction before the release's claim, which then sees Connected and queues the
-//! check-ins; a job still in Awaiting confirm (an auto-confirmed pick, PICK-048, or one
-//! pressed before this change) gets both moves. [`end_pending`] is the one ending of a waiting pick
-//! whose job is in Payment pending: it ends the pick and its PaymentIntent through `payments`' own
-//! pick end (so a success before or after it is refunded once, FEE-021), returns the job to
-//! Quotes ready and offers her backup (PICK-047) or sends PICK-046's text. FEE-052:
-//! the early fraud warning's two real unreleased states end here, a waiting pick in Payment
-//! pending through [`end_pending`] with [`PendingEnd::FraudRefunded`] and a `paid` pick on a
-//! Connected job through [`end_connected_fraud`], both ending the pick as `fraud_refunded`.
-//!
-//! [`run_payment_returned`] handles `jobs`' `picks.payment_returned` task (`jobs::payment_wait`):
-//! while `payments::api::payment_held` holds the pick it restarts the wait and leaves the job; a
-//! held success (a `succeeded` attempt or a $0 decision) also queues one [`HELD_SUCCESS_KIND`] task
-//! with the held-release payload, which `server` runs through `run_held_release`, so a success
-//! whose webhook never came is still settled and released once (PICK-022); a pick held over 24
-//! hours since its job entered Payment pending raises one High [`HELD_LONG_ALERT`] ever. A pick
-//! nothing holds ends through [`end_pending`] as `payment_failed`. Every pick read here takes the
-//! pick's row lock before the job's. `picks` never reads safe mode.
+//! [`confirm_move`] is the press's move. [`connect_on_settle`] runs in the settle's transaction,
+//! before the release claims the job. [`end_pending`] is the only way to end a waiting pick whose
+//! job is in Payment pending: it ends the pick and its PaymentIntent together, so a success before
+//! or after is refunded once.
+//! [`run_payment_returned`] runs when that wait times out. While `payments` holds the pick it waits
+//! again, so a success whose webhook never came is still settled; after 24 hours it raises one High
+//! alert. A pick nothing holds ends as `payment_failed`.
+//! Lock order: the pick's row first, then the job's. This crate never reads safe mode.
+//! Requirements: FEE-018, FEE-020, FEE-021, FEE-038, FEE-052, JOB-002, JOB-004, JOB-005, JOB-006,
+//! JOB-014, OPS-024, PICK-022, PICK-046, PICK-047, PICK-048, PRIV-005.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

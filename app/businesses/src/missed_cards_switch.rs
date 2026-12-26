@@ -1,12 +1,10 @@
-//! The owner's switch for the monthly
-//! missed-cards account email (BIZ-044).
+//! Holds the owner's switch for the monthly missed-cards email.
 //!
-//! The switch is `businesses.business.missed_cards_on` (migration 0230), on by default.
-//! [`missed_cards_email_on`] is what the `picks.missed_cards_email` run reads before it sends: it
-//! answers `false` for a business that left (`removed`), since leaving stops all notices (BIZ-051).
-//! [`set_missed_cards_email`] is the owner's write: only the current, not-removed owner of a
-//! business that has not left can change it, so a team member's attempt changes nothing. No portal page calls the write yet
-//! (logged in `docs/for-casey-review.md`). IDs and a flag only; no contact value.
+//! It is on by default, and [`missed_cards_email_on`] reads it before each send; a business that
+//! left always reads off.
+//! Not connected yet: no page calls [`set_missed_cards_email`], so an owner can't turn it off (see
+//! `docs/status.md`).
+//! Requirements: BIZ-044, BIZ-051.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -36,8 +34,8 @@ pub async fn missed_cards_email_on(
     on.ok_or(BusinessesError::UnknownBusiness)
 }
 
-/// BIZ-044, BIZ-051: the owner turns the monthly missed-cards email on or off for
-/// their business while it has not left.
+/// Not connected yet: no page has the switch (see `docs/status.md`). The owner turns the monthly
+/// missed-cards email on or off for their business while it has not left (BIZ-044, BIZ-051).
 ///
 /// # Errors
 ///

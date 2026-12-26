@@ -1,9 +1,9 @@
-//! A business account's six statuses and the only moves between them (BIZ-009, BIZ-003, BIZ-016,
-//! SEC-031).
+//! Defines a business's six statuses, and the only moves between them.
 //!
-//! Every `match` on a status lives here and names every variant, so a new status does not build
-//! until each place handles it (`docs/architecture.md` section 4 rule 5). Insurance never appears
-//! in an event, so it can never pause or activate a business (BIZ-008).
+//! Every `match` on a status lives here and names every variant (`docs/architecture.md` section 4),
+//! so a new status can't be missed.
+//! Insurance is not in any event, so it can never pause or activate a business.
+//! Requirements: BIZ-003, BIZ-008, BIZ-009, BIZ-016, SEC-031.
 #![deny(
     clippy::wildcard_enum_match_arm,
     clippy::match_wildcard_for_single_variants

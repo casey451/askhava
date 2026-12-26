@@ -1,14 +1,14 @@
-//! FEE-046: the owner money view's lines outside the ledger.
+//! Builds the owner's monthly money page: collected, set aside for tax, expenses and what is left.
 //!
-//! [`owner_money_view`] puts the ledger-only [`MoneyView`] (from `money_view`, unchanged) for
-//! one Arizona calendar [`Month`] beside four lines: **collected** (introduction fees charged less
-//! refunds, credits and disputed amounts, all from the ledger), **set aside** (the sales-tax
-//! set-aside: `Settings::sales_tax_set_aside_basis_points`, 860 = 8.6%, of collected, rounded up
-//! to the cent as OPS-039's net does; 0 when collected is not above 0; the setting goes to 0 once
-//! the ADOR ruling is filed), **expenses** (the owner's manual list, `payments.expense`) and
-//! **left** (collected less set aside less expenses), so the four always add up. Stripe's dispute
-//! and processing fee lines stay in the ledger view (FEE-050 to FEE-052). [`add_expense`] stores
-//! one expense and never writes a ledger row (FEE-028). [`money_view_csv`] is the monthly CSV.
+//! [`owner_money_view`] puts those four beside the ledger's own [`MoneyView`] for one
+//! Arizona month, and they always add up. The tax share is a setting (8.6%), to go to 0
+//! once the state's tax ruling is filed. [`money_view_csv`] is the same month as a
+//! file.
+//!
+//! Expenses are the owner's own list in `payments.expense`. Adding one never writes a
+//! ledger row, and the owner's form is keyed so that a repeat stores one.
+//!
+//! Requirements: FEE-028, FEE-046, FEE-050 to FEE-052, OPS-039.
 
 use std::fmt;
 
@@ -228,7 +228,8 @@ pub(crate) fn assemble(
     })
 }
 
-/// FEE-046, FEE-028: unkeyed fixture helper. Owner forms must use [`add_owner_expense`].
+/// Used only by tests, because a repeat stores twice. The owner's form uses [`add_owner_expense`]
+/// (FEE-046, FEE-028).
 ///
 /// # Errors
 /// [`ExpenseError::Date`] for a date after `now`'s Arizona date; [`ExpenseError::Database`].

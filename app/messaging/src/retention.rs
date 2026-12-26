@@ -1,17 +1,11 @@
-//! The message log and its 30-day body cut
-//! (TXT-019, TXT-020, CON-022, CON-036).
+//! Cuts message bodies after 30 days, and keeps the rest of each row as the message log.
 //!
-//! `messaging.outbox` is the outbound message log: each row holds the recipient's vault reference
-//! (never the number), the template ID and recipient kind, the language its body was rendered in
-//! ([`language_of`], set when the row is queued), the request among its subject IDs, the sent time,
-//! the attempts and, through its provider SID, Twilio's status; [`message_log`] reads one entry.
-//! A sent row keeps no body from the send on (SEC-037); [`cut_bodies`] cuts the body of any row
-//! still unsent 30 days after it was queued, which also ends it: `failed`, or `unknown` when the
-//! carrier may have taken it. No row is deleted: the entry keeps its template ID for the consent-log
-//! period (CON-022). An inbound text is logged in `messaging.inbox` by its message ID and time
-//! only; its raw and scrubbed words are never stored in `messaging`. A texted
-//! opt-out keeps how it was detected and its inbox row in `messaging.optout_event`, which nothing
-//! here touches (CON-036). [`CUT_KIND`] is the daily task that runs the cut.
+//! A sent text keeps no body at all. [`cut_bodies`] runs daily and cuts the body of any row still
+//! unsent after 30 days, which also ends it. No row is deleted here: the consent rules need the
+//! template, the time and the status for years. An inbound text's words are never stored in this
+//! crate.
+//! Used only by tests: [`message_log`], which reads one entry.
+//! Requirements: CON-022, CON-036, SEC-037, TXT-019, TXT-020.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -176,10 +170,10 @@ pub async fn cut_bodies(db: &mut PgConnection, now: Timestamp) -> Result<u64, Ou
     Ok(failed + unknown)
 }
 
-/// TXT-011: ends as `unknown`, body cut, each text queued by `before` and claimed before
-/// `stale` whose outcome nobody recorded, each with the sender's own alert: its true status, and
-/// someone is told. The row has no `provider_sid`, so the day-31 scan cannot delete Twilio's copy
-/// until the sent-log replay matches it (`replay_sent`; a gap of D-2628). Returns how many.
+/// TXT-011: ends as `unknown`, body cut, each text queued by `before` and claimed before `stale`
+/// whose outcome nobody recorded, each with the sender's own alert: its true status, and someone is
+/// told. The row has no `provider_sid`, so the day-31 scan cannot delete Twilio's copy until the
+/// sent-log replay matches it (`replay_sent`), which is a known gap. Returns how many.
 async fn cut_unknown(
     db: &mut PgConnection,
     before: Timestamp,
@@ -210,7 +204,7 @@ async fn cut_unknown(
     Ok(ids.len() as u64)
 }
 
-/// The message log entry of outbox row `id` (TXT-019).
+/// Used only by tests. The message log entry of outbox row `id` (TXT-019).
 ///
 /// # Errors
 ///

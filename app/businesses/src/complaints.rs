@@ -1,17 +1,11 @@
-//! Complaints about a business and the owner's phone-link email (BIZ-011, BIZ-012, BIZ-029,
-//! BIZ-033).
+//! Records complaints about a business, and pauses it at the third within 90 days.
 //!
-//! [`record_complaint`] stores a complaint with its kind and a safety mark, never the homeowner's
-//! words or contact (PRIV-001); a safety word raises [`SAFETY_ALERT`] at once (OPS-005), the
-//! [`BOX_CLOSED_KIND`] task is due when the 5-day reply box closes, and the third complaint within
-//! 90 days pauses the business through `service::pause_for_rule` (BIZ-012). The homeowner's reply
-//! is [`ReplyFacts::text`] (BIZ-011). The business reads its
-//! complaints with [`complaints`] (kind and dates, no homeowner detail) and answers once with
-//! [`reply`] before the box closes (BIZ-029); [`run_box_closed`] then lists the complaint for
-//! the owner's digest as one [`DIGEST_ALERT`] row and [`casey_views`] shows it with the reply.
-//! [`phone_link_notice`] queues one [`PHONE_LINKED_KIND`] owner email when a member other than the
-//! owner links a phone or changes its number, one per number set (BIZ-033); the text is
-//! T148's.
+//! [`record_complaint`] stores the kind and a safety mark, never the homeowner's words. A safety
+//! word alerts the owner at once. The business has 5 days to answer once ([`reply`]); then the
+//! complaint and its answer go on the owner's list.
+//! [`phone_link_notice`] emails the owner when someone else links a phone or changes its number.
+//! Not connected yet: the text to the homeowner, [`ReplyFacts::text`] (see `docs/status.md`).
+//! Requirements: BIZ-011, BIZ-012, BIZ-029, BIZ-033, OPS-005, PRIV-001.
 
 use std::collections::HashMap;
 
@@ -87,7 +81,7 @@ pub(crate) const SAFETY_WORDS: [&str; 34] = [
     "fuego",
 ];
 
-/// Why a complaint call failed. No variant carries a value (rust brain R5, R6).
+/// Why a complaint call failed. No variant carries a value, so none can reach a log.
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq)]
 pub enum ComplaintError {
     /// A database call failed.

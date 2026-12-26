@@ -1,37 +1,37 @@
-//! The outbox sender: the `messaging.send_due` worker task that sends queued homeowner texts once
-//! (QH-001, QH-006, QH-008, TXT-011, TXT-014, TXT-021, CON-009, CON-030).
+//! Sends the queued texts, once each, and checks every rule again at that moment.
 //!
-//! Each run queues the next run first, then sweeps a batch still `sending` 5 minutes after
-//! claim ([`STALE_AFTER`], a crash or a lost lease) to `unknown`. A failed settlement waits
-//! another 5 minutes in `sending` before another sweep. Only queued rows can go to the carrier.
-//! For each row, in order: a row queued while the homeowner line was paused, switched off or
-//! suspended, and a CON-009 confirmation older than 5 minutes (CON-030), is marked
-//! `expired` with one audit row and never sent; then quiet hours are re-checked at this instant
-//! (`rules::retry`, QH-001, QH-008) unless the row's stored QH-004 exemption still holds at the
-//! row's own send instant (read again per row, never the batch's answer), and a hold
-//! sets `not_before` (QH-006) without reaching the carrier; a time-zone lookup that failed holds
-//! the row [`RETRY_LAST`] for a retry and only an area code outside the table (or a number that is
-//! not North American) expires it (QH-003); then the row goes through
-//! `mode::send_on_line` (the line, the `ops` pauses, the suppression list, the 21610 block). A
-//! definite refusal waits for its TXT-014 retry (`retries::record_failure`), and its last one gives
-//! the text up (`retries::give_up`). An unknown outcome is never resent blind: the row becomes
-//! `unknown` with its body dropped in the same statement, an important text goes to its email copy
-//! and portal line, and one Normal ("Low", digest) [`OUTCOME_UNKNOWN_ALERT`] is raised per row, with
-//! no body or phone. The Twilio sent-log lookup that could settle an `unknown` row (OPS-017) is not
-//! built. The clock is read again for each row, so a long batch never sends past 8 p.m.
-//!
-//! Business rows (TXT-035, CON-019, BIZ-037) are taken only while the business
-//! line is open, which needs [`OutboxSender::with_business`]: without it they wait. A row's
-//! recipient is the phone's line ID; a line that is not in the sender directory (a business ID
-//! queued before D-2042 closed), a phone `may_text` refuses and a number that can never be read
-//! expire the row; a consent `may_text` could not read holds it. The number is read through [`LinePhones`] only after the line is open, Arizona
-//! quiet hours passed and `may_text` passed; it goes to the area-code window check (QH-001,
-//! QH-003) and the carrier call and nowhere else. [`expire_job_rows`] is the job's side of QH-007.
-//!
-//! A homeowner's given-up text with no email on file raises the owner's call-back, due as her job's
-//! urgency sets (INT-023, TXT-015): the composition passes an [`UrgencySource`]
-//! ([`OutboxSender::with_urgency`]), since `messaging` never reads `intake`; without one the
-//! call-back is no-rush, and a failed read holds the row for its retry.
+//! Each run queues the next, then takes the due rows one by one and reads the clock for each. In
+//! order: the line is open, quiet hours allow it, and the number is not on the suppression list. A
+//! row queued while texting was off is expired, never sent late.
+//! A definite refusal is retried, then given up (`retries`). An unknown outcome is never sent
+//! again: the row becomes `unknown`, an important text goes by email, and the owner's digest shows
+//! it. Asking Twilio's log about such a row happens only in a restore.
+//! Business texts wait until their line is open ([`OutboxSender::with_business`]). A phone number
+//! is read last, goes only to the area-code check and the carrier, and is never logged.
+//! Requirements: BIZ-037, CON-009, CON-019, CON-030, INT-023, OPS-017, QH-001, QH-003, QH-004,
+//! QH-006, QH-007, QH-008, TXT-011, TXT-014, TXT-015, TXT-021, TXT-035.
+
+// Details for whoever changes this file.
+//
+// Business rows. The recipient is a phone's line ID. A line that is no longer in the
+// directory, a phone that may not be texted now and a number that can never be read each
+// expire the row. If we can't tell whether it may be texted, the row waits. The number is
+// read through `LinePhones` only after all of that.
+//
+// A batch. A row still `sending` 5 minutes after it was claimed means the worker died or
+// lost its lease, so its outcome is unknown and it becomes `unknown`. Only a queued row can
+// go to the carrier.
+//
+// Held or dropped. Quiet hours hold a row until the next moment both zones allow, unless the
+// row is exempt right now; that is read again for each row, never once per batch. A failed
+// time-zone lookup holds it for a retry. Only an area code outside the table, or a number
+// from outside North America, ends it. An opt-out confirmation older than 5 minutes is
+// expired.
+//
+// Giving up. When a homeowner's text fails for good and there is no email on file, the owner
+// gets a call-back to make. How soon depends on the job's urgency, which `server` supplies
+// (`UrgencySource`), because `messaging` never reads `intake`. Without it the call-back is
+// not marked urgent.
 
 use std::pin::Pin;
 use std::sync::{Arc, LazyLock};
@@ -372,13 +372,13 @@ async fn send_one<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     in_window(db, s, (lines, row), (to, &phone), now).await
 }
 
-/// One due business row (TXT-035, CON-019, BIZ-037, QH-001, QH-003), in this
-/// order: it waits while the business line is closed or the owner paused texting; Arizona quiet
-/// hours hold it; a recipient that is no linked phone (a business ID queued before D-2042 closed)
-/// and a phone `may_text` refuses expire it, while a consent that could not be read holds it
-/// (D-7412: a failed read is no refusal); only then is the number read, once: one that can
-/// never be read expires the row and a read that may pass holds it. The area-code window check
-/// needs the number, so a row it holds is the one case that is read and not sent.
+/// One due business row (TXT-035, CON-019, BIZ-037, QH-001, QH-003), in this order: it waits while
+/// the business line is closed or the owner paused texting; Arizona quiet hours hold it; a
+/// recipient that is no linked phone (such as a business ID in an older row) and a phone `may_text`
+/// refuses expire it, while a consent that could not be read holds it (a failed read is not a
+/// refusal); only then is the number read, once: one that can never be read expires the row and a
+/// read that may pass holds it. The area-code window check needs the number, so a row it holds is
+/// the one case that is read and not sent.
 async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     db: &mut PgConnection,
     s: &OutboxSender<C, G, P>,

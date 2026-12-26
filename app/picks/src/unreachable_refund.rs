@@ -1,25 +1,15 @@
-//! What happens after a release when the business cannot reach the homeowner (FEE-022,
-//! JOB-027, TXT-026, TXT-030, FEE-050,
-//! FEE-052, JOB-013, JOB-014).
-//!
-//! `payments` keeps the pure refund rule (`decide_unreachable`, `no_show`); this module gathers
-//! the call log, sends the texts, makes the decision at 96 hours and moves the job, calling
-//! `payments::api` for every refund and `jobs::api` for every move. Texts carry the public
-//! business name, the job number and the masked pool number only, never a homeowner contact.
-//!
-//! The 96-hour close and the fraud-warning end act only when
-//! `payments::api::refund_state` reads the pick's refund as `Succeeded`, whatever the refund call
-//! answered; the 96-hour "refunded" email goes only when
-//! `payments::api::refund_in_full` answers `true`; the no-show ends a `paid` or `free` pick, and a pick in neither rolls the move back.
-//!
-//! FEE-052, PICK-022, PRIV-005: [`fraud_warning`] first decides "released"
-//! under the pick's row lock (a `picks.release` row, or the caller's `true`) and, for a pick not
-//! released, commits one `picks.fraud_hold` row that the release claim refuses, before the refund
-//! is asked for; `end_pick` keeps its status-only guard for the other ends.
-//!
-//! FEE-052, JOB-014: after the refund reads `Succeeded`, [`fraud_warning`] re-reads
-//! the pick and job under the pick's row lock and ends the states that really occur: a waiting
-//! pick in Payment pending, or a `paid` pick on a Connected job with no release.
+//! Decides what happens when a business can't reach a released homeowner.
+//! `payments` keeps the pure refund rule. This file gathers the call log, sends the texts, decides
+//! at 96 hours and moves the job; every refund goes through `payments::api` and every job move
+//! through `jobs::api`. Texts carry the business's public name, the job number and the masked
+//! number, never a homeowner contact.
+//! Close a job only when `payments::api::refund_state` reads `Succeeded`, whatever the refund call
+//! answered.
+//! [`fraud_warning`] first decides, under the pick's row lock, whether the pick was released. If
+//! not, it stores a `picks.fraud_hold` row, which the release refuses, before it asks for the
+//! refund.
+//! Requirements: FEE-022, FEE-050, FEE-052, JOB-013, JOB-014, JOB-027, PICK-022, PRIV-005, TXT-026,
+//! TXT-030.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -49,8 +39,18 @@ use crate::money_notices::BUSINESS_NOTICE_KIND;
 use crate::status::{PickStatus, awaits_charge, connected};
 
 /// TXT-030: the missed-call text to the homeowner (an important text, TXT-014).
+///
+/// A no-show can be recorded only on a pick that is `paid` or `free`. Any other
+/// status rolls the move back. After a fraud refund the pick and job are read
+/// again under the lock, and only two states end there: a waiting pick in
+/// Payment pending, and a paid pick on a Connected job that was never released.
 pub const MISSED_CALL_TEMPLATE: &str = "caller_missed";
 /// JOB-027: the homeowner's text when the unreachable refund closes her job.
+///
+/// The email that says "refunded" goes only when
+/// `payments::api::refund_in_full` says the whole fee went back. The refund
+/// call's own answer is not enough: it can't tell a refund already made from
+/// one Stripe is still deciding.
 pub const UNREACHABLE_CLOSED_TEMPLATE: &str = "unreachable_closed";
 /// TXT-026: the no-call reminder to the business.
 pub const REMINDER_TEMPLATE: &str = "business_no_call_reminder";
@@ -311,8 +311,8 @@ async fn tell_business(
     Ok(queued.is_some())
 }
 
-/// TXT-026: queues each reminder still owed at its time (the business notice sender applies the
-/// quiet hours); a call attempt before a reminder's time cancels it. Returns how many were new.
+/// Used only by tests. Queues each reminder still owed at its time; a call attempt before then
+/// cancels it. Returns how many were new (TXT-026).
 ///
 /// # Errors
 /// `Database`.
@@ -369,20 +369,20 @@ async fn read_refund(pool: &PgPool, pick: Uuid) -> Result<PickRefundState, Picks
         .map_err(|_| PicksError::Database)
 }
 
-/// FEE-022, FEE-026, JOB-027: the 96-hour decision. A refund goes
-/// through `payments::api::request_refund`; only when `payments::api::refund_state` then reads it
-/// `Succeeded` (whatever `request_refund` answered) the job moves Connected to Closed (stopping
-/// the check-ins), the call line closes and the business gets the decision email, each once. A
-/// blocked or failed refund changes nothing ([`AtNinetySix::RefundWaiting`]), nor does a try still
-/// waiting for Stripe ([`AtNinetySix::RefundInFlight`]).
-/// A pick refunded before is judged as if it were not, so a run that refunded but stopped before
-/// the close finishes on the next run (`request_refund` sends nothing twice). `NotYet` does
-/// nothing. The close queues JOB-027's homeowner text; the 72-hour question's sending is
-/// T281's. FEE-026, FEE-053: before the close,
-/// `payments::api::refund_in_full` is asked whether the refund is the whole charge in `usd`; an
-/// error returns before anything closes (the next run finishes), and on `false` the job, the line
-/// and the homeowner's text close and go as above but no `unreachable_refunded` email is queued
-/// (the owner has the amount alert).
+/// The 96-hour decision (FEE-022, FEE-026, JOB-027). A refund goes through
+/// `payments::api::request_refund`; only when `payments::api::refund_state` then reads it
+/// `Succeeded` (whatever `request_refund` answered) the job moves Connected to Closed
+/// (stopping the check-ins), the call line closes and the business gets the decision email,
+/// each once. A blocked or failed refund changes nothing ([`AtNinetySix::RefundWaiting`]), nor
+/// does a try still waiting for Stripe ([`AtNinetySix::RefundInFlight`]). A pick refunded
+/// before is judged as if it were not, so a run that refunded but stopped before the close
+/// finishes on the next run (`request_refund` sends nothing twice). `NotYet` does nothing. The
+/// close queues JOB-027's homeowner text; the 72-hour question is queued by
+/// `unreachable_steps`. Before the close (FEE-053), `payments::api::refund_in_full` is asked
+/// whether the refund is the whole charge in `usd`; an error returns before anything closes
+/// (the next run finishes), and on `false` the job, the line and the homeowner's text close
+/// and go as above but no `unreachable_refunded` email is queued (the owner has the amount
+/// alert).
 ///
 /// # Errors
 /// `Database` (a refund, refund read or move failure too), `Template`, `Outbox`.

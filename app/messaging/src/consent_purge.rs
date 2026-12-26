@@ -1,26 +1,15 @@
-//! The `messaging` half of the CON-022 five-year purge (CON-022, CON-036).
+//! Deletes a number's old opt-out events and message logs 5 years after its last message.
 //!
-//! CON-022 keeps a number's consent and opt-out records and its message logs 5 years after the last
-//! message to that number. A number's last message is the later of its newest
-//! `messaging.inbox_contact` row (each inbound text's vault contact, written by `on_inbound_text`)
-//! and its newest `messaging.outbox` row (sent, else queued). "Older than 5 years" is always
-//! strictly older than `now() - 1827 days` on the database clock, never a time the caller passes, so
-//! a leap day never cuts it short. [`due_numbers`] lists the numbers past it; [`purge_optout_events`]
-//! deletes their old opt-out events through `messaging.purge_expired_optout_events` (migration
-//! 0195: `SECURITY DEFINER`, since the table is append-only for the app role; it keeps an event a
-//! suppression row references and the number's newest one); [`delete_message_log`] deletes their
-//! outbox and inbox rows. The caller (the daily `intake.consent_sweep`) runs, per number in
-//! one transaction, the opt-out purge and its `intake` purge before the message-log delete (the
-//! guards read those rows) and writes the `ops` audit rows from the IDs returned. Only opaque IDs
-//! and blind-index digests pass through here (PRIV-002).
-//!
-//! A number's newest consent or opt-out event counts too, alone when it has no message at all
-//! (migration 0269): [`quiet_optout_digests`] lists the opt-out half of the numbers with no
-//! message, by digest, and [`without_messages`] keeps the contacts with none; `intake` holds the
-//! consent half and decides with both (`intake.consent_number_due`) before it calls
-//! [`purge_optout_events`]. An event kept under a dropped index key version is the number's when a
-//! listing of the number points to it or `messaging.optout_event_digest` files it under one of the
-//! number's digests (`optout_link`); any other concerns no record we hold.
+//! `intake`'s daily sweep finds the numbers with [`due_numbers`], then for each one, in one
+//! transaction, calls [`purge_optout_events`] and only after that [`delete_message_log`]: the
+//! database's own guard reads the log rows. "5 years" is 1,827 days on the database's clock, never
+//! a time a caller passes.
+//! The app's role can't delete an opt-out event itself; a database function does, and keeps a
+//! number's newest event and any event the suppression list still points to. A number with no
+//! message is judged by its newest consent or opt-out event ([`quiet_optout_digests`],
+//! [`without_messages`]).
+//! Only opaque IDs and digests pass through here.
+//! Requirements: CON-022, CON-036, PRIV-002.
 
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};

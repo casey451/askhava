@@ -1,14 +1,11 @@
-//! A business leaving ends its waiting picks (BIZ-051, PICK-047, PICK-046).
+//! Ends the waiting picks of a business that leaves, with no fee.
 //!
-//! [`waiting_picks_of`] lists, locked, every pick still waiting for the leaving business's Confirm;
-//! [`end_for_leaving`] ends each at once as `cancelled` with `end_reason` `ineligible` (the
-//! account no longer takes picks; nothing was confirmed, so nothing is charged) and moves it to the
-//! homeowner's backup (`backup_choice`, PICK-047); with no backup and no other pick waiting the job
-//! goes back to Quotes ready. After that move it queues her PICK-047 text event (a moved pick) or,
-//! with the job not paused, her PICK-046 one (no backup), as "Can't take it" does. On a
-//! job already in Payment pending it ends the pick through `connect::end_pending` as `ineligible`:
-//! the intent ends through `payments`' own pick end, so a later success is
-//! refunded (FEE-021) and nothing is released, and the job returns to Quotes ready.
+//! [`waiting_picks_of`] lists and locks them; [`end_for_leaving`] ends each and moves it to the
+//! homeowner's backup, or returns the job to Quotes ready when there is none. The homeowner's text
+//! is queued after that move, and not for a paused job without a backup.
+//! If the business had already pressed Confirm, the pick ends through `connect::end_pending`, so a
+//! charge that still succeeds is refunded and nothing is released.
+//! Requirements: BIZ-051, FEE-021, PICK-046, PICK-047.
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;

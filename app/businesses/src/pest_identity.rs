@@ -1,15 +1,10 @@
-//! A pest-control business's identity: the city business-license list match plus its Department
-//! of Agriculture attestation (LIC-048).
+//! Says whether a pest control business has passed its identity check.
 //!
-//! A pest business has no state record Laftly checks (LIC-047: the license is self-reported),
-//! so its identity match is the city list (LIC-011) together with the sign-up attestation, and it
-//! activates on that match as BIZ-016 says, through [`crate::identity::record_match`] and
-//! `settle`, never around them. [`pest_identity`] reads both from [`crate::holding::holding`];
-//! [`record_pest_match`] records the match only when both hold, so a business still waiting for
-//! the city list stays pending and a later list showing its name activates it with its code. The
-//! daily state license check (CARD-015) never applies to it: `licensing::api::eligibility` gives a
-//! pest card from the attestation alone, termite and pre-emergent jobs only with the attested
-//! category (LIC-043, LIC-012), and a reported license pauses its pest jobs (LIC-047).
+//! We check no state record for these businesses: the license is their own statement. So the match
+//! is the city's business list plus that statement ([`pest_identity`], through
+//! [`crate::holding::holding`]). A reported license is meant to pause its pest jobs.
+//! Used only by tests: [`record_pest_match`]. In production `server`'s sign-up records the match.
+//! Requirements: BIZ-016, CARD-015, LIC-011, LIC-012, LIC-043, LIC-047, LIC-048.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;
@@ -60,10 +55,10 @@ pub async fn pest_identity(
     })
 }
 
-/// LIC-048, BIZ-016: records a pest business's identity match and settles it: a
-/// [`PestIdentity::Matched`] business passes the match (active once its code is done, no flag and
-/// the sign-up email verified); any other standing records nothing and keeps the business as it
-/// is. Returns the identity and the status after it.
+/// Used only by tests: `server`'s sign-up records the match. Records a pest business's identity
+/// match and settles it (LIC-048, BIZ-016): a [`PestIdentity::Matched`] business passes the match
+/// (active once its code is done, no flag and the sign-up email verified); any other standing
+/// records nothing and keeps the business as it is. Returns the identity and the status after it.
 ///
 /// # Errors
 ///

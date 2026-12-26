@@ -1,11 +1,10 @@
-//! The High alert of an email the provider refused, raised once even when its first try is lost.
-//! Requirements: SEC-018, OPS-038, PRIV-016.
+//! Raises one alert for an email the provider refused, even if the first try to raise it is lost.
 //!
-//! A refused row is dropped, and that is committed, before its alert is tried, so a failed alert
-//! never puts the email back in the queue. The drop records `refusal = 'alert_due'`
-//! (`models::drop_email`, migration 0272); [`raise_refusal`] raises the alert and marks the row
-//! `alerted` in one transaction, and the email drain calls [`raise_missed`] each run for the rows
-//! whose alert failed or whose process died in between. Nothing here sends an email.
+//! The refused row is dropped and committed before its alert is tried, so a failed alert never puts
+//! the email back in the queue. The row says an alert is due; [`raise_refusal`] raises it and marks
+//! the row in one transaction, and the email drain calls [`raise_missed`] on each run for the ones
+//! left over.
+//! Requirements: OPS-038, PRIV-016, SEC-018.
 
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use sqlx::types::Uuid;

@@ -1,17 +1,15 @@
-//! The business's own names and its Google and Yelp links, kept for its quote cards (BIZ-022,
-//! BIZ-052, PICK-041, LIC-011, SEC-041).
+//! Saves a business's names and its Google and Yelp links, after checking them.
 //!
-//! [`save_business_name`] screens the business name (required), the trade name or DBA and the
-//! city license number a no-license business entered, then writes or replaces the one
-//! `businesses.business_name` row with an audit row naming the field only (PRIV-028). A name with
-//! a phone number, a link or a direction to another channel is refused with its reason and
-//! nothing is stored ([`screen_public_name`]); the city license number has its own screen
-//! ([`screen_city_license`]). [`check_links`] accepts only a Google Business Profile link shape
-//! ([`GOOGLE_SHAPES`]) and a Yelp business page ([`YELP_SHAPES`]) with no phone number and no
-//! link inside it, and only when it opens through the SEC-041 guard ([`GuardedOpener`] over
-//! `adapters::api::fetch_untrusted`); only a
-//! [`ReviewLinks`] it built is saved ([`save_review_links`]). The quote card reads
-//! [`review_links`] (PICK-041). Editing the links in the portal is T204's; leaving is T228's.
+//! [`save_business_name`] refuses a name that holds a phone number, a link or a
+//! pointer to another channel. [`check_links`] accepts only a Google Business
+//! Profile or Yelp business page address, and opens it only through
+//! [`GuardedOpener`], which blocks private network addresses. Never fetch a typed
+//! link any other way.
+//!
+//! Only a [`ReviewLinks`] built by that check can be saved. The audit row names the
+//! field, never its value.
+//!
+//! Requirements: BIZ-022, BIZ-052, LIC-011, PICK-041, PRIV-028, SEC-041.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -443,6 +441,8 @@ fn decimal(token: &[char]) -> bool {
 
 /// The Google and Yelp links of one business, each checked on its site and open (BIZ-052). Only
 /// [`check_links`] and [`review_links`] build one, so only checked links are saved (R2).
+///
+/// There is no other way to make one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReviewLinks {
     google: Option<String>,

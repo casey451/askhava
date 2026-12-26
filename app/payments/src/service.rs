@@ -1,25 +1,15 @@
-//! Stripe customers and saved cards: the steps that touch Stripe and `payments`' tables (FEE-009,
-//! FEE-014, FEE-015, FEE-036).
+//! Creates Stripe customers, saves cards, and checks the authorization before a Confirm.
 //!
-//! [`ensure_customer`] runs at business sign-up: it creates the business's Stripe customer with no
-//! card, once, and stores its ID (FEE-036). [`save_card`] records a card the business saved through
-//! Stripe Elements, with the FEE-015 authorization text, version and time, in one transaction; it
-//! charges nothing. Neither takes a homeowner, and nothing in this file creates a charge (FEE-009,
-//! FEE-014): charges are the Confirm-and-pay task's. No transaction, and no pooled
-//! connection, is held across the Stripe call (R11).
+//! [`ensure_customer`] runs at sign-up with no card. [`save_card`] stores the card with the
+//! authorization text, its version and the time, and charges nothing. [`switch_fee_mode`] logs the
+//! owner's switch. [`may_confirm`] refuses a Confirm until the business accepted the new terms, or
+//! when the pick's fee was fixed under another mode; it must run before the Stripe charge.
 //!
-//! FEE-005 to FEE-007, JOB-016: [`switch_fee_mode`] logs the owner's
-//! fee-mode switch and returns the new [`FeeTerms`]; [`accept_authorization`] records a business's
-//! acceptance of the new authorization version; [`may_confirm`] refuses a Confirm until it has and
-//! must gate the charge itself: it runs before the Stripe charge and returns the [`Authorized`]
-//! proof; `record_fee_at_confirm` (test-only; the production writers are `book_success` and
-//! `waive_at_confirm`) takes that proof and writes the fee fixed at the pick with
-//! no second authorization read. The switch stores the terms in
-//! `payments.fee_terms`; [`may_confirm`] takes the pick, reads those terms itself and refuses a
-//! pick whose stored fee was fixed under another mode before any charge; the test-only
-//! `record_fee_at_confirm` writes the stored fee of that pick. No function here takes a final bill
-//! or a check-in reply, so a PROBLEM reply about the
-//! bill can never change a fee (FEE-006, JOB-016).
+//! `record_fee_at_confirm` is for tests only. In production `book_success` and `waive_at_confirm`
+//! write the fee. No function takes a final bill or a check-in reply, so neither can change a fee.
+//! Never hold a transaction or a pooled connection across a Stripe call.
+//!
+//! Requirements: FEE-005, FEE-006, FEE-007, FEE-009, FEE-014, FEE-015, FEE-036, JOB-016.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -76,7 +66,7 @@ pub async fn ensure_customer(
     if let Some(found) = customer_of(&mut conn, business).await? {
         return Ok(found);
     }
-    // The pooled connection goes back before the Stripe call and is taken again after it (R11).
+    // The pooled connection goes back before the Stripe call and is taken again after it.
     drop(conn);
     let id_text = business.0.to_string();
     let key = IdempotencyKey::derive(id_secret, CUSTOMER_ACTION, &[&id_text]);
@@ -113,6 +103,9 @@ pub enum Saved {
 /// authorization (text, version, `accepted_at`) in the same transaction; charges nothing
 /// (FEE-014, FEE-015, FEE-036, FEE-048). The card is stored with `usage` `off_session`, as the
 /// SetupIntent made it.
+///
+/// This makes no Stripe call: the caller has already read the card from Stripe. The authorization's
+/// text, version and time are stored with the card. Saving the same card twice stores it once.
 ///
 /// # Errors
 /// [`CardError::NoCustomer`] when the business has no Stripe customer;
@@ -240,6 +233,9 @@ pub enum ConfirmError {
 /// stored one, so it is above every version a card save stored), which it returns. Choosing the mode in force logs and stores nothing and returns none. A pick fixing its
 /// fee holds the row's share lock, so a switch waits for it (and it for the switch).
 ///
+/// Every business must then accept the new authorization before its next Confirm. A pick whose fee
+/// was fixed under the old mode is refused, not charged.
+///
 /// # Errors
 ///
 /// [`ConfirmError::Database`] when the terms cannot be read or stored or the audit row written;
@@ -356,6 +352,10 @@ impl Authorized {
 /// confirmed, never after; tests pass the returned [`Authorized`] to `record_fee_at_confirm`
 /// (test-only; the production writers are `book_success` and `waive_at_confirm`).
 ///
+/// The order is: this check, then the Stripe charge, then the ledger entry. It returns an
+/// [`Authorized`] proof, so the step that writes the fee needs no second look. It reads the terms
+/// itself from `payments.fee_terms`, so a caller can't pass old ones.
+///
 /// # Errors
 ///
 /// [`ConfirmError::Mismatch`] when the pick has no stored fee or it is another business's;
@@ -411,19 +411,19 @@ pub struct Confirmed<'a> {
     pub charge: Option<&'a str>,
 }
 
-/// Test-only; the production writers are `book_success` and `waive_at_confirm`:
+/// Used only by tests: production writes the fee in `book_success` and `waive_at_confirm`. It is
 /// hidden from the docs, and `tests/security/tests/fee_writer_callers.rs` fails when non-test code
 /// under `app/` calls it, since its key (job and business) differs from `charge_key(pick)` and a
-/// new caller would book a second entry. FEE-005, FEE-006, FEE-007, FEE-045, JOB-016:
-/// writes the fee stored at `pick` to the ledger after the charge, in the caller's transaction: a charge of exactly that amount with its
-/// `ch_…` ID, or a $0 fee-free entry with none. `authorized` is [`may_confirm`]'s proof for this
-/// pick, taken before the charge when the pick's mode matched the terms in force; it is compared
-/// with the stored mode, never with the terms now, so a switch committed after the gate cannot
-/// make this write fail. The key is derived from the job and business IDs only, so a
-/// repeat appends once (SEC-018, JOB-006). The amount is never re-read from a quote, a final bill
-/// or a reply. A success's `charge` entry is written by the success path under its per-pick key
-/// (`book_success`) and a $0 entry by `waive_at_confirm`, so this must never be called for a
-/// charge; only done tests call it.
+/// new caller would book a second entry. Writes the fee (FEE-005, FEE-006, FEE-007, FEE-045,
+/// JOB-016) stored at `pick` to the ledger after the charge, in the caller's transaction: a charge
+/// of exactly that amount with its `ch_…` ID, or a $0 fee-free entry with none. `authorized` is
+/// [`may_confirm`]'s proof for this pick, taken before the charge when the pick's mode matched the
+/// terms in force; it is compared with the stored mode, never with the terms now, so a switch
+/// committed after the gate cannot make this write fail. The key is derived from the job and
+/// business IDs only, so a repeat appends once (SEC-018, JOB-006). The amount is never re-read from
+/// a quote, a final bill or a reply. A success's `charge` entry is written by the success path
+/// under its per-pick key (`book_success`) and a $0 entry by `waive_at_confirm`, so this must never
+/// be called for a charge.
 ///
 /// # Errors
 ///

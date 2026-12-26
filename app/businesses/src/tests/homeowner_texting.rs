@@ -1,6 +1,8 @@
-//! The home page's texting number reader against PostgreSQL (T725; WEB-017, CON-005, D-4709):
-//! before and after the Gate C launch date, an unset date, the switch off, a paused number, an
-//! unset number and the on case. Fake numbers (555-01xx) and fake owner IDs only.
+//! Checks when the home page may show a texting number, on a real database.
+//!
+//! It covers the launch date before, after and unset, the switch off, a paused number and no
+//! number. Fake numbers only.
+//! Requirements: CON-005, WEB-017.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::{Audience, SendingNumber, record_suspension, switch_off};

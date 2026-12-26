@@ -1,15 +1,15 @@
-//! Each person's backup notice address (BIZ-043, SEC-024, SEC-038).
+//! Lets each person at a business add one backup address for their notices.
 //!
-//! A person (the owner or a team member) may add one backup address. Only that person or the
-//! owner may add, change or remove it, and only within [`STEP_UP_LIFE`] of passing a Verify code;
-//! a refusal, a request and every change are audit-logged on the person with the acting member.
-//! The backup gets nothing until the 6-digit code emailed to it comes back ([`confirm_backup`]);
-//! then [`notice_mailboxes`] (paired with its member) and its projection [`notice_addresses`]
-//! add it after its person's main address for every purpose that person
-//! gets but the account notices, so the release reaches it only for the owner or a "Confirm and
-//! billing" member (`Roles::fits`). A change or removal emails the person's main address
-//! ([`BACKUP_CHANGED_KIND`], [`backup_changed_words`]). A removed member's backup gets nothing more. No address value
-//! is stored here (PRIV-001); the code is keyed from the row and send time, never stored.
+//! Only that person or the owner may change it, within [`STEP_UP_LIFE`] of passing a code.
+//! The backup gets nothing until the code emailed to it comes back ([`confirm_backup`]).
+//! Then [`notice_addresses`] adds it after the main address, for all that person's notices
+//! except account ones. So a release reaches a backup only when its person may see
+//! releases. A change also emails the main address, and a removed member's backup gets
+//! nothing more.
+//!
+//! Never store an address value here.
+//!
+//! Requirements: BIZ-043, PRIV-001, SEC-024, SEC-038.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

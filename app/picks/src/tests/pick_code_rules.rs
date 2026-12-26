@@ -1,5 +1,8 @@
-//! The pure pick-code and text-pick rules (TD-PICK-06, TD-PICK-07, TD-PICK-14, TD-PICK-40; PICK-013,
-//! PICK-014, PICK-015, PICK-016, PICK-031, PICK-032, PICK-036, PICK-055, CON-029). Fake IDs only.
+//! Checks the pure rules of the pick code and of the "<number> YES" text.
+//!
+//! Fake IDs only.
+//! Requirements: CON-029, PICK-013, PICK-014, PICK-015, PICK-016, PICK-031, PICK-032, PICK-036,
+//! PICK-055, TD-PICK-06, TD-PICK-07, TD-PICK-14, TD-PICK-40.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;

@@ -1,13 +1,13 @@
-//! The per-job notice log and its timing record (BIZ-045, OPS-037).
+//! Keeps a log of each notice sent to a business: when it went, was opened and was acted on.
 //!
-//! The module that sends a business notice calls [`record_notice`] once per address with its send
-//! time or its quiet-hours hold, and [`mark_sent`] when a held one goes. The page behind the
-//! notice's own link calls [`record_first_open`] on its first request (the quote form, the
-//! Confirm page); there is no pixel, click redirect or open tracking. [`record_acted`] stores the
-//! quote or Confirm time. [`notice_log`] reads one business's rows for one job, each with its
-//! address's latest provider status from `messaging.email_event`. Nothing here holds a homeowner
-//! detail or an address: the mailbox is an opaque ID (PRIV-001). Table:
-//! `migrations/0146_messaging_notice_log.sql`.
+//! Not connected yet: nothing calls [`record_notice`] or [`record_acted`], so the log stays empty,
+//! and so do the owner's response times (see `docs/status.md`). The pages do call
+//! [`record_first_open`], which finds no row to mark. There is no tracking pixel.
+//!
+//! [`notice_log`] reads one business's rows for one job. The mailbox is an opaque ID, never an
+//! address.
+//!
+//! Requirements: BIZ-045, OPS-037, PRIV-001.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -153,7 +153,7 @@ pub struct NoticeEntry {
     pub acted: Option<Timestamp>,
 }
 
-/// BIZ-045, OPS-037: logs `notice` with its send time or hold; returns the row ID.
+/// Not connected yet: logs `notice` with its send time or hold (BIZ-045, OPS-037).
 ///
 /// # Errors
 /// [`EmailError::Database`].
@@ -220,8 +220,8 @@ pub async fn record_first_open(
     Ok(done.rows_affected() == 1)
 }
 
-/// OPS-037: `business` quoted (cards) or confirmed (picks) `job` at `at`; stamps each `kinds` row
-/// not stamped yet and returns how many.
+/// Not connected yet (see `docs/status.md`). `business` quoted (cards) or confirmed (picks) `job`
+/// at `at`; stamps each `kinds` row not stamped yet and returns how many (OPS-037).
 ///
 /// # Errors
 /// [`EmailError::Database`].

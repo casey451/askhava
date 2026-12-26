@@ -1,8 +1,8 @@
-//! TD-PICK-48 pure cases (PICK-022, PICK-024, PRIV-005, BIZ-037, BIZ-043; D-1739): the released
-//! view's refusal rule over every pick status, every seat in the business and both business
-//! pairings, released or not; and the same rule on the database, through `released_view`'s
-//! crate-private `viewable` (the vault is opened only after it, and `read_released` is tested in
-//! `privacy`'s `realm_tests`). Fake IDs only.
+//! Checks who may see a released homeowner's details again.
+//!
+//! It covers every pick status, every role and both a right and a wrong business, first as a pure
+//! rule and then on the database. Fake IDs only.
+//! Requirements: BIZ-037, BIZ-043, PICK-022, PICK-024, PRIV-005, TD-PICK-48.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{

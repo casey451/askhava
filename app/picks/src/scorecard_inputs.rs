@@ -1,10 +1,9 @@
-//! The pilot scorecard's pick inputs (OPS-039, OPS-047), read-only,
-//! from `picks.pick` only.
+//! Reads the pick shares on the owner's pilot scorecard.
 //!
-//! No `picks` table stores a trade or a quote fact, so each reader takes job IDs from a `quotes`
-//! reader: the trade's jobs (`quotes::api::jobs_by_trade`), the requests with 1 or with 2 or more
-//! quotes (`quotes::api::requests_with_quotes`, windowed on the request's own first card), or the
-//! diagnostic-visit quotes (`quotes::api::diagnostic_quotes`). Shares are `None` when empty.
+//! No `picks` table stores a trade or a quote fact, so each reader takes job IDs that `quotes`
+//! chose: a trade's jobs, requests by quote count, or diagnostic-visit quotes. Read-only, from
+//! `picks.pick` alone. A share of nothing is `None`.
+//! Requirements: OPS-039, OPS-047.
 
 use std::collections::HashMap;
 

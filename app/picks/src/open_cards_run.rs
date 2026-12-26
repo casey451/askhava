@@ -1,21 +1,13 @@
-//! The hourly open-cards email run, `picks.open_cards_email` (CARD-022, BIZ-037, BIZ-038,
-//! OPS-038).
+//! Sends the open-cards email at 8 a.m., noon and 5 p.m. Arizona time.
 //!
-//! The worker seeds one run at start ([`schedule_open_cards`], one per clock hour by dedupe key)
-//! and each run queues the next hour's first. A run in the hour of 8 a.m., noon or 5 p.m. Arizona
-//! time takes every business holding a card whose window is open (`quotes::api::card_businesses`)
-//! or a pick waiting for Confirm, and for each active team member who gets job cards (the owner
-//! and "Cards and quotes" members, BIZ-037) asks `messaging::api::digest_goes` with that person's
-//! chosen times, the pause and busy state, the unquoted cards with [`MIN_LEFT`] left
-//! (`quotes::api::open_cards`) and, only for a person who gets picks, the waiting picks. One
-//! email per person and slot is then composed by `open_cards_email` (pick first, pick-waiting
-//! subject) and stored with `queue_email` as `EmailClass::Bulk`, so above the daily limit's share
-//! it waits for the reset (OPS-038); the queued-email drain sends it to the member's mailbox. The
-//! key is the template, the mailbox, the business and an ID made from the clock hour, so a second
-//! run in the hour stores nothing, and its links are rolled back with it. Each card line holds
-//! only trade, town, end time and that person's signed Quote link; links come from the
-//! composition's [`OpenCardsLinks`]. No member language is stored yet, so the email is English.
-//! Without the footer postal line (dev and CI) a run only queues the next one.
+//! The task runs hourly and queues the next hour first. In those three hours it takes every
+//! business with an open card or a waiting pick, and asks `messaging::api::digest_goes` for each
+//! member who gets job cards.
+//! The dedupe key holds the clock hour, so one person gets one email per slot, and a second run
+//! also rolls back the links it made. The email is bulk: above that share of the daily limit it
+//! waits. It is always English, because no member language is stored. Without the footer's postal
+//! address (dev and CI) a run sends nothing.
+//! Requirements: BIZ-037, BIZ-038, CARD-022, OPS-038.
 
 use std::future::Future;
 use std::sync::Arc;

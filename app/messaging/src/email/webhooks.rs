@@ -1,7 +1,9 @@
-//! Stores the email provider's events once each and notices when they stop coming.
-//! Requirements: SEC-050, SEC-051, OPS-004, TXT-018, BIZ-045.
+//! Not connected yet: stores the email provider's events, such as a bounce or a complaint.
 //!
-//! A complaint raises an alert; a bounce on an update email sets her channel back to text.
+//! No route receives these events, so nothing calls `receive_email_event` (see `docs/status.md`).
+//! When one does, each event is stored once, a complaint raises an alert, and a bounce on an update
+//! email sets the homeowner's updates back to text. The hourly check for missing events does run.
+//! Requirements: BIZ-045, OPS-004, SEC-050, SEC-051, TXT-018.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
@@ -47,14 +49,15 @@ struct ResendData {
     email_id: String,
 }
 
-/// Stores one verified email-provider webhook at `now` (SEC-050, SEC-051): deduplicated by its
-/// Svix message ID and stored with the provider's event time in one transaction, so `Ok` (and
-/// only `Ok`) may be acknowledged; a complaint raises the [`COMPLAINT_ALERT`] in that transaction.
-/// An event whose type is not `email.*` is [`EmailEvent::Ignored`] before anything is written, so
-/// the table's checks never turn a valid provider event into a 500 sent again forever. The
-/// signature, constant-time comparison and 5-minute tolerance are `adapters`'.
-/// An `email.bounced` event on an update email to her current update address sets her channel
-/// back to text and marks the address bounced in the same transaction (TXT-018).
+/// Not connected yet: no route receives these (see `docs/status.md`). Stores one verified
+/// email-provider webhook at `now` (SEC-050, SEC-051): deduplicated by its Svix message ID and
+/// stored with the provider's event time in one transaction, so `Ok` (and only `Ok`) may be
+/// acknowledged; a complaint raises the [`COMPLAINT_ALERT`] in that transaction. An event whose
+/// type is not `email.*` is [`EmailEvent::Ignored`] before anything is written, so the table's
+/// checks never turn a valid provider event into a 500 sent again forever. The signature,
+/// constant-time comparison and 5-minute tolerance are `adapters`'. An `email.bounced` event on an
+/// update email to a homeowner's current update address sets their channel back to text and marks
+/// the address bounced in the same transaction (TXT-018).
 ///
 /// # Errors
 ///

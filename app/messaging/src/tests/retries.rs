@@ -1,5 +1,8 @@
-//! Retry steps, call-back due times, the daily limit and the email layout (TD-TXT-05, TD-OPS-14,
-//! TD-BIZ-26, TD-A11Y-02; TXT-014, TXT-015, INT-023, OPS-038, SEC-028, A11Y-034). Fake data only.
+//! Checks the retry steps, the call-back due times, the daily email limit and the email layout.
+//!
+//! Fake data only.
+//! Requirements: A11Y-034, INT-023, OPS-038, SEC-028, TXT-014, TXT-015, TD-A11Y-02, TD-BIZ-26,
+//! TD-OPS-14, TD-TXT-05.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::brand;

@@ -1,21 +1,15 @@
-//! The two emails an opted-out homeowner may get instead of a text (CON-030, CON-009, CON-016,
-//! CON-012).
+//! Emails an opted-out homeowner when a text may not go.
 //!
-//! [`queue_optout_confirmation_email`]: while texting is off or suspended an opt-out is recorded
-//! at once and confirmed by email when one is on file, never by a later text (CON-030). It queues
-//! `Notice::OptedOut` (the CON-009 text in her language) through `queue_email`, with the
-//! opt-out event as its subject, so one event gives one email and a repeat none.
+//! [`queue_optout_confirmation_email`] confirms an opt-out made while texting is off,
+//! once per opt-out. [`queue_optout_wrote_again`] tells someone who writes again
+//! without START how to turn texts back on, at most once a day; with no email on file,
+//! an audit row lets the weekly digest count them. `optout::run_optout_followup` calls
+//! both.
 //!
-//! [`queue_optout_wrote_again`]: a listed homeowner who writes without START (`Outcome::Suppressed`)
-//! is emailed how to text again and that her open requests go on on the quote page and by email
-//! (CON-016, CON-012), at most once per Arizona day (key over template, contact and day); with no
-//! email on file one `ops` audit row `messaging.optout_wrote_again` on the inbox row, IDs only, is
-//! what the owner's weekly digest counts, once per message. That email is not one of
-//! `queue_email`'s notices, so it renders itself in `templates/email_layout.html` here and is
-//! stored through `models::insert_email`, as `checkin_email` does; nothing is in the text registry.
-//! Her email is read under `messaging`'s send grant only to learn whether one exists, outside any
-//! transaction (the vault's rule); `send_email` reads it again at send time, so no address, phone
-//! or body sits in a row, key, audit row or log line. The route that calls both is T357's.
+//! The vault refuses a read inside a transaction, so call these outside one. The
+//! address is read only to learn that it exists, and is never stored or logged.
+//!
+//! Requirements: CON-009, CON-012, CON-016, CON-030.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -35,8 +29,14 @@ use crate::models::{self, EmailError};
 use crate::templates::{Audience, Language};
 
 /// The CON-030 confirmation email's template ID; with the contact and opt-out event it keys it.
+///
+/// Its key is the opt-out event, so one opt-out makes one email.
 pub const OPTOUT_CONFIRMATION_EMAIL: &str = "optout_confirmation_email";
 /// The CON-016 email's template ID; with the contact and Arizona day it keys it.
+///
+/// It also says that their open requests go on, on the quote page and by email.
+/// This file renders it itself, because it is not one of `queue_email`'s
+/// notices.
 pub const OPTOUT_WROTE_AGAIN_EMAIL: &str = "optout_wrote_again_email";
 /// The audit action on the inbox row when a listed homeowner with no email wrote (CON-016).
 pub const WROTE_AGAIN_ACTION: &str = "messaging.optout_wrote_again";

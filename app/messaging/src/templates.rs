@@ -1,15 +1,15 @@
-//! The template registry: fixed English and Spanish texts chosen by ID and language (TXT-001 to
-//! TXT-004, TXT-039, BIZ-018, WORD-008).
+//! Loads every text from two files, English and Spanish, and checks them once.
 //!
-//! The two files `templates/en.json` and `templates/es.json` are compiled in. Each key is a template
-//! ID; each entry holds the text, the audience, the `segments` count recorded for TXT-044 and, in
-//! Spanish, the draft mark and whether the text stays on while Spanish conversations are off. Later
-//! tasks add only their own keys, in both files. Placeholders are `{name}`. The brand is not written in
-//! the files: `{brand_short}`, `{brand}`, `{brand_legal}` and `{domain}` are filled once from
-//! `core::api::brand()` while the registry is built (Spanish names in `es.json`), before any
-//! check. Parsing refuses a registry where a kind lacks a language, a filled text does not begin
-//! `<short_name>:` (WORD-008), needs more segments than recorded (TXT-044) or a Spanish text is not
-//! a draft. The link, emoji and wording scan is `tests/docs/test_template_scan.py`.
+//! `templates/en.json` and `templates/es.json` are built into the program.
+//! Each entry has an ID, the text, who it is for and how many message
+//! segments it may use. The product's name is filled in from the brand file.
+//!
+//! Loading fails if a text lacks a language, doesn't start with the product's
+//! short name, or is longer than its recorded segments. A new text goes in
+//! both files. `tests/docs/test_template_scan.py` checks links, emoji and
+//! wording.
+//!
+//! Requirements: BIZ-018, TXT-001 to TXT-004, TXT-039, TXT-044, WORD-008.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;

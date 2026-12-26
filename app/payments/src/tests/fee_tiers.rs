@@ -1,6 +1,9 @@
-//! The fee rules case by case (TD-FEE-01, TD-FEE-02, TD-FEE-27, TD-FEE-28, TD-LIC-17; FEE-001 to
-//! FEE-004, FEE-008, FEE-043, FEE-045): the tier edges, range midpoints rounded down, the set
-//! tier of a diagnostic-visit quote, hourly quotes and fee-free job types. Fake amounts only.
+//! Checks the fee steps case by case.
+//!
+//! It covers the edges between the three fees, the middle of a price range, diagnostic visits,
+//! hourly quotes and fee-free job types. Fake amounts only.
+//! Requirements: FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, TD-FEE-01, TD-FEE-02, TD-FEE-27,
+//! TD-FEE-28, TD-LIC-17.
 
 use crate::api::{Fee, FeeError, FeeJob, FeeQuote, Tier, VisitTier, fee_for};
 
