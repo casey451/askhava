@@ -16,7 +16,7 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | Can I run it? | [README](../README.md), "See it running" |
 | How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
 | Has an outsider tested its security? | Not done yet |
-| How well is it tested? | [tests/README.md](../tests/README.md) says what each test folder proves. A page of results and coverage is not done yet |
+| How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
 | How do I deploy it? | Not done yet: no guide, and it has never run on a server |
 | How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test only; no rehearsal on a real host yet |
 | How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |

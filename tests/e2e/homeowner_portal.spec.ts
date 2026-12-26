@@ -1,14 +1,14 @@
 // The homeowner portal in a browser (T087; TD-PRIV-05, TD-PRIV-15, TD-CON-28, TD-A11Y-02,
 // TD-SEC-25; SEC-008, PRIV-012, PRIV-021, PRIV-031, SEC-046; D-491, D-1934).
 //
-// The homeowner portal routes are not served yet (D-1934): sign-in by texted code waits on T089's
-// Verify send caps (PICK-055, D-493), so no browser can hold a homeowner session. What a request
-// can check now is the privacy edge: a signed-out browser asking for the portal home, "Download my
-// data" or a delete request gets no homeowner record, no file and no number, and a cross-site post
-// to the texts-off switch, a delete request, its code step or the sign-in code step changes nothing.
-// The pages' words, the one-time-code fields, the forbidden-field check, the switch and the code-checked requests are tested in
-// app/portals/src/homeowner_portal.rs and app/portals/src/data_download.rs; when the routes are
-// served this spec signs in and checks them here. Fake data only.
+// The signed-out half of the homeowner portal. A browser with no session that asks for the portal
+// home, "Download my data" or a delete request gets no homeowner record, no file and no number, and a
+// signed-out post to the texts-off switch, a delete request, its code step or the sign-in code step
+// says nothing was done. Each case accepts any 4xx or 5xx answer, so it proves that nothing leaks, not
+// that the page works.
+// The served pages are tested signed in, in tests/e2e/homeowner_portal_served.spec.ts. The pages'
+// words, the one-time-code fields, the forbidden-field check, the switch and the code-checked requests
+// are tested in app/portals/src/homeowner_portal.rs and app/portals/src/data_download.rs. Fake data only.
 import { test, expect } from "./fixtures";
 
 const PAGES = ["/h", "/h/my-data"];

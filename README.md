@@ -64,6 +64,7 @@ The app is written in Rust: one web program, one background worker and one Postg
 | Know what works and what doesn't | [docs/status.md](docs/status.md) |
 | Decide whether to take it over | [docs/buyers-guide.md](docs/buyers-guide.md) |
 | Find your way around, as a person or an AI agent | [AGENTS.md](AGENTS.md) |
+| See how well it is tested | [docs/test-evidence.md](docs/test-evidence.md) |
 | Make a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what the product must do | [docs/spec/index.md](docs/spec/index.md) |
 | See the design in four pictures | [docs/architecture/pictures.md](docs/architecture/pictures.md) |
