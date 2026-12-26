@@ -2,8 +2,8 @@
 //!
 //! Fails on a migration whose name is not `0NNN_<slug>.sql` or whose number is used twice (numbers
 //! rise, gaps allowed); whose first line (second after `-- no-transaction`) does not read
-//! `-- <module> (T###)`, `<module>` being the schema the file touches (D-492); whose owner is not in
-//! `kit/tasks.json`; or whose higher number belongs to an ancestor of a lower-numbered file's task
+//! `-- <module> (T###)` or `-- <module>: reason` for the schema the file touches (D-492); whose
+//! stated task is missing from `kit/tasks.json`; or whose task precedes a lower-numbered file's task
 //! (two tasks that may run in either order never fail, D-491). Fails on a `<module>.`, `SCHEMA x` or
 //! `search_path` naming another module's schema, with a separate message for `REFERENCES` (`core`
 //! may name `public`), in a migration or in a query macro's SQL under `app/`, with one exception
@@ -92,7 +92,7 @@ struct Plan {
 struct Migration {
     name: String,
     number: Option<u32>,
-    header: Option<(String, String)>,
+    header: Option<(String, Option<String>)>,
     tokens: Vec<String>,
 }
 
@@ -319,20 +319,31 @@ fn number(name: &str) -> Option<u32> {
     (slug_ok && digits_ok).then(|| digits.parse().ok())?
 }
 
-/// `-- <module> (T###)` on line 1, or line 2 after `-- no-transaction` (D-491, D-492).
-fn header(plan: &Plan, text: &str) -> Option<(String, String)> {
+/// A schema with a task or a plain reason on line 1, or line 2 after `-- no-transaction` (D-491, D-492).
+fn header(plan: &Plan, text: &str) -> Option<(String, Option<String>)> {
     let mut lines = text.lines();
     let mut line = lines.next()?;
     if line.trim_end() == "-- no-transaction" {
         line = lines.next()?;
     }
-    let (module, rest) = line.strip_prefix("-- ")?.split_once(" (")?;
+    let body = line.strip_prefix("-- ")?;
+    if let Some((module, reason)) = body.split_once(": ")
+        && plan.schemas.contains(module)
+        && reason.chars().any(char::is_alphabetic)
+        && !reason.split(|c: char| !c.is_alphanumeric()).any(|word| {
+            word.strip_prefix('T')
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+    {
+        return Some((module.to_owned(), None));
+    }
+    let (module, rest) = body.split_once(" (")?;
     let width = if rest.get(5..6) == Some(")") { 5 } else { 4 };
     let task = rest.get(..width)?;
     let task_ok = task.starts_with('T') && task[1..].chars().all(|ch| ch.is_ascii_digit());
     let closed = rest[width..].starts_with(')');
     (task_ok && closed && plan.schemas.contains(module))
-        .then(|| (module.to_string(), task.to_string()))
+        .then(|| (module.to_string(), Some(task.to_string())))
 }
 
 fn load_migrations(root: &Path, plan: &Plan) -> Vec<Migration> {
@@ -368,9 +379,9 @@ fn check_files(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
         }
         match &m.header {
             None => out.push(format!(
-                "{at}: first line (second after `-- no-transaction`) must read `-- <module> (T###)` naming a schema in kit/layers.json"
+                "{at}: first line (second after `-- no-transaction`) must read `-- <module> (T###)` or `-- <module>: reason` naming a schema in kit/layers.json"
             )),
-            Some((_, task)) if !plan.deps.contains_key(task) => {
+            Some((_, Some(task))) if !plan.deps.contains_key(task) => {
                 out.push(format!("{at}: owner `{task}` is not in kit/tasks.json"));
             }
             Some(_) => {}
@@ -388,7 +399,7 @@ fn check_files(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
 fn check_order(plan: &Plan, files: &[Migration], out: &mut Vec<String>) {
     let mut owned: Vec<(u32, &str, &str)> = files
         .iter()
-        .filter_map(|m| Some((m.number?, m.header.as_ref()?.1.as_str(), m.name.as_str())))
+        .filter_map(|m| Some((m.number?, m.header.as_ref()?.1.as_deref()?, m.name.as_str())))
         .filter(|(_, task, _)| plan.deps.contains_key(*task))
         .collect();
     owned.sort_unstable();
@@ -847,13 +858,18 @@ const REVOKE_CASES: [(&str, bool, &str); 11] = [
 /// Planted violations: case, the file written over the clean tree, its text, and the one finding
 /// it must give, a substring of the only finding (TD-SEC-10, SEC-029, D-491).
 #[rustfmt::skip]
-const CASES: [(&str, &str, &str, &str); 38] = [
+const CASES: [(&str, &str, &str, &str); 43] = [
     ("bad_name", "migrations/12_jobs.sql", "-- jobs (T002)\n", "migrations/12_jobs.sql: not named 0NNN_<slug>.sql"),
     ("up_down", "migrations/0005_jobs_x.up.sql", "-- jobs (T002)\n", "migrations/0005_jobs_x.up.sql: not named"),
     ("duplicate", "migrations/0002_jobs_more.sql", "-- jobs (T002)\n", "migrations: number 0002 is used by 2 files"),
     ("no_header", NEXT, "CREATE TABLE jobs.next (id bigint);\n", "migrations/0005_jobs_next.sql: first line"),
     ("header_line_three", NEXT, "-- no-transaction\n\n-- jobs (T002)\n", "migrations/0005_jobs_next.sql: first line"),
     ("header_not_schema", NEXT, "-- billing (T002)\n", "migrations/0005_jobs_next.sql: first line"),
+    ("reason_unknown_schema", NEXT, "-- unknown: record a visit\n", "first line"),
+    ("reason_empty", NEXT, "-- jobs:   \n", "first line"),
+    ("reason_fake_task", NEXT, "-- jobs: see T999.\n", "first line"),
+    ("reason_schema", NEXT, "-- jobs: read a visit\nSELECT id FROM picks.pick;\n", "names another module"),
+    ("reason_number", "migrations/0002_jobs_visit.sql", "-- jobs: record a visit\n", "number 0002 is used by 2 files"),
     ("unknown_owner", NEXT, "-- jobs (T999)\n", "migrations/0005_jobs_next.sql: owner `T999` is not in kit/tasks.json"),
     ("ancestor_higher", "migrations/0005_core_late.sql", "-- core (T001)\nCREATE TABLE core.late (id bigint);\n", "migrations/0005_core_late.sql: T001 is an ancestor of T002 but its number is higher than migrations/0002_jobs_job.sql"),
     ("dotted", NEXT, "-- jobs (T002)\nSELECT id FROM picks.pick;\n", "migrations/0005_jobs_next.sql: `picks.` names another module's schema"),
@@ -911,6 +927,18 @@ fn plant(case: &str) -> PathBuf {
         write(&root, rel, content);
     }
     root
+}
+
+/// Direct changes still have an owner and run through the same schema and SQL checks.
+#[test]
+fn migration_with_a_reason_needs_no_queued_task() {
+    let root = plant("direct");
+    write(
+        &root,
+        NEXT,
+        "-- jobs: record a visit\nCREATE TABLE jobs.visit (id bigint);\n",
+    );
+    assert_eq!(check_repo(&root, &[]), Vec::<String>::new());
 }
 
 /// TD-SEC-10: the clean planted tree has no finding, so each case shows only its own.
@@ -977,10 +1005,11 @@ type Allowed = &'static [(&'static str, &'static str)];
 
 /// TD-SEC-36 plants that give exactly one finding: case, file, text, allow list, the finding.
 #[rustfmt::skip]
-const DYNAMIC_CASES: [(&str, &str, &str, Allowed, &str); 6] = [
+const DYNAMIC_CASES: [(&str, &str, &str, Allowed, &str); 7] = [
     ("do_block", NEXT, DO_BLOCK, &[], "migrations/0005_jobs_next.sql: dynamic SQL (`DO`) hides schema references from this check"),
     ("function_execute", NEXT, "-- jobs (T002)\nCREATE FUNCTION jobs.f(nsp text) RETURNS void AS $fn$ BEGIN EXECUTE 'GRANT USAGE ON SCHEMA ' || nsp || ' TO laftly_app'; END $fn$ LANGUAGE plpgsql;\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`EXECUTE`) hides"),
     ("format_built", NEXT, "-- jobs (T002)\nSELECT format('GRANT USAGE ON SCHEMA %I TO laftly_app', 'picks');\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`format()`) hides"),
+    ("reason_dynamic", NEXT, "-- jobs: record a visit\nSELECT format('GRANT USAGE ON SCHEMA %I TO laftly_app', 'picks');\n", &[], "migrations/0005_jobs_next.sql: dynamic SQL (`format()`) hides"),
     ("macro_execute", JOBS_SRC, "fn f() { let r = sqlx::query!(\"EXECUTE jobs_plan(1)\"); }\n", &[], "app/jobs/src/lib.rs: dynamic SQL (`EXECUTE`) hides"),
     ("stale_entry", NEXT, "-- jobs (T002)\nCREATE TABLE jobs.next (id bigint);\n", &NEXT_ALLOWED, "migrations/0005_jobs_next.sql: listed in DYNAMIC_SQL_ALLOWED but the file is missing or holds no dynamic SQL"),
     ("missing_entry", NEXT, "-- jobs (T002)\n", &GONE_ALLOWED, "migrations/0009_jobs_gone.sql: listed in DYNAMIC_SQL_ALLOWED but"),
@@ -1092,7 +1121,7 @@ fn td_sec_10_cross_schema_calls_are_exactly_the_listed_ones() {
 #[test]
 fn migration_header_reads_three_and_four_digit_task_ids() {
     let plan = load_plan(&repo_root());
-    let owner = |text: &str| header(&plan, text).map(|(_, task)| task);
+    let owner = |text: &str| header(&plan, text).and_then(|(_, task)| task);
     assert_eq!(owner("-- core (T001): x"), Some("T001".to_string()));
     assert_eq!(owner("-- core (T999)"), Some("T999".to_string()));
     assert_eq!(owner("-- core (T1000): x"), Some("T1000".to_string()));
@@ -1100,6 +1129,10 @@ fn migration_header_reads_three_and_four_digit_task_ids() {
         owner("-- no-transaction\n-- core (T1000)"),
         Some("T1000".to_string())
     );
-    assert_eq!(owner("-- core (T10000)"), None);
-    assert_eq!(owner("-- core (T12)"), None);
+    assert!(header(&plan, "-- core (T10000)").is_none());
+    assert!(header(&plan, "-- core (T12)").is_none());
+    assert_eq!(
+        header(&plan, "-- no-transaction\n-- jobs: record a visit"),
+        Some(("jobs".to_string(), None))
+    );
 }
