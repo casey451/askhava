@@ -40,7 +40,8 @@ A **worker** follows its prompt's start routine (it skips the start smoke when i
 | What exactly to build (numbered, one line each) | `docs/spec/<area>.md`; index in `docs/spec/index.md` |
 | Why a rule is what it is | `docs/decisions.md` (search the `D-###` the requirement names) |
 | Which source line a rule rests on | the `Source:` part of the requirement; `docs/sources.md` for the order of authority |
-| Module boundaries, tables, layers, invariants, state machine | `docs/architecture.md` sections 3 to 6 (locked) |
+| Module boundaries, layers, invariants, state machine | `docs/architecture.md` sections 3 to 6 (locked) |
+| Every database table | `docs/architecture/03-tables.md` (not locked: a task that adds a table adds its line) |
 | Pinned versions and approved crates | `docs/architecture.md` section 11 |
 | How a thing is tested, at which layer | `docs/test-design.md` (search the `TD-` ID your task names) |
 | What attacks the design must survive | `docs/threat-model.md` |
