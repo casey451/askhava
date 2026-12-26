@@ -247,12 +247,20 @@ mutants = [
 
 [[group]]
 rule = "Quiet hours"
+file = "app/core/src/clock.rs"
+package = "laftly-messaging"
+tests = ["tests::quiet_hours", "tests::prop_quiet_hours_props"]
+mutants = [
+  { name = "end 20:00 -> 21:00 (the superseded v9.3 window)", find = "const TEXTING_CLOSE_HOUR: i8 = 20;", replace = "const TEXTING_CLOSE_HOUR: i8 = 21;" },
+  { name = "start 08:00 -> 07:00", find = "const TEXTING_OPEN_HOUR: i8 = 8;", replace = "const TEXTING_OPEN_HOUR: i8 = 7;" },
+]
+
+[[group]]
+rule = "Quiet hours"
 file = "app/messaging/src/rules.rs"
 package = "laftly-messaging"
 tests = ["tests::quiet_hours", "tests::prop_quiet_hours_props"]
 mutants = [
-  { name = "end 20:00 -> 21:00 (the superseded v9.3 window)", find = "const CLOSE_HOUR: i8 = 20;", replace = "const CLOSE_HOUR: i8 = 21;" },
-  { name = "start 08:00 -> 07:00", find = "const OPEN_HOUR: i8 = 8;", replace = "const OPEN_HOUR: i8 = 7;" },
   { name = "only Arizona time checked", find = "    for zone in zones {\n        if !in_window", replace = "    for zone in zones.iter().take(0) {\n        if !in_window" },
   { name = "only the recipient's zone checked", find = "    if !in_window(&at.in_tz(ARIZONA)?) {", replace = "    if false && !in_window(&at.in_tz(ARIZONA)?) {" },
   { name = "an area code not in the table texted instead of refused", find = "            .map(Vec::as_slice)\n            .ok_or(QuietHoursError::UnknownAreaCode)", replace = "            .map(Vec::as_slice)\n            .or(Some(&[]))\n            .ok_or(QuietHoursError::UnknownAreaCode)" },
@@ -260,5 +268,5 @@ mutants = [
   { name = "an emergency job's quote texts held at night (D-136)", find = "Kind::Quote | Kind::QuoteCount | Kind::JobQuestion | Kind::PickStep => msg.emergency_job,", replace = "Kind::Quote | Kind::QuoteCount | Kind::JobQuestion | Kind::PickStep => false," },
   { name = "the 15-minute direct-reply window widened", find = "const REPLY_MINUTES: i64 = 15;", replace = "const REPLY_MINUTES: i64 = 16;" },
   { name = "retries skipping the check (QH-008)", find = "    decide(table, msg, now)\n}", replace = "    let _ = (table, msg, now);\n    Ok(Decision::Send)\n}" },
-  { name = "20:00:00 allowed", find = "(OPEN_HOUR..CLOSE_HOUR).contains(", replace = "(OPEN_HOUR..=CLOSE_HOUR).contains(" },
+  { name = "20:00:00 allowed", find = "(TEXTING_OPEN_HOUR..TEXTING_CLOSE_HOUR).contains(", replace = "(TEXTING_OPEN_HOUR..=TEXTING_CLOSE_HOUR).contains(" },
 ]

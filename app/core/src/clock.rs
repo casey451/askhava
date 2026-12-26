@@ -1,10 +1,10 @@
-//! The clock, Arizona time and the business day.
+//! The clock, Arizona time, the business day and the texting hours.
 //!
 //! Times are stored in UTC, and all time zone logic lives here. Arizona keeps no daylight saving
 //! time, so it is a fixed UTC-7. Code that needs "now" takes a `&dyn Clock`, never the system time,
 //! so tests can move time with [`ManualClock`].
 //!
-//! Requirements: JOB-007.
+//! Requirements: JOB-007, QH-001.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -16,6 +16,21 @@ use thiserror::Error;
 pub const BUSINESS_OPEN_HOUR: i8 = 8;
 /// Hour (Arizona time) the business clock closes, every day of the week (JOB-007).
 pub const BUSINESS_CLOSE_HOUR: i8 = 20;
+
+/// First local hour a text or email that isn't urgent may go (QH-001).
+///
+/// This pair is separate from the business day above, though both are 8 to 20 today. The business
+/// day decides which minutes count toward a deadline (JOB-007). These hours decide when a message
+/// may reach someone's phone, in Arizona and where their number is from. One can change without
+/// the other.
+///
+/// `messaging`, `intake` and `businesses` all read this pair. The database checks it too: a
+/// business's own quiet times must fall inside these hours
+/// (`migrations/0057_businesses_own_hours.sql`). A change here therefore needs a new migration, and
+/// `td_qh_03_the_database_check_matches_the_texting_hours` fails until it is there.
+pub const TEXTING_OPEN_HOUR: i8 = 8;
+/// First local hour such a message may no longer go (QH-001): 19:59:59 is in, 20:00:00 is out.
+pub const TEXTING_CLOSE_HOUR: i8 = 20;
 
 const ARIZONA_OFFSET_HOURS: i8 = -7;
 const HOUR: i64 = 3_600;

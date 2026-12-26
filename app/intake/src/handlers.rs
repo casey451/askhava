@@ -9,8 +9,8 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{
-    Claimed, Clock, HandlerError, NewTask, SystemClock, arizona, arizona_time,
-    enqueue as enqueue_task,
+    Claimed, Clock, HandlerError, NewTask, SystemClock, TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR,
+    arizona, arizona_time, enqueue as enqueue_task,
 };
 use laftly_jobs::api::{JobRow, JobStatus, current, job_number, move_to, restart_timer};
 use laftly_messaging::api::{
@@ -101,15 +101,15 @@ pub struct Wait {
 #[must_use]
 pub fn texting_window(at: Timestamp) -> Timestamp {
     let local = arizona_time(at);
-    if (8..20).contains(&local.hour()) {
+    if (TEXTING_OPEN_HOUR..TEXTING_CLOSE_HOUR).contains(&local.hour()) {
         return at;
     }
-    let day = if local.hour() >= 20 {
+    let day = if local.hour() >= TEXTING_CLOSE_HOUR {
         local.date().tomorrow().ok()
     } else {
         Some(local.date())
     };
-    day.and_then(|d| d.at(8, 0, 0, 0).to_zoned(arizona()).ok())
+    day.and_then(|d| d.at(TEXTING_OPEN_HOUR, 0, 0, 0).to_zoned(arizona()).ok())
         .map_or(at, |z| z.timestamp())
 }
 

@@ -4,7 +4,7 @@ One line per source file: the first sentence of its header. If a file is missing
 
 - `src/api.rs`: The public face of `laftly-core`: everything other crates may call.
 - `src/brand.rs`: The brand name, phone, email and web address as data, so no other code spells them out.
-- `src/clock.rs`: The clock, Arizona time and the business day.
+- `src/clock.rs`: The clock, Arizona time, the business day and the texting hours.
 - `src/db.rs`: Connects to the database, runs the migrations and reads the result of a guarded update.
 - `src/db_metrics.rs`: Counts database statements and measures waits for a connection, in numbers only.
 - `src/homeowner_terms.rs`: The published homeowner Terms, compiled in once with their version and fingerprint.

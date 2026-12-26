@@ -5,13 +5,14 @@
 //! check, the brand, the published Terms, and the one way every screen reads text ([`fold_text`]).
 //! The test-control routes exist only when the crate is built with the `test-control` feature.
 //! Requirements: CARD-017, JOB-004, JOB-006, JOB-007, LIC-039, OPS-004, PICK-028, PRIV-007,
-//! PRIV-016, PRIV-017, PRIV-028, SEC-001, SEC-002, SEC-003, SEC-014, SEC-017, SEC-035, SEC-036,
-//! SEC-037, SEC-039, SEC-040, TERMS-016, WORD-001, WORD-008.
+//! PRIV-016, PRIV-017, PRIV-028, QH-001, SEC-001, SEC-002, SEC-003, SEC-014, SEC-017, SEC-035,
+//! SEC-036, SEC-037, SEC-039, SEC-040, TERMS-016, WORD-001, WORD-008.
 
 pub use crate::brand::{Brand, BrandError, BrandEs, brand, install as install_brand};
 pub use crate::clock::{
     BUSINESS_CLOSE_HOUR, BUSINESS_OPEN_HOUR, Clock, ClockError, ManualClock, SystemClock,
-    add_business_minutes, arizona, arizona_time, is_business_hours, local_time, zone,
+    TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR, add_business_minutes, arizona, arizona_time,
+    is_business_hours, local_time, zone,
 };
 pub use crate::db::{DbError, Guarded, MIGRATOR, app_pool, migrate};
 pub use crate::db_metrics::{

@@ -50,7 +50,8 @@ use askama::Template;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::IdempotencyKey;
 use laftly_core::api::{
-    Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, link_token,
+    Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, TEXTING_CLOSE_HOUR,
+    TEXTING_OPEN_HOUR, link_token,
 };
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::Value;
@@ -247,15 +248,15 @@ pub fn sign_in_link(
 #[must_use]
 pub fn held_until(now: Timestamp) -> Option<Timestamp> {
     let local = now.in_tz(ARIZONA).ok()?;
-    if (8..20).contains(&local.hour()) {
+    if (TEXTING_OPEN_HOUR..TEXTING_CLOSE_HOUR).contains(&local.hour()) {
         return None;
     }
-    let day = if local.hour() < 8 {
+    let day = if local.hour() < TEXTING_OPEN_HOUR {
         local.date()
     } else {
         local.date().tomorrow().ok()?
     };
-    day.at(8, 0, 0, 0)
+    day.at(TEXTING_OPEN_HOUR, 0, 0, 0)
         .in_tz(ARIZONA)
         .ok()
         .map(|z| z.timestamp())
