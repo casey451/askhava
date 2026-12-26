@@ -69,6 +69,7 @@ The app is written in Rust: one web program, one background worker and one Postg
 | Know what the product must do | [docs/spec/index.md](docs/spec/index.md) |
 | See the design in four pictures | [docs/architecture/pictures.md](docs/architecture/pictures.md) |
 | Understand the design in full | [docs/architecture.md](docs/architecture.md) |
+| Put it on a server (never tried yet) | [docs/deploy.md](docs/deploy.md) |
 | Run the service, once it is live | [docs/owner-guide.md](docs/owner-guide.md), [docs/runbook.md](docs/runbook.md) |
 
 ## What is in this repository
