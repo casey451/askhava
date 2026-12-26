@@ -20,7 +20,7 @@ pub const RECURRING_MONTHS: u128 = 4;
 
 /// The three introduction fees by job size (FEE-001).
 ///
-/// The fee never depends on when a business joined: everyone pays the fee in force at the pick.
+/// The fee never depends on when a business signed up: everyone pays the fee in force at the pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tier {
     /// $25: a basis under $500.00.
