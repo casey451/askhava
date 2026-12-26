@@ -1,5 +1,6 @@
 {% extends "business_layout.html" %}
 {#- The business portal home (BIZ-025 "Your numbers", CARD-022 open-cards email times).
+    Each pick waiting for this person's Confirm has a link to its Confirm page first (BIZ-038).
     The numbers come from the composition; the times are the signed-in person's own. No homeowner
     detail. More than two times shows the A11Y-030 error summary, focused. The homeowner
     calls card with the current masked pool numbers (BIZ-046) and the "This inbox is shared"
@@ -20,6 +21,9 @@
 <h2>There is a problem</h2>
 <p><a href="#link-{{ field }}">{{ reason }}</a></p>
 </div>
+{% endif %}{% if !waiting.is_empty() %}<ul id="waiting-confirms">
+{% for (number, to) in waiting %}<li><a href="{{ to }}">Confirm job {{ number }}</a></li>
+{% endfor %}</ul>
 {% endif %}<h2>Your numbers this month</h2>
 <dl>
 {% for l in lines %}<dt>{{ l.label }}</dt><dd>{{ l.value }}</dd>

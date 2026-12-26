@@ -358,9 +358,8 @@ async fn carded(pool: &PgPool, businesses: &[Uuid]) -> (Uuid, i64) {
     (job, number)
 }
 
-/// Her page pick of `business`'s quote 1 on `job`, settled `free` on the $0 path (FEE-012), so
-/// it is the job's accepted pick: the pick.
-async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
+/// Her page pick of quote 1 on `job`, waiting for its business's Confirm: the pick.
+async fn picked(pool: &PgPool, job: Uuid) -> Uuid {
     let (mut db, now) = (pool.acquire().await.expect("db"), Timestamp::now());
     let types = ["AC not cooling".to_owned()];
     record_job_facts(&mut db, job, "hvac_repair", &types)
@@ -370,6 +369,20 @@ async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
     let Ok(PagePick::Picked(pick)) = made else {
         panic!("a page pick")
     };
+    pick
+}
+
+/// Her page pick of `business`'s quote 1 on `job`, settled `free` on the $0 path (FEE-012), so
+/// it is the job's accepted pick: the pick.
+async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
+    let pick = picked(pool, job).await;
+    settled(pool, pick, (job, business)).await;
+    pick
+}
+
+/// Settles the waiting `pick` as `free`, the $0 path (FEE-012).
+async fn settled(pool: &PgPool, pick: Uuid, (job, business): (Uuid, Uuid)) {
+    let mut db = pool.acquire().await.expect("db");
     let key = format!("t666.free.{job}.{business}");
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::FreeFirstWin,
@@ -391,7 +404,6 @@ async fn accepted(pool: &PgPool, (job, business): (Uuid, Uuid)) -> Uuid {
         Settled::Moved(job)
     );
     tx.commit().await.expect("commit");
-    pick
 }
 
 /// The assembled router with the webhooks' ID secret and the photo parts.
@@ -675,6 +687,41 @@ async fn td_card_16_an_accepted_pick_leads_to_its_release(pool: PgPool) {
     assert!(page.text.contains("The homeowner has picked a quote"));
     assert!(!page.text.contains("Withdraw your quote"));
     shows_none_of_her(&page.text);
+}
+
+/// BIZ-038, PICK-033: while the business's pick waits, its owner finds the way to the Confirm page
+/// on the job page and on the portal home. A "Cards and quotes" member, who may not confirm, and
+/// the other business don't, and the link is gone once the pick is confirmed.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_waiting_pick_is_linked_from_the_job_page_and_the_home(pool: PgPool) {
+    catalog(&pool).await;
+    let (x, jar) = owner(&pool).await;
+    let (y, other) = owner(&pool).await;
+    let (job, number) = carded(&pool, &[x.business, y.business]).await;
+    let mut db = pool.acquire().await.expect("db");
+    quote(&mut db, (job, x.business), false).await;
+    drop(db);
+    let cards = Roles::new(true, false).expect("roles");
+    let (crew, _) = member(&pool, x, cards, None).await;
+    let app = app(&pool);
+    let home =
+        async |who: &CookieJar| answer(&app, request(&Method::GET, "/b", who, String::new())).await;
+    assert!(!home(&jar).await.text.contains("/confirm\""));
+    let pick = picked(&pool, job).await;
+    let link = format!("<a href=\"/b/picks/{pick}/confirm\"");
+    let job_page = open(&app, &number.to_string(), &jar).await;
+    for page in [&job_page, &home(&jar).await] {
+        assert_eq!(page.status, 200, "{}", page.text);
+        assert!(page.text.contains(&link), "{}", page.text);
+        assert!(page.text.contains(&format!("Confirm job {number}</a>")));
+    }
+    for who in [&crew, &other] {
+        for page in [open(&app, &number.to_string(), who).await, home(who).await] {
+            assert!(!page.text.contains(&link), "{}", page.text);
+        }
+    }
+    settled(&pool, pick, (job, x.business)).await;
+    assert!(!home(&jar).await.text.contains(&link));
 }
 
 /// TD-CARD-16 (PICK-051, D-5619): a quote withdrawn before its read-back confirm reads as

@@ -8,15 +8,18 @@
 use jiff::Timestamp;
 use jiff::civil::date;
 use laftly_core::api::brand;
-use laftly_payments::api::{FeeError, FeeJob, PeriodJob, RecurringCap, Service, Tier, VisitTier};
+use laftly_payments::api::{
+    FeeError, FeeJob, JobFeeFacts, PeriodJob, RecurringCap, Service, Tier, VisitTier,
+};
 use laftly_portals::api::{
     ActionFacts, ActionKind, ChargeAsked, FactProblem, FactsForm, HELP_REQUEST_KIND,
     MAX_EMAIL_REPLY_BYTES, OPEN_IN_BROWSER_LINE, QuoteFormFacts, action_email_text, action_page,
-    ask_about_charge, busy_days, busy_until_line, charge_answer, email_reply, fee_lines,
+    ask_about_charge, busy_days, busy_until_line, charge_answer, email_reply, fee_lines, fee_rule,
     parse_facts, prefill, quote_form_page, quote_minutes,
 };
 use laftly_quotes::api::{
-    DayPart, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee, record_quote_minutes,
+    DayPart, Format, Parts, Period, Permit, Price, QuoteFacts, Spanish, TripFee,
+    record_quote_minutes,
 };
 use sqlx::PgPool;
 use sqlx::types::Uuid;
@@ -130,6 +133,34 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
         fee_lines(&Price::Firm(30_000), free).expect("free"),
         ["No introduction fee for this job."]
     );
+}
+
+/// PICK-039: before there is a price the form says how the fee will be set, from the fee table, and
+/// nothing for a job whose fee facts are not settled.
+#[test]
+fn td_pick_37_the_fee_rule_for_each_format_before_a_price() {
+    let fees = JobFeeFacts {
+        visit_tier: VisitTier::DEFAULT,
+        fee_free: false,
+        one_time: false,
+    };
+    let by_size = "You pay one fixed fee when you confirm a pick: $25, $75 or $199 by job size. \
+                   It's not a share of the job.";
+    for format in [Format::Firm, Format::Range, Format::Tiers] {
+        assert_eq!(fee_rule(format, Some(fees)).as_deref(), Some(by_size));
+    }
+    let monthly = "We count four months of the monthly price. The fee never goes over $75.";
+    let shown = fee_rule(Format::Monthly, Some(fees));
+    assert_eq!(shown.as_deref(), Some(monthly));
+    let visit = fee_rule(Format::DiagnosticVisit, Some(fees)).expect("visit");
+    assert!(visit.contains("$25 (the set fee for a diagnostic visit"));
+    let free = JobFeeFacts {
+        fee_free: true,
+        ..fees
+    };
+    let shown = fee_rule(Format::Firm, Some(free));
+    assert_eq!(shown.as_deref(), Some("No introduction fee for this job."));
+    assert_eq!(fee_rule(Format::Firm, None), None);
 }
 
 fn full_form() -> FactsForm {

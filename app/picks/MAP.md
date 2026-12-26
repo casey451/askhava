@@ -32,6 +32,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/open_cards_run.rs`: Sends the open-cards email at 8 a.m., noon and 5 p.m. Arizona time.
 - `src/pick_ended.rs`: Closes a pick that `payments` ended before it was paid.
 - `src/pick_withdrawn.rs`: Tells a business that its waiting pick was withdrawn.
+- `src/portal_picks.rs`: Reads what the business portal shows about a pick: which ones wait, and which are confirmed.
 - `src/press_end.rs`: Closes the payment of a pick that ended while its business was pressing Confirm, or before.
 - `src/release.rs`: Shows a homeowner's first name, job address and shared email to the business, once.
 - `src/release_resend.rs`: Sends the business its release notice again when the owner asks.

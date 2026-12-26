@@ -6,9 +6,12 @@
 //! Keep it read-only: opening it changes nothing.
 //! Requirements: OPS-008, OPS-009, OPS-013, OPS-037, SEC-036.
 
+use std::collections::HashMap;
+
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
 use laftly_ai::api::ai_figures;
+use laftly_catalog::api::category_names;
 use laftly_core::api::arizona_time;
 use laftly_messaging::api::{
     EmailFigures, PerAudience, TextFigures, email_figures, emails_sent, notice_timing, text_figures,
@@ -273,7 +276,7 @@ async fn timing(
             ),
             figure(
                 format!("Job cards quoted within {hours} hours, last 7 days"),
-                percent(t.quoted_within_per_mille, "no cards yet"),
+                percent(t.quoted_within_per_mille, "Not yet recorded"),
             ),
             figure(
                 "Job cards this month that ended without a quote",
@@ -345,11 +348,15 @@ async fn errors_and_uptime(
     })
 }
 
-fn spot_row(c: SpotCard) -> SpotRow {
+/// One spot-check row, its trade by name; a code the catalog no longer holds is shown as it is.
+fn spot_row(c: SpotCard, names: &HashMap<String, String>) -> SpotRow {
+    let trade = c
+        .trade
+        .map(|code| names.get(&code).cloned().unwrap_or(code));
     SpotRow {
         card: c.card.to_string(),
         job: c.job.to_string(),
-        trade: c.trade.unwrap_or_else(|| "Not stored".to_owned()),
+        trade: trade.unwrap_or_else(|| "Not stored".to_owned()),
         sent: shown_at(c.sent_at),
     }
 }
@@ -388,12 +395,14 @@ pub async fn owner_health_page(
     let spot = spot_check_cards(conn, w.spot, now, SPOT_CHECK_CARDS)
         .await
         .map_err(db)?;
+    let codes: Vec<String> = spot.iter().filter_map(|c| c.trade.clone()).collect();
+    let names = category_names(conn, &codes).await.map_err(db)?;
     let spot_all = u32::try_from(spot.len()).is_ok_and(|n| n < SPOT_CHECK_CARDS);
     HealthView {
         sections,
         uptime_url: UPTIME_HISTORY_URL,
         spot_days: inputs.spot_check_every_days,
-        spot: spot.into_iter().map(spot_row).collect(),
+        spot: spot.into_iter().map(|c| spot_row(c, &names)).collect(),
         spot_all,
         secrets: &inputs.secrets,
         accounts: account_lines(&inputs.accounts),

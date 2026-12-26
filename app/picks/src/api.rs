@@ -90,6 +90,7 @@ pub use crate::pick_ended::ended_businesses;
 pub use crate::pick_ended::run_pick_ended;
 pub use crate::pick_ended::{find_pick_business, pick_business};
 pub use crate::pick_withdrawn::{WITHDRAWN_TEMPLATE, run_pick_withdrawn};
+pub use crate::portal_picks::{ConfirmedAs, confirmed_as, waiting_confirms};
 pub use crate::release::WHOS_CALLING_FAILED_ALERT;
 pub use crate::release::claim_still_open;
 pub use crate::release::is_released;

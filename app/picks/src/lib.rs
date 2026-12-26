@@ -40,6 +40,7 @@ mod open_cards_email;
 mod open_cards_run;
 mod pick_ended;
 mod pick_withdrawn;
+mod portal_picks;
 mod press_end;
 mod release;
 mod release_resend;

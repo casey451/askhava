@@ -1,7 +1,7 @@
 //! What the Confirm page says, and how it is turned into HTML.
 //!
 //! `ConfirmFacts` goes in and HTML from `templates/confirm_pay.html` comes out; nothing here reads
-//! the database or calls Stripe. A paid Confirm has Stripe's card field and an unticked "Save this
+//! the database or calls Stripe. A pick that no longer waits gets `confirm_moved_on.html`. A paid Confirm has Stripe's card field and an unticked "Save this
 //! card" box. A $0 Confirm has only the button and the box. A paused job gets a refusal with no
 //! button.
 //! `static/confirm_pay.ts` is the page's script.
@@ -173,6 +173,21 @@ pub fn confirm_page_with_code(
 ) -> Result<String, askama::Error> {
     let words = FeeWords::of(facts.fee);
     render_page((facts, facts.into()), (code, words), None, &[])
+}
+
+#[derive(Template)]
+#[template(path = "confirm_moved_on.html")]
+struct MovedOnView {
+    job_number: i64,
+    line: &'static str,
+}
+
+/// PICK-021, PICK-022: the page once the pick no longer waits: `line` alone, with the portal link.
+///
+/// # Errors
+/// The template's render error.
+pub(super) fn moved_on_page(job_number: i64, line: &'static str) -> Result<String, askama::Error> {
+    MovedOnView { job_number, line }.render()
 }
 
 /// The page saying `words` about the fee, with `card_off` (the served route's [`CARD_OFF_LINE`] or

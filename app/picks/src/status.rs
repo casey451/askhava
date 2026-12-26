@@ -16,6 +16,7 @@ use laftly_jobs::api::JobStatus;
 use laftly_jobs::api::rules::Wait;
 use laftly_privacy::api::ReleaseBasis;
 
+use crate::portal_picks::ConfirmedAs;
 use crate::rules::Stage;
 use crate::settle::SettleStep;
 
@@ -103,6 +104,22 @@ pub(crate) fn settle_step(code: &str, basis: ReleaseBasis) -> SettleStep {
             ),
             _,
         ) => SettleStep::Leave,
+    }
+}
+
+/// PICK-022: how the pick at status code `code` was confirmed; none while it waits or once it
+/// ended another way.
+#[must_use]
+pub(crate) fn settled_as(code: &str) -> Option<ConfirmedAs> {
+    match PickStatus::ALL.into_iter().find(|s| s.code() == code)? {
+        PickStatus::Paid => Some(ConfirmedAs::Paid),
+        PickStatus::Free => Some(ConfirmedAs::Free),
+        PickStatus::AwaitingConfirm
+        | PickStatus::Expired
+        | PickStatus::Cancelled
+        | PickStatus::NoShow
+        | PickStatus::FraudRefunded
+        | PickStatus::PaymentFailed => None,
     }
 }
 
