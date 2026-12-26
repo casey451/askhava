@@ -20,8 +20,9 @@
 <div class="hero-text">
 <p class="kicker">Para casas en {{ market.name }}</p>
 <h1 class="display">Reciba cotizaciones de negocios de {{ market.short_name }} sin dar su número.</h1>
+<p lang="es">Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</p>
 <p class="lede">Díganos qué necesita y nosotros preguntamos por usted. Los negocios de {{ market.short_name }} que hacen ese trabajo envían sus cotizaciones, y usted las ve en una sola página. Elija una, o ninguna.</p>
-<p><a class="button" href="/request">Pida cotizaciones</a></p>
+<p><a class="button" href="/request" hreflang="en">Pida cotizaciones (en inglés)</a></p>
 <p class="more"><a href="/es/how-it-works">Vea cómo funciona</a></p>
 <div class="request-box">
 {%- if let Some(number) = texting %}
@@ -62,7 +63,7 @@
 <p class="who-fact">Licencia comercial de Lake Havasu City: {{ number }}</p>
 {%- endif %}
 <p class="who-fact">Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días, las preguntas de ayuda y de cobros normalmente en 2 días, y esta página indica cuando el dueño no está.</p>
+<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días y las preguntas de ayuda y de cobros normalmente en 2 días.</p>
 </div>
 <div class="note-911">
 <p data-fixed="WEB-022">{{ brand }} no es un servicio de emergencias y no evalúa qué requiere una respuesta de emergencia. Si su mensaje menciona gas, humo, fuego, una alarma de monóxido de carbono sonando, un cable eléctrico caído o a alguien herido o atrapado, le enviamos un recordatorio automático para que llame al 911. No dependa de {{ brand }} en una emergencia: llame al 911.</p>
@@ -75,7 +76,7 @@
 <ul class="footer-links">
 <li><a href="/es/how-it-works">Cómo funciona</a></li>
 <li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
-<li><a href="/request">Pida cotizaciones</a></li>
+<li><a href="/request" hreflang="en">Pida cotizaciones (en inglés)</a></li>
 <li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
 </ul>
 <p>Cotizaciones locales. Usted elige.</p>
