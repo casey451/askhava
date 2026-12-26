@@ -2,16 +2,16 @@
 // The sign-up capability step in a browser (T155; TD-BIZ-29; BIZ-049, BIZ-004, A11Y-001; D-393,
 // D-1709).
 //
-// The sign-up routes are not served yet (D-1709), so no browser can reach the step through a
-// session. What a request checks now is only the edge: the step is not served, so a signed-out
-// GET or POST of it is refused (4xx) and gets no checklist. That nothing is stored is not checked
-// here (no route exists to store through); `save_capability`'s rules are checked in the
-// integration test. The pages themselves are the templates as rendered: the
-// integration test `td_biz_29_write_pages_for_axe` (tests/integration/tests/capability_setup.rs)
-// writes the one-page form and every guided screen for an R-11 business into a temporary folder,
-// and each is loaded here and scanned with axe at 320, 768 and 1280 px; each guided screen asks
-// one question. The answers themselves (pre-ticks, untick, extras, largest job, recurring, the
-// same result either way) are checked in that integration test. Fake data only.
+// The step is served behind a business session. Here a signed-out GET or POST of it is refused (4xx) and
+// gets no checklist; the case's title still says "unserved" from before the step was served. The step as
+// a signed-in owner sees and saves it is tested in business_signup_served.spec.ts, and
+// `save_capability`'s rules in the integration test below.
+// The accessibility case here does not load the served page. It loads the templates as rendered: the
+// integration test `td_biz_29_write_pages_for_axe` (tests/integration/tests/capability_setup.rs) writes the
+// one-page form and every guided screen for an R-11 business into a temporary folder, and each is loaded
+// and scanned with axe at 320, 768 and 1280 px; each guided screen asks one question. The answers
+// (pre-ticks, untick, extras, largest job, recurring, the same result either way) are checked in that
+// integration test. Fake data only.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
