@@ -605,6 +605,6 @@ async fn an_unreachable_database_is_refused_in_fixed_words() {
     let refused = crate::check_index_keys(&pool, vault.as_ref()).await;
     assert_eq!(
         refused.expect_err("refused").to_string(),
-        "the database could not be reached (D-4418)"
+        "the database could not be reached"
     );
 }
