@@ -1,5 +1,5 @@
 //! The day-3 and day-14 check-ins by email in web-and-email mode (TXT-034's emailed-buttons
-//! clause, SEC-026, JOB-015, T231, D-493, D-2414, D-2415).
+//! clause, SEC-026, JOB-015).
 //!
 //! The email asks whether the work on the request is done and carries one button per answer, each
 //! a plain link to the portals answer page `/c/<token>/<code>` ([`CHECK_IN_PREFIX`]), where the
@@ -7,8 +7,8 @@
 //! the email (SEC-037), and the code is `<day>-<answer>` ([`check_in_code`]). Opening a button
 //! records nothing: the page shows the answer first and only its CSRF `POST` records it, so a mail
 //! scanner's GET changes nothing. PROBLEM has no button: it needs her words, so the email asks her
-//! to reply with what went wrong (D-2415). [`queue_check_in_email`] stores the email once in T094's
-//! email outbox under an `email.send` key over the template, contact, job number and day; T094's
+//! to reply with what went wrong. [`queue_check_in_email`] stores the email once in the
+//! email outbox under an `email.send` key over the template, contact, job number and day;
 //! `send_email` sends it and reads her address from the vault then.
 
 use askama::Template;
@@ -31,7 +31,7 @@ pub const CHECK_IN_EMAIL_TEMPLATE: &str = "check_in_email";
 pub const CHECK_IN_PREFIX: OnDomain = OnDomain("/c/");
 /// The two check-in days (JOB-015).
 pub const CHECK_IN_DAYS: [u8; 2] = [3, 14];
-/// The answers that have a button, in the email's order (JOB-015, JOB-028; PROBLEM by reply, D-2415).
+/// The answers that have a button, in the email's order (JOB-015, JOB-028; PROBLEM by reply).
 pub const CHECK_IN_ANSWERS: [&str; 5] = ["done", "ongoing", "later", "no", "other"];
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
@@ -275,7 +275,7 @@ mod tests {
         }
     }
 
-    /// TD-WEB-11 (WEB-027, D-3881): both languages' check-in email, layout included, holds only
+    /// TD-WEB-11 (WEB-027): both languages' check-in email, layout included, holds only
     /// section 2's colours, its buttons solid `evergreen` with a white label.
     #[test]
     fn td_web_11_check_in_email_uses_only_design_tokens() {
@@ -322,7 +322,7 @@ mod tests {
 
 #[cfg(test)]
 pub(crate) mod design_tokens {
-    //! TD-WEB-11 (WEB-027, D-3878): every hex colour a rendered email holds is one of
+    //! TD-WEB-11 (WEB-027): every hex colour a rendered email holds is one of
     //! `docs/design/DESIGN_SPEC.md` section 2's tokens; shared by each email's own test.
 
     /// Section 2's token hex values, upper case (`on-evergreen` and `on-night` are `surface`'s).
@@ -443,7 +443,7 @@ pub(crate) mod design_tokens {
         off
     }
 
-    /// L-2099: a bare number in a `font` shorthand is its weight, never its size.
+    /// A bare number in a `font` shorthand is its weight, never its size.
     #[test]
     fn td_web_11_a_bold_weight_is_not_a_size() {
         let bold =
@@ -451,7 +451,7 @@ pub(crate) mod design_tokens {
         assert_eq!(small_font_sizes(bold), ["700 14px Arial", "700"]);
     }
 
-    /// L-2098: a `#` written as an entity is the colour a mail reader shows; other entities are none.
+    /// A `#` written as an entity is the colour a mail reader shows; other entities are none.
     #[test]
     fn td_web_11_an_encoded_hash_is_a_colour() {
         let encoded = "color:&#35;9A9A9A;color:&#x23;9a9a9b;color:&#X0023;9A9;color:&num;9A9A9C";

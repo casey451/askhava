@@ -1,12 +1,12 @@
 //! The business's own names and its Google and Yelp links, kept for its quote cards (BIZ-022,
-//! BIZ-052, PICK-041, LIC-011, SEC-041; D-336, D-439, D-2943, D-2954).
+//! BIZ-052, PICK-041, LIC-011, SEC-041).
 //!
 //! [`save_business_name`] screens the business name (required), the trade name or DBA and the
 //! city license number a no-license business entered, then writes or replaces the one
 //! `businesses.business_name` row with an audit row naming the field only (PRIV-028). A name with
 //! a phone number, a link or a direction to another channel is refused with its reason and
 //! nothing is stored ([`screen_public_name`]); the city license number has its own screen
-//! ([`screen_city_license`], D-7653). [`check_links`] accepts only a Google Business Profile link shape
+//! ([`screen_city_license`]). [`check_links`] accepts only a Google Business Profile link shape
 //! ([`GOOGLE_SHAPES`]) and a Yelp business page ([`YELP_SHAPES`]) with no phone number and no
 //! link inside it, and only when it opens through the SEC-041 guard ([`GuardedOpener`] over
 //! `adapters::api::fetch_untrusted`); only a
@@ -26,9 +26,9 @@ use thiserror::Error;
 use crate::about_us::{AboutUsRefusal, contact_in_license_number, screen_public_name};
 use crate::models::BusinessesError;
 
-/// The longest business name or trade name (D-2943).
+/// The longest business name or trade name.
 pub const NAME_MAX: usize = 200;
-/// The longest city license number (D-2954).
+/// The longest city license number.
 pub const CITY_LICENSE_MAX: usize = 64;
 /// The longest review link (BIZ-052).
 pub const LINK_MAX: usize = 500;
@@ -37,7 +37,7 @@ pub const LINK_MAX: usize = 500;
 pub const GOOGLE_HOSTS: [&str; 5] = ["google.com", "g.page", "goo.gl", "g.co", "share.google"];
 /// SEC-041: Yelp's hosts, subdomains included, the guarded fetch of a Yelp link may visit.
 pub const YELP_HOSTS: [&str; 1] = ["yelp.com"];
-/// BIZ-052, D-3037: the Business Profile link shapes Google gives out, as an exact host and a
+/// BIZ-052: the Business Profile link shapes Google gives out, as an exact host and a
 /// start of the path; a prefix ending in `/` needs more after it, and `/?cid=` a profile's number,
 /// which alone is saved (`profile_number`). Search, Sites, Docs and
 /// `/url?q=` links on Google's domains are refused.
@@ -51,11 +51,11 @@ pub const GOOGLE_SHAPES: [(&str, &str); 8] = [
     ("maps.google.com", "/?cid="),
     ("business.google.com", ""),
 ];
-/// BIZ-052, D-3037: a Yelp business page, `/biz/<page>` on `www.yelp.com` or `yelp.com`.
+/// BIZ-052: a Yelp business page, `/biz/<page>` on `www.yelp.com` or `yelp.com`.
 pub const YELP_SHAPES: [(&str, &str); 2] = [("www.yelp.com", "/biz/"), ("yelp.com", "/biz/")];
-/// BIZ-052 (Hermes L-2806): a profile link by its number, all of it that is opened and saved.
+/// BIZ-052: a profile link by its number, all of it that is opened and saved.
 const CID_LINK: &str = "https://maps.google.com/?cid=";
-/// D-3037: the characters a written phone number may hold between its digits.
+/// The characters a written phone number may hold between its digits.
 const PHONE_SEPARATORS: [char; 6] = [' ', '-', '.', '(', ')', '+'];
 
 /// Why a name or city license number was refused (BIZ-022); `reason` is shown beside the field.
@@ -65,13 +65,13 @@ pub enum NameRefusal {
     Missing,
     /// A name is over [`NAME_MAX`] characters.
     TooLong,
-    /// A name holds a phone number, a link or a direction to another channel (PICK-041, D-336).
+    /// A name holds a phone number, a link or a direction to another channel (PICK-041).
     Screened(AboutUsRefusal),
     /// The city license number is over [`CITY_LICENSE_MAX`] characters.
     CityLicense,
-    /// The city license number is a phone number, an address or a domain (D-7653).
+    /// The city license number is a phone number, an address or a domain.
     CityLicenseScreened(AboutUsRefusal),
-    /// The city license number holds a character no license number has (D-7653).
+    /// The city license number holds a character no license number has.
     CityLicenseCharacters,
 }
 
@@ -113,7 +113,7 @@ impl ReviewSite {
         }
     }
 
-    /// The link shapes a business may paste (BIZ-052, D-3037).
+    /// The link shapes a business may paste (BIZ-052).
     #[must_use]
     pub const fn shapes(self) -> &'static [(&'static str, &'static str)] {
         match self {
@@ -171,7 +171,7 @@ pub enum LinksError {
     Businesses(#[from] BusinessesError),
 }
 
-/// The names stored for one business (D-2943, D-2954).
+/// The names stored for one business.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BusinessNames {
     /// The business name it signed up under.
@@ -187,7 +187,7 @@ fn given(text: Option<&str>) -> Option<&str> {
     text.map(str::trim).filter(|t| !t.is_empty())
 }
 
-/// LIC-011, BIZ-022, D-7653: the city license number's own screen: at most [`CITY_LICENSE_MAX`]
+/// LIC-011, BIZ-022: the city license number's own screen: at most [`CITY_LICENSE_MAX`]
 /// characters, no phone number, address or domain, and only letters, digits, spaces and `-/.#`.
 /// The public-name screen refused real license numbers, so it does not apply.
 fn screen_city_license(number: &str) -> Result<(), NameRefusal> {
@@ -207,7 +207,7 @@ fn screen_city_license(number: &str) -> Result<(), NameRefusal> {
     }
 }
 
-/// BIZ-022, LIC-011, PICK-041, D-336, D-2943, D-2954: checks the names (length, then the phone,
+/// BIZ-022, LIC-011, PICK-041: checks the names (length, then the phone,
 /// link and channel screen) and the city license number ([`screen_city_license`]); the trimmed
 /// values on success.
 ///
@@ -251,7 +251,7 @@ async fn log_field(
         .map_err(|_| BusinessesError::Audit)
 }
 
-/// BIZ-022, PICK-041, D-2943, D-2954: screens again ([`screen_names`]), then writes or replaces
+/// BIZ-022, PICK-041: screens again ([`screen_names`]), then writes or replaces
 /// `business`'s name row with one audit row naming the field only (PRIV-028).
 ///
 /// # Errors
@@ -288,7 +288,7 @@ pub async fn save_business_name(
     Ok(())
 }
 
-/// D-2943, D-2954: `business`'s stored names, or none before sign-up saved them.
+/// `business`'s stored names, or none before sign-up saved them.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -301,7 +301,7 @@ pub async fn business_names(
         .remove(&business))
 }
 
-/// D-2943, D-7660: [`business_names`] of each of `businesses`, by business, read in one statement;
+/// [`business_names`] of each of `businesses`, by business, read in one statement;
 /// one with no stored names is absent.
 ///
 /// # Errors
@@ -351,17 +351,17 @@ impl LinkOpener for GuardedOpener {
     }
 }
 
-/// SEC-041, D-3034: a guarded fetch's result counts as open on a normal answer or a body over the
+/// SEC-041: a guarded fetch's result counts as open on a normal answer or a body over the
 /// cap (the page answered); every other failure is "didn't open".
 pub(crate) const fn opened(fetched: &Result<Vec<u8>, FetchError>) -> bool {
     matches!(fetched, Ok(_) | Err(FetchError::TooLarge))
 }
 
-/// BIZ-052, D-3037: whether `url` is an `https` link, with no user name, password, port or
+/// BIZ-052: whether `url` is an `https` link, with no user name, password, port or
 /// whitespace, of one of `site`'s [`ReviewSite::shapes`] both as written and as the browser
-/// reads it (dot segments, `%2e` and backslashes resolved; Hermes L-2813), with no phone number
+/// reads it (dot segments, `%2e` and backslashes resolved), with no phone number
 /// and no link inside it, read through `core`'s `unify_text` so other scripts' digits and dashes
-/// count too (D-7425, Hermes L-2817), and at most [`LINK_MAX`] characters.
+/// count too, and at most [`LINK_MAX`] characters.
 #[must_use]
 pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let Some(after) = url.strip_prefix("https://") else {
@@ -403,7 +403,7 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// D-3037: whether `text` holds a written phone number: 7 to 15 digits joined only by
+/// Whether `text` holds a written phone number: 7 to 15 digits joined only by
 /// [`PHONE_SEPARATORS`], not glued to a letter or digit on either side (so map IDs, short codes
 /// and `!3d34.48` data are not numbers), and not one decimal number such as a map coordinate.
 fn holds_phone(text: &str) -> bool {
@@ -483,7 +483,7 @@ async fn checked(
     Ok(Some(href))
 }
 
-/// BIZ-052, SEC-041, D-439: checks the optional Google and Yelp links; a blank one is none.
+/// BIZ-052, SEC-041: checks the optional Google and Yelp links; a blank one is none.
 ///
 /// # Errors
 /// The first [`LinkRefusal`], Google before Yelp.
@@ -497,7 +497,7 @@ pub async fn check_links(
     Ok(ReviewLinks { google, yelp })
 }
 
-/// BIZ-052, D-439: writes or replaces `business`'s checked links with one audit row naming the
+/// BIZ-052: writes or replaces `business`'s checked links with one audit row naming the
 /// field only (PRIV-028).
 ///
 /// # Errors
@@ -539,7 +539,7 @@ pub async fn review_links(
     Ok(saved.remove(&business).unwrap_or_default())
 }
 
-/// BIZ-052, D-7660: [`review_links`] of each of `businesses`, by business, read in one statement;
+/// BIZ-052: [`review_links`] of each of `businesses`, by business, read in one statement;
 /// one with none saved is absent.
 ///
 /// # Errors
@@ -567,7 +567,7 @@ pub async fn review_links_of(
 }
 
 /// `host` and `rest` (path, query, fragment) match one of `site`'s shapes; a prefix ending in `/`
-/// needs more after it (D-3037).
+/// needs more after it.
 fn shaped(site: ReviewSite, host: &str, rest: &str) -> bool {
     site.shapes().iter().any(|(h, prefix)| {
         host == *h

@@ -1,24 +1,24 @@
-//! The request page and its web chat at `/request` (T489; CON-025, WEB-014, WEB-006, AI-026,
-//! A11Y-035, SEC-014, PRIV-008; D-3144, D-3189, D-3744, D-3878, D-3882, D-4044, D-4120).
+//! The request page and its web chat at `/request` (CON-025, WEB-014, WEB-006, AI-026,
+//! A11Y-035, SEC-014, PRIV-008).
 //!
 //! [`chat_routes`] serves `GET` and `POST` [`REQUEST_PATH`] (the path the footer's "Get quotes"
 //! link uses, never `/chat`, WEB-003). The page shows `intake::api::web_chat_consent_text`, the
-//! English above the Spanish draft (`lang="es"`, marked for review, D-7088), with no agree
+//! English above the Spanish draft (`lang="es"`, marked for review), with no agree
 //! button, then, unless the AI switch is read as off (`routes::ai_line_shown`), AI-026's line, then one question per
 //! server-rendered page with the chat so far above it (A11Y-035): the job, then the mobile number,
 //! then the Verify code. Each form carries a fresh message ID that T103's `chat_message` keeps as
-//! the PRIV-008 message ID, so a retried `POST` stores nothing twice (D-3189). The typed words are
+//! the PRIV-008 message ID, so a retried `POST` stores nothing twice. The typed words are
 //! scrubbed by the composition before anything reads them: with keys by [`ChatKeys::read`] (after
-//! the code with her vault name and stated names, T649, D-4294), else by [`Scrub`]
+//! the code with her vault name and stated names), else by [`Scrub`]
 //! (`privacy::api::scrub`, which `site` may not call); after the code her raw words go only to
 //! [`ChatKeys::turn`], so her name-and-address answer reaches the vault (INT-027). The typed number goes back
-//! only into this `no-store` page, in the code form's hidden field (D-4044) and, after a refused number, in its field; it is never logged, stored here or put in a URL.
-//! A refusing notice is a focused error summary first in `main` linking to the field, and a refused message step refills her words (A11Y-030, T656). The code step is the composition's [`ChatKeys`] (T103's `send_code` and
-//! `check_code` over the vault and Verify, D-963, D-3144); without it (dev and `Ci`) the code step sends and stores nothing and
-//! says codes can't be sent right now, answering 200 (D-3744). A new request SEC-014's limit
-//! refuses opens nothing and the page says to try again later. The cross-site and CSRF checks are `server`'s layer, which hands the page its token as [`ChatCsrf`] (D-3882) and a `POST` its client IP as [`ChatClientIp`] (SEC-040, D-4292); [`carry`] takes the home request box's post (T593).
+//! only into this `no-store` page, in the code form's hidden field and, after a refused number, in its field; it is never logged, stored here or put in a URL.
+//! A refusing notice is a focused error summary first in `main` linking to the field, and a refused message step refills her words (A11Y-030). The code step is the composition's [`ChatKeys`] (`send_code` and
+//! `check_code` over the vault and Verify); without it (dev and `Ci`) the code step sends and stores nothing and
+//! says codes can't be sent right now, answering 200. A new request SEC-014's limit
+//! refuses opens nothing and the page says to try again later. The cross-site and CSRF checks are `server`'s layer, which hands the page its token as [`ChatCsrf`] and a `POST` its client IP as [`ChatClientIp`] (SEC-040); [`carry`] takes the home request box's post.
 //!
-//! T976 (SEC-014, SEC-040, SEC-042, D-6342): every chat and photo `POST` first passes intake's
+//! SEC-014, SEC-040, SEC-042: every chat and photo `POST` first passes intake's
 //! `admit_chat` with [`ChatCsrf`] as the browser proof: no proof is a 403, another browser's or
 //! an expired session a fresh chat, a spent IP allowance [`TRY_LATER`], and a spent pre-code
 //! allowance only the local pre-code screen.
@@ -56,9 +56,9 @@ use sqlx::{PgPool, Postgres, pool::PoolConnection};
 
 use crate::routes::{ai_line_shown, banner_shown};
 
-/// WEB-003, D-3878: the request page and web chat.
+/// WEB-003: the request page and web chat.
 pub const REQUEST_PATH: &str = "/request";
-/// INT-044, D-6575: the guarded step-9 form's path; T539 mounts it in production.
+/// INT-044: the guarded step-9 form's path; T539 mounts it in production.
 pub const REQUEST_PHOTOS: &str = "/request/photos";
 
 /// SEC-042: a bounded, parsed, CSRF-checked photo form from the composition guard.
@@ -75,12 +75,12 @@ pub struct CheckedPhotoPost {
 /// The most chat lines a page carries forward.
 const MAX_SAID: usize = 20;
 
-/// SEC-042, D-3882: the page's CSRF token, which `server`'s chat layer puts in the request's
+/// SEC-042: the page's CSRF token, which `server`'s chat layer puts in the request's
 /// extensions; the form posts it as `csrf`. No `Debug`, so it cannot reach a log (R6).
 #[derive(Clone)]
 pub struct ChatCsrf(pub String);
 
-/// SEC-014, SEC-040, D-4292: the client IP `server`'s chat layer read with
+/// SEC-014, SEC-040: the client IP `server`'s chat layer read with
 /// `portals::api::security_event_client` (the edge's header, never the socket peer), put in a
 /// `POST`'s extensions only when it is not unspecified; [`post`] keys intake's new-request limit
 /// on it, and without it the limit gets no IP. No `Debug`, so it cannot reach a log (R6).
@@ -91,7 +91,7 @@ pub struct ChatClientIp(pub IpAddr);
 /// when there are no [`ChatKeys`] (dev and `Ci`: no session passes the code).
 pub type Scrub = fn(&str) -> String;
 
-/// AI-003, AI-020, D-2088, D-4294: one chat message as [`ChatKeys::read`] scrubbed it, and
+/// AI-003, AI-020: one chat message as [`ChatKeys::read`] scrubbed it, and
 /// whether its turn goes on (`false` after a vault error that fell back to the empty-context
 /// scrub: only the opt-out check runs).
 pub struct ChatRead {
@@ -101,7 +101,7 @@ pub struct ChatRead {
     pub go_on: bool,
 }
 
-/// D-963, D-3144, D-3744: the code step, implemented by `server` over T103's `send_code` and
+/// The code step, implemented by `server` over `send_code` and
 /// `check_code` with the vault, Verify and `LAFTLY_ID_SECRET`. A full number is never logged.
 pub trait ChatKeys: Send + Sync + 'static {
     /// CON-025: Verify credentials and the public texting switch are independent.
@@ -109,13 +109,13 @@ pub trait ChatKeys: Send + Sync + 'static {
         true
     }
 
-    /// INT-050, D-6925: the instant the chat stamps its turns, its number and code steps and the
+    /// INT-050: the instant the chat stamps its turns, its number and code steps and the
     /// card's render with: the web binary's composed clock (system time unless the keys hold one).
     fn now(&self) -> Timestamp {
         Timestamp::now()
     }
 
-    /// CON-025, D-5989: the current public number; errors must not admit a web turn.
+    /// CON-025: the current public number; errors must not admit a web turn.
     fn live_number(
         &self,
         _db: &mut PgConnection,
@@ -123,7 +123,7 @@ pub trait ChatKeys: Send + Sync + 'static {
         async { Ok(None) }
     }
 
-    /// D-6101: the page turn receives the resolved live number. While live, only the
+    /// The page turn receives the resolved live number. While live, only the
     /// bound opt-out runs here, without a vault read or legacy text dispatch.
     fn turn_with_texting(
         &self,
@@ -142,7 +142,7 @@ pub trait ChatKeys: Send + Sync + 'static {
         }
     }
 
-    /// INT-041, CON-025, AI-029 (T1000): render a verified turn before committing its effects, on
+    /// INT-041, CON-025, AI-029: render a verified turn before committing its effects, on
     /// connections from `pool` per phase (`render` once each). `None`: the regular page path.
     fn rendered_turn(
         &self,
@@ -157,7 +157,7 @@ pub trait ChatKeys: Send + Sync + 'static {
 
     /// `LAFTLY_ID_SECRET`, for the text path's outbox keys (SEC-018).
     fn secret(&self) -> &SecretString;
-    /// INT-043, D-6458: verified page dispatch (fixture before T801, no legacy fallback).
+    /// INT-043: verified page dispatch (fixture before T801, no legacy fallback).
     fn page_turn(
         &self,
         _db: &mut PgConnection,
@@ -167,7 +167,7 @@ pub trait ChatKeys: Send + Sync + 'static {
     ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
         async { Err(ChatError::UnknownSession) }
     }
-    /// INT-044, D-6526: the guarded photo action on the verified page.
+    /// INT-044: the guarded photo action on the verified page.
     fn photo_turn(
         &self,
         _db: &mut PgConnection,
@@ -176,8 +176,8 @@ pub trait ChatKeys: Send + Sync + 'static {
     ) -> impl Future<Output = Result<WebTurn, ChatError>> + Send {
         async { Err(ChatError::UnknownSession) }
     }
-    /// T103's `send_code` for the session of `key`, on `pool` (none held across Verify), counted
-    /// for the client's address (SEC-014, D-7638): whether a code went.
+    /// `send_code` for the session of `key`, on `pool` (none held across Verify), counted
+    /// for the client's address (SEC-014): whether a code went.
     fn send(
         &self,
         pool: &PgPool,
@@ -185,7 +185,7 @@ pub trait ChatKeys: Send + Sync + 'static {
         to: (&SecretString, Option<IpAddr>),
         now: Timestamp,
     ) -> impl Future<Output = Result<bool, ChatError>> + Send;
-    /// T103's `check_code` for the session of `key`, the number and the typed code.
+    /// `check_code` for the session of `key`, the number and the typed code.
     fn check(
         &self,
         db: &mut PgConnection,
@@ -207,7 +207,7 @@ pub trait ChatKeys: Send + Sync + 'static {
             Ok((done, Vec::new()))
         }
     }
-    /// AI-003, AI-020, D-2088, D-4294: `raw` scrubbed for the session of `key`: after the code
+    /// AI-003, AI-020: `raw` scrubbed for the session of `key`: after the code
     /// with her vault name and stated names (`privacy::api::read_inbound_for`), before it with
     /// none. A vault database or audit error is an error (nothing kept); any other vault error
     /// gives the empty-context scrub with `go_on` false.
@@ -217,7 +217,7 @@ pub trait ChatKeys: Send + Sync + 'static {
         key: &SecretString,
         raw: &SecretString,
     ) -> impl Future<Output = Result<ChatRead, ChatError>> + Send;
-    /// INT-027, D-4294: intake's chat turn (`chat_raw_message`) with `raw`, the vault and the
+    /// INT-027: intake's chat turn (`chat_raw_message`) with `raw`, the vault and the
     /// LIST's public names; `raw` is never logged, stored or shown back.
     fn turn(
         &self,
@@ -420,9 +420,9 @@ impl<C> Clone for Chat<C> {
     }
 }
 
-/// CON-025, D-3144, D-3878: `GET` and `POST` [`REQUEST_PATH`] over `pool`, the AI switch read in
+/// CON-025: `GET` and `POST` [`REQUEST_PATH`] over `pool`, the AI switch read in
 /// `env`, `intake` the settings the SMS path uses, `scrub` the scrubber and `keys` the code step
-/// (none: no code goes). INT-044, D-6651: also mount the guarded photo handler.
+/// (none: no code goes). INT-044: also mount the guarded photo handler.
 pub fn chat_routes<C: ChatKeys>(
     pool: PgPool,
     (env, intake): (Environment, IntakeSettings),
@@ -443,11 +443,11 @@ pub fn chat_routes<C: ChatKeys>(
         .with_state(chat)
 }
 
-/// D-6036, D-6325, D-6575, D-6602: prepared verified fixture only: the page-dispatch chat
+/// Prepared verified fixture only: the page-dispatch chat
 /// handlers (for [`REQUEST_PATH`]) and, apart, the real upload handler (for [`REQUEST_PHOTOS`])
 /// over the same state, both as `MethodRouter`s: the caller's test router mounts them inside
 /// `server`'s photo guard (its bounded multipart CSRF check), so no router is built under `app/`.
-/// The production router mounts the same handler through [`chat_routes`] (D-6651).
+/// The production router mounts the same handler through [`chat_routes`].
 pub fn chat_photo_fixture<C: ChatKeys>(
     pool: PgPool,
     intake: IntakeSettings,
@@ -522,7 +522,7 @@ async fn photo_post<C: ChatKeys>(
     }
 }
 
-/// CON-025, PRIV-016, D-7652: the one warning for a failed step whose error the page can't show:
+/// CON-025, PRIV-016: the one warning for a failed step whose error the page can't show:
 /// the step and the error's fixed text, never her words, a number or a code.
 fn step_failed(step: &'static str, error: &dyn std::error::Error) {
     tracing::warn!(step, %error, "web-chat step failed");
@@ -545,7 +545,7 @@ fn replay_said(said: &str) -> SecretString {
     SecretString::from(hers.join("\n"))
 }
 
-/// D-6342 (W06): the last [`MAX_SAID`] well-formed `said` lines, parsed in bounded memory (at
+/// The last [`MAX_SAID`] well-formed `said` lines, parsed in bounded memory (at
 /// most `MAX_SAID + 1` lines held); a line over [`SAID_LINE_MAX_CHARS`] is dropped unread. Shown
 /// only, never proof of anything (codes replay through [`replay_said`]).
 fn recent_said(said: &str) -> Vec<Said> {
@@ -562,7 +562,7 @@ fn recent_said(said: &str) -> Vec<Said> {
     kept.into()
 }
 
-/// D-6342 (W06), WEB-006, D-7199, D-7200: whether her words fit, by raw UTF-8 bytes first (so
+/// WEB-006: whether her words fit, by raw UTF-8 bytes first (so
 /// counting is bounded), then Unicode scalar values with each CRLF pair counted once, as the box's
 /// `maxlength` counts a line break the browser sends as CRLF; a lone `\r` counts as one. Checked
 /// before any scrub, database or provider work.
@@ -570,13 +570,13 @@ fn words_fit(words: &str) -> bool {
     words.len() <= WORDS_MAX_BYTES && box_chars(words) <= WORDS_MAX_CHARS
 }
 
-/// D-7199, D-7200: her words' length as the box counts it: a CRLF pair is one character, every
+/// Her words' length as the box counts it: a CRLF pair is one character, every
 /// other scalar value (a lone `\r` too) is one.
 fn box_chars(words: &str) -> usize {
     words.chars().count() - words.matches("\r\n").count()
 }
 
-/// D-7199, D-7200, A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them; a CRLF pair is
+/// A11Y-030: her first [`WORDS_MAX_CHARS`] as the box counts them; a CRLF pair is
 /// kept or dropped whole, so the refill never ends on the CR of a line break.
 fn box_first(words: &str) -> String {
     let mut kept = String::new();
@@ -595,7 +595,7 @@ fn box_first(words: &str) -> String {
     kept
 }
 
-/// D-6342 (W06), SEC-042: whether every one-line field is within [`FIELD_MAX_BYTES`]; a longer
+/// SEC-042: whether every one-line field is within [`FIELD_MAX_BYTES`]; a longer
 /// one cannot come from the page's forms and is a 400.
 fn fields_fit(form: &Posted) -> bool {
     let fields = [
@@ -639,7 +639,7 @@ fn token(csrf: Option<Extension<ChatCsrf>>) -> String {
     csrf.map(|Extension(ChatCsrf(t))| t).unwrap_or_default()
 }
 
-/// `GET` [`REQUEST_PATH`]: a new chat, its source the `g` query parameter (INT-047, D-4044).
+/// `GET` [`REQUEST_PATH`]: a new chat, its source the `g` query parameter (INT-047).
 async fn page<C: ChatKeys>(
     State(chat): State<Chat<C>>,
     csrf: Option<Extension<ChatCsrf>>,
@@ -695,7 +695,7 @@ async fn post<C: ChatKeys>(
     chat.render(turn, (ask, notice), words).await
 }
 
-/// A11Y-030 (T656): her words back in the chat box after a refused or failed message step, cut
+/// A11Y-030: her words back in the chat box after a refused or failed message step, cut
 /// to [`WORDS_MAX_CHARS`]; only escaped into this page, never stored, logged or added to `said`.
 fn refill(form: &Posted, ask: Ask, notice: Option<Notice>) -> String {
     let message_step = !matches!(form.step.as_str(), "number" | "code");
@@ -706,7 +706,7 @@ fn refill(form: &Posted, ask: Ask, notice: Option<Notice>) -> String {
     }
 }
 
-/// A11Y-030, D-4044: whether the page keeps the typed number: in the code form's hidden field,
+/// A11Y-030: whether the page keeps the typed number: in the code form's hidden field,
 /// or in the number field after a refused number; any other page drops it.
 fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
     match ask {
@@ -716,27 +716,27 @@ fn keeps_number(ask: Ask, notice: Option<Notice>) -> bool {
     }
 }
 
-/// D-6342 (W06), D-6928, A11Y-030: the error for words over [`WORDS_MAX_CHARS`].
+/// A11Y-030: the error for words over [`WORDS_MAX_CHARS`].
 const TOO_LONG: Notice = (
     "Your message is over 1,000 characters, so we didn't send it. The first 1,000 are back in the box. Check the ending, shorten it and press Send again.",
     true,
 );
 
-/// D-6342 (W06): the most characters of one carried `said` line; a longer line is untrusted.
+/// The most characters of one carried `said` line; a longer line is untrusted.
 const SAID_LINE_MAX_CHARS: usize = 2 * WORDS_MAX_CHARS;
 
-/// D-6342 (W06): the most UTF-8 bytes her words may take (four per character at the limit).
+/// The most UTF-8 bytes her words may take (four per character at the limit).
 const WORDS_MAX_BYTES: usize = 4 * WORDS_MAX_CHARS;
 
-/// D-6342 (W06): the most bytes of any one-line field (`csrf`, `chat`, `message`, `g`, `step`,
+/// The most bytes of any one-line field (`csrf`, `chat`, `message`, `g`, `step`,
 /// `number`, `code`); every real value of each format is far shorter.
 const FIELD_MAX_BYTES: usize = 256;
 
-/// AI-021, A11Y-035, T593: the most characters the chat box takes (its `maxlength`, and the home
-/// request box's); longer words, posted or carried, are refused, never cut (D-6342, D-6928).
+/// AI-021, A11Y-035: the most characters the chat box takes (its `maxlength`, and the home
+/// request box's); longer words, posted or carried, are refused, never cut.
 pub const WORDS_MAX_CHARS: usize = 1000;
 
-/// `POST` [`REQUEST_PATH`] (T593, D-4098): the home request box's post (its `words` field with
+/// `POST` [`REQUEST_PATH`]: the home request box's post (its `words` field with
 /// no `chat` key and no `step`) only carries her words to the start screen ([`Chat::carried`]):
 /// nothing is stored (AI-021, A11Y-035). Any other post is a chat turn ([`post`]).
 async fn carry<C: ChatKeys>(
@@ -757,14 +757,14 @@ async fn carry<C: ChatKeys>(
 type Step = Result<(Ask, Option<Notice>), ChatError>;
 
 impl<C: ChatKeys> Chat<C> {
-    /// INT-050, D-6925: the keys' composed instant; system time with no keys.
+    /// INT-050: the keys' composed instant; system time with no keys.
     fn now(&self) -> Timestamp {
         self.keys
             .as_ref()
             .map_or_else(Timestamp::now, |keys| keys.now())
     }
 
-    /// INT-047, BIZ-053, D-6342: the `g` value the page may carry: an active registered code as
+    /// INT-047, BIZ-053: the `g` value the page may carry: an active registered code as
     /// stored, else empty (so the hidden field never echoes an unknown, retired, reserved or
     /// contact-shaped value); a failed read carries nothing.
     async fn carried_g(&self, raw: &str) -> String {
@@ -782,7 +782,7 @@ impl<C: ChatKeys> Chat<C> {
         }
     }
 
-    /// SEC-014, SEC-040, SEC-042, D-6342: intake's [`admit_chat`] for this `POST`, keyed on the
+    /// SEC-014, SEC-040, SEC-042: intake's [`admit_chat`] for this `POST`, keyed on the
     /// guard's cookie-derived [`ChatCsrf`] (never the posted `csrf` field) and trusted IP, before
     /// any read, scrub, code, opt-out, vault or dispatch step.
     async fn admitted(
@@ -814,7 +814,7 @@ impl<C: ChatKeys> Chat<C> {
         admit_chat(&mut db, &turn.key(), browser, (post, g, self.now())).await
     }
 
-    /// D-6342: a fresh chat (a new key, nothing carried) for a `POST` that is not this browser's
+    /// A fresh chat (a new key, nothing carried) for a `POST` that is not this browser's
     /// live session; nothing of the post ran.
     async fn fresh(&self, turn: Turn) -> Response {
         let fresh = Turn {
@@ -829,7 +829,7 @@ impl<C: ChatKeys> Chat<C> {
             .await
     }
 
-    /// SEC-014, INT-004, INT-038, D-6342: a held `POST`: a spent session gets only the pre-code
+    /// SEC-014, INT-004, INT-038: a held `POST`: a spent session gets only the pre-code
     /// screen (911, opt-out and age words still answer, the age bar is kept; nothing is read by
     /// the keys), a refused new session [`TRY_LATER`], a failed admission [`FAILED`].
     async fn held(
@@ -857,7 +857,7 @@ impl<C: ChatKeys> Chat<C> {
         self.render(turn, (ask, notice), words).await
     }
 
-    /// INT-004, INT-038, D-6342: the spent session's message through T103's pre-code screen
+    /// INT-004, INT-038: the spent session's message through the pre-code screen
     /// only, scrubbed by [`Scrub`]; a screen answer shows, anything else is [`TRY_LATER`].
     async fn spent(&self, turn: &mut Turn, form: &Posted, id: Uuid) -> Step {
         let words = (self.scrub)(&form.words);
@@ -882,8 +882,8 @@ impl<C: ChatKeys> Chat<C> {
     }
 
     /// INT-041: prepare the actual page before taking the request locks; return precisely the HTML
-    /// whose successful render allows the card/notice commit, not a second later render. AI-029
-    /// (T1000): no connection is held here while the keys' turn runs; it takes its own from the
+    /// whose successful render allows the card/notice commit, not a second later render. AI-029:
+    /// no connection is held here while the keys' turn runs; it takes its own from the
     /// pool, so an AI reading inside it never waits holding one.
     async fn try_rendered(&self, turn: &Turn, form: &Posted, id: Uuid) -> Option<Response> {
         let keys = self.keys.as_ref().filter(|keys| keys.has_codes())?;
@@ -969,9 +969,9 @@ impl<C: ChatKeys> Chat<C> {
         })
     }
 
-    /// CON-025, D-5989: refuse stale steps before a vault, Verify or intake write. Both code steps
+    /// CON-025: refuse stale steps before a vault, Verify or intake write. Both code steps
     /// give `db` back first. Production takes connections as needed and holds none
-    /// while Verify sends or checks (D-2349, D-3041; L-2461).
+    /// while Verify sends or checks.
     async fn dispatch(
         &self,
         mut db: PoolConnection<Postgres>,
@@ -1087,7 +1087,7 @@ impl<C: ChatKeys> Chat<C> {
         Ok(())
     }
 
-    /// INT-004, INT-038, D-5989: a verified session's 911-list or under-18 message while live
+    /// INT-004, INT-038: a verified session's 911-list or under-18 message while live
     /// goes through the verified page dispatch, so the SAFE hold is placed (`warned_by` 'page')
     /// or the request is closed, cancelled and audited (under 13 purged) under the request lock;
     /// only its page replies are shown, never a text. A failed 911 dispatch still shows INT-004's
@@ -1111,7 +1111,7 @@ impl<C: ChatKeys> Chat<C> {
         Ok(())
     }
 
-    /// D-6458: on the page dispatch, her scrubbed words through the keys' secret-carrying
+    /// On the page dispatch, her scrubbed words through the keys' secret-carrying
     /// [`ChatKeys::page_turn`]; a vault read that fell back is refused, never sent on.
     async fn page_message(
         &self,
@@ -1135,8 +1135,8 @@ impl<C: ChatKeys> Chat<C> {
         Ok((Ask::Message, None))
     }
 
-    /// INT-002, PRIV-008, AI-003, D-4294: her words, scrubbed by the keys' [`ChatKeys::read`]
-    /// (with no keys by [`Scrub`]), as T103's chat message under message ID `id`.
+    /// INT-002, PRIV-008, AI-003: her words, scrubbed by the keys' [`ChatKeys::read`]
+    /// (with no keys by [`Scrub`]), as the chat message under message ID `id`.
     async fn message(&self, db: &mut PgConnection, turn: &mut Turn, id: Uuid, raw: &str) -> Step {
         let (key, now) = (turn.key(), self.now());
         let raw = SecretString::from(raw.to_owned());
@@ -1176,7 +1176,7 @@ impl<C: ChatKeys> Chat<C> {
             step_failed("message", &ChatError::Vault);
             return Ok((Ask::Message, Some(FAILED)));
         };
-        // A11Y-030, D-7652: only an answered message joins the chat; a failed one is in the box.
+        // A11Y-030: only an answered message joins the chat; a failed one is in the box.
         turn.add(false, &words);
         let bodies = match answer {
             ChatAnswer::Shown(_, text) => vec![text],
@@ -1189,9 +1189,9 @@ impl<C: ChatKeys> Chat<C> {
         Ok((Ask::Message, None))
     }
 
-    /// The message's turn in intake: through the keys with the raw words (D-4294); after a vault
-    /// read that fell back (`go_on` false) only the opt-out check, `None` when it took nothing
-    /// (D-2088); with no keys T103's `chat_message`.
+    /// The message's turn in intake: through the keys with the raw words; after a vault
+    /// read that fell back (`go_on` false) only the opt-out check, `None` when it took nothing;
+    /// with no keys `chat_message`.
     async fn said(
         &self,
         db: &mut PgConnection,
@@ -1215,8 +1215,8 @@ impl<C: ChatKeys> Chat<C> {
         }
     }
 
-    /// CON-025, D-3744: the typed number gets a Verify code; without keys nothing is sent,
-    /// stored or shown back. A send past SEC-014's limits shows the same try-later line (D-7638).
+    /// CON-025: the typed number gets a Verify code; without keys nothing is sent,
+    /// stored or shown back. A send past SEC-014's limits shows the same try-later line.
     async fn number(&self, turn: &mut Turn, ip: Option<IpAddr>) -> Step {
         let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             turn.number.clear();
@@ -1237,7 +1237,7 @@ impl<C: ChatKeys> Chat<C> {
         }
     }
 
-    /// CON-025, SEC-014, D-4044: the typed code for the number the code form posted back.
+    /// CON-025, SEC-014: the typed code for the number the code form posted back.
     async fn code(&self, turn: &mut Turn, (typed, said): (&str, &str), ip: Option<IpAddr>) -> Step {
         let Some(keys) = self.keys.as_ref().filter(|keys| keys.has_codes()) else {
             return Ok((Ask::Number, Some(NO_CODES)));
@@ -1268,9 +1268,9 @@ impl<C: ChatKeys> Chat<C> {
         }
     }
 
-    /// CON-025, AI-021, A11Y-035, T593: the start screen of a new chat with the home request
+    /// CON-025, AI-021, A11Y-035: the start screen of a new chat with the home request
     /// box's words in the chat box, for her to send; words over [`WORDS_MAX_CHARS`] are refused
-    /// by [`Chat::too_long`] (D-6928). Nothing is written, queued, sent or logged: the words are
+    /// by [`Chat::too_long`]. Nothing is written, queued, sent or logged: the words are
     /// only escaped into the page.
     async fn carried(&self, csrf: String, job: &str) -> Response {
         let mut turn = Turn {
@@ -1293,7 +1293,7 @@ impl<C: ChatKeys> Chat<C> {
         }
     }
 
-    /// D-6342 (W06), D-6928, A11Y-030: an over-limit message or carry, refused before any scrub,
+    /// A11Y-030: an over-limit message or carry, refused before any scrub,
     /// database or provider work: the error, and her first [`WORDS_MAX_CHARS`] back in the box,
     /// escaped. Nothing is stored, logged or added to `said`; she must send again.
     async fn too_long(&self, turn: Turn, words: &str) -> Response {
@@ -1332,7 +1332,7 @@ impl<C: ChatKeys> Chat<C> {
         let (number, verified) = match self.render_state(&turn, ask).await {
             Ok(state) => state,
             Err(error) => {
-                // FAILED follows a step that was logged: one fault is one line (D-7652).
+                // FAILED follows a step that was logged: one fault is one line.
                 if notice != Some(FAILED) {
                     step_failed("page state", &error);
                 }
@@ -1480,7 +1480,7 @@ impl RequestPage {
     }
 }
 
-/// CON-025, SEC-014, D-1951: what the page asks after T103's code check. A refused new request
+/// CON-025, SEC-014: what the page asks after the code check. A refused new request
 /// opens nothing and says to try again later.
 fn after_check(checked: &Checked) -> (Ask, Option<Notice>) {
     match checked {
@@ -1505,7 +1505,7 @@ fn fresh_id() -> Uuid {
 
 #[cfg(test)]
 mod tests {
-    //! T489's route checks. Fake data only.
+    //! The route checks. Fake data only.
 
     use axum::body::{Body, to_bytes};
     use axum::http::{Request, StatusCode, header};
@@ -1593,7 +1593,7 @@ mod tests {
         (env, request.expect("request"))
     }
 
-    /// A form `POST` as `server`'s guard passes it on: with its cookie-derived token (D-6342).
+    /// A form `POST` as `server`'s guard passes it on: with its cookie-derived token.
     fn post(body: &str) -> Request<Body> {
         let mut request = Request::post("/request")
             .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
@@ -1608,7 +1608,7 @@ mod tests {
     /// AI-026 (TD-CON-10's off case), WEB-014, WEB-006: the AI line shows with the AI mode `Ai`
     /// (dev, no records) and not with it `KeywordOnly` (live, no records); the English consent
     /// sits above the Spanish draft, both above the chat box, with no agree button; a registered
-    /// `g` code in any case is carried as stored (INT-047, D-6342).
+    /// `g` code in any case is carried as stored (INT-047).
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn ai_line_follows_the_switch_and_consent_comes_first(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
@@ -1637,7 +1637,7 @@ mod tests {
         assert_eq!(on.matches("<button").count(), 1, "no agree button");
     }
 
-    /// CON-025, D-3744: without the part the number step sends and stores nothing (the code step,
+    /// CON-025: without the part the number step sends and stores nothing (the code step,
     /// which alone puts the number in the vault and sends, is never called: [`NoCalls`] would panic)
     /// and says codes can't be sent, answering 200; a form with no session key is a 400.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -1661,7 +1661,7 @@ mod tests {
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
-    /// D-6342 (W06), D-6928, A11Y-030: an over-limit chat message or home carry is refused with
+    /// A11Y-030: an over-limit chat message or home carry is refused with
     /// the focused error and her first 1,000 characters back; a too-long one-line field is a 400.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn over_limit_words_are_refused_with_the_error(pool: PgPool) {
@@ -1794,7 +1794,7 @@ mod tests {
         assert!(region < line && !html.contains("aria-invalid"));
     }
 
-    /// A11Y-030, D-4044: the number is kept on the code step and after a refused number only;
+    /// A11Y-030: the number is kept on the code step and after a refused number only;
     /// her words come back only after a refused or failed message step.
     #[test]
     fn refilled_values_follow_the_step() {
@@ -1859,7 +1859,7 @@ mod field_limits {
         fields_fit, recent_said, words_fit,
     };
 
-    /// D-6342 (W06): 1,000 characters fit and 1,001 do not, for ASCII and four-byte Unicode.
+    /// 1,000 characters fit and 1,001 do not, for ASCII and four-byte Unicode.
     #[test]
     fn words_fit_by_characters_and_bytes() {
         for one in ["a", "é", "\u{1F6BF}"] {
@@ -1876,7 +1876,7 @@ mod field_limits {
         assert!(!words_fit(&"a".repeat(4 * WORDS_MAX_CHARS + 1)));
     }
 
-    /// D-7199: a CRLF line break counts as one character, as the box's `maxlength` counts it.
+    /// A CRLF line break counts as one character, as the box's `maxlength` counts it.
     #[test]
     fn crlf_counts_as_one_character() {
         let crlf = format!("{}\r\n{}", "a".repeat(499), "a".repeat(499));
@@ -1899,7 +1899,7 @@ mod field_limits {
         assert_eq!(box_first(&format!("{full}\r\nmore")), format!("{full}\r\n"));
     }
 
-    /// D-6342 (W06): each one-line field is bounded on its own.
+    /// Each one-line field is bounded on its own.
     #[test]
     fn every_one_line_field_is_bounded() {
         assert!(fields_fit(&Posted::default()));
@@ -1923,7 +1923,7 @@ mod field_limits {
         }
     }
 
-    /// D-6342 (W06): only the last [`MAX_SAID`] lines are kept and an oversized line is dropped.
+    /// Only the last [`MAX_SAID`] lines are kept and an oversized line is dropped.
     #[test]
     fn transcript_keeps_recent_bounded_lines() {
         let many: Vec<String> = (0..MAX_SAID + 5).map(|n| format!("you line {n}")).collect();

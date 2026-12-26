@@ -2,14 +2,14 @@
 //! (INT-007 to INT-012, INT-027, INT-032, INT-038; rust brain R5, R6, R11).
 //!
 //! A request's jobs are kept as `intake.intake_answer` rows named `job.<trade>.<property>` whose
-//! choice is the job ID (D-993): no table of its own, so a job link holds IDs and codes only. The
+//! choice is the job ID: no table of its own, so a job link holds IDs and codes only. The
 //! rules are in [`crate::rules`]; this file is the database side. [`begin_job`] is the one
 //! job-opening path: the first job of a request, and the second job after an ALSO reply (INT-032;
 //! the two-trade detection and the reply are T042's). [`stop_if_under_18`] sends the one INT-038
 //! reply and closes the request, even one already closed, and cancels her jobs sender-wide
-//! (D-6047; a refused reply still commits, D-5982). The name-and-address answer goes to the
+//! (a refused reply still commits). The name-and-address answer goes to the
 //! vault and nowhere else
-//! (INT-027, D-146): nothing in this file touches an AI. A new job's no-reply wait and each
+//! (INT-027): nothing in this file touches an AI. A new job's no-reply wait and each
 //! reply's restart of it are `handlers`' (INT-019).
 //!
 //! T212 places the photo and design steps in INT-043's order ([`after_questions`], which T162
@@ -44,7 +44,7 @@ const HEARD: &str = "heard";
 /// The stored question holding the vault contact of the name-and-address answer (INT-027).
 pub(crate) const ADDRESS_CONTACT: &str = "address_contact";
 /// The stored question marking each name-and-address ask, with no words: the question is open
-/// while its latest row is newer than the latest [`ADDRESS_CONTACT`] answer (INT-027, D-3701).
+/// while its latest row is newer than the latest [`ADDRESS_CONTACT`] answer (INT-027).
 pub(crate) const NAME_ADDRESS_ASKED: &str = "name_address_asked";
 
 /// What a message asks [`begin_job`] to open (INT-007 to INT-009).
@@ -54,7 +54,7 @@ pub struct JobStart<'a> {
     pub conversation: Uuid,
     /// The scrubbed words of the message (the length and cancel checks read them).
     pub words: &'a str,
-    /// The message holds a 911-list keyword (INT-007, D-138).
+    /// The message holds a 911-list keyword (INT-007).
     pub emergency: bool,
     /// The catalog trade code of the job, such as `plumbing`.
     pub trade: &'a str,
@@ -77,7 +77,7 @@ pub enum AfterQuestions {
     NameAddress,
 }
 
-/// INT-043, INT-044 to INT-046, D-433, D-446: the steps after the trade questions for a job in
+/// INT-043, INT-044 to INT-046: the steps after the trade questions for a job in
 /// `category`, read from [`crate::order::order`]'s steps 9 to 11. No photo ask and no
 /// look-pictures ask while a 911 text waits for SAFE (`safe_hold`, INT-044): the steps start again
 /// once she answers SAFE. The look steps come only in a `design: true` range category; the look
@@ -122,7 +122,7 @@ pub enum Opened {
     Refused,
 }
 
-/// Opens the job for `start`, unless the message cannot open one (INT-007, INT-008, D-138) or the
+/// Opens the job for `start`, unless the message cannot open one (INT-007, INT-008) or the
 /// homeowner already has an active job for the same property and trade (INT-009). One transaction
 /// holds the homeowner's row, so two messages at once open one job. The ALSO reply's second job
 /// comes through here too, with the second trade (INT-032).
@@ -140,7 +140,7 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
     };
     let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
     models::lock_homeowner(&mut tx, homeowner).await?;
-    // INT-038, D-6062: a stop may have closed the request while we waited.
+    // INT-038: a stop may have closed the request while we waited.
     if !models::lock_conversation(&mut tx, start.conversation).await? {
         return Ok(Opened::Refused);
     }
@@ -187,7 +187,7 @@ fn job_kind(trade: &str, property: Option<Uuid>) -> Result<String, IntakeError> 
 }
 
 /// Atomically records the homeowner's message time for INT-010 and restarts every
-/// Intake job's no-reply wait with its reminder and close (INT-019, D-807).
+/// Intake job's no-reply wait with its reminder and close (INT-019).
 ///
 /// # Errors
 ///
@@ -283,10 +283,10 @@ pub async fn record_answer(
 /// The INT-038 reply, if the sender stated an age under 18 or said they are in school; the stop
 /// holds whoever closed the request first (D-6047 B): closed or not, it closes her open requests,
 /// cancels the request's own jobs and, on her other requests, every non-final job but Payment
-/// pending and Connected (D-6062), replies once per inbound (subject `[conversation, inbox]`) and
+/// pending and Connected, replies once per inbound (subject `[conversation, inbox]`) and
 /// answers `Some`. Under 13, every request of hers and its data are deleted except the consent and
 /// opt-out record, and `purge_contact` clears her vault contact (phone kept), in this transaction
-/// (PRIV-007, D-4142, `age_purge`). `msg.contact` must be the request's homeowner. The caller
+/// (PRIV-007, `age_purge`). `msg.contact` must be the request's homeowner. The caller
 /// screens for an emergency first (INT-002), so its 911 text is already queued before this one.
 ///
 /// D-5982 (child safety): the text is `None` only when the consent guard refused it with
@@ -319,7 +319,7 @@ pub async fn stop_if_under_18(
 /// INT-038: close or purge the verified request, returning a page reply, never an SMS.
 /// Under the request lock it first checks that `session` is this request's verified page
 /// session and `msg.contact` its homeowner; otherwise it closes, cancels, purges and audits
-/// nothing (D-5997, D-6464).
+/// nothing.
 ///
 /// # Errors
 /// As [`stop_if_under_18`], or [`IntakeError::UnknownRequest`] for another session or contact.
@@ -346,7 +346,7 @@ type Kept<T> = Result<Option<T>, IntakeError>;
 type Keep<T> = fn(Result<T, IntakeError>) -> Kept<T>;
 
 /// Why a shared step ends early: nothing to do (`Skip`, the caller sees `None`) or a failure.
-/// D-6514: the generic sink bodies carry no `if`, `let ... else` or `match`; every check lives in
+/// The generic sink bodies carry no `if`, `let ... else` or `match`; every check lives in
 /// a non-generic helper that returns `Halt`, so each branch is measured once.
 enum Halt {
     Skip,
@@ -449,7 +449,7 @@ async fn close_requests(
     Ok(())
 }
 
-/// INT-038, SEC-029, D-6062, D-6087: both tiers cancel the stopped request's own jobs (its
+/// INT-038, SEC-029: both tiers cancel the stopped request's own jobs (its
 /// `intake.request_job` rows and `conversation.job_id`, never the `job.*` answers `close_request`
 /// deletes) at any non-final status; on her other requests every non-final job except Payment
 /// pending and Connected ones (a pick there may be paid; T680 settles those). The status is read
@@ -472,12 +472,12 @@ async fn cancel_sender_jobs(
     Ok(())
 }
 
-/// INT-038, D-6062: the status codes of Payment pending and Connected, the stages where a pick on
+/// INT-038: the status codes of Payment pending and Connected, the stages where a pick on
 /// her other request may be paid, so the age stop leaves that job as it is (SEC-031: compared by
 /// code, as `jobs::status` owns the enum).
 const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
 
-/// INT-038, PRIV-007, D-6047: under 13 purge every request of the sender
+/// INT-038, PRIV-007: under 13 purge every request of the sender
 /// ([`crate::age_purge::purge_sender`]); then audit and commit the stop.
 async fn finish_stop(
     open: OpenStop<'_>,
@@ -498,10 +498,10 @@ async fn finish_stop(
     Ok(stop)
 }
 
-/// INT-038, D-6038, D-6464: a page stop (`page`, its session) passes only for this request's
+/// INT-038: a page stop (`page`, its session) passes only for this request's
 /// verified page session (the web request check alone, no `sms` record) and its homeowner;
 /// a text stop (`None`) passes only for the request's homeowner, since the stop now closes,
-/// cancels and purges sender-wide by `contact` (D-6047). Kept out of the generic [`stop_steps`]
+/// cancels and purges sender-wide by `contact`. Kept out of the generic [`stop_steps`]
 /// so each branch is one path.
 async fn authorize_page(
     tx: &mut PgConnection,
@@ -520,7 +520,7 @@ async fn authorize_page(
     same_recipient(tx, conversation, contact).await
 }
 
-/// INT-027, INT-038, D-6464: `contact` is `conversation`'s homeowner, else
+/// INT-027, INT-038: `contact` is `conversation`'s homeowner, else
 /// [`IntakeError::UnknownRequest`].
 async fn same_recipient(
     tx: &mut PgConnection,
@@ -571,12 +571,12 @@ async fn audit_stop(tx: &mut PgConnection, conversation: Uuid) -> Result<(), Int
         .map_err(|_| IntakeError::Audit)
 }
 
-/// INT-038, D-6464: the page stop authorized its session first, so its reply always shows.
+/// INT-038: the page stop authorized its session first, so its reply always shows.
 fn page_kept(sent: Result<PageReply, IntakeError>) -> Kept<PageReply> {
     sent.map(Some)
 }
 
-/// INT-038, PRIV-008, D-5982: the age stop's text as [`stop_if_under_18`] keeps it. A queued
+/// INT-038, PRIV-008: the age stop's text as [`stop_if_under_18`] keeps it. A queued
 /// text passes through; a text the consent guard refused ([`IntakeError::NoConsent`]) is `None`,
 /// so the close, the job cancels, the under-13 purge and the audit row still commit; every other
 /// error stays an error, so the stop rolls back. It never makes a [`Queued`] and never asks or
@@ -595,22 +595,22 @@ pub(crate) fn text_unless_refused(
     }
 }
 
-/// INT-038, D-6087: alert when the age stop exhausts its cancellation retries.
+/// INT-038: alert when the age stop exhausts its cancellation retries.
 pub const AGE_STOP_JOB_OPEN: &str = "intake.age_stop_job_open";
 
-/// INT-038: only another request has the paid-stage exemption (D-6062).
+/// INT-038: only another request has the paid-stage exemption.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum JobOf {
     Stopped,
     Other,
 }
 
-/// INT-038, D-6062: re-evaluate final and exempt paid-stage jobs on every read.
+/// INT-038: re-evaluate final and exempt paid-stage jobs on every read.
 fn left_as_is(status: JobStatus, of: JobOf) -> bool {
     status.is_final() || (of == JobOf::Other && PAID_STAGES.contains(&status.code()))
 }
 
-/// INT-038, D-6087, D-6090: one initial move plus a bounded number of retries.
+/// INT-038: one initial move plus a bounded number of retries.
 /// An applied cancel queues the masked line's close (CALL-009, CALL-010); exhausted
 /// retries alert without undoing the stop unless the alert write itself fails.
 async fn cancel_job(
@@ -637,7 +637,7 @@ async fn cancel_job(
     alert_if_still_open(db, job, of).await
 }
 
-/// INT-038, D-6087: one last read before raising a single open High alert.
+/// INT-038: one last read before raising a single open High alert.
 async fn alert_if_still_open(
     db: &mut PgConnection,
     job: Uuid,
@@ -653,11 +653,11 @@ async fn alert_if_still_open(
         .map_err(|_| IntakeError::Alert)
 }
 
-/// Asks the name-and-address question (INT-027, D-238): the last intake question, only once the
+/// Asks the name-and-address question (INT-027): the last intake question, only once the
 /// ZIP and area check made a property row; `None` before that. It carries the who-sees-it line
-/// and asks nothing about renting or owning (D-437). The transaction that queues it also stores
+/// and asks nothing about renting or owning. The transaction that queues it also stores
 /// one [`NAME_ADDRESS_ASKED`] row (no words, the ask's time), which opens the question for
-/// [`name_address_open`] (D-3701).
+/// [`name_address_open`].
 ///
 /// # Errors
 ///
@@ -772,7 +772,7 @@ async fn name_address_due(
 }
 
 /// Whether the open request of vault contact `contact` waits for her name-and-address answer
-/// (INT-027, INT-002, D-165, D-3701): its latest [`NAME_ADDRESS_ASKED`] row is newer than its
+/// (INT-027, INT-002): its latest [`NAME_ADDRESS_ASKED`] row is newer than its
 /// latest `address_contact` answer. Reads only `intake` rows, no words; `false` with no open
 /// request or no ask.
 ///
@@ -816,18 +816,18 @@ pub enum Taken {
     /// No street number was given: ask again.
     Again,
     /// The request is closed, or the retention purge treats it as ended (PRIV-007): nothing
-    /// written, so a purged contact is never refilled (D-3431).
+    /// written, so a purged contact is never refilled.
     Ended,
 }
 
 /// How long after a request's job became final, or a jobless request's latest answer, the
 /// retention purge clears her contact: the purge's private `CONTACT_DAYS` in `purge.rs`
-/// (PRIV-007, D-3431). Keep the two equal.
+/// (PRIV-007). Keep the two equal.
 const PURGE_AFTER_DAYS: i64 = 180;
 
 /// Writes the raw name-and-address answer onto the homeowner's own vault contact, the one
-/// `models::recipient` names, never a second contact (INT-027, PRIV-001, PRIV-007, D-146,
-/// D-3431), and records that contact's ID as the `address_contact` answer. One transaction:
+/// `models::recipient` names, never a second contact (INT-027, PRIV-001, PRIV-007),
+/// and records that contact's ID as the `address_contact` answer. One transaction:
 /// the homeowner row first (lock (2) of the retention lock order, which the contact purge holds
 /// while it decides), then only for an open request the purge cannot yet have cleared (see
 /// [`within_retention`]), `privacy::api::set_name_address` (lock (3)). Before commit, any pick
@@ -872,12 +872,12 @@ pub async fn take_name_address(
     Ok(Taken::Stored(contact))
 }
 
-/// True while the retention purge cannot yet have cleared the request's contact (PRIV-007,
-/// D-3431): the request is open, and either one of its jobs is not final
+/// True while the retention purge cannot yet have cleared the request's contact (PRIV-007):
+/// the request is open, and either one of its jobs is not final
 /// (`JobStatus::targets` not empty) or became final less than [`PURGE_AFTER_DAYS`] before the
 /// check instant, or it has no job and its latest answer (else its opening) is that recent. The
 /// check instant is the later of `at` and database wall time after the homeowner lock.
-/// Transaction time can predate a purge that held the lock first (L-1643).
+/// Transaction time can predate a purge that held the lock first.
 async fn within_retention(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -912,7 +912,7 @@ async fn within_retention(
 }
 
 /// Renders one text to `recipient` under `subject` (TXT-011) and queues it through
-/// `handlers::queue_body`, so T856's guard decides it (CON-021, CON-007, D-5848).
+/// `handlers::queue_body`, so the guard decides it (CON-021, CON-007).
 ///
 /// # Errors
 ///
@@ -931,7 +931,7 @@ pub(crate) async fn queue_text(
     queue_body(db, secret, (recipient, template), subject, &body).await
 }
 
-/// The CON-001 reply to a business owner's message, with the sign-up link (INT-020, D-132).
+/// The CON-001 reply to a business owner's message, with the sign-up link (INT-020).
 pub const BUSINESS_SIGNUP_TEMPLATE: &str = "business_signup_reply";
 
 /// D-132's widened business-intent phrase list, folded (apostrophes dropped, accents plain).
@@ -953,7 +953,7 @@ const BUSINESS_PHRASES: &[&str] = &[
     "sign up my business",
     "join your network",
     "become a provider",
-    // L-1645: keep appointment questions on the homeowner path.
+    // Keep appointment questions on the homeowner path.
     "can i work for you",
     "can we work for you",
     "could i work for you",
@@ -973,7 +973,7 @@ const BUSINESS_PHRASES: &[&str] = &[
 ];
 
 /// What may stand between a negation and the business phrase it refuses ("don't WANT TO get on your
-/// list", L-1648), longest first. A bare "you" is not here: "why don't you send me jobs" asks for them.
+/// list"), longest first. A bare "you" is not here: "why don't you send me jobs" asks for them.
 const REFUSAL_LINKS: &[&str] = &[
     "want you to",
     "need you to",
@@ -985,8 +985,8 @@ const REFUSAL_LINKS: &[&str] = &[
     "necesito",
 ];
 
-/// INT-020, CON-001, D-132: whether scrubbed `words` show business intent by the phrase list, as
-/// whole words (the AI second opinion ships with T394, D-3881). "I need a contractor" does not, and
+/// INT-020, CON-001: whether scrubbed `words` show business intent by the phrase list, as
+/// whole words (the AI second opinion ships with T394). "I need a contractor" does not, and
 /// neither does a phrase she refuses ([`refused_phrase`]).
 #[must_use]
 pub fn shows_business_intent(words: &str) -> bool {
@@ -1002,7 +1002,7 @@ pub fn shows_business_intent(words: &str) -> bool {
 }
 
 /// Whether the words `before` a business phrase refuse it: a negation in the same clause, right
-/// before it or before one of [`REFUSAL_LINKS`] ("don't put me on your list", L-1648, D-7632). "I can't
+/// before it or before one of [`REFUSAL_LINKS`] ("don't put me on your list"). "I can't
 /// get on your list" asks for help, and a bare "no" refuses only a Spanish phrase, since "no im a
 /// contractor" answers a question.
 fn refused_phrase(before: &[&str], phrase: &str) -> bool {

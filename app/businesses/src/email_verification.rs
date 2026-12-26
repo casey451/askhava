@@ -1,4 +1,4 @@
-//! Verified notice addresses (BIZ-040, BIZ-055, SEC-024, SEC-038; T196, D-1846, D-1847).
+//! Verified notice addresses (BIZ-040, BIZ-055, SEC-024, SEC-038).
 //!
 //! Every business mailbox gets nothing until it is verified: the sign-up email by a 6-digit code
 //! ([`start_signup_check`], [`confirm`]; activation waits for it in `identity::settle`), a team
@@ -30,7 +30,7 @@ use crate::team::Acting;
 pub const CODE_LIFE: SignedDuration = SignedDuration::from_mins(30);
 /// Wrong mailbox codes allowed per send (BIZ-040, SEC-048).
 pub const CHECK_TRIES: i32 = 5;
-/// How recent a Verify code must be for a notice-address change (SEC-038, D-492).
+/// How recent a Verify code must be for a notice-address change (SEC-038).
 pub const STEP_UP_LIFE: SignedDuration = SignedDuration::from_mins(5);
 /// Two soft bounces at least this many days apart count as a hard bounce (BIZ-055).
 pub const SOFT_SPAN_DAYS: i32 = 14;
@@ -38,7 +38,7 @@ pub const SOFT_SPAN_DAYS: i32 = 14;
 pub const CHANGED_KIND: &str = "businesses.notice_address_changed";
 /// The task that tells the owner's other verified addresses and the digest (BIZ-040).
 pub const RETURNED_KIND: &str = "businesses.notice_address_returned";
-/// The audit row naming the member who made a notice-address or channel change (SEC-024, D-1850).
+/// The audit row naming the member who made a notice-address or channel change (SEC-024).
 pub const ACTED_BY_ACTION: &str = "businesses.notice_change_by";
 const CODE_ACTION: &str = "businesses.mailbox_code";
 
@@ -57,7 +57,7 @@ pub enum EmailCheckError {
     /// No such member of the business.
     #[error("unknown team member")]
     UnknownMember,
-    /// BIZ-040, A11Y-030 (D-5081): another current member of the business signs in with the
+    /// BIZ-040, A11Y-030: another current member of the business signs in with the
     /// address; nothing was sent or kept open.
     #[error("another team member uses this address")]
     MailboxTaken,
@@ -86,7 +86,7 @@ fn code_of(secret: &SecretString, id: Uuid, sent: Timestamp) -> String {
     format!("{:06}", n % 1_000_000)
 }
 
-/// One opening of a mailbox check (D-1850): the member whose address changes (`None` for the
+/// One opening of a mailbox check: the member whose address changes (`None` for the
 /// sign-up email), the mailbox it replaces (`None` re-verifies the member's own mailbox, BIZ-040
 /// "fix") and the member who asked.
 #[derive(Debug, Clone, Copy)]
@@ -100,8 +100,8 @@ struct Opening {
 
 /// Opens (or resends) the check of the mailbox and returns the code to email; `None` when it is
 /// verified, not returned and no change asks for it. A resend makes the earlier code stop working
-/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send (D-1850), also
-/// when another address was asked for in between; only a right code ends it early (D-7645).
+/// but keeps the wrong-code count within [`CODE_LIFE`] of the window's first send, also
+/// when another address was asked for in between; only a right code ends it early.
 async fn open_check(
     db_: &mut PgConnection,
     secret: &SecretString,
@@ -148,7 +148,7 @@ pub async fn start_signup_check(
     Ok(opened.map(|(_, code)| code))
 }
 
-/// BIZ-040 (L-3464): as [`start_signup_check`], with the mailbox the code was opened for. The
+/// BIZ-040: as [`start_signup_check`], with the mailbox the code was opened for. The
 /// mailbox is read once, so the caller emails the code to that mailbox and no other.
 ///
 /// # Errors
@@ -171,7 +171,7 @@ pub async fn signup_check_to_mail(
     Ok(code.map(|code| (mailbox, code)))
 }
 
-/// BIZ-040 (T468, D-3743): the opaque mailbox ID of `business`'s sign-up email, the mailbox
+/// BIZ-040: the opaque mailbox ID of `business`'s sign-up email, the mailbox
 /// [`start_signup_check`] checks and [`confirm`] takes.
 ///
 /// # Errors
@@ -187,7 +187,7 @@ pub async fn signup_mailbox(
     db(q.fetch_one(conn).await)
 }
 
-/// BIZ-040, SEC-019 (L-3446): when `code` verified `business`'s sign-up email, so the browser that
+/// BIZ-040, SEC-019: when `code` verified `business`'s sign-up email, so the browser that
 /// typed it can be shown again what it led to. It only reads and takes no try; none for another
 /// code, or while the check is open or was never taken.
 ///
@@ -256,7 +256,7 @@ pub async fn verified_by_link(
 }
 
 /// SEC-038: records that `by` passed a Verify code to their verified phone or email at `at`,
-/// bound to no session (`step_up_session` null, D-5314).
+/// bound to no session (`step_up_session` null).
 ///
 /// # Errors
 /// [`EmailCheckError::Database`].
@@ -275,7 +275,7 @@ pub async fn record_step_up(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// SEC-038, D-5314: records that `by` passed a Verify code at `at` in the portal session
+/// SEC-038: records that `by` passed a Verify code at `at` in the portal session
 /// `session` (its `portals.session` row ID), writing both columns in one statement.
 ///
 /// # Errors
@@ -297,7 +297,7 @@ pub async fn record_session_step_up(
     db(q.execute(conn).await).map(|_| ())
 }
 
-/// SEC-038, D-5314: `by`'s last step-up time and the portal session it was passed in (`None` for
+/// SEC-038: `by`'s last step-up time and the portal session it was passed in (`None` for
 /// none, or a step-up bound to no session); `(None, None)` for a member not on `by.business`.
 ///
 /// # Errors
@@ -318,7 +318,7 @@ pub async fn step_up_record(
     }))
 }
 
-/// SEC-024 (D-1850): writes the event's row on the member whose address changes (field
+/// SEC-024: writes the event's row on the member whose address changes (field
 /// `mailbox_id`, no value) and one [`ACTED_BY_ACTION`] row on the member who acted, so every
 /// notice change names both. `(by, member)` are team member IDs of `business`.
 ///
@@ -358,7 +358,7 @@ async fn log(
     log_notice_change(conn, business, who, (action, "mailbox_id")).await
 }
 
-/// SEC-024, BIZ-042 (Hermes L-3315): holds `business`'s row as the foreign key of a row written
+/// SEC-024, BIZ-042: holds `business`'s row as the foreign key of a row written
 /// later in the transaction will. Take it before any member row, the order
 /// `emergency_switch::record_alert_answer` takes them, or the two can deadlock.
 pub(crate) async fn hold_business(
@@ -375,7 +375,7 @@ pub(crate) async fn hold_business(
 /// SEC-024, SEC-038: whether `by` may change `member`'s notice address now: the owner, or the
 /// member for their own address, with a Verify code no older than [`STEP_UP_LIFE`] and not from
 /// the future. Locks the actor's row as [`request_change`] locks the member's, so two requests for
-/// one's own address queue instead of deadlocking (Hermes L-3315).
+/// one's own address queue instead of deadlocking.
 async fn may_change(
     conn: &mut PgConnection,
     by: Acting,
@@ -399,7 +399,7 @@ async fn may_change(
     Ok(())
 }
 
-/// BIZ-040 (D-5081): whether another current member of `business` signs in with `mailbox`.
+/// BIZ-040: whether another current member of `business` signs in with `mailbox`.
 async fn taken_by_other(
     tx: &mut PgConnection,
     business: Uuid,
@@ -415,7 +415,7 @@ async fn taken_by_other(
     db(q.fetch_one(tx).await)
 }
 
-/// Closes every other open change for `member`, so only the newest request's code works (D-1850).
+/// Closes every other open change for `member`, so only the newest request's code works.
 async fn cancel_older(
     tx: &mut PgConnection,
     (business, member, mailbox): (Uuid, Uuid, Uuid),
@@ -435,9 +435,9 @@ async fn cancel_older(
 /// older pending change for the member stops working. `mailbox` equal to the member's own
 /// re-verifies it (a returned address is fixed this way); `None` when it is verified and not
 /// returned, which logs nothing. A refusal is audit-logged as `businesses.notice_change_refused`,
-/// a request as `businesses.notice_change_requested`, each with the acting member (D-1850). An
+/// a request as `businesses.notice_change_requested`, each with the acting member. An
 /// address another current member signs in with is refused before any code, nothing kept
-/// (BIZ-040, D-5081).
+/// (BIZ-040).
 ///
 /// # Errors
 /// [`EmailCheckError::NotAllowed`], [`EmailCheckError::NoFreshCode`],
@@ -501,9 +501,9 @@ pub async fn request_change(
 /// mailbox, else the check closes unverified and this returns false), the change is audit-logged
 /// and one [`CHANGED_KIND`] task tells the old address, in one transaction; for the sign-up email
 /// the sign-up settles (activation) in the same transaction, so a failed settle leaves the code
-/// open for a retry (D-4052 B9). Returns whether the code was taken. A change whose address
-/// another member took meanwhile closes unverified and is [`EmailCheckError::MailboxTaken`]
-/// (D-5081), so a retry does not fail the same way.
+/// open for a retry. Returns whether the code was taken. A change whose address
+/// another member took meanwhile closes unverified and is [`EmailCheckError::MailboxTaken`],
+/// so a retry does not fail the same way.
 ///
 /// # Errors
 /// [`EmailCheckError::MailboxTaken`] or `Database`.
@@ -517,7 +517,7 @@ pub async fn confirm(
     take(conn, secret, (of, None), code, now).await
 }
 
-/// SEC-024, BIZ-040 (L-0183): as [`confirm`], but only for the notice change opened for `member`.
+/// SEC-024, BIZ-040: as [`confirm`], but only for the notice change opened for `member`.
 /// An open check of any other person, or the sign-up email's, is as no open check at all: nothing
 /// is confirmed, no try is counted and `false` comes back.
 ///
@@ -619,7 +619,7 @@ async fn close(
 /// SEC-024: moves the member's address (or, for a re-verify, checks it is still theirs) only while
 /// the member is current; then queues the old address's notice and writes the audit rows. Returns
 /// false, writing nothing, when no member row matched; a clash with `team_member_mailbox_idx`
-/// rolls back only its savepoint and is [`EmailCheckError::MailboxTaken`] (D-5081).
+/// rolls back only its savepoint and is [`EmailCheckError::MailboxTaken`].
 async fn moved(
     tx: &mut PgConnection,
     (business, member, new): (Uuid, Uuid, Uuid),
@@ -749,13 +749,13 @@ pub fn returned_line(address: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    //! The step-up's two columns (SEC-038, D-5314).
+    //! The step-up's two columns (SEC-038).
 
     use super::*;
 
     type Db = sqlx::pool::PoolConnection<sqlx::Postgres>;
 
-    /// SEC-038, D-5314: `record_session_step_up` writes the time and the session together, and
+    /// SEC-038: `record_session_step_up` writes the time and the session together, and
     /// `record_step_up` writes its time and clears the session.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_session_step_up_writes_both_and_plain_clears_the_session(mut db: Db) {

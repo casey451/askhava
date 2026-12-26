@@ -6,16 +6,16 @@
 //! from the license map (`licensing::api::ClassMap`, so a subclassification gets only its own
 //! scope, LIC-035) and every other license rule from `licensing::api::eligibility_for_request`.
 //! There is no cap on recipients (CARD-003). The largest-job and recurring-work skips of CARD-001
-//! (BIZ-049) are T155's (D-492).
+//! (BIZ-049) are T155's.
 //!
 //! T184 added [`match_job`]: an owner pause for everything, a candidate's trade, the job's own
 //! town or every offer town a business serves skips it (CARD-016); when no business's checklist
 //! gets the card, it goes to the licensed businesses with "jobs nobody else covers" on, ticks
-//! aside (CARD-004, D-1018); and [`coverage`] counts the same match for the INT-017 line or
-//! offers INT-032's SPLIT (D-1019). [`match_job_held`] is the rerun: a card holder whose checklist
+//! aside (CARD-004); and [`coverage`] counts the same match for the INT-017 line or
+//! offers INT-032's SPLIT. [`match_job_held`] is the rerun: a card holder whose checklist
 //! covers the job keeps overflow off.
 //!
-//! T249 added radius matching (CARD-024, D-1519): each `_in_reach` twin takes a [`Reach`], and a
+//! T249 added radius matching (CARD-024): each `_in_reach` twin takes a [`Reach`], and a
 //! business passes the town test when it serves an offered Arizona town or, for a job whose own
 //! town is in Arizona, the job's ZIP centroid is within its radius of its base ZIP centroid
 //! (inclusive). Every other check is unchanged, so a radius only adds reach. The functions without
@@ -78,14 +78,14 @@ fn under_in_reach(
 
 /// CARD-001, CARD-003, CARD-004, CARD-016: every business that receives the card: the checklist
 /// match under the owner pauses, or, when that reaches nobody, every licensed business with
-/// "jobs nobody else covers" on (D-1018). No cap. The first send of a job; a rerun uses
+/// "jobs nobody else covers" on. No cap. The first send of a job; a rerun uses
 /// [`match_job_held`].
 #[must_use]
 pub fn match_job(map: &ClassMap, job: &CardJob, pool: &Pool<'_>) -> Vec<Recipient> {
     match_job_held(map, job, pool, &[])
 }
 
-/// CARD-004, CARD-018, TD-LIC-03, D-1018: [`match_job`] for a job whose cards `held` (business
+/// CARD-004, CARD-018, TD-LIC-03: [`match_job`] for a job whose cards `held` (business
 /// IDs) already went out. Overflow also stays off when a holder's checklist covers the job, even
 /// if that holder is now paused or inactive: one business ticked it, so overflow doesn't apply.
 #[must_use]
@@ -98,7 +98,7 @@ pub fn match_job_held(
     match_job_held_in_reach(map, job, pool, held, &Reach::default())
 }
 
-/// CARD-024, CARD-004, D-1018, D-1519: [`match_job_held`] where `reach` may also put a business
+/// CARD-024, CARD-004: [`match_job_held`] where `reach` may also put a business
 /// in reach of the job by its radius, for the checklist match, overflow and the holder check.
 #[must_use]
 pub fn match_job_held_in_reach(
@@ -117,8 +117,8 @@ pub fn match_job_held_in_reach(
     match_job_covered(map, job, pool, &holders, reach)
 }
 
-/// CARD-004, D-1018: [`match_job_held_in_reach`] with the job's card holders given apart from the
-/// pool, so a holder the pool leaves out (paused, say) still keeps overflow off (L-3073).
+/// CARD-004: [`match_job_held_in_reach`] with the job's card holders given apart from the
+/// pool, so a holder the pool leaves out (paused, say) still keeps overflow off.
 pub(crate) fn match_job_covered(
     map: &ClassMap,
     job: &CardJob,
@@ -150,7 +150,7 @@ pub(crate) fn match_job_covered(
     }
 }
 
-/// CARD-004, D-1018: the business's checklist covers the job whatever its status or the owner
+/// CARD-004: the business's checklist covers the job whatever its status or the owner
 /// pauses: verified, serving an offer town, licensed and ticking a candidate.
 fn checklist_covers(map: &ClassMap, job: &CardJob, business: &CardBusiness, reach: &Reach) -> bool {
     let active = CardBusiness {
@@ -160,7 +160,7 @@ fn checklist_covers(map: &ClassMap, job: &CardJob, business: &CardBusiness, reac
     chosen(business, gate(map, job, &active, true, reach)).is_some()
 }
 
-/// INT-017, INT-032, D-1019: how many businesses [`match_job`] reaches; when none, SPLIT only if
+/// INT-017, INT-032: how many businesses [`match_job`] reaches; when none, SPLIT only if
 /// no active, verified business serving an offer town is licensed for every candidate job type
 /// (ticks, overflow switch and owner pauses aside), the candidates span two or more trades and one
 /// trade's part alone reaches a business; otherwise not covered.
@@ -169,7 +169,7 @@ pub fn coverage(map: &ClassMap, job: &CardJob, pool: &Pool<'_>) -> Coverage {
     coverage_in_reach(map, job, pool, &Reach::default())
 }
 
-/// CARD-024, INT-017, INT-032, D-1519: [`coverage`] counted by the same in-reach test as
+/// CARD-024, INT-017, INT-032: [`coverage`] counted by the same in-reach test as
 /// [`match_job_held_in_reach`], so the count equals the recipients of a first send.
 #[must_use]
 pub fn coverage_in_reach(
@@ -210,7 +210,7 @@ pub fn coverage_in_reach(
     }
 }
 
-/// CARD-016, OPS-003, D-1018: the "all" switch, a candidate's trade switch, the switch of the
+/// CARD-016, OPS-003: the "all" switch, a candidate's trade switch, the switch of the
 /// job's own town (the first offer town: a paused town takes no new jobs), or the switch of every
 /// Arizona offer town the business serves is on.
 fn owner_paused(pauses: &OwnerPauses, job: &CardJob, business: &CardBusiness) -> bool {
@@ -289,7 +289,7 @@ fn serves(job: &CardJob, business: &CardBusiness) -> bool {
         .any(|t| arizona(&t.state) && business.towns.contains(&t.code))
 }
 
-/// CARD-024, CARD-002, INT-022, D-1519: the business serves an offered Arizona town, or the job's
+/// CARD-024, CARD-002, INT-022: the business serves an offered Arizona town, or the job's
 /// own town is in Arizona and its location is within the business's radius (inclusive).
 fn in_reach(job: &CardJob, business: &CardBusiness, reach: &Reach) -> bool {
     serves(job, business)

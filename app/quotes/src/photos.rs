@@ -1,5 +1,5 @@
 //! Card photos: the screened copy a job card may carry, and the steps it must pass first
-//! (AI-016, CARD-013, CARD-014, INT-044, D-432, D-491).
+//! (AI-016, CARD-013, CARD-014, INT-044).
 //!
 //! A [`CardPhoto`] is made only by [`card_photo`], from a [`CleanPhoto`] (which only
 //! `privacy::api::clean` makes: the on-server format and size checks, metadata stripped,
@@ -8,8 +8,8 @@
 //! zero-retention agreement and the AI-018 photo sentence ([`PhotoAiGate`]) no photo reaches a
 //! [`PhotoScreener`]; after them each photo goes through both [`ScreenCheck`]s, whose different
 //! instructions ask for faces, plates and readable text, and any flag, refusal or failed call
-//! keeps it off the card (D-1794). The note shown for a [`LeftOff`] reason is the caller's
-//! wording; this file holds none. The card email's link-only rule (PRIV-027) is T147's (D-493).
+//! keeps it off the card. The note shown for a [`LeftOff`] reason is the caller's
+//! wording; this file holds none. The card email's link-only rule (PRIV-027) is T147's.
 
 use std::future::Future;
 
@@ -29,7 +29,7 @@ impl PhotoAiGate {
 
     /// AI screening is on only when the zero-retention agreement has a signed date on or before
     /// `today` (Arizona) and the AI-018 photo sentence is live; either missing keeps every photo
-    /// off the AI, in every environment (AI-016, CARD-013, D-1795). The caller passes the
+    /// off the AI, in every environment (AI-016, CARD-013). The caller passes the
     /// recorded zero-retention signed date itself, never the AI switch's `live_ok` or any
     /// AI-008 scrubbed-text switch state: that switch lets text AI run without zero retention,
     /// and photos must not.
@@ -167,7 +167,7 @@ pub enum CardPhotoOutcome {
 /// Decides whether `photo` goes on the card (AI-016, CARD-013, CARD-014, INT-044): her removal or
 /// missing confirmation keeps it off with no AI call; before `gate` allows AI, the on-server
 /// checks `photo` already passed are enough; after it, both [`ScreenCheck`]s run and any flag,
-/// refusal or failure keeps it off (D-1794).
+/// refusal or failure keeps it off.
 pub async fn card_photo<S: PhotoScreener>(
     photo: CleanPhoto,
     answer: HomeownerAnswer,

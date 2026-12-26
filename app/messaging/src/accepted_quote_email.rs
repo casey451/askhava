@@ -1,11 +1,11 @@
 //! The homeowner's copy of the quote she accepted, by email after the Confirm (PICK-042,
-//! PICK-054, SEC-028, T388, D-244, D-466, D-3076).
+//! PICK-054, SEC-028).
 //!
 //! `intake`'s `picks.accepted_quote` handler gathers the words (the quote's number, type, amount,
 //! earliest visit and the business's own words, worded by `quotes`) and calls
 //! [`queue_accepted_quote`] with her vault contact and language. It reads her email on file under
 //! `messaging`'s send grant (outside any transaction, the vault's rule) only to learn whether one
-//! exists: none stores nothing. Otherwise it stores one email in T094's email outbox under an
+//! exists: none stores nothing. Otherwise it stores one email in the email outbox under an
 //! `email.send` key over the template, contact and pick; `send_email` with `EmailTo::Homeowner`
 //! reads the address again at send time, so the address never sits in a row, payload, log or
 //! error. The email is rendered inside `templates/email_layout.html` with the homeowner footer and
@@ -200,14 +200,14 @@ pub fn render_accepted_quote(
     })
 }
 
-/// PICK-042, D-493, SEC-018: stores the accepted-quote email of `facts` for homeowner `contact` in
+/// PICK-042, SEC-018: stores the accepted-quote email of `facts` for homeowner `contact` in
 /// `language` once (key over template, contact and pick); `false` when she has no email on file
 /// (nothing stored) or it was stored before. Her email is read only to see that one exists, on
 /// `db` outside any transaction, and is never kept.
 ///
 /// # Errors
 /// [`EmailError::AddressUnread`] when the vault read fails and [`EmailError::NoAddress`] for a
-/// contact that does not exist (the caller retries either, D-7412), [`EmailError::Template`] or a
+/// contact that does not exist (the caller retries either), [`EmailError::Template`] or a
 /// database error from the outbox insert.
 pub async fn queue_accepted_quote(
     db: &mut PgConnection,

@@ -1,5 +1,5 @@
-//! The message log and its 30-day body cut (TXT-019, TXT-020, CON-022, CON-036; D-093, D-1851 to
-//! D-1853).
+//! The message log and its 30-day body cut
+//! (TXT-019, TXT-020, CON-022, CON-036).
 //!
 //! `messaging.outbox` is the outbound message log: each row holds the recipient's vault reference
 //! (never the number), the template ID and recipient kind, the language its body was rendered in
@@ -7,9 +7,9 @@
 //! the attempts and, through its provider SID, Twilio's status; [`message_log`] reads one entry.
 //! A sent row keeps no body from the send on (SEC-037); [`cut_bodies`] cuts the body of any row
 //! still unsent 30 days after it was queued, which also ends it: `failed`, or `unknown` when the
-//! carrier may have taken it (L-2260, D-2628). No row is deleted: the entry keeps its template ID for the consent-log
+//! carrier may have taken it. No row is deleted: the entry keeps its template ID for the consent-log
 //! period (CON-022). An inbound text is logged in `messaging.inbox` by its message ID and time
-//! only; its raw and scrubbed words are never stored in `messaging` (D-093, D-801). A texted
+//! only; its raw and scrubbed words are never stored in `messaging`. A texted
 //! opt-out keeps how it was detected and its inbox row in `messaging.optout_event`, which nothing
 //! here touches (CON-036). [`CUT_KIND`] is the daily task that runs the cut.
 
@@ -45,9 +45,9 @@ pub struct LogEntry {
     pub recipient_kind: String,
     /// The template ID, which names the kind of text and is all that is kept of the body.
     pub template_id: String,
-    /// The body's language, if it matched one language's template (D-1851).
+    /// The body's language, if it matched one language's template.
     pub language: Option<Language>,
-    /// The record IDs the text is about; the request's ID is among them (D-1852).
+    /// The record IDs the text is about; the request's ID is among them.
     pub subject: Vec<Uuid>,
     /// When the carrier took it, if it was sent.
     pub sent_at: Option<Timestamp>,
@@ -60,7 +60,7 @@ pub struct LogEntry {
 }
 
 /// The templates a HELP reply's body may be rendered from: `keywords::help_text` picks one of
-/// them and the row is stored under the first, `help_reply` (CON-018, D-887, D-1851).
+/// them and the row is stored under the first, `help_reply` (CON-018).
 const HELP_VARIANTS: [&str; 4] = [
     HELP_TEMPLATE,
     "help_reply_ca",
@@ -69,7 +69,7 @@ const HELP_VARIANTS: [&str; 4] = [
 ];
 
 /// The language whose template `template_id` the rendered `body` fits, or `None` when it fits
-/// neither or both (TXT-019, D-1851); a `help_reply` row is checked against all four HELP
+/// neither or both (TXT-019); a `help_reply` row is checked against all four HELP
 /// variants. Each placeholder may stand for any text; the fixed parts must appear in order, the
 /// first at the start and the last at the end.
 #[must_use]
@@ -149,10 +149,10 @@ pub async fn queued_consent_digest(
 /// row and its template ID stay (TXT-020, CON-022). A text that did not go, still queued or with a
 /// recorded refusal the sender has yet to settle, ends `failed`. One the carrier may have taken ends
 /// as [`cut_unknown`] says, and one handed over within [`STALE_AFTER`] is left to the sender, whose
-/// receipt still needs its row (L-2260, D-2628); the next day's cut takes it if it is still here, so
+/// receipt still needs its row; the next day's cut takes it if it is still here, so
 /// that body may stay a day longer.
 /// Returns how many rows it cut. Safe to run twice: a cut row has no body left. It does not go
-/// through `retries::give_up`, so a row it ends gets no portal listing, email or call-back (D-1855).
+/// through `retries::give_up`, so a row it ends gets no portal listing, email or call-back.
 ///
 /// # Errors
 ///
@@ -176,7 +176,7 @@ pub async fn cut_bodies(db: &mut PgConnection, now: Timestamp) -> Result<u64, Ou
     Ok(failed + unknown)
 }
 
-/// TXT-011, D-2628: ends as `unknown`, body cut, each text queued by `before` and claimed before
+/// TXT-011: ends as `unknown`, body cut, each text queued by `before` and claimed before
 /// `stale` whose outcome nobody recorded, each with the sender's own alert: its true status, and
 /// someone is told. The row has no `provider_sid`, so the day-31 scan cannot delete Twilio's copy
 /// until the sent-log replay matches it (`replay_sent`; a gap of D-2628). Returns how many.
@@ -264,7 +264,7 @@ pub async fn run_cut(pool: PgPool, task: Claimed) -> Result<(), HandlerError> {
     run_cut_at(pool, task, Timestamp::now()).await
 }
 
-/// TXT-020, D-2641: the [`CUT_KIND`] handler at `now` (the worker's clock): queues the next day's
+/// TXT-020: the [`CUT_KIND`] handler at `now` (the worker's clock): queues the next day's
 /// cut first, so a run that fails for good still leaves it, then [`cut_bodies`].
 ///
 /// # Errors

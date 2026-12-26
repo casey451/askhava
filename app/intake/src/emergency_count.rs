@@ -1,10 +1,10 @@
 //! The INT-033 night count and the texts that offer the emergency-or-regular choice (INT-006,
-//! INT-033, D-271, D-292, D-324, D-346, D-359, D-436, D-491).
+//! INT-033).
 //!
 //! Between 8 p.m. and 8 a.m. Arizona time the homeowner first gets the count of businesses in the
 //! trade that get emergency requests at night, then the choice; with a count of 0 the choice is
 //! not offered and the job runs as regular. By day only the choice goes. The count is
-//! `businesses::api::covered_night_count`; which businesses it counts (the tick, the suspension, the switch and the Yes) is `businesses`' alone (T150, D-491).
+//! `businesses::api::covered_night_count`; which businesses it counts (the tick, the suspension, the switch and the Yes) is `businesses`' alone.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{EMERGENCY_YES_LIFE, covered_night_count};
@@ -52,7 +52,7 @@ pub fn offer(at: Timestamp, count: u32) -> Offer {
 }
 
 /// The INT-033 count N at `at` for catalog category `trade` in `town`, from
-/// `businesses::api::covered_night_count` (BIZ-007, D-491, D-2010, D-2703): active, ticked,
+/// `businesses::api::covered_night_count` (BIZ-007): active, ticked,
 /// not suspended, and someone who can confirm has the switch on and a Yes under 90 days.
 ///
 /// # Errors

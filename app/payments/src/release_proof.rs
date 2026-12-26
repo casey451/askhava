@@ -1,5 +1,5 @@
 //! The release minter: the only code that turns a payment into a [`ReleaseProof`] (PICK-022,
-//! SEC-030, SEC-039, SEC-049, D-488, D-1475).
+//! SEC-030, SEC-039, SEC-049).
 //!
 //! `server` takes `privacy`'s once-per-process mint in `register_handlers()` and hands it to
 //! [`Minter::new`]; nothing else in the app holds one. [`Minter::mint`] turns only a
@@ -8,21 +8,21 @@
 //! (when the event names one) is the configured one, for the pick's own PaymentIntent; the
 //! intent is then re-fetched from Stripe and must say succeeded, in the same mode, for exactly
 //! the fee the server fixed, with metadata naming this pick (SEC-049), and name its `ch_`
-//! `latest_charge` (else `ReleaseError::Stripe`, so Stripe resends, D-2623). The success is stored
-//! on the latest attempt (with its FEE-042 evidence record, `charge` ledger entry and receipt,
-//! T359) before the proof is made, and a pick that
-//! has ended, before or while the intent was fetched, is never cleared (D-1478): its verified
+//! `latest_charge` (else `ReleaseError::Stripe`, so Stripe resends). The success is stored
+//! on the latest attempt (with its FEE-042 evidence record, `charge` ledger entry and receipt)
+//! before the proof is made, and a pick that
+//! has ended, before or while the intent was fetched, is never cleared: its verified
 //! success and evidence are still stored, and its one late-success refund is queued in that
-//! transaction, so it answers `PickEnded` with the money on its way back (FEE-021, D-2290); nor is
+//! transaction, so it answers `PickEnded` with the money on its way back (FEE-021); nor is
 //! a pick refunded or disputed after its success was stored, which ends nothing in
-//! `payments.pick_intent` (FEE-026, L-0752). A
+//! `payments.pick_intent` (FEE-026). A
 //! redirect to a success page carries no verified event, so it can never make one (SEC-030).
 //! [`no_fee_release`] makes one from a recorded $0 decision only: a free first win, a
 //! repeat customer or a fee-free job type in the ledger (FEE-010, FEE-013, FEE-045), for the
-//! pick's own business and job as its `payments.pick_fee` row stores them (D-2302), never for a
-//! pick with a PaymentIntent (D-1478). [`held_release`] re-clears a pick held while safe mode
+//! pick's own business and job as its `payments.pick_fee` row stores them, never for a
+//! pick with a PaymentIntent. [`held_release`] re-clears a pick held while safe mode
 //! was on by the same re-fetch, or the same $0 ledger check, and never clears a pick ended,
-//! refunded or disputed while held (OPS-024, FEE-026, D-4419). Releasing
+//! refunded or disputed while held (OPS-024, FEE-026). Releasing
 //! once however often a proof arrives is the release's own record (PICK-022).
 
 use jiff::Timestamp;
@@ -76,7 +76,7 @@ pub enum ReleaseError {
     #[error("no fee-free decision is recorded")]
     NoFeeDecision,
     /// The pick has ended (the 4-hour release, the card-fix window, the monthly fee limit or a
-    /// refund), so a later success clears nothing (FEE-018, FEE-020, FEE-041, D-1478).
+    /// refund), so a later success clears nothing (FEE-018, FEE-020, FEE-041).
     #[error("the pick has ended")]
     PickEnded,
     /// The database refused or dropped the statement.
@@ -152,8 +152,8 @@ pub struct StripeAccount {
     pub account: String,
 }
 
-/// A pick cleared for release, and why, with private fields and no `Clone` (PICK-022, SEC-030,
-/// D-3358): release only through [`paid_release`], [`no_fee_release`], [`held_release`] or
+/// A pick cleared for release, and why, with private fields and no `Clone` (PICK-022, SEC-030):
+/// release only through [`paid_release`], [`no_fee_release`], [`held_release`] or
 /// `reclear_release` and then [`Minter::mint`]; `Releasable`'s one crate-private constructor is
 /// [`Releasable::from_stored_success`], which reads only the named pick's own stored, unended,
 /// unrefunded, undisputed success; `reclear_release` is called only by `server`'s
@@ -179,21 +179,21 @@ impl Releasable {
     }
 }
 
-/// Holds `privacy`'s release mint; the only maker of [`ReleaseProof`]s (SEC-030, D-488).
+/// Holds `privacy`'s release mint; the only maker of [`ReleaseProof`]s (SEC-030).
 #[derive(Debug)]
 pub struct Minter {
     mint: ReleaseMint,
 }
 
 impl Minter {
-    /// Wraps the mint `server` took once in `register_handlers()` (D-488).
+    /// Wraps the mint `server` took once in `register_handlers()`.
     #[must_use]
     pub fn new(mint: ReleaseMint) -> Self {
         Self { mint }
     }
 
     /// The proof for a cleared pick and its homeowner's contact `contact`, which `picks` names
-    /// (SEC-030, D-753); consuming `cleared` so one clearing makes one proof.
+    /// (SEC-030); consuming `cleared` so one clearing makes one proof.
     #[must_use]
     pub fn mint(&self, cleared: Releasable, contact: Uuid) -> ReleaseProof {
         self.mint.mint(cleared.pick, contact, cleared.basis)
@@ -203,9 +203,9 @@ impl Minter {
 /// Clears pick `pick` for a paid release from a verified success event, after re-fetching the
 /// intent and storing the success (PICK-022, SEC-030, SEC-039, SEC-049); see the module docs. No
 /// connection is held across the fetch. A pick that has ended gets its success stored and its
-/// late-success refund queued, then `PickEnded` (FEE-021, D-2290); a pick refunded or disputed
+/// late-success refund queued, then `PickEnded` (FEE-021); a pick refunded or disputed
 /// after its success was stored (a resend after the release sink failed) gets `PickEnded` and
-/// no refund (FEE-026, L-0752), through the same last gate as `held_release`.
+/// no refund (FEE-026), through the same last gate as `held_release`.
 ///
 /// # Errors
 /// The [`ReleaseError`] of the first check that fails; nothing is cleared.
@@ -231,17 +231,17 @@ pub async fn paid_release(
     cleared_paid(pool, pick, at).await
 }
 
-/// Re-clears pick `pick`, held while safe mode was on, for T408's `run_held_release` only: a
-/// paused release goes ahead only after the FEE-017 check (OPS-024, PICK-022, SEC-030, D-4419).
+/// Re-clears pick `pick`, held while safe mode was on, for `run_held_release` only: a
+/// paused release goes ahead only after the FEE-017 check (OPS-024, PICK-022, SEC-030).
 /// A stored attempt status cannot tell a verified success from a press's, so a paid pick's intent
 /// is re-fetched from Stripe and must pass `check_intent`, with no connection held across the
 /// fetch; a pick with no PaymentIntent clears only through `no_fee_release`'s ledger check for its
 /// own `payments.pick_fee` pair. A pick ended in `payments` has its success stored and its one
-/// late-success refund queued (FEE-021, D-2290); a pick refunded or disputed while held clears
+/// late-success refund queued (FEE-021); a pick refunded or disputed while held clears
 /// nothing and queues no refund (FEE-026). Never mints a proof nor calls `from_stored_success`.
 /// A pick whose intent has ended is first tried through `held_no_fee`, so a $0 Confirm after an
 /// intent was opened is released and not dropped as unpaid; when that finds no $0 decision (or a
-/// live or succeeded attempt) the paid path runs as before (FEE-016, D-4763).
+/// live or succeeded attempt) the paid path runs as before (FEE-016).
 ///
 /// # Errors
 /// The [`ReleaseError`] of the first check that fails; [`ReleaseError::PickEnded`] for an ended,
@@ -275,13 +275,13 @@ pub async fn held_release(
 /// Clears pick `pick` with no fee due, only when the ledger holds the $0 decision for the pick's
 /// own business and job: a free first win, a repeat customer or a fee-free job type (FEE-010,
 /// FEE-012, FEE-013, FEE-036, FEE-045, PICK-022). The pick's own pair is its `payments.pick_fee`
-/// row, fixed at the pick (D-1871): a pick with no row, or a caller pair other than the row's, is
+/// row, fixed at the pick: a pick with no row, or a caller pair other than the row's, is
 /// refused before the ledger is read, so a waiver for one job of a business never clears a pick
-/// of another job (D-2302, D-2713). A pick with a PaymentIntent not yet ended has a fee to pay
-/// and is never cleared here (D-1478); one whose intents have all ended with no live or succeeded
+/// of another job. A pick with a PaymentIntent not yet ended has a fee to pay
+/// and is never cleared here; one whose intents have all ended with no live or succeeded
 /// attempt (`sent`, `processing`, `succeeded`, `needs_action` or `unreachable`, the set
 /// `end_intent_unless_charging` reads) is cleared, because the press that decided $0 ended the
-/// intent the page read had opened, so no pick is both charged and free (FEE-016, D-4763, D-5158).
+/// intent the page read had opened, so no pick is both charged and free (FEE-016).
 ///
 /// # Errors
 /// [`ReleaseError::NoFeeDecision`]; [`ReleaseError::Database`].
@@ -321,8 +321,8 @@ pub async fn no_fee_release(
 
 impl Releasable {
     /// Re-clears pick `pick` from its own stored, unended, unrefunded, undisputed success, for
-    /// `reclear_release` only (INT-029, PICK-022, SEC-030, FEE-021, FEE-026, FEE-027, FEE-042,
-    /// D-3358): one statement takes `FOR SHARE OF` the pick's `payments.pick_intent` row (so
+    /// `reclear_release` only (INT-029, PICK-022, SEC-030, FEE-021, FEE-026, FEE-027, FEE-042):
+    /// one statement takes `FOR SHARE OF` the pick's `payments.pick_intent` row (so
     /// `request_refund`'s `FOR UPDATE` waits for the caller's transaction) and reads that pick's
     /// own rows: the intent with `ended_at` null, no `payments.refund` row of any status and no
     /// `payments.dispute` row, a latest `payments.charge_attempt` that `succeeded`, and its
@@ -330,7 +330,7 @@ impl Releasable {
     /// but the pick, so no redirect, message, event or caller value can clear a pick. A pick
     /// whose intent has ended with no refund and no dispute answers `no_fee_release`'s result for
     /// its own `payments.pick_fee` pair when that clears (a $0 Confirm after an intent was opened,
-    /// FEE-010, FEE-013, D-4763), else `PickEnded`.
+    /// FEE-010, FEE-013), else `PickEnded`.
     ///
     /// # Errors
     /// The first failing check in this order: no intent row [`ReleaseError::WrongIntent`]; ended
@@ -381,7 +381,7 @@ impl Releasable {
 
 /// The event's own checks: type, mode and account (SEC-039). Stripe names `account` only on
 /// events of another account; an event without one came over this account's signed endpoint and
-/// is re-fetched with this account's key (D-1475).
+/// is re-fetched with this account's key.
 fn check_event(event: &VerifiedStripeEvent, account: &StripeAccount) -> Result<(), ReleaseError> {
     if event.kind != SUCCEEDED_EVENT {
         return Err(ReleaseError::NotSuccess);
@@ -402,7 +402,7 @@ fn check_event(event: &VerifiedStripeEvent, account: &StripeAccount) -> Result<(
 /// The re-fetched intent's checks: succeeded, mode (a missing livemode never matches), the
 /// server's fee in dollars, and this pick (SEC-039, SEC-049); answers its `ch_` `latest_charge`.
 /// A succeeded intent with no `ch_` ID is refused as an unreadable field is,
-/// [`ReleaseError::Stripe`], so Stripe sends the event again (FEE-042, D-2623, D-3134).
+/// [`ReleaseError::Stripe`], so Stripe sends the event again (FEE-042).
 fn check_intent<'a>(
     found: &'a PaymentIntent,
     account: &StripeAccount,
@@ -430,7 +430,7 @@ fn check_intent<'a>(
 }
 
 /// The pick's stored PaymentIntent, the fee it was made for and whether the pick has ended
-/// (FEE-018, FEE-020, FEE-041, D-1478).
+/// (FEE-018, FEE-020, FEE-041).
 async fn pick_intent(pool: &PgPool, pick: Uuid) -> Result<(String, i64, bool), ReleaseError> {
     let row = sqlx::query!(
         "SELECT stripe_intent_id, amount_cents, ended_at IS NOT NULL AS \"ended!\"
@@ -445,7 +445,7 @@ async fn pick_intent(pool: &PgPool, pick: Uuid) -> Result<(String, i64, bool), R
 }
 
 /// Whether `event` names pick `pick`'s own stored PaymentIntent, for the webhook route's High
-/// alert on a refused success (SEC-049, D-5171): a success naming another intent, or a pick with
+/// alert on a refused success (SEC-049): a success naming another intent, or a pick with
 /// no intent row, is `false`.
 ///
 /// # Errors
@@ -467,14 +467,14 @@ pub(crate) async fn names_own_intent(
 }
 
 /// A held pick with no PaymentIntent, or an ended one: [`own_no_fee`] on a pool connection
-/// (FEE-036, OPS-024, D-4419).
+/// (FEE-036, OPS-024).
 async fn held_no_fee(pool: &PgPool, pick: Uuid) -> Result<Releasable, ReleaseError> {
     let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
     own_no_fee(&mut conn, pick).await
 }
 
 /// `no_fee_release` for the pick's own `payments.pick_fee` pair; no fee row is
-/// [`ReleaseError::NoFeeDecision`] (FEE-036, PICK-022, D-2713).
+/// [`ReleaseError::NoFeeDecision`] (FEE-036, PICK-022).
 async fn own_no_fee(conn: &mut PgConnection, pick: Uuid) -> Result<Releasable, ReleaseError> {
     let stored = pick_fee(conn, pick)
         .await
@@ -484,9 +484,9 @@ async fn own_no_fee(conn: &mut PgConnection, pick: Uuid) -> Result<Releasable, R
 }
 
 /// The last gate of every paid clearing by a re-fetched success, `paid_release` and
-/// `held_release` alike, run after the success is stored (FEE-021, FEE-026, PICK-022, D-4419,
-/// L-0752): a pick ended in `payments` queues its one late-success refund and clears nothing
-/// (D-2290); a pick refunded or disputed since, which sets no `ended_at` while Stripe still says
+/// `held_release` alike, run after the success is stored (FEE-021, FEE-026, PICK-022):
+/// a pick ended in `payments` queues its one late-success refund and clears nothing;
+/// a pick refunded or disputed since, which sets no `ended_at` while Stripe still says
 /// succeeded, clears nothing and queues no refund, the money being back or held by the bank. Only
 /// then is the [`Releasable`] made. `Releasable::from_stored_success` reads the same three in one
 /// statement.
@@ -508,7 +508,7 @@ async fn cleared_paid(
 
 /// Whether the pick has a `payments.refund` or `payments.dispute` row, read under `FOR SHARE OF`
 /// its `payments.pick_intent` row in a transaction that writes nothing, so no `FOR SHARE` lock is
-/// ever upgraded (FEE-026, D-4419): neither sets `ended_at`, and Stripe still says succeeded.
+/// ever upgraded (FEE-026): neither sets `ended_at`, and Stripe still says succeeded.
 async fn refunded_or_disputed(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
     let mut tx = pool.begin().await.map_err(|_| ReleaseError::Database)?;
     let found = sqlx::query_scalar!(
@@ -526,7 +526,7 @@ async fn refunded_or_disputed(pool: &PgPool, pick: Uuid) -> Result<bool, Release
 }
 
 /// A verified success stored on a pick that has ended clears nothing; its one late-success refund
-/// and alert are queued (FEE-021, FEE-026, D-2290). `record` already did so in the transaction
+/// and alert are queued (FEE-021, FEE-026). `record` already did so in the transaction
 /// that stored the success when the pick had ended by then; this repeat, which writes nothing
 /// then, covers a pick that ended after that transaction read it.
 async fn ended_late(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ReleaseError> {
@@ -550,7 +550,7 @@ async fn pick_attempt(
     Ok((intent, last.map(|row| row.try_no)))
 }
 
-/// FEE-037, FEE-042, L-1089: a superseded observation cannot clear a pick. Return
+/// FEE-037, FEE-042: a superseded observation cannot clear a pick. Return
 /// the retryable error so both the webhook and held release can fetch fresh proof.
 async fn store_success(
     pool: &PgPool,
@@ -578,7 +578,7 @@ mod tests {
 
     use super::{Minter, Releasable, ReleaseError};
 
-    /// L-1089: a shared intent changed hands between snapshot and verified success.
+    /// A shared intent changed hands between snapshot and verified success.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn superseded_success_requires_fresh_release_proof(pool: PgPool) {
         let pick = Uuid::from_u128(0x1089);
@@ -626,7 +626,7 @@ mod tests {
         assert_eq!(super::store_success(&pool, charge, fresh, at).await, Ok(()));
     }
 
-    /// FEE-010, FEE-013, FEE-016, PICK-022, D-4763: a $0 Confirm after an intent was opened, on a
+    /// FEE-010, FEE-013, FEE-016, PICK-022: a $0 Confirm after an intent was opened, on a
     /// release that waited for an address: the ended intent with no live or succeeded attempt and
     /// the pick's $0 ledger row clear with the no-fee basis; a live attempt, a refund or a dispute
     /// answers `PickEnded` (fake data only).
@@ -725,7 +725,7 @@ mod tests {
         .expect("evidence");
     }
 
-    /// SEC-030, D-488: this test binary's one mint; a cleared pick becomes a proof naming that
+    /// SEC-030: this test binary's one mint; a cleared pick becomes a proof naming that
     /// pick, the contact `picks` gave and the basis of the clearing (TD-SEC-11 no-fee case).
     #[test]
     fn a_cleared_pick_mints_one_proof_for_its_contact() {

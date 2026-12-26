@@ -1,6 +1,6 @@
-//! The owner portal's needs-review queue (BIZ-027, TD-BIZ-07; D-204, D-3882, T108): each sign-up
+//! The owner portal's needs-review queue (BIZ-027, TD-BIZ-07): each sign-up
 //! now in needs review with the time it began waiting, oldest first. IDs and times only; the
-//! owner page renders `review_target_line` from each row. The queue blocks nothing (D-204).
+//! owner page renders `review_target_line` from each row. The queue blocks nothing.
 
 use jiff::Timestamp;
 use sqlx::PgConnection;
@@ -8,7 +8,7 @@ use sqlx::types::Uuid;
 
 use crate::models::{BusinessesError, db};
 
-/// One sign-up waiting for Casey's decision: the business and when it began waiting (BIZ-027).
+/// One sign-up waiting for the owner's decision: the business and when it began waiting (BIZ-027).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReviewWaiting {
     /// The business's record ID.
@@ -17,7 +17,7 @@ pub struct ReviewWaiting {
     pub review_since: Timestamp,
 }
 
-/// BIZ-027, D-3882: every business in needs review whose sign-up has a `review_since`, oldest
+/// BIZ-027: every business in needs review whose sign-up has a `review_since`, oldest
 /// first (ties by business ID).
 ///
 /// # Errors

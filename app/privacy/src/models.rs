@@ -1,7 +1,7 @@
 //! The vault's vocabulary: contact fields, readers, purposes and the read grants (PRIV-001, PRIV-004, SEC-047).
 //!
 //! A plaintext read names its reader and purpose; the pair must be one of [`GRANTS`], the readers
-//! of `docs/architecture.md` section 8 (D-093), and every field it asks for must be one that grant
+//! of `docs/architecture.md` section 8, and every field it asks for must be one that grant
 //! allows. Anything else is an unregistered purpose: the read is refused and a High alert raised at
 //! once (SEC-047). Each grant's `action` is the code name its audit rows and read counts carry, so
 //! the reader and purpose of every read can be found in `ops.audit_log` (PRIV-003, PRIV-028).
@@ -38,7 +38,7 @@ pub enum VaultError {
     Audit,
     /// The caller's connection is already inside a transaction, whose rollback could undo the
     /// read's audit rows after the plaintext left; a plaintext read runs on a bare connection
-    /// (PRIV-003, D-752).
+    /// (PRIV-003).
     #[error("a vault read must not run inside the caller's transaction")]
     InTransaction,
     /// The database refused or dropped the statement.
@@ -84,7 +84,7 @@ impl Field {
     }
 }
 
-/// A module that reads vault plaintext (PRIV-004, D-093).
+/// A module that reads vault plaintext (PRIV-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reader {
     /// `messaging`: sending, and handing an inbound message to the inbound reader.
@@ -141,17 +141,17 @@ pub enum Purpose {
     Release,
     /// A signed-in homeowner's own record (PRIV-021).
     OwnRecord,
-    /// The contact on a call-back alert Casey opens (INT-023).
+    /// The contact on a call-back alert the owner opens (INT-023).
     CallbackAlert,
     /// A help request's contact on its page (OPS-036).
     HelpRequest,
     /// Re-seal under a new key version (PRIV-024).
     Rotation,
-    /// Send and check the page pick's Verify code to the job's homeowner (PICK-013, D-1516).
+    /// Send and check the page pick's Verify code to the job's homeowner (PICK-013).
     PickCode,
-    /// Show a released pick's details again to its signed-in business (PICK-024, D-1739).
+    /// Show a released pick's details again to its signed-in business (PICK-024).
     ReleasedView,
-    /// Send an email to her conversation address at send time (PICK-030, D-050, D-6778).
+    /// Send an email to her conversation address at send time (PICK-030).
     ConversationSend,
 }
 
@@ -223,13 +223,13 @@ pub struct Grant {
     pub action: &'static str,
 }
 
-/// Every allowed plaintext read (`docs/architecture.md` section 8, D-093, D-491): the phone is
+/// Every allowed plaintext read (`docs/architecture.md` section 8): the phone is
 /// never released (PICK-023), the call read-back is first name and street only (CALL-005), and
 /// `quotes` reads no contact field at all (PRIV-004); the page pick's code reads only the phone,
-/// for `picks` alone (PICK-013, D-1516); the business portal's released view, through `picks`, opens
-/// name, address and email, never the phone (PICK-023, PICK-024, D-1739); `messaging`'s send to
-/// her conversation address opens only `Email`, apart from the contact-email send (PICK-030,
-/// D-6778, D-6799).
+/// for `picks` alone (PICK-013); the business portal's released view, through `picks`, opens
+/// name, address and email, never the phone (PICK-023, PICK-024); `messaging`'s send to
+/// her conversation address opens only `Email`,
+/// apart from the contact-email send (PICK-030).
 pub const GRANTS: [Grant; 12] = {
     use Field::{Address, Email, Name, OnsiteContact, Phone};
     const ALL: &[Field] = &[Name, Phone, Email, Address, OnsiteContact];
@@ -402,8 +402,8 @@ impl IndexPurpose {
     }
 }
 
-/// Whether `text` holds a phone-shaped run (PRIV-020, PICK-023, CALL-005, INT-027, D-6194 V03,
-/// D-6385, D-6386, D-6387, D-6388): on the scrubber's normalized text (NFKC, so fullwidth digits
+/// Whether `text` holds a phone-shaped run (PRIV-020, PICK-023, CALL-005, INT-027):
+/// on the scrubber's normalized text (NFKC, so fullwidth digits
 /// and dashes fold; format characters such as a zero-width space dropped; Arabic-Indic and
 /// Devanagari digits mapped to ASCII), in a run of digits joined only by whitespace (any Unicode space,
 /// no-break too), dashes (the Unicode hyphens, figure, en and em dashes, horizontal bar and minus
@@ -421,14 +421,14 @@ pub fn phone_shaped(text: &str) -> bool {
         .any(|run| run_phone_shaped(&digit_groups(run)))
 }
 
-/// Whether `c` may sit between the digit groups of one phone number (PRIV-020, D-6166, D-6387,
-/// D-6388).
+/// Whether `c` may sit between the digit
+/// groups of one phone number (PRIV-020).
 fn is_phone_joiner(c: char) -> bool {
     c.is_whitespace()
         || "-.()+/_\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\u{2212}".contains(c)
 }
 
-/// The length of each digit group in `run`, in order (D-6386).
+/// The length of each digit group in `run`, in order.
 fn digit_groups(run: &str) -> Vec<usize> {
     run.split(|c: char| !c.is_ascii_digit())
         .filter(|group| !group.is_empty())
@@ -436,7 +436,7 @@ fn digit_groups(run: &str) -> Vec<usize> {
         .collect()
 }
 
-/// Whether one run's digit groups make a phone number (PRIV-020, D-6386): a 7+ digit group, a
+/// Whether one run's digit groups make a phone number (PRIV-020): a 7+ digit group, a
 /// 3-then-4 pair, or 10+ digits outside a trailing ZIP+4.
 fn run_phone_shaped(groups: &[usize]) -> bool {
     let counted = match groups {
@@ -470,7 +470,7 @@ pub fn normalize_phone(raw: &str) -> Result<String, VaultError> {
 }
 
 /// A US phone read once by [`normalize_phone`]: `+1` and ten digits, the form the blind index
-/// hashes and the only `To` a code step may give Verify (SEC-008, L-0107, D-7402). Built only by
+/// hashes and the only `To` a code step may give Verify (SEC-008). Built only by
 /// [`UsPhone::parse`], so a caller holding one cannot hand Verify the number as it was typed while
 /// the vault finds the contact by its normalized form. `Debug` prints no digit (PRIV-016).
 #[derive(Clone)]
@@ -501,7 +501,7 @@ impl std::fmt::Debug for UsPhone {
 
 /// Why a photo step failed. No variant carries photo bytes, a key, a token or the database's
 /// message (PRIV-016). The caller answers [`PhotoError::Heic`] with the PRIV-025 reply asking for
-/// a JPEG or PNG (T212's template, D-1792) and a dead link with 404 (PRIV-013, PRIV-025).
+/// a JPEG or PNG (the template) and a dead link with 404 (PRIV-013, PRIV-025).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum PhotoError {
     /// The bytes are no JPEG, PNG or WebP, whatever the file's name says (PRIV-013).
@@ -539,7 +539,7 @@ pub enum PhotoError {
     #[error("the photo link is not live")]
     LinkDead,
     /// `open_link` was called on a connection inside a transaction, whose rollback could undo the
-    /// open's audit row after the bytes left; refused before anything is read (PRIV-003, D-1838).
+    /// open's audit row after the bytes left; refused before anything is read (PRIV-003).
     #[error("a photo is never opened inside a transaction")]
     InTransaction,
     /// The database refused the statement or the audit row.
@@ -547,8 +547,8 @@ pub enum PhotoError {
     Database,
 }
 
-/// What keeps a closed job's contact details past 180 days: an open bank dispute (`payments`,
-/// T066) or an open complaint (`businesses`, T083) (PRIV-007, D-491).
+/// What keeps a closed job's contact details past 180 days: an open bank dispute (`payments`)
+/// or an open complaint (`businesses`) (PRIV-007).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldSource {
     /// A `payments.dispute` row with no outcome yet.
@@ -569,7 +569,7 @@ impl HoldSource {
 }
 
 /// One step of a closed job's retention, each a `core.task` due at its own age (PRIV-007 to
-/// PRIV-009, D-013): photos at 30 days, contact details at 180, the scrubbed job text at 3 years.
+/// PRIV-009): photos at 30 days, contact details at 180, the scrubbed job text at 3 years.
 /// Ledger, audit and terms records have no step: nothing here deletes them (PRIV-010).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PurgeStage {

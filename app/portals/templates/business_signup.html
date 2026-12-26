@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{#- The business sign-up screens (T193; BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047, WEB-024,
+{#- The business sign-up screens (BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047, WEB-024,
     TD-BIZ-07, TD-BIZ-10, TD-BIZ-12, TD-BIZ-27). Every screen: the WEB-024 notice line and the
     "Someone else filling this in?" line. The form: categories, the pest attestation, the
     plain-words fee box, then the Terms link. No full record contact is ever shown. The pest
     fields are not `required`: the server checks them only for a business that ticks pest
-    control (LIC-047). The done screen also offers the homeowner calls contact card (T199;
-    BIZ-046, D-344), its name and line from `business_portal`. T165 (BIZ-022, BIZ-052, LIC-011,
-    D-2943, D-2954): the business name and trade name, the license numbers and the Google and Yelp
-    links; a refused one shows again with its reason and a focused summary (A11Y-030). T248
-    (BIZ-058, BIZ-049, A11Y-010 to A11Y-013, D-3116): the service-area screen asks the base ZIP and
+    control (LIC-047). The done screen also offers the homeowner calls contact card
+    (BIZ-046), its name and line from `business_portal`. BIZ-022, BIZ-052, LIC-011:
+    the business name and trade name, the license numbers and the Google and Yelp
+    links; a refused one shows again with its reason and a focused summary (A11Y-030).
+    BIZ-058, BIZ-049, A11Y-010 to A11Y-013: the service-area screen asks the base ZIP and
     the radius beside towns served; a refusal keeps both values, opens the title with "Error: ",
-    focuses a summary of links and repeats each message by its field. T268 (CON-019, PICK-049,
-    D-1715): the E-SIGN consent box before the Terms link; T588 (A11Y-012, D-4052): it and the pest
+    focuses a summary of links and repeats each message by its field. CON-019, PICK-049:
+    the E-SIGN consent box before the Terms link; A11Y-012: it and the pest
     attestation show checked only when ticked in that same post, never on a fresh form, from
     anything stored, or when the shown wording changed (CONSENT_AGAIN), and a refused post keeps the
-    email, text phone and ticked categories; a post without the tick comes back with the `consent` problem in the summary and by the box. T450 (BIZ-036,
-    BIZ-040, BIZ-042, CON-019, TXT-035, A11Y-030, D-3602): every form posts to a route constant;
+    email, text phone and ticked categories; a post without the tick comes back with the `consent` problem in the summary and by the box. BIZ-036,
+    BIZ-040, BIZ-042, CON-019, TXT-035, A11Y-030: every form posts to a route constant;
     while texting is on, the email, text or both choice (email preselected) and the text phone
     field, always rendered, never shown or hidden by script, its error beside it; the box after
     them with its shown channels and their seal in hidden fields; the two code screens, one

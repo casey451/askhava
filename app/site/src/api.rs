@@ -1,10 +1,10 @@
 //! The site's public surface: the router `server::build_router` merges and the banner read every
-//! site page makes before it renders (WEB-001, WEB-007, T101), and the home and how-it-works
-//! pages with their settings (WEB-012, WEB-021, WEB-026, WEB-028, T102), and the legal and data pages (WEB-014, TERMS-021,
-//! TERMS-023, T221), and the services, coverage, help and ROC complaint pages (WEB-008, WEB-011,
-//! WEB-015, WEB-023, T201), and the Spanish home, business and business help pages (WEB-002,
-//! WEB-018 to WEB-021, WEB-024, T202), and the request page and web chat (CON-025, WEB-014, AI-026, T489),
-//! and the router's 404 fallback (WEB-027, WEB-007, T615).
+//! site page makes before it renders (WEB-001, WEB-007), and the home and how-it-works
+//! pages with their settings (WEB-012, WEB-021, WEB-026, WEB-028), and the legal and data pages (WEB-014, TERMS-021,
+//! TERMS-023), and the services, coverage, help and ROC complaint pages (WEB-008, WEB-011,
+//! WEB-015, WEB-023), and the Spanish home, business and business help pages (WEB-002,
+//! WEB-018 to WEB-021, WEB-024), and the request page and web chat (CON-025, WEB-014, AI-026),
+//! and the router's 404 fallback (WEB-027, WEB-007).
 
 pub use crate::chat::ChatRead;
 pub use crate::chat::WORDS_MAX_CHARS;

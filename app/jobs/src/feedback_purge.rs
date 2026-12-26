@@ -1,15 +1,15 @@
-//! Blanking the homeowner's feedback words (T315; PRIV-009, PRIV-011, JOB-017; D-2205).
+//! Blanking the homeowner's feedback words (PRIV-009, PRIV-011, JOB-017).
 //!
 //! `jobs.feedback.body` is her own unscrubbed text, so it goes with the job text at the 3-year
 //! purge and with "Delete my data". The row, its share tick, its removal and its author mark stay
-//! as JOB-017's record of owner actions (D-1823); only the words become empty, with
+//! as JOB-017's record of owner actions; only the words become empty, with
 //! `body_purged_at` set. Migration 0175's trigger lets that happen once and never undoes it, and
 //! `api::feedback::shown` leaves a purged row out.
 //!
 //! On the text stage the composition asks `privacy` whether the job is held (an open dispute or
 //! complaint) and passes the answer to [`feedback_text_stage`]: a held job keeps its words and
-//! queues [`FEEDBACK_PURGE_KIND`] a day later, which asks again, until the hold is released
-//! (D-3264). `jobs` never names `privacy` (D-1799).
+//! queues [`FEEDBACK_PURGE_KIND`] a day later, which asks again, until the hold is released.
+//! `jobs` never names `privacy`.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{NewTask, enqueue};
@@ -62,7 +62,7 @@ pub async fn purge_feedback(
 }
 
 /// The task that asks again whether a held job's feedback words may go: payload `{"job"}`; the
-/// composition registers it with the same hold check as the text stage (D-3264).
+/// composition registers it with the same hold check as the text stage.
 pub const FEEDBACK_PURGE_KIND: &str = "jobs.feedback_purge";
 
 /// How long a held job's words wait before the hold is asked about again.
@@ -84,7 +84,7 @@ pub enum FeedbackStage {
 /// `privacy::api::is_held` read by the caller: unheld, [`purge_feedback`] as the system; held with
 /// unpurged words, they stay and one [`FEEDBACK_PURGE_KIND`] task is queued for `now` plus a day
 /// (deduped by job and day, so a rerun queues nothing more); held with no unpurged words,
-/// [`FeedbackStage::Nothing`] and nothing queued (D-3266). Safe to run twice (JOB-006).
+/// [`FeedbackStage::Nothing`] and nothing queued. Safe to run twice (JOB-006).
 ///
 /// # Errors
 /// [`JobsError::Database`].

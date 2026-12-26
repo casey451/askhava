@@ -46,7 +46,7 @@ impl IdSecret {
     /// The shortest secret accepted, in bytes (256 bits of key).
     pub const MIN_LEN: usize = 32;
 
-    /// The highest version: the tables keep it as `smallint` (Hermes L-1255).
+    /// The highest version: the tables keep it as `smallint`.
     pub const MAX_VERSION: u16 = i16::MAX.unsigned_abs();
 
     /// Wraps `key` as version `version` of `ID_SECRET` (SEC-037).
@@ -263,7 +263,7 @@ pub fn link_token(secret: &IdSecret, kind: LinkKind, record: Uuid, salt: &LinkSa
 }
 
 /// The SHA256 of `text` as 64 lower-case hex digits: the one hex digest `intake`'s consent version
-/// (CON-005) and `messaging`'s Spanish template version (D-3844) both build on (T971).
+/// (CON-005) and `messaging`'s Spanish template version both build on.
 #[must_use]
 pub fn sha256_hex(text: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";

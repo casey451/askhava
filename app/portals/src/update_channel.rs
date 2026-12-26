@@ -1,7 +1,7 @@
 //! The quote page's update choice (TXT-018, CON-035, PICK-029, PRIV-001, A11Y-030, SEC-026,
-//! SEC-042; T729, D-4727, D-5340, D-5442).
+//! SEC-042).
 //!
-//! Updates go by text unless she chooses otherwise; she is never asked by text (D-460). While her
+//! Updates go by text unless she chooses otherwise; she is never asked by text. While her
 //! job is live the quote page shows "Get updates by email instead" and "Get updates by text and
 //! email", each a `POST` to [`UPDATES_ROUTE`] that answers with the page asking "What email
 //! should we use? We never share it with businesses.". A malformed address is asked once more
@@ -13,19 +13,19 @@
 //!
 //! Her links go to that address before it is confirmed, so a mistyped one may hand them to a
 //! stranger. Replacing it with a different one therefore replaces the live link of all her jobs in
-//! the same transaction (SEC-037, D-7605); the token in the URL is then dead, the answer is a 404,
+//! the same transaction (SEC-037); the token in the URL is then dead, the answer is a 404,
 //! and `moved_link::follow_moved` turns it into a redirect to the new link for her browser only.
 //! A first entry and the same address again keep the link. "Text only" over an address nobody
-//! confirmed replaces it the same way, since she may be leaving a mistyped one (D-7610); over a
+//! confirmed replaces it the same way, since she may be leaving a mistyped one; over a
 //! confirmed one, or none, it keeps the link.
 //!
 //! Until it is confirmed the page says "We sent a confirm link to that email." and shows no
-//! button. Only when the page is opened with `?confirm=<token>`, the first update email's link
-//! (T730), and that token is `core::api::link_token` (`LinkKind::Action`) over her current,
+//! button. Only when the page is opened with `?confirm=<token>`, the first update email's link,
+//! and that token is `core::api::link_token` (`LinkKind::Action`) over her current,
 //! unconfirmed address row and its salt, does it show "Confirm this email", whose `POST` to
 //! [`UPDATES_CONFIRM_ROUTE`] sets `confirmed_at` once; opening the link changes nothing
-//! (SEC-026), and a `POST` without a matching token sets nothing (D-5340). "Get updates by text
-//! only" sets `Text` back; with a bounced address and `Text` the page says so (D-5442). Without
+//! (SEC-026), and a `POST` without a matching token sets nothing. "Get updates by text
+//! only" sets `Text` back; with a bounced address and `Text` the page says so. Without
 //! keys (`quote_page_routes`) both `POST`s pass the token rules and CSRF, still ask and check the
 //! address, and store nothing.
 
@@ -53,7 +53,7 @@ use crate::session::csrf_token;
 /// The update choice's route (TXT-018): the two choices, the address and "text only".
 pub const UPDATES_ROUTE: &str = "/q/{token}/updates";
 
-/// The update address's confirm route (TXT-018, D-5340).
+/// The update address's confirm route (TXT-018).
 pub const UPDATES_CONFIRM_ROUTE: &str = "/q/{token}/updates/confirm";
 
 /// The line after a second malformed address (TXT-018).
@@ -68,7 +68,7 @@ pub(crate) struct UpdateKeys {
     pub(crate) secret: Arc<IdSecret>,
 }
 
-/// The confirm token of update address `status` (D-5340): what T730 puts in the first email's
+/// The confirm token of update address `status`: what T730 puts in the first email's
 /// link, `/q/{token}?confirm=<this>`.
 fn confirm_token(secret: &IdSecret, status: &UpdateStatus) -> LinkToken {
     link_token(secret, LinkKind::Action, status.row, &status.salt)
@@ -102,7 +102,7 @@ pub(crate) struct Updates {
     pub(crate) confirm_action: String,
     channel: UpdateChannel,
     status: Option<UpdateStatus>,
-    /// A valid confirm token for her current address, carried by the confirm form (D-5340).
+    /// A valid confirm token for her current address, carried by the confirm form.
     pub(crate) confirm: Option<String>,
     /// The address question, when asked.
     pub(crate) ask: Option<Ask>,
@@ -125,12 +125,12 @@ impl Updates {
         }
     }
 
-    /// Her address waits for its confirm link (D-5340).
+    /// Her address waits for its confirm link.
     pub(crate) fn waiting(&self) -> bool {
         self.status.is_some_and(|s| !s.confirmed)
     }
 
-    /// The address bounced and updates went back to text (D-5442).
+    /// The address bounced and updates went back to text.
     pub(crate) fn bounced(&self) -> bool {
         self.channel == UpdateChannel::Text && self.status.is_some_and(|s| s.bounced)
     }
@@ -141,7 +141,7 @@ impl Updates {
     }
 }
 
-/// TXT-018, D-5340, D-5442: the update section of `job`'s page at `token`, or `None` for a job
+/// TXT-018: the update section of `job`'s page at `token`, or `None` for a job
 /// no longer `live` or with no homeowner; the `?confirm=` token is kept only when it is her
 /// current, unconfirmed address's.
 pub(crate) async fn updates_view(
@@ -177,7 +177,7 @@ pub(crate) async fn updates_view(
     }))
 }
 
-/// D-5340: the `confirm=<token>` of the page's query, if well formed.
+/// The `confirm=<token>` of the page's query, if well formed.
 pub(crate) fn confirm_query(query: Option<&str>) -> Option<LinkToken> {
     let pairs = query.unwrap_or_default().split('&');
     pairs
@@ -186,7 +186,7 @@ pub(crate) fn confirm_query(query: Option<&str>) -> Option<LinkToken> {
 }
 
 /// The posted update choice. No `Debug`: it carries her typed address (PRIV-016). An unknown
-/// field is refused (SEC-010, D-5574) and every field may be missing, so a bare post shows the
+/// field is refused (SEC-010) and every field may be missing, so a bare post shows the
 /// page again.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -198,7 +198,7 @@ pub(crate) struct UpdatesForm {
     email: Option<String>,
     #[serde(default)]
     tries: String,
-    /// Read by nothing: `tests/security/tests/auth_matrix.rs` posts `quote=1` to every link route (D-5352).
+    /// Read by nothing: `tests/security/tests/auth_matrix.rs` posts `quote=1` to every link route.
     #[serde(default, rename = "quote")]
     _quote: String,
 }
@@ -209,8 +209,8 @@ impl CsrfField for UpdatesForm {
     }
 }
 
-/// The posted confirm form: its CSRF token and the confirm token (D-5340). An unknown field is
-/// refused (SEC-010, D-5574).
+/// The posted confirm form: its CSRF token and the confirm token. An unknown field is
+/// refused (SEC-010).
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ConfirmForm {
@@ -218,7 +218,7 @@ pub(crate) struct ConfirmForm {
     csrf: String,
     #[serde(default)]
     confirm: String,
-    /// Read by nothing: `tests/security/tests/auth_matrix.rs` posts `quote=1` to every link route (D-5352).
+    /// Read by nothing: `tests/security/tests/auth_matrix.rs` posts `quote=1` to every link route.
     #[serde(default, rename = "quote")]
     _quote: String,
 }
@@ -244,7 +244,7 @@ pub(crate) async fn post_updates(
     show_after(&page, &token, jar, said).await
 }
 
-/// `POST /q/{token}/updates/confirm` (TXT-018, SEC-026, SEC-042, D-5340): CSRF, the token, then
+/// `POST /q/{token}/updates/confirm` (TXT-018, SEC-026, SEC-042): CSRF, the token, then
 /// `confirmed_at` set once, only for her current address's confirm token.
 pub(crate) async fn post_confirm(
     State(page): State<QuotePage>,
@@ -356,7 +356,7 @@ fn malformed(choice: &'static str, typed: &str, tries: &str) -> Said {
     }
 }
 
-/// TXT-018: "Get updates by text only" sets `Text` (with keys only). SEC-037, D-7610: leaving an
+/// TXT-018: "Get updates by text only" sets `Text` (with keys only). SEC-037: leaving an
 /// address she never confirmed also replaces her live quote links, as [`store`] does, in the same
 /// transaction.
 async fn set_text(
@@ -388,7 +388,7 @@ async fn set_text(
 }
 
 /// TXT-018, PRIV-001: seals `address` as her update address and sets `channel`, in one
-/// transaction (with keys only). SEC-037, D-7605: replacing a different address also replaces her
+/// transaction (with keys only). SEC-037: replacing a different address also replaces her
 /// live quote links there, for the browser of the CSRF token `csrf`.
 async fn store(
     db: &mut PgConnection,
@@ -422,7 +422,7 @@ async fn store(
     tx.commit().await.map_err(|_| PageError::Update)
 }
 
-/// TXT-018, D-5340: sets `confirmed_at` once when `posted` is her current, unconfirmed
+/// TXT-018: sets `confirmed_at` once when `posted` is her current, unconfirmed
 /// address's confirm token; anything else sets nothing.
 async fn answer_confirm(
     page: &QuotePage,
@@ -462,7 +462,7 @@ mod tests {
         serde_json::from_str(body).ok()
     }
 
-    /// SEC-010, D-5574: the update form takes its own fields, a bare post, and refuses an unknown one.
+    /// SEC-010: the update form takes its own fields, a bare post, and refuses an unknown one.
     #[test]
     fn sec_010_updates_form_refuses_an_unknown_field() {
         let form = parse::<UpdatesForm>(
@@ -473,7 +473,7 @@ mod tests {
         assert!(parse::<UpdatesForm>(r#"{"csrf":"c","choice":"email","extra":"1"}"#).is_none());
     }
 
-    /// SEC-010, D-5574: the confirm form takes its own fields and refuses an unknown one.
+    /// SEC-010: the confirm form takes its own fields and refuses an unknown one.
     #[test]
     fn sec_010_confirm_form_refuses_an_unknown_field() {
         assert!(

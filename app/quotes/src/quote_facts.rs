@@ -1,5 +1,5 @@
 //! A quote's PICK-040 quote facts, stored with the quote and read back for its card and for the
-//! quote form's "Same as last time" pre-fill (PICK-040, PICK-051; D-233, D-283, D-3134, D-3190).
+//! quote form's "Same as last time" pre-fill (PICK-040, PICK-051).
 //!
 //! [`submit_quote_with_facts`] runs `intake::submit_quote` inside its own transaction (whose
 //! `begin` becomes a savepoint) and, only when the quote is `Saved`, writes the five answers to
@@ -22,10 +22,10 @@ use crate::intake::{DayPart, Quote, Submitted, submit_quote};
 use crate::models::QuotesError;
 use crate::quote_card::{Parts, Permit, QuoteFacts, Spanish, TripFee};
 
-/// PICK-040, PICK-051, D-3134: stores `quote` through `submit_quote` and, only when it answers
+/// PICK-040, PICK-051: stores `quote` through `submit_quote` and, only when it answers
 /// [`Submitted::Saved`], `facts`' five answers in the same transaction, replacing any earlier ones
 /// (an edit). The job's type code is the first candidate of its latest `jobs::api::job_facts` row,
-/// none while the job has no row (D-3190). `facts.earliest_visit` is not stored: the quote's own
+/// none while the job has no row. `facts.earliest_visit` is not stored: the quote's own
 /// earliest visit is the one read back. Any other answer stores nothing and is returned as it is.
 ///
 /// # Errors
@@ -74,8 +74,8 @@ pub async fn submit_quote_with_facts(
 
 /// PICK-040: the quote facts of `business`'s quote on `job`: its stored answers with the quote's
 /// earliest visit, or none when the quote has no facts row or no earliest visit (a card is then
-/// not built, D-3134). No page calls it: it stays for the tests that ask about one quote in many
-/// places, through the statement the quote cards run (D-7660). Withdrawn or unconfirmed quotes are read too; the card read decides what
+/// not built). No page calls it: it stays for the tests that ask about one quote in many
+/// places, through the statement the quote cards run. Withdrawn or unconfirmed quotes are read too; the card read decides what
 /// is shown.
 ///
 /// # Errors
@@ -90,7 +90,7 @@ pub async fn stored_facts(
     Ok(stored.remove(&business))
 }
 
-/// PICK-040, D-7660: [`stored_facts`] of each of `businesses`' quotes on `job`, by business, read in
+/// PICK-040: [`stored_facts`] of each of `businesses`' quotes on `job`, by business, read in
 /// one statement; a quote with none is absent.
 ///
 /// # Errors
@@ -122,7 +122,7 @@ pub async fn stored_facts_of(
     Ok(stored)
 }
 
-/// PICK-040, D-233, D-283: the facts of `business`'s most recently recorded quote on a job of
+/// PICK-040: the facts of `business`'s most recently recorded quote on a job of
 /// `job_type` that has an earliest visit, for the quote form's pre-fill (`portals::api::prefill`
 /// drops the visit), or none for its first quote of that type. Another business's or another
 /// type's answers are never read.
@@ -194,7 +194,7 @@ fn from_code<T: Copy, const N: usize>(
 }
 
 /// The `quotes.quote_facts.trip_fee` code, also the quote form's own code (`portals::api::prefill`
-/// calls this one copy, T517).
+/// calls this one copy).
 #[must_use]
 pub const fn trip_code(t: TripFee) -> &'static str {
     match t {

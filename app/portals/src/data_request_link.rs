@@ -1,6 +1,6 @@
 //! The emailed single-use link that confirms a delete or copy request made in the signed-in
 //! portal for a number on the suppression list (PRIV-031, TXT-018, SEC-014, SEC-026, SEC-034,
-//! SEC-037; T804, D-5281, D-5332, D-5339, D-5340).
+//! SEC-037).
 //!
 //! A listed number gets no Verify code, so [`send_request_link`] stores the request as received
 //! (`data_download`'s link-path sibling of `open_request`), stores the link's 128-bit salt in
@@ -17,7 +17,7 @@
 //! `used_at` with one guarded `UPDATE` and acts through `data_download::act_once` in one
 //! transaction, so the link, a double submit or a code act once; a repeat within the link's life
 //! answers the same result and acts nothing. [`data_link_page`] renders every answer; a copy's
-//! answer holds no data (D-5340): her file is served only to her session.
+//! answer holds no data: her file is served only to her session.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -37,10 +37,10 @@ use crate::data_download::{
 };
 use crate::homeowner_portal::{HOMEOWNER_SIGNIN_ROUTE, OnFile};
 
-/// The link's path, under the help prefix so it opens with no session (D-5332).
+/// The link's path, under the help prefix so it opens with no session.
 pub const DATA_LINK_ROUTE: &str = "/help/my-data/{object}/{token}";
 
-/// How long a link works after it was sent (PRIV-031, D-5281).
+/// How long a link works after it was sent (PRIV-031).
 pub const DATA_LINK_LIFE: SignedDuration = SignedDuration::from_mins(15);
 
 /// The link's path up to `{object}`.
@@ -101,7 +101,7 @@ pub async fn number_listed(
     on.map(|on| !on).map_err(database)
 }
 
-/// PRIV-031, TXT-018, D-5339, D-5340: in one transaction (under a lock on her contact, so two
+/// PRIV-031, TXT-018: in one transaction (under a lock on her contact, so two
 /// presses store one link), answers [`LinkSent::Sent`] when a link of hers of `kind` is still
 /// live; else stores the request as received, its link's salt and the link email to her confirmed
 /// update address in `language`. With no confirmed address everything rolls back. Sends no

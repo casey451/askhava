@@ -1,5 +1,5 @@
 //! A pick `payments` ended before it was paid: the `payments.pick_ended` handler (FEE-018,
-//! FEE-020, FEE-041, PICK-046, PICK-047, QH-004; D-2286, D-3468, D-3579; T328).
+//! FEE-020, FEE-041, PICK-046, PICK-047, QH-004).
 //!
 //! `payments` ends its own record of the pick when Stripe was unreachable for 4 hours (FEE-018),
 //! the card-fix window ran out (FEE-020) or a Confirm would pass the month's fee limit (FEE-041),
@@ -10,7 +10,7 @@
 //! Quotes ready (the `backup_choice` contract), moves the pick at once to the homeowner's backup
 //! (PICK-047), and with no pick then waiting returns the job from Awaiting confirm to Quotes ready.
 //! After its last job move a moved pick queues one `jobs::api::TEXT_KIND` event with
-//! [`PICK_MOVED_TEMPLATE`] (`{job, pick, moved, business}`, PICK-047's text, `backup_text`, D-3750)
+//! [`PICK_MOVED_TEMPLATE`] (`{job, pick, moved, business}`, PICK-047's text, `backup_text`)
 //! and with no backup it queues one with [`PICK_LAPSED_TEMPLATE`], the
 //! job's version and the IDs `{job, pick, business}` only (never a contact; `picks` holds none),
 //! at `lapse_plan`'s `send_at` (at once on an emergency job, else the next 8 a.m. at night),
@@ -34,11 +34,11 @@ use crate::models::{self, PicksError};
 use crate::status::{PickStatus, awaits_charge, awaits_confirm};
 
 /// The `jobs.homeowner_text` template of PICK-046's "couldn't take it this time" text; `intake`'s
-/// sender builds its words from `lapse_text` (D-3579).
+/// sender builds its words from `lapse_text`.
 pub const PICK_LAPSED_TEMPLATE: &str = "pick_lapsed";
 
 /// The `jobs.homeowner_text` template of PICK-047's "your backup has your pick now" text;
-/// `intake`'s sender builds its words from `backup_text` (D-3750).
+/// `intake`'s sender builds its words from `backup_text`.
 pub const PICK_MOVED_TEMPLATE: &str = "pick_moved";
 
 const DB_FAILED: HandlerError = HandlerError("pick-ended database statement failed");
@@ -65,7 +65,7 @@ pub async fn run_pick_ended(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// FEE-018, FEE-020, FEE-041, PICK-046, PICK-047, D-3579: inside the caller's transaction, ends
+/// FEE-018, FEE-020, FEE-041, PICK-046, PICK-047: inside the caller's transaction, ends
 /// waiting pick `pick` as `payment_failed` at `at`, frees its job and moves it to her backup;
 /// after its last job move [`Backup::Moved`] queues her PICK-047 text event and
 /// [`Backup::NoBackup`] her PICK-046 one. A pick no longer waiting is
@@ -88,7 +88,7 @@ pub async fn pick_ended(
     after_end(tx, (job, pick, business), (Actor::System, at)).await
 }
 
-/// FEE-018, FEE-020, PICK-046, PICK-047, D-3579, D-4349: after waiting pick `pick` of `business`
+/// FEE-018, FEE-020, PICK-046, PICK-047: after waiting pick `pick` of `business`
 /// on `job` ended, in the caller's transaction: a job in Payment pending returns to Quotes ready
 /// (the `backup_choice` contract) as `actor`, the pick moves to her backup, a job left in Awaiting
 /// confirm with no waiting pick returns to Quotes ready, and her PICK-047 or PICK-046 text event
@@ -135,8 +135,8 @@ pub(crate) async fn end_unpaid(
     .map(drop)
 }
 
-/// PICK-046, PICK-035, D-3571, D-3722: the businesses whose pick on `job` ended without a Confirm
-/// (expired, ended by `payments`, fraud-refunded (FEE-052, D-5888), or cancelled as `cant_take` or
+/// PICK-046, PICK-035: the businesses whose pick on `job` ended without a Confirm
+/// (expired, ended by `payments`, fraud-refunded (FEE-052), or cancelled as `cant_take` or
 /// `fee_terms_changed`); PICK-046's
 /// text never offers their quotes again. A `replaced` or `paused` pick's business stays offered.
 ///
@@ -172,7 +172,7 @@ async fn guarded_move(
     }
 }
 
-/// PICK-046, QH-004, D-3579: one `jobs.homeowner_text` event for [`PICK_LAPSED_TEMPLATE`] at the
+/// PICK-046, QH-004: one `jobs.homeowner_text` event for [`PICK_LAPSED_TEMPLATE`] at the
 /// job's version now, with the job, pick and business IDs only, due at `lapse_plan`'s `send_at`
 /// (the emergency choice is the job's); deduped by the pick, so a rerun queues nothing more. The
 /// quote lines are `intake`'s, read at send time.
@@ -191,7 +191,7 @@ pub(crate) async fn queue_lapsed_text(
     .await
 }
 
-/// PICK-047, QH-004, D-3750: one `jobs.homeowner_text` event for [`PICK_MOVED_TEMPLATE`] after
+/// PICK-047, QH-004: one `jobs.homeowner_text` event for [`PICK_MOVED_TEMPLATE`] after
 /// ended pick `pick` of `business` moved to her backup pick `moved`, with those IDs and the job's
 /// only, at the job's version now (so the caller queues it after its own last job move), due at
 /// `lapse_plan`'s `send_at` as PICK-046's is (at once on an emergency job, else under quiet
@@ -205,7 +205,7 @@ pub(crate) async fn queue_moved_text(
     queue_pick_text(tx, (job, pick, business), (PICK_MOVED_TEMPLATE, values), at).await
 }
 
-/// PICK-047, PICK-046, CON-029, D-3750: her text after ended pick `pick` of `business` on `job`
+/// PICK-047, PICK-046, CON-029: her text after ended pick `pick` of `business` on `job`
 /// was decided: [`queue_moved_text`] on [`Backup::Moved`], [`queue_lapsed_text`] on
 /// [`Backup::NoBackup`] unless the job is `paused`, nothing on [`Backup::Done`]. Every caller
 /// runs it after its own last job move.
@@ -246,7 +246,7 @@ async fn queue_pick_text(
         .map(drop)
 }
 
-/// PICK-047, D-3750: the business of pick `pick`, read from its own row (`intake` names the
+/// PICK-047: the business of pick `pick`, read from its own row (`intake` names the
 /// backup's business in PICK-047's text by it; the pick ID only, never a contact).
 ///
 /// # Errors
@@ -258,7 +258,7 @@ pub async fn pick_business(db: &mut PgConnection, pick: Uuid) -> Result<Uuid, Pi
         .ok_or(PicksError::Database)
 }
 
-/// FEE-031, D-7412 (L-0098): the business of `id` when it is a pick, `None` when no pick has that
+/// FEE-031: the business of `id` when it is a pick, `None` when no pick has that
 /// ID, so a caller holding an ID that may name something else tells "not a pick" from a read
 /// that failed.
 ///

@@ -1,5 +1,5 @@
-//! The held release (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030; T408, D-133, D-3144,
-//! D-3263, D-4020, D-4419). In safe mode `PickReleaser::settle_and_release` calls [`hold`], which
+//! The held release (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030).
+//! In safe mode `PickReleaser::settle_and_release` calls [`hold`], which
 //! queues one [`HELD_RELEASE_KIND`] task per pick. [`run_held_release`] re-enqueues itself
 //! [`HOLD_EVERY`] after its own due time while safe mode lasts (a rerun's same key is refused);
 //! once it ends, `payments::api::held_release` clears the pick again (the only way, SEC-030) and
@@ -17,7 +17,7 @@ use sqlx::{PgConnection, PgPool};
 
 use crate::release_sink::{PickReleaser, StripeHooks};
 
-/// The held-release task: payload `{"pick", "run_at"}` (OPS-024, D-3144).
+/// The held-release task: payload `{"pick", "run_at"}` (OPS-024).
 pub const HELD_RELEASE_KIND: &str = "payments.held_release";
 /// How long a held release waits before it reads safe mode again (OPS-024).
 pub const HOLD_EVERY: SignedDuration = SignedDuration::from_mins(15);
@@ -48,7 +48,7 @@ pub(crate) async fn hold(
     Ok(Released::MovedOn)
 }
 
-/// The held-release task's run (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030, D-3263):
+/// The held-release task's run (OPS-001, OPS-024, FEE-017, FEE-021, PICK-022, SEC-030):
 /// see the module docs. `hooks` gives the Stripe client, the account and the releaser.
 ///
 /// # Errors

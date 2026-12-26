@@ -1,5 +1,5 @@
 //! The mailbox and staff phone IDs a business still uses, for the daily contact sweep (BIZ-037,
-//! BIZ-040, BIZ-051, SEC-024, PRIV-002; D-3262, T415).
+//! BIZ-040, BIZ-051, SEC-024, PRIV-002).
 //!
 //! `privacy` seals each sign-in address under an opaque mailbox ID and each texting number under
 //! its `businesses.staff_phone` line ID, but only this crate knows which IDs a business still
@@ -22,7 +22,7 @@ pub struct ContactIds {
     pub lines: Vec<Uuid>,
 }
 
-/// BIZ-037, BIZ-040, BIZ-051, SEC-024, D-3262: the mailbox IDs and phone lines still in use, and
+/// BIZ-037, BIZ-040, BIZ-051, SEC-024: the mailbox IDs and phone lines still in use, and
 /// the mailboxes that stopped being used at or after `since`.
 ///
 /// In use, for a business not `removed` (one that left, BIZ-051): every current member's mailbox,

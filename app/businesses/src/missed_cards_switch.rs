@@ -1,12 +1,12 @@
-//! The owner's switch for the monthly missed-cards account email (BIZ-044; T685, D-331, D-1994,
-//! D-7247).
+//! The owner's switch for the monthly
+//! missed-cards account email (BIZ-044).
 //!
 //! The switch is `businesses.business.missed_cards_on` (migration 0230), on by default.
 //! [`missed_cards_email_on`] is what the `picks.missed_cards_email` run reads before it sends: it
 //! answers `false` for a business that left (`removed`), since leaving stops all notices (BIZ-051).
 //! [`set_missed_cards_email`] is the owner's write: only the current, not-removed owner of a
 //! business that has not left can change it, so a team member's attempt changes nothing. No portal page calls the write yet
-//! (D-7247, logged in `docs/for-casey-review.md`). IDs and a flag only; no contact value.
+//! (logged in `docs/for-casey-review.md`). IDs and a flag only; no contact value.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -14,7 +14,7 @@ use sqlx::types::Uuid;
 use crate::models::BusinessesError;
 use crate::team::Acting;
 
-/// BIZ-044, BIZ-051, D-1994, D-7263: whether `business` gets the monthly missed-cards email (the
+/// BIZ-044, BIZ-051: whether `business` gets the monthly missed-cards email (the
 /// owner left the switch on and the business has not left, `removed`).
 ///
 /// # Errors
@@ -36,7 +36,7 @@ pub async fn missed_cards_email_on(
     on.ok_or(BusinessesError::UnknownBusiness)
 }
 
-/// BIZ-044, BIZ-051, D-7247, D-7263: the owner turns the monthly missed-cards email on or off for
+/// BIZ-044, BIZ-051: the owner turns the monthly missed-cards email on or off for
 /// their business while it has not left.
 ///
 /// # Errors

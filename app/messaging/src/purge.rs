@@ -1,4 +1,4 @@
-//! The day-31 message body delete at Twilio (PRIV-027, TXT-020; D-1803, D-1841).
+//! The day-31 message body delete at Twilio (PRIV-027, TXT-020).
 //!
 //! Twilio keeps every text's body until it is redacted through its API. The daily [`SCAN_KIND`]
 //! task finds every inbound (`messaging.inbox`) and outbound (`messaging.outbox`) message whose
@@ -6,8 +6,8 @@
 //! per SID under the dedupe key `messaging.body_delete:<sid>`. That `core.task` row is the SID's
 //! record: a later scan queues nothing for it again, so each body is deleted once, and a provider
 //! error fails the task, which the queue retries. Nothing is queued before day 31. The local
-//! 30-day cut of bodies stays `retention::cut_bodies` (T093, TXT-020); no row here is changed.
-//! An under-13 purge (INT-038, D-5639) queues the same tasks for one contact's SIDs at once
+//! 30-day cut of bodies stays `retention::cut_bodies` (TXT-020); no row here is changed.
+//! An under-13 purge (INT-038) queues the same tasks for one contact's SIDs at once
 //! ([`queue_contact_body_deletes_now`]).
 
 use std::sync::Arc;
@@ -42,13 +42,13 @@ const VENDOR_FAILED: HandlerError = HandlerError("message body delete at the pro
 const BAD_SID: HandlerError = HandlerError("body delete task payload has no message SID");
 const ALERT_FAILED: HandlerError =
     HandlerError("message body delete failed and its alert was not stored");
-/// The High alert a body delete's last failed attempt raises (PRIV-027, D-2162).
+/// The High alert a body delete's last failed attempt raises (PRIV-027).
 pub const DELETE_FAILED_ALERT: &str = "messaging.body_delete_failed";
 
 /// PRIV-027, TXT-020: queues one [`DELETE_KIND`] task for every inbound and outbound SID at least
 /// [`BODY_DELETE_AFTER`] old at `now` that has none yet; returns how many it newly queued. It looks
 /// back over every text, so a missed day catches up, but the SIDs already queued are left out in one
-/// read and only new ones are inserted (L-2239). Safe to run twice: each SID's dedupe key makes a
+/// read and only new ones are inserted. Safe to run twice: each SID's dedupe key makes a
 /// second queue a no-op.
 ///
 /// # Errors
@@ -71,7 +71,7 @@ pub async fn queue_body_deletes(db: &mut PgConnection, now: Timestamp) -> Result
     queue_sids(db, sids, now).await
 }
 
-/// INT-038, PRIV-027, D-5639: queues one [`DELETE_KIND`] task due at `now` for the `message_sid`
+/// INT-038, PRIV-027: queues one [`DELETE_KIND`] task due at `now` for the `message_sid`
 /// of every inbound text from vault contact `contact` (`messaging.inbox_contact`) and the
 /// `provider_sid` of every outbound text to it that has one, without waiting for day 31, so an
 /// under-13 purge leaves no body of hers at the provider; returns how many it newly queued. Same
@@ -158,10 +158,10 @@ pub async fn schedule_body_scan(db: &mut PgConnection, now: Timestamp) -> Result
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// PRIV-027, D-1841, D-2641: registers [`SCAN_KIND`] (at `clock`'s now: the next day's scan first,
+/// PRIV-027: registers [`SCAN_KIND`] (at `clock`'s now: the next day's scan first,
 /// so a run that fails for good still leaves it, then the deletes due) and
 /// [`DELETE_KIND`] over the texting client `sms`, deriving each delete's key from `secret`. A
-/// delete's last failed attempt raises a High alert (D-2162).
+/// delete's last failed attempt raises a High alert.
 pub fn register_body_deletes<S>(
     registry: &mut Registry,
     sms: Arc<S>,
@@ -192,7 +192,7 @@ pub fn register_body_deletes<S>(
     });
 }
 
-/// PRIV-027, OPS-001, D-2162: a delete task that failed on its last attempt is dead-lettered and,
+/// PRIV-027, OPS-001: a delete task that failed on its last attempt is dead-lettered and,
 /// its dedupe key kept, never queued again, so it raises one High [`DELETE_FAILED_ALERT`] (no
 /// subject: the payload names no job); `outcome` is returned unchanged.
 ///
@@ -211,7 +211,7 @@ async fn alert_if_last(
     outcome
 }
 
-/// PRIV-027, D-2162: the mark and subjectless alert must both survive or neither does.
+/// PRIV-027: the mark and subjectless alert must both survive or neither does.
 async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
     let mut tx = db.begin().await.map_err(|_| ALERT_FAILED)?;
     let claimed = laftly_core::api::claim_task_alert(&mut tx, id, DELETE_KIND)

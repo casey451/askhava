@@ -1,4 +1,4 @@
-//! Text retries and what happens when they run out (TXT-014, TXT-015, INT-023, D-1378).
+//! Text retries and what happens when they run out (TXT-014, TXT-015, INT-023).
 //!
 //! Every failed text is retried 3 times, 10, 20 and 30 minutes after its first failure
 //! ([`next_step`]); the caller sends each retry through `optout::send_checked`, under quiet hours
@@ -7,7 +7,7 @@
 //! the text `failed` in one transaction: an important text (quote link, who's calling, missed
 //! call, a business's confirm request) is listed for the portal and, with an email on file, goes
 //! by email through `messaging.email_outbox`; a homeowner with no email on file becomes a call-back
-//! alert for Casey, due in 24 hours for an urgent job and in 4 days (a setting) otherwise.
+//! alert for the owner, due in 24 hours for an urgent job and in 4 days (a setting) otherwise.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
@@ -31,7 +31,7 @@ pub const RETRY_AFTER: [SignedDuration; 3] = [
 ];
 
 /// The texts that go by email and show in the portal when their retries fail (TXT-014): the
-/// quote link, the missed-call text and both who's-calling texts (TXT-027, T318). A business's
+/// quote link, the missed-call text and both who's-calling texts (TXT-027). A business's
 /// confirm request joins this list in the task that adds its template.
 pub const IMPORTANT_TEMPLATES: [&str; 4] = [
     "first_quote",
@@ -46,7 +46,7 @@ pub const TEXT_FAILED_EMAIL: &str = "text_failed";
 /// The default call-back time for a job that is not urgent: 4 days (INT-023, a setting).
 pub const NO_RUSH_CALL_BACK: SignedDuration = SignedDuration::from_hours(96);
 
-/// The ops alert kind of a call-back for Casey (TXT-015, INT-023).
+/// The ops alert kind of a call-back for the owner (TXT-015, INT-023).
 pub const CALL_BACK_ALERT: &str = "messaging.call_back_due";
 
 /// What to do after a failed send.
@@ -79,7 +79,7 @@ pub enum Urgency {
     NoRush,
 }
 
-/// When a call-back for a homeowner unreachable at `at` is due (INT-023, D-226): 24 hours for an
+/// When a call-back for a homeowner unreachable at `at` is due (INT-023): 24 hours for an
 /// urgent job, `no_rush` (default [`NO_RUSH_CALL_BACK`]) otherwise.
 #[must_use]
 pub fn call_back_due(at: Timestamp, urgency: Urgency, no_rush: SignedDuration) -> Timestamp {
@@ -89,7 +89,7 @@ pub fn call_back_due(at: Timestamp, urgency: Urgency, no_rush: SignedDuration) -
     }
 }
 
-/// Counts outbox text `id`'s refused send at `now`, once per claim (D-7417), and answers the next
+/// Counts outbox text `id`'s refused send at `now`, once per claim, and answers the next
 /// step (TXT-015); records when the retry is due.
 ///
 /// # Errors
@@ -132,7 +132,7 @@ pub enum Reach<'a> {
 pub enum GaveUp {
     /// The important text was queued as this email and shown in the portal (TXT-014).
     Emailed(Uuid),
-    /// Casey has a call-back alert, due then (TXT-015, INT-023).
+    /// The owner has a call-back alert, due then (TXT-015, INT-023).
     CallBack(Timestamp),
     /// Nothing more to send: a text that was not important and someone reachable another way.
     Failed,
@@ -200,7 +200,7 @@ pub async fn give_up(
     Ok(Some(outcome))
 }
 
-/// Only a text still eligible for `fail_text` needs a contact read (L-2271).
+/// Only a text still eligible for `fail_text` needs a contact read.
 async fn retry_recipient(db: &mut PgConnection, id: Uuid) -> Result<Option<Uuid>, OutboxError> {
     sqlx::query_scalar!(
         "SELECT recipient_id FROM messaging.outbox WHERE id = $1 AND status IN ('queued', 'sending')",
@@ -258,8 +258,8 @@ async fn email_text(
     Ok(email_id)
 }
 
-/// Raises Casey's call-back alert for failed text `id`, due at `due` (TXT-015, INT-023); an urgent
-/// one is High so it reaches the OPS-032 push.
+/// Raises the owner's call-back alert for failed text `id`, due at `due` (TXT-015, INT-023); an
+/// urgent one is High so it reaches the OPS-032 push.
 async fn call_back(
     db: &mut PgConnection,
     id: Uuid,

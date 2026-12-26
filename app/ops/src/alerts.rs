@@ -1,13 +1,13 @@
 //! The delivery-rate and coverage alerts and the delivery alert's automatic acknowledgement
-//! (OPS-002, OPS-004, OPS-006, OPS-023, OPS-025; D-134, D-163, D-459, T105).
+//! (OPS-002, OPS-004, OPS-006, OPS-023, OPS-025).
 //!
-//! `ops` reads nothing above it, so the counts are reported to it (D-491, D-493): `messaging`
+//! `ops` reads nothing above it, so the counts are reported to it: `messaging`
 //! reports each audience line's failures among its last 50 and last 200 texts
 //! ([`record_delivery_counts`]), `businesses` each touched town's and trade's active businesses
 //! ([`record_business_counts`]) and `jobs` each trade's requests this Arizona calendar month
-//! ([`record_request_counts`]). Every alert waits for Casey; there is no backup person (OPS-002).
-//! Safety reports, disputes and complaints raise their own alerts in `businesses`, `jobs` and
-//! `payments` (OPS-005); safe mode is T487's.
+//! ([`record_request_counts`]). Every alert waits for the owner; there is no backup person
+//! (OPS-002). Safety reports, disputes and complaints raise their own alerts in `businesses`,
+//! `jobs` and `payments` (OPS-005); safe mode is T487's.
 //!
 //! Locks: the delivery report runs under one advisory lock (`ops.delivery`), and every coverage
 //! report under one other (`ops.coverage`, [`lock_coverage`]); each is a single key, taken again
@@ -23,7 +23,7 @@ use crate::api::{ALERT_ACKNOWLEDGED_ACTION, audit, raise_alert_once};
 use crate::models::{Actor, AuditEntry, Change, NewAlert, OpsError, Severity, is_code_name};
 use crate::service::raise_alert;
 
-/// The High text-delivery alert kind; at most one is open at a time (OPS-004, OPS-025, D-075).
+/// The High text-delivery alert kind; at most one is open at a time (OPS-004, OPS-025).
 pub const DELIVERY_ALERT: &str = "ops.delivery_low";
 /// The alert kind of a town, or a trade with a request this month, under 2 businesses (OPS-006).
 pub const COVERAGE_ALERT: &str = "ops.coverage_low";
@@ -72,13 +72,13 @@ impl DeliveryCounts {
         })
     }
 
-    /// OPS-004, D-163: fewer than 90% of the last 50 or fewer than 95% of the last 200 delivered.
+    /// OPS-004: fewer than 90% of the last 50 or fewer than 95% of the last 200 delivered.
     #[must_use]
     pub fn low(self) -> bool {
         (50 - self.failed_of_50) * 100 < 90 * 50 || (200 - self.failed_of_200) * 100 < 95 * 200
     }
 
-    /// OPS-023, OPS-025, D-163: at least 97% of the last 200 delivered, and not [`Self::low`]
+    /// OPS-023, OPS-025: at least 97% of the last 200 delivered, and not [`Self::low`]
     /// (6 failures in the last 50 are 97% of 200 too, but that line is not back).
     #[must_use]
     pub fn recovered(self) -> bool {
@@ -91,7 +91,7 @@ impl DeliveryCounts {
 pub enum DeliveryOutcome {
     /// A new High delivery alert, with its ID.
     Raised(Uuid),
-    /// The open delivery alert was acknowledged automatically, logged and listed for Casey.
+    /// The open delivery alert was acknowledged automatically, logged and listed for the owner.
     Acknowledged(Uuid),
     /// The rate is low, but no line reached 97% of 200 since the last acknowledgement: no alert.
     Held,
@@ -99,12 +99,12 @@ pub enum DeliveryOutcome {
     Nothing,
 }
 
-/// OPS-004, OPS-023, OPS-025, D-163: records one line's counts at `at`, in one transaction under
+/// OPS-004, OPS-023, OPS-025: records one line's counts at `at`, in one transaction under
 /// the `ops.delivery` lock. A line at 97% of 200 notes its recovery time and acknowledges the
 /// open delivery alert raised on that line (by the system, one [`ALERT_ACKNOWLEDGED_ACTION`]
 /// audit row, which the digest lists). A low line raises a High [`DELIVERY_ALERT`] only when no
 /// delivery alert is open and, if one of this line's own was ever resolved, the line reached 97%
-/// at or after that (D-4310).
+/// at or after that.
 ///
 /// # Errors
 ///
@@ -180,7 +180,7 @@ async fn acknowledge_one(tx: &mut PgConnection, id: Uuid, at: Timestamp) -> Resu
     audit(tx, &entry).await.map(drop)
 }
 
-/// OPS-025, OPS-004, D-163, D-4310: raises the High delivery alert for `audience` unless held
+/// OPS-025, OPS-004: raises the High delivery alert for `audience` unless held
 /// since this line's own last resolved delivery alert (no recovery to 97% of 200 on this line at
 /// or after its resolution); another line's acknowledged alert never holds it (TD-OPS-47).
 async fn raise_delivery(
@@ -248,7 +248,7 @@ pub async fn lock_coverage(db: &mut PgConnection) -> Result<(), OpsError> {
     advisory_lock(db, "ops.coverage").await
 }
 
-/// OPS-006, D-459: stores each count at `at` and raises one [`COVERAGE_ALERT`] (unless one is open)
+/// OPS-006: stores each count at `at` and raises one [`COVERAGE_ALERT`] (unless one is open)
 /// for a town under 2 active businesses, or a trade under 2 that had a request this Arizona
 /// calendar month; a trade under 2 with none waits for the weekly digest (OPS-030), which reads
 /// `ops.coverage`. Returns the new alerts' IDs.
@@ -293,7 +293,7 @@ pub async fn record_business_counts(
     Ok(raised)
 }
 
-/// OPS-006, D-459, D-493: stores each trade's requests this Arizona calendar month (`at`'s month)
+/// OPS-006: stores each trade's requests this Arizona calendar month (`at`'s month)
 /// and raises one [`COVERAGE_ALERT`] (unless one is open) for each trade with a request whose last
 /// reported count is under 2 active businesses; a requested trade no business has ever reported
 /// gets an `ops.coverage` row with 0 active and alerts (TD-OPS-01, TD-LIC-21). Returns the new
@@ -361,34 +361,34 @@ pub const HEALTH_ALERT: &str = "ops.health_check_failed";
 pub const LEDGER_ALERT: &str = "payments.ledger_mismatch";
 /// OPS-052: a database volume above 85% full (raised by T525); listed in the daytime push only.
 pub const VOLUME_HIGH_ALERT: &str = "ops.volume_high";
-/// OPS-004, D-381: email use at 70% of the daily or 80% of the monthly limit, once a day.
+/// OPS-004: email use at 70% of the daily or 80% of the monthly limit, once a day.
 pub const EMAIL_LIMIT_ALERT: &str = "ops.email_limit";
 /// OPS-029: a Twilio number suspension notice.
 pub const NUMBER_SUSPENDED_ALERT: &str = "messaging.number_suspended";
 /// OPS-032, TXT-024: Twilio's notice that a suspended number is restored.
 pub const NUMBER_RESTORED_ALERT: &str = "messaging.number_restored";
-/// INT-023, TXT-015 (D-1378): `messaging`'s failed-text call-back alert; the daytime push lists
+/// INT-023, TXT-015: `messaging`'s failed-text call-back alert; the daytime push lists
 /// only its High (urgent) rows, never the Normal (no-rush) ones.
 pub const FAILED_TEXT_CALL_BACK_ALERT: &str = "messaging.call_back_due";
-/// OPS-023, D-220: how long Stripe and webhook errors must stay clear before their alert clears.
+/// OPS-023: how long Stripe and webhook errors must stay clear before their alert clears.
 pub const VENDOR_QUIET: SignedDuration = SignedDuration::from_hours(2);
-/// OPS-029, D-3877: a health alert is raised at the second failed check (about 5 minutes in), so
+/// OPS-029: a health alert is raised at the second failed check (about 5 minutes in), so
 /// one still open 10 minutes later is a check failing 15 minutes after its first failure.
 pub const HEALTH_PUSH_AFTER: SignedDuration = SignedDuration::from_mins(10);
 /// OPS-029: two ledger alerts this far apart are two nightly checks, not one run's.
 const LEDGER_NIGHTS_APART: SignedDuration = SignedDuration::from_hours(12);
-/// OPS-029, SEC-007, D-7680: `portals`' alert of a sign-in method added with recovery codes (ops may
+/// OPS-029, SEC-007: `portals`' alert of a sign-in method added with recovery codes (ops may
 /// not depend on portals); it pushes, so the owner can remove the method before it works.
 pub const OWNER_RECOVERY_ALERT: &str = "portals.owner_factor_added_by_recovery";
-/// OPS-029, SEC-043, D-7687: `portals`' alert of an owner password reset on the server; it pushes,
+/// OPS-029, SEC-043: `portals`' alert of an owner password reset on the server; it pushes,
 /// since a reset the owner did not make means someone else can reach the server.
 pub const OWNER_RESET_ALERT: &str = "portals.owner_password_reset";
-/// OPS-029, SEC-047 (D-3881): the kinds that push as soon as they are open, besides any critical
+/// OPS-029, SEC-047: the kinds that push as soon as they are open, besides any critical
 /// alert, a [`HEALTH_ALERT`] after [`HEALTH_PUSH_AFTER`] and a [`LEDGER_ALERT`] on its second night.
 pub const PUSH_AT_ONCE: &[&str] = &[
     NUMBER_SUSPENDED_ALERT,
     EMAIL_LIMIT_ALERT,
-    // INT-038, D-6087: intake's `AGE_STOP_JOB_OPEN` (ops may not depend on intake).
+    // INT-038: intake's `AGE_STOP_JOB_OPEN` (ops may not depend on intake).
     "intake.age_stop_job_open",
     "privacy.vault_read_spike",
     "privacy.vault_read_unregistered",
@@ -411,14 +411,14 @@ const PUSH_SLOT_GRACE: SignedDuration = SignedDuration::from_hours(1);
 /// Arizona's fixed offset from UTC (no daylight saving).
 const ARIZONA: SignedDuration = SignedDuration::from_hours(-7);
 
-/// OPS-023, D-220: whether Stripe and webhook errors, last seen at `last_error`, have been clear
+/// OPS-023: whether Stripe and webhook errors, last seen at `last_error`, have been clear
 /// for [`VENDOR_QUIET`] at `now`; the caller then clears [`VENDOR_ALERT`], never [`LEDGER_ALERT`].
 #[must_use]
 pub fn vendor_quiet(last_error: Timestamp, now: Timestamp) -> bool {
     now.duration_since(last_error) >= VENDOR_QUIET
 }
 
-/// OPS-023, D-220, D-3877: acknowledges every open alert of `kind` at `at` when its symptom
+/// OPS-023: acknowledges every open alert of `kind` at `at` when its symptom
 /// cleared (a [`VENDOR_ALERT`] after [`vendor_quiet`], a [`HEALTH_ALERT`] when the check passes,
 /// a [`LEDGER_ALERT`] only when the next nightly reconcile matched): each is resolved with an
 /// `ops.alert_ack` row by the system and an audit row, in one transaction, and listed in the
@@ -464,11 +464,11 @@ pub struct PushAlert {
     pub subject_id: Option<Uuid>,
 }
 
-/// OPS-029, OPS-035, D-218: the open alerts not yet pushed that push to Casey's phone at `now`:
+/// OPS-029, OPS-035: the open alerts not yet pushed that push to the owner's phone at `now`:
 /// every critical safety alert not acknowledged (OPS-028), a [`HEALTH_ALERT`] open
 /// [`HEALTH_PUSH_AFTER`] after it was raised, a [`LEDGER_ALERT`] still there at the next nightly
 /// check (the newest open one, raised a night after another open one, and only while no open one
-/// has pushed: one push per difference, D-218), and each [`PUSH_AT_ONCE`] kind; nothing else
+/// has pushed: one push per difference), and each [`PUSH_AT_ONCE`] kind; nothing else
 /// pushes, everything else waits for the portal and the digest. Oldest first.
 ///
 /// # Errors
@@ -506,7 +506,7 @@ pub async fn alerts_to_push(
 }
 
 /// OPS-001, OPS-035: records that alert `id` was pushed (emailed to the alert address) at `at`;
-/// T487's safe-mode clock starts from this row. A repeat keeps the first time.
+/// the safe-mode clock starts from this row. A repeat keeps the first time.
 ///
 /// # Errors
 ///
@@ -542,7 +542,7 @@ pub fn push_slot(now: Timestamp) -> Timestamp {
 /// the OPS-036 daily limit): kind and subject by code name and ID only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PushItem {
-    /// The item's ID, which Casey's done mark names.
+    /// The item's ID, which the owner's done mark names.
     pub id: Uuid,
     /// The item kind, a code name.
     pub kind: String,
@@ -563,10 +563,10 @@ pub struct DaytimePush {
     pub items: Vec<PushItem>,
 }
 
-/// OPS-032, D-277, D-492: the push due for `now`'s slot ([`push_slot`]), unless that slot was
+/// OPS-032: the push due for `now`'s slot ([`push_slot`]), unless that slot was
 /// handled or is over an hour old (a missed 3 p.m. push is never sent at night; the
 /// next slot lists its items): every open [`DAYTIME_KINDS`] alert raised at or before the slot and every push item
-/// not marked done with `show_from` at or before it, so each stays listed until Casey marks it
+/// not marked done with `show_from` at or before it, so each stays listed until the owner marks it
 /// done and one raised after the slot waits for the next. With nothing open the slot is recorded
 /// as handled and `None` is returned: nothing is sent.
 ///
@@ -667,8 +667,8 @@ pub async fn record_daytime_push(
     tx.commit().await.map_err(|_| OpsError::Database)
 }
 
-/// OPS-032, D-4044: adds one push item of `kind` about `subject`, listed from `show_from` until
-/// Casey marks it done; at most one open item per kind and subject (a repeat returns `None`).
+/// OPS-032: adds one push item of `kind` about `subject`, listed from `show_from` until
+/// the owner marks it done; at most one open item per kind and subject (a repeat returns `None`).
 ///
 /// # Errors
 ///
@@ -699,7 +699,7 @@ pub async fn add_push_item(
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-032: Casey's done mark on push item `id` at `at`; returns false for an item already done
+/// OPS-032: the owner's done mark on push item `id` at `at`; returns false for an item already done
 /// or unknown, so a repeat is safe.
 ///
 /// # Errors
@@ -724,7 +724,7 @@ pub async fn mark_push_item_done(
 /// The audit action of a change to the owner's away date (OPS-026).
 pub const AWAY_SET_ACTION: &str = "ops.away_set";
 
-/// OPS-026, D-207: stores the date Casey is away until (`None` when he is back) at `at`, with one
+/// OPS-026: stores the date the owner is away until (`None` when he is back) at `at`, with one
 /// audit row by `owner`, in one transaction; it changes no timer. T483 shows it to businesses and
 /// in the HELP reply.
 ///
@@ -757,7 +757,7 @@ pub async fn set_away_until(
     tx.commit().await.map_err(|_| OpsError::Database)
 }
 
-/// OPS-026: the date Casey is away until, if one is set.
+/// OPS-026: the date the owner is away until, if one is set.
 ///
 /// # Errors
 ///

@@ -1,7 +1,7 @@
 //! The license class map: which ROC classes and subclassifications receive which job types, read
 //! from `docs/catalog/license_map.yaml` under one set of inheritance rules, the commercial-only stop
 //! at sign-up, the R-61 and R-62 project limits and each category's `launch_open` flag (LIC-035,
-//! LIC-043 to LIC-046, D-392).
+//! LIC-043 to LIC-046).
 //!
 //! Pure, no database. Both catalog files are compiled in; [`ClassMap::shipped`] reads them once and
 //! a map that does not load covers nothing (fail closed). `quotes` fills `Holder::roc_covers` from
@@ -24,7 +24,7 @@ const LICENSE_MAP: &str = include_str!("../../../docs/catalog/license_map.yaml")
 const CATEGORIES: &str = include_str!("../../../docs/catalog/categories.yaml");
 
 /// Structural job types a `no_structural` class (R-62) never receives, whatever the map grants
-/// (LIC-045, D-983): the handyman category's refused permit-type row and the structural work the
+/// (LIC-045): the handyman category's refused permit-type row and the structural work the
 /// handyman trade notes name (`docs/catalog/trade_kb/trades/handyman.yaml`).
 pub const STRUCTURAL_JOB_TYPES: [&str; 5] = [
     "wall removal",
@@ -77,7 +77,7 @@ pub enum SignUpOutcome {
     /// Every class is commercial-only: the LIC-044 message, not activated.
     CommercialOnly,
     /// No class is mapped to any home job type (an unmapped or unreadable subclassification,
-    /// LIC-035): not activated until the map lists it (D-984).
+    /// LIC-035): not activated until the map lists it.
     NothingMapped,
 }
 
@@ -119,7 +119,7 @@ pub enum RequestIntake {
 }
 
 /// LIC-046, OPS-006: a launch-open category takes requests only with at least `min_active` active
-/// businesses (the setting, default 1, D-4421); fewer is INT-017's case.
+/// businesses (the setting, default 1); fewer is INT-017's case.
 #[must_use]
 pub const fn request_intake(opening: Opening, active: u32, min_active: u32) -> RequestIntake {
     match opening {
@@ -231,7 +231,7 @@ impl ClassMap {
         SHIPPED.as_ref().map_err(Clone::clone)
     }
 
-    /// LIC-043, LIC-035, LIC-045, LIC-046, D-392: reads a license map and a category catalog and
+    /// LIC-043, LIC-035, LIC-045, LIC-046: reads a license map and a category catalog and
     /// resolves every class: its own grants (`all` the listed job types, `also` refused ones,
     /// `only` the named ones) plus the classes it includes, all kept to the receiving scope.
     /// A row marked unclear is removed from the class and so never inherited. A
@@ -313,7 +313,7 @@ impl ClassMap {
             .collect()
     }
 
-    /// LIC-044, LIC-035, D-392, D-984: a record whose classes are all commercial-only (A, the A-
+    /// LIC-044, LIC-035: a record whose classes are all commercial-only (A, the A-
     /// classes, B-1, B-2, every C- class) is stopped; one whose classes reach no home job type is
     /// not activated; any other activates with the job types its classes receive.
     #[must_use]
@@ -333,7 +333,7 @@ impl ClassMap {
         }
     }
 
-    /// LIC-045, D-392: a quote is refused when every class of the business that covers the job
+    /// LIC-045: a quote is refused when every class of the business that covers the job
     /// type has an R4-9-103 project limit (R-61 $50,000, R-62 $5,000) and the top of the price is
     /// above the highest of them; at the limit it is accepted. A trip-fee quote has no top.
     ///
@@ -414,7 +414,7 @@ impl Scope<'_> {
     }
 }
 
-/// LIC-043, LIC-035, D-504: validate the named jobs here. Apply scope after includes.
+/// LIC-043, LIC-035: validate the named jobs here. Apply scope after includes.
 fn read_direct<'a>(
     row: &'a ClassRow,
     cats: &BTreeMap<String, Category>,
@@ -448,7 +448,7 @@ fn read_direct<'a>(
     })
 }
 
-/// LIC-043, L-1961: an unclear row names a real category and job type, so a misspelled one cannot
+/// LIC-043: an unclear row names a real category and job type, so a misspelled one cannot
 /// leave the class with the work it was meant to lose.
 fn check_unclear(row: &UnclearRow, cats: &BTreeMap<String, Category>) -> Result<(), ClassMapError> {
     let cat = cats
@@ -485,7 +485,7 @@ fn resolve(
         set.extend(resolve(included, direct, unclear, done, path)?);
     }
     path.pop();
-    // L-1973: filter the local union, leaving each included class's cached grants intact.
+    // Filter the local union, leaving each included class's cached grants intact.
     if let Some(scope) = &row.scope {
         set.retain(|key| scope.allows(key));
     }
@@ -533,7 +533,7 @@ fn cents(amount: &str) -> Option<u64> {
         .checked_add(cents.parse().ok()?)
 }
 
-/// LIC-035, L-1973: report invalid includes in the shipped catalog even though
+/// LIC-035: report invalid includes in the shipped catalog even though
 /// the runtime strips such grants from the receiving class.
 #[test]
 fn shipped_scoped_includes_only_name_in_scope_jobs() {

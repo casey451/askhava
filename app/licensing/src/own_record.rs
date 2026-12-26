@@ -1,16 +1,16 @@
 //! The sign-up read of a business's own public record: its names for BIZ-016's name check and
-//! its contacts for the identity code (T385, D-2954; BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011,
+//! its contacts for the identity code (BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011,
 //! LIC-048).
 //!
 //! [`read_own_record`] makes one `adapters::api::LicenseRecords::lookup_record` call for one
 //! license number, never retried, and reads one row of [`RECORD_HEADER`] into an [`OwnRecord`]
 //! (no `Debug`; every contact a `SecretString`). Nothing from the record is written anywhere: no
-//! table, audit row, log line or error holds a name, number or contact (LIC-010, PRIV-016,
-//! D-1699); the only write is the subject-less `licensing.record_unreadable` alert, at most one per
+//! table, audit row, log line or error holds a name, number or contact (LIC-010, PRIV-016);
+//! the only write is the subject-less `licensing.record_unreadable` alert, at most one per
 //! Arizona day, when a read fails or misreads (a misread never counts, LIC-008).
 //! [`city_match_number`] finds the city license number a no-license or pest business's record is
 //! read under, and [`bound_roc_number`] the ROC number `check_license` bound at the license match.
-//! Names and city numbers share LIC-011's comparison with `rules.rs` (D-856).
+//! Names and city numbers share LIC-011's comparison with `rules.rs`.
 
 use laftly_adapters::api::{AdapterError, LicenseRecords};
 use laftly_ops::api::{Severity, raise_alert_once_a_day};
@@ -22,12 +22,12 @@ use crate::city_list::{candidates, names_of};
 use crate::imports::{ImportError, normalise_license_number, split};
 use crate::rules::{city_number_key, compared};
 
-/// The one-row record format a record read answers in (D-2954). `phone_kind` is `mobile`,
+/// The one-row record format a record read answers in. `phone_kind` is `mobile`,
 /// `landline` or empty; any field but the number and the business name may be empty.
 pub const RECORD_HEADER: &str =
     "license_number,business_name,trade_name,phone,phone_kind,email,address,town,zip";
 
-/// The `ops` alert kind of an unreadable own-record read (LIC-008, D-2954): Normal, no subject.
+/// The `ops` alert kind of an unreadable own-record read (LIC-008): Normal, no subject.
 pub const RECORD_UNREADABLE_ALERT: &str = "licensing.record_unreadable";
 
 /// Which public list a record is read from.
@@ -84,14 +84,14 @@ impl OwnRecord {
         self.trade_name.as_deref()
     }
 
-    /// BIZ-002, D-366: the record phone when it can get texts; a phone marked `landline` is left
+    /// BIZ-002: the record phone when it can get texts; a phone marked `landline` is left
     /// out, and a phone of unknown kind is tried by text first.
     #[must_use]
     pub fn texting_phone(&self) -> Option<&SecretString> {
         self.phone.as_ref().filter(|_| !self.landline)
     }
 
-    /// BIZ-026, D-366: the record phone when it is marked `landline`, for the masked line only;
+    /// BIZ-026: the record phone when it is marked `landline`, for the masked line only;
     /// never texted or called.
     #[must_use]
     pub fn landline(&self) -> Option<&SecretString> {
@@ -105,7 +105,7 @@ impl OwnRecord {
     }
 
     /// The full mailing address when the record has a street, a town and a ZIP; with any of them
-    /// missing a letter could not arrive, so there is no letter step (BIZ-002, L-2011).
+    /// missing a letter could not arrive, so there is no letter step (BIZ-002).
     #[must_use]
     pub fn mailing_address(&self) -> Option<SecretString> {
         let street = self.street.as_ref()?.expose_secret();
@@ -201,7 +201,7 @@ fn parse_record(list: RecordList, number: &str, answer: &[u8]) -> Option<OwnReco
     })
 }
 
-/// BIZ-002, BIZ-026 (Hermes L-1410): whether a record phone is a number a code could reach, ten
+/// BIZ-002, BIZ-026: whether a record phone is a number a code could reach, ten
 /// digits or eleven from a leading 1; "N/A" or a number with an extension reads as no phone.
 fn is_phone(text: &str) -> bool {
     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
@@ -282,7 +282,7 @@ fn pick_number(matching: &[Option<String>], entered: Option<&str>) -> Option<Str
     Some(number.clone())
 }
 
-/// BIZ-016, D-2954: the ROC number bound at the license match: the number of `business`'s latest
+/// BIZ-016: the ROC number bound at the license match: the number of `business`'s latest
 /// `licensing.license_check` row (written by `check_license`), or none before any check.
 ///
 /// # Errors
@@ -302,7 +302,7 @@ pub async fn bound_roc_number(
     .map_err(|_| ImportError::Database)
 }
 
-/// L-2865: the worker's version of [`read_own_record`]. Only a failed or
+/// The worker's version of [`read_own_record`]. Only a failed or
 /// misread lookup needs a checkout here, after the provider call.
 ///
 /// # Errors

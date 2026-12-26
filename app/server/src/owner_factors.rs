@@ -1,5 +1,5 @@
 //! The served "Sign-in methods" page of the owner portal (SEC-005, SEC-006, SEC-007, SEC-034,
-//! SEC-042, SEC-043, SEC-048, D-098; Hermes L-0437).
+//! SEC-042, SEC-043, SEC-048).
 //!
 //! [`routes`] serves `portals`' `owner_factors`: `GET` [`OWNER_SECURITY_ROUTE`] (reads only) and
 //! the `POST`s that add a passkey, add and confirm an authenticator app, and remove a method. The
@@ -7,7 +7,7 @@
 //! `refuse_cross_site` and the CSRF form check before the owner-session check. A `POST` with no
 //! second factor from the last 5 minutes is a 401 with the step-up form (one `authz_denied`
 //! event) and changes nothing; a refused change is a 400 with the page's error summary.
-//! [`OWNER_PASSWORD_ROUTE`] changes the password under the same layers (SEC-043, D-7686).
+//! [`OWNER_PASSWORD_ROUTE`] changes the password under the same layers (SEC-043).
 
 use std::sync::Arc;
 
@@ -130,7 +130,7 @@ impl CsrfField for RemoveBody {
 }
 
 /// The routes `build_router` merges, over `pool`; `vault` seals a new authenticator's key, and with
-/// none only a passkey can be added (L-0393).
+/// none only a passkey can be added.
 pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -249,7 +249,7 @@ async fn passkey_options(
     }
 }
 
-/// `POST` [`OWNER_ADD_PASSKEY_ROUTE`]: registers the browser's passkey (SEC-005, SEC-043, D-098).
+/// `POST` [`OWNER_ADD_PASSKEY_ROUTE`]: registers the browser's passkey (SEC-005, SEC-043).
 async fn add_passkey(
     State(state): State<Factors>,
     Extension(site): Extension<OwnerSite>,
@@ -279,7 +279,7 @@ async fn add_passkey(
 }
 
 /// `POST` [`OWNER_ADD_TOTP_ROUTE`]: makes an authenticator key and shows it once; nothing is
-/// registered yet (SEC-007, L-0437).
+/// registered yet (SEC-007).
 async fn add_authenticator(
     State(state): State<Factors>,
     Extension(site): Extension<OwnerSite>,
@@ -301,7 +301,7 @@ async fn add_authenticator(
 }
 
 /// `POST` [`OWNER_CONFIRM_TOTP_ROUTE`]: registers the authenticator whose code was typed (SEC-007,
-/// SEC-043, L-0437).
+/// SEC-043).
 async fn confirm_authenticator(
     State(state): State<Factors>,
     Extension(site): Extension<OwnerSite>,
@@ -329,7 +329,7 @@ async fn confirm_authenticator(
     }
 }
 
-/// The method a recovery session adds with a second paper code (SEC-007, D-7680). Each try counts
+/// The method a recovery session adds with a second paper code (SEC-007). Each try counts
 /// as a step-up try first, so codes cannot be guessed; past the limit the session ends.
 async fn recovered(
     state: &Factors,
@@ -392,7 +392,7 @@ fn password_shown(csrf: &str, note: Option<PasswordNote>, recovery: bool) -> Res
     }
 }
 
-/// `GET` [`OWNER_PASSWORD_ROUTE`]: the form, or why a recovery session has none (SEC-043, D-7680).
+/// `GET` [`OWNER_PASSWORD_ROUTE`]: the form, or why a recovery session has none (SEC-043).
 async fn password(
     State(state): State<Factors>,
     Extension(site): Extension<OwnerSite>,

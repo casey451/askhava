@@ -6,9 +6,9 @@
 //! same list and day records nothing (R12). The lists are read only by license number or matched
 //! against one business's own names, never listed out (LIC-010). The daily job calls an import per
 //! list, then `businesses` calls [`check_license`] for every ROC-licensed business. The read-back
-//! here is the ROC's only; other agencies' read-back comes with T180's lookup (LIC-027 is partial).
+//! here is the ROC's only; other agencies' read-back comes with the lookup (LIC-027 is partial).
 //! `record_lookup` stores a read live lookup from `handlers` as a check (LIC-007, LIC-008).
-//! T654 (D-4310): `check_once` is the daily list run's check of one business, skipped when a check
+//! `check_once` is the daily list run's check of one business, skipped when a check
 //! against the latest list's date exists, and [`latest_check_allows_card`] is the card pool's
 //! reading of a business's latest check overall.
 
@@ -50,7 +50,7 @@ pub enum DailyCheck {
     NotListed,
 }
 
-/// How fresh a daily check must be for a card; the caller sets both limits (CARD-015, D-056).
+/// How fresh a daily check must be for a card; the caller sets both limits (CARD-015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Freshness {
     /// The check must have run at or after this instant.
@@ -74,7 +74,7 @@ pub struct ReadBack {
 /// # Errors
 ///
 /// [`ImportError::BadHeader`] for a changed layout; [`ImportError::TooFewRows`] for an empty or
-/// mostly malformed list, or one under half the previous list's rows (D-905; nothing recorded);
+/// mostly malformed list, or one under half the previous list's rows (nothing recorded);
 /// [`ImportError::Database`] on a database failure.
 pub async fn import_roc_list(
     conn: &mut PgConnection,
@@ -104,7 +104,7 @@ pub async fn import_roc_list(
 /// # Errors
 ///
 /// [`ImportError::BadHeader`] for a changed layout; [`ImportError::TooFewRows`] for an empty or
-/// mostly malformed list, or one under half the previous list's rows (D-905; nothing recorded);
+/// mostly malformed list, or one under half the previous list's rows (nothing recorded);
 /// [`ImportError::Database`] on a database failure.
 pub async fn import_city_list(
     conn: &mut PgConnection,
@@ -158,7 +158,7 @@ async fn start_import<T>(
     .await)
 }
 
-/// The rows recorded by the latest list of `source` dated before `list_date`, if any (D-905).
+/// The rows recorded by the latest list of `source` dated before `list_date`, if any.
 async fn previous_rows(
     tx: &mut PgConnection,
     source: &str,
@@ -198,7 +198,7 @@ pub(crate) async fn stored_summary(
 /// The most rows one insert statement carries, so a long list never makes one huge message.
 const ROWS_PER_INSERT: usize = 1_000;
 
-/// LIC-006, L-2026: the list's rows, [`ROWS_PER_INSERT`] to a statement, in the caller's transaction.
+/// LIC-006: the list's rows, [`ROWS_PER_INSERT`] to a statement, in the caller's transaction.
 async fn insert_roc_rows(
     tx: &mut PgConnection,
     import_id: Uuid,
@@ -232,7 +232,7 @@ async fn insert_roc_rows(
     Ok(())
 }
 
-/// LIC-010, L-2026: as [`insert_roc_rows`], for the city list.
+/// LIC-010: as [`insert_roc_rows`], for the city list.
 async fn insert_city_rows(
     tx: &mut PgConnection,
     import_id: Uuid,
@@ -312,9 +312,9 @@ async fn latest_import(conn: &mut PgConnection, source: &str) -> Result<Uuid, Im
 }
 
 /// Runs and records one business's daily check against the latest ROC list (CARD-015, LIC-007).
-/// The check is per license number: `active` when any class on the number is Active (D-906).
+/// The check is per license number: `active` when any class on the number is Active.
 /// Its `checked_at` is database time; tests and sign-up keep this, and a caller on the app clock
-/// uses [`check_license_at`] (D-7021).
+/// uses [`check_license_at`].
 ///
 /// # Errors
 ///
@@ -327,7 +327,7 @@ pub async fn check_license(
     record_check(conn, business_id, license_number, None).await
 }
 
-/// [`check_license`] on the caller's clock (CARD-015, LIC-007, D-7021): `checked_at` is the later
+/// [`check_license`] on the caller's clock (CARD-015, LIC-007): `checked_at` is the later
 /// of `now` and database time, so a check on an app clock ahead of real time is fresh at that
 /// clock, and a clock behind gets database time as before (one clock in production: unchanged).
 ///
@@ -381,11 +381,11 @@ async fn record_check(
     Ok(check)
 }
 
-/// CARD-015, LIC-007, D-4310: the daily list run's [`check_license_at`] of one business at the
-/// run's `now` (D-7021), unless the business already has a check dated the latest ROC list's day
+/// CARD-015, LIC-007: the daily list run's [`check_license_at`] of one business at the
+/// run's `now`, unless the business already has a check dated the latest ROC list's day
 /// (a retry, a re-run or a check made since the list loaded), so no second row is written; true
 /// when it recorded one. It asks and records under the business's check lock, so two callers at
-/// once record one check (L-1983).
+/// once record one check.
 pub(crate) async fn check_once(
     conn: &mut PgConnection,
     business_id: Uuid,
@@ -409,7 +409,7 @@ pub(crate) async fn check_once(
 }
 
 /// Records a read live lookup of the normalised `number` at `now` as a check dated its Arizona
-/// day, `checked_at` the later of `now` and database time (LIC-007, T180, D-7021).
+/// day, `checked_at` the later of `now` and database time (LIC-007).
 pub(crate) async fn record_lookup(
     conn: &mut PgConnection,
     business_id: Uuid,
@@ -463,7 +463,7 @@ pub async fn roc_check_allows_card(
 
 /// Whether the business's latest ROC check overall, of whatever number (the row `holder_for`
 /// reads), lets it receive ROC cards: only if that check was Active and is within `fresh`; a
-/// business with no check gets none (CARD-015, LIC-008, LIC-007, PICK-020, D-4310).
+/// business with no check gets none (CARD-015, LIC-008, LIC-007, PICK-020).
 ///
 /// # Errors
 ///
@@ -487,7 +487,7 @@ pub async fn latest_check_allows_card(
 }
 
 /// Matches one business's own names on the latest city list (LIC-010, LIC-011), reading only the
-/// rows that may match (L-1948); `Pending` before any city list.
+/// rows that may match; `Pending` before any city list.
 ///
 /// # Errors
 ///

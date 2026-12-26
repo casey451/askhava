@@ -1,18 +1,18 @@
 //! The job's stored words and cards: the scrubbed description and the card shown, approved and
-//! sent, kept per job for 3 years after close (T411; PRIV-008, PRIV-011, PRIV-006, CARD-007,
-//! CARD-023, INT-041; D-3189).
+//! sent, kept per job for 3 years after close (PRIV-008, PRIV-011, PRIV-006, CARD-007,
+//! CARD-023, INT-041).
 //!
 //! [`keep_description`] stores one inbound text's scrubbed words for a job in
 //! `quotes.job_description`; it takes only `privacy`'s [`ScrubbedText`], so raw words cannot be
-//! stored (D-3118, D-801); [`description`] reads them back in time order. [`keep_card`] stores a
+//! stored; [`description`] reads them back in time order. [`keep_card`] stores a
 //! card in `quotes.shown_card` only under its own digest ([`card_digest`], the value
 //! `intake::api::card_digest` gives and approval stores); [`stored_card`], [`unsent_cards`] and
 //! [`sent_card`] give a card only while its stored text still has that digest, so the card sent is
 //! the card approved (CARD-007); [`mark_card_sent`] stamps the one card sent per job. The PRIV-008
 //! text stage ([`run_text_purge`]) and "Delete my data" ([`forget_requests`]) delete the rows.
 //!
-//! Only the card sender (T251), the intake order that builds and shows the card (T162) and the
-//! quote form with the job page's data (T301) read the words and card text. Every returned type's
+//! Only the card sender, the intake order that builds and shows the card and the
+//! quote form with the job page's data read the words and card text. Every returned type's
 //! `Debug` hides them; nothing here logs them or sends them to an AI call.
 //!
 //! `keep_description` refuses plain text at compile time (TD-PRIV-27):
@@ -80,9 +80,9 @@ impl std::fmt::Debug for JobDescription {
     }
 }
 
-/// PRIV-008, D-3118: stores `words` of inbound `message` for `job` of `request`; `true` when
+/// PRIV-008: stores `words` of inbound `message` for `job` of `request`; `true` when
 /// stored, `false` for a repeat of the same message and job or for no words at all, as a picture
-/// sent alone has (L-3050). Takes only a [`ScrubbedText`].
+/// sent alone has. Takes only a [`ScrubbedText`].
 ///
 /// # Errors
 /// [`QuotesError::Database`].
@@ -111,7 +111,7 @@ pub async fn keep_description(
 }
 
 /// The most texts [`description`] reads, half of them the first and half the newest: far more than
-/// a job has, so only a flood is cut (D-7644, L-3049).
+/// a job has, so only a flood is cut.
 pub const MAX_DESCRIPTION_TEXTS: i64 = 200;
 
 /// PRIV-008, CARD-007: `job`'s stored words in time order, or `None` when none are stored. Past
@@ -140,7 +140,7 @@ pub async fn description(
     Ok((!words.is_empty()).then_some(JobDescription(words)))
 }
 
-/// PRIV-011, PRIV-008, D-7660: every stored text of each of `jobs`, by job, for her own data
+/// PRIV-011, PRIV-008: every stored text of each of `jobs`, by job, for her own data
 /// download, which leaves none out, read in one statement; a job with none is absent. Other
 /// readers use [`description`].
 ///
@@ -296,7 +296,7 @@ pub async fn stored_card(
     Ok(row.and_then(checked))
 }
 
-/// INT-029, T251: for each job of `request` with no card sent, its newest stored card (with its
+/// INT-029: for each job of `request` with no card sent, its newest stored card (with its
 /// emergency mark), oldest job first; a card whose text no longer matches its digest is left out.
 ///
 /// # Errors

@@ -1,5 +1,5 @@
 //! The one email provider, built from settings (SEC-001, SEC-002, SEC-025, SEC-032, SEC-036,
-//! OPS-038; T469, D-3750, D-3890).
+//! OPS-038).
 //!
 //! [`email_provider`] builds an [`EmailProvider`]: the Resend client from
 //! `adapters::api::ResendConfig`, the email key (`LAFTLY_ID_SECRET`, as `notice_senders` uses
@@ -26,7 +26,7 @@ const MONTHLY: &str = "LAFTLY_EMAIL_MONTHLY_LIMIT";
 const HOLD: &str = "LAFTLY_EMAIL_BULK_HOLD_PERCENT";
 /// Resend's free-tier daily quota (SEC-025).
 const DEFAULT_DAILY: u32 = 100;
-/// Resend's free-tier monthly quota (SEC-025, D-3890).
+/// Resend's free-tier monthly quota (SEC-025).
 const DEFAULT_MONTHLY: u32 = 3_000;
 /// The share of the daily limit above which bulk email waits (OPS-038).
 const DEFAULT_HOLD: u8 = 90;
@@ -65,7 +65,7 @@ impl EmailProvider {
         self.daily
     }
 
-    /// The provider's monthly quota, shown on the health page (SEC-025, D-3890).
+    /// The provider's monthly quota, shown on the health page (SEC-025).
     #[must_use]
     pub fn monthly_limit(&self) -> u32 {
         self.monthly

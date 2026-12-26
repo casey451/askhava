@@ -25,7 +25,7 @@ use super::super::{
 };
 use super::{BusinessParts, SiteParts};
 
-/// FEE-014, FEE-016, D-2076, D-3717, D-3719: each Confirm attempt's confirm, posted through the
+/// FEE-014, FEE-016: each Confirm attempt's confirm, posted through the
 /// Stripe client, with the client secret of its own answer (never a replayed PaymentIntent
 /// create, whose key Stripe forgets after about 24 hours).
 struct StripeApproval(laftly_adapters::api::StripePayments);
@@ -44,7 +44,7 @@ impl ApprovalSecret for StripeApproval {
         })
     }
 
-    /// FEE-048, T541: the confirm with `setup_future_usage=off_session`.
+    /// FEE-048: the confirm with `setup_future_usage=off_session`.
     fn confirm_saving<'a>(
         &'a self,
         key: &'a laftly_adapters::api::IdempotencyKey,
@@ -57,12 +57,12 @@ impl ApprovalSecret for StripeApproval {
         )
     }
 
-    /// FEE-014, T541: Stripe's type, brand and last four for a charge or a `pm_…`.
+    /// FEE-014: Stripe's type, brand and last four for a charge or a `pm_…`.
     fn read_card<'a>(&'a self, id: &'a str) -> Answer<'a, laftly_adapters::api::CardFacts> {
         Box::pin(self.0.fetch_card_facts(id))
     }
 
-    /// FEE-011, D-6225 (T929): the same read with Stripe's card fingerprint.
+    /// FEE-011: the same read with Stripe's card fingerprint.
     fn read_card_with_fingerprint<'a>(
         &'a self,
         id: &'a str,
@@ -70,7 +70,7 @@ impl ApprovalSecret for StripeApproval {
         Box::pin(self.0.fetch_card_read(id))
     }
 
-    /// FEE-048, T541: a $0 Confirm's off-session SetupIntent, created and confirmed.
+    /// FEE-048: a $0 Confirm's off-session SetupIntent, created and confirmed.
     fn set_up_card<'a>(
         &'a self,
         key: &'a laftly_adapters::api::IdempotencyKey,
@@ -99,10 +99,10 @@ fn owner_routes(
     )
 }
 
-/// The owner's sign-in ([`owner_signin`], T303) and sign-in methods ([`owner_factors`]), home, settings and switches ([`owner_portal`],
-/// T310, the opt-out with `vault`), scorecard, intake report and money view
-/// ([`owner_reports`], T305, with `reports`), help requests (`portals`' T530), AI page
-/// ([`owner_ai_routes`], T737) and weekly digest (`portals`' T815, with `flags`).
+/// The owner's sign-in ([`owner_signin`]) and sign-in methods ([`owner_factors`]), home, settings and switches ([`owner_portal`],
+/// the opt-out with `vault`), scorecard, intake report and money view
+/// ([`owner_reports`], with `reports`), help requests (`portals`' T530), AI page
+/// ([`owner_ai_routes`]) and weekly digest (`portals`' T815, with `flags`).
 fn owner_pages(
     pool: &PgPool,
     webhooks: Option<&Arc<inbound_text::Webhooks>>,
@@ -144,34 +144,34 @@ fn owner_pages(
         ))
 }
 
-/// The step-up-guarded changes (T565) and the leave and pause-question routes with their card
-/// detach (T734, BIZ-051).
+/// The step-up-guarded changes and the leave and pause-question routes with their card
+/// detach (BIZ-051).
 fn guarded_pages(pool: &PgPool, detach: business_leave_routes::ServedDetach) -> Router {
     business_guarded_changes::routes(pool.clone())
         .merge(business_leave_routes::routes(pool.clone(), detach))
 }
 
-/// The served business sign-in (T280) and sign-up (T302) routes, each only when its part is given,
-/// the business portal (T300) over `pool`, always (`business_portal::served`), and the Confirm
-/// route (T261) from the Stripe hooks, with the parts' Confirm settings, else none; the "Can't
-/// take it" page and button ([`cant_take_route`], T472, on the router's clock, D-6837), always; the business job page
-/// ([`job_page_route`], T666, with photo links only with the photo parts and the webhooks' ID
+/// The served business sign-in and sign-up routes, each only when its part is given,
+/// the business portal over `pool`, always (`business_portal::served`), and the Confirm
+/// route from the Stripe hooks, with the parts' Confirm settings, else none; the "Can't
+/// take it" page and button ([`cant_take_route`], on the router's clock), always; the business job page
+/// ([`job_page_route`], with photo links only with the photo parts and the webhooks' ID
 /// secret), always; the business step-up page
-/// ([`business_step_up`], T364), always, sending codes only with its part, with the team page
-/// (T544, the portal's vault), and the role, removal
-/// and monthly-limit changes behind it ([`business_guarded_changes`], T565), the service-area
-/// settings, shared-inbox switch and contact card ([`business_settings_routes`], T733, the card
+/// ([`business_step_up`]), always, sending codes only with its part, with the team page
+/// (the portal's vault), and the role, removal
+/// and monthly-limit changes behind it ([`business_guarded_changes`]), the service-area
+/// settings, shared-inbox switch and contact card ([`business_settings_routes`], the card
 /// with the voice hooks' pool numbers), and the notice and
-/// backup address changes ([`address_changes`], T542, changing only with their part), and the
-/// owner's waiting-phones page ([`phone_approval`], T397, with the portal's vault), and the Get
-/// help form and the site help form's post ([`help_forms`], T309, with the portal's vault and the
-/// parts' help mail), always; and the owner's sign-in, step-up and sign-out routes ([`owner_signin`], T303) and home, settings and
-/// switches ([`owner_portal`], T310, the opt-out with the portal's vault), AI page
-/// ([`owner_ai_routes`], T737) and refund review, audit
-/// log and health page ([`owner_tools`], T304, refunding only with the Stripe hooks and the
+/// backup address changes ([`address_changes`], changing only with their part), and the
+/// owner's waiting-phones page ([`phone_approval`], with the portal's vault), and the Get
+/// help form and the site help form's post ([`help_forms`], with the portal's vault and the
+/// parts' help mail), always; and the owner's sign-in, step-up and sign-out routes ([`owner_signin`]) and home, settings and
+/// switches ([`owner_portal`], the opt-out with the portal's vault), AI page
+/// ([`owner_ai_routes`]) and refund review, audit
+/// log and health page ([`owner_tools`], refunding only with the Stripe hooks and the
 /// Confirm settings' ID secret), always; and the
-/// homeowner portal's sign-in, home, texts-off and data routes ([`homeowner_portal`], T307,
-/// T561), always,
+/// homeowner portal's sign-in, home, texts-off and data routes ([`homeowner_portal`]),
+/// always,
 /// with the webhooks' vault and ID secret and the parts' Verify client.
 pub(super) fn business_pages(
     (parts, environment): (BusinessParts, Environment),
@@ -230,8 +230,8 @@ pub(super) fn business_pages(
         .merge(homeowner)
 }
 
-/// The owner's waiting-phones page ([`phone_approval`], T397) and the help forms ([`help_forms`],
-/// T309), each reading the portal's `vault`, else the webhooks'; the Get help answer email is
+/// The owner's waiting-phones page ([`phone_approval`]) and the help forms ([`help_forms`]),
+/// each reading the portal's `vault`, else the webhooks'; the Get help answer email is
 /// queued with `mail`.
 fn vault_pages(
     pool: &PgPool,
@@ -245,15 +245,15 @@ fn vault_pages(
     ))
 }
 
-/// The feedback page (T230), the check-in answer page (T231), the email action links (T301), the
-/// built browser files (T362), the site's stylesheet (T101), the site pages with `site`'s
-/// settings (T102), and the legal, data, services, coverage and help pages (T221, T201) with the AI
-/// switch read in `environment`, each over `pool`; and the request page and web chat (T489) with
+/// The feedback page, the check-in answer page, the email action links, the
+/// built browser files, the site's stylesheet, the site pages with `site`'s
+/// settings, and the legal, data, services, coverage and help pages with the AI
+/// switch read in `environment`, each over `pool`; and the request page and web chat with
 /// the chat's code-step keys and the intake settings the SMS path uses (`webhooks`'), behind
-/// [`chat_codes::guard`]'s request checks (D-3882). Its fallback, `site::api::not_found`, answers
-/// every path no route serves with the styled 404 page (T615, D-4252). `GET /help` gets the help
-/// form's pre-session token from [`help_forms::guard`] (T309, D-3890). The feedback, check-in and
-/// action-link pages and the web chat run on `clock` (D-5836, D-6925).
+/// [`chat_codes::guard`]'s request checks. Its fallback, `site::api::not_found`, answers
+/// every path no route serves with the styled 404 page. `GET /help` gets the help
+/// form's pre-session token from [`help_forms::guard`]. The feedback, check-in and
+/// action-link pages and the web chat run on `clock`.
 pub(super) fn link_and_site_pages(
     pool: &PgPool,
     statics: &StaticRoot,
@@ -299,8 +299,8 @@ pub(super) fn link_and_site_pages(
         .fallback(not_found)
 }
 
-/// The quote page's routes on `clock` with the parts' update keys, taken out of `site` (T729,
-/// TXT-018, D-5836).
+/// The quote page's routes on `clock` with the parts' update keys, taken out of `site`
+/// (TXT-018).
 pub(super) fn quote_routes(pool: &PgPool, site: &mut SiteParts) -> Router {
     let clock = Arc::clone(&site.clock);
     quote_page_routes_with(pool.clone(), clock, site.quote_keys.take())

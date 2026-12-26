@@ -1,12 +1,12 @@
 //! Validated settings, parsed once at startup from `LAFTLY_*` pairs (SEC-001, SEC-002, SEC-003, SEC-036).
 //!
 //! The binaries pass `std::env::vars()` and tests pass a map, so no test ever
-//! calls `std::env::set_var` (D-481, D-491). The parser refuses an unknown
+//! calls `std::env::set_var`. The parser refuses an unknown
 //! `LAFTLY_*` key and ignores every other variable; no error ever echoes a
 //! value, only the key name. Secrets are `SecretString`, whose `Debug` prints a
 //! marker (SEC-001). The environment is `LAFTLY_APP_ENV`, which the spec calls
-//! `APP_ENV` (D-688). Each later task adds its own keys to [`keys::KEYS`] and a typed
-//! field below (D-493).
+//! `APP_ENV`. Each later task adds its own keys to [`keys::KEYS`] and a typed
+//! field below.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -206,13 +206,13 @@ pub struct Settings {
     db_volume_bytes: Option<u64>,
     pilot_pushed: Vec<String>,
     owner_phone: Option<SecretString>,
-    /// The export recipient and the backup role's URL (T109).
+    /// The export recipient and the backup role's URL.
     export: (Option<String>, Option<SecretString>),
     owner_flags: OwnerFlagLimits,
 }
 
-/// The owner portal's monthly-review flag numbers (OPS-027, OPS-031, OPS-034; D-284, D-464,
-/// D-251; T524); a flag changes nothing. Each `LAFTLY_FLAG_*` key's default is its field's.
+/// The owner portal's monthly-review flag numbers (OPS-027, OPS-031, OPS-034);
+/// a flag changes nothing. Each `LAFTLY_FLAG_*` key's default is its field's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnerFlagLimits {
     /// OPS-027: the active businesses a crowded trade has at least (5).
@@ -316,7 +316,7 @@ impl Settings {
     }
 
     /// The migration role's database URL (`LAFTLY_MIGRATION_DATABASE_URL`), a secret set only
-    /// on the `migrate` service and read only by `server migrate` (D-092, SEC-052).
+    /// on the `migrate` service and read only by `server migrate` (SEC-052).
     ///
     /// # Errors
     ///
@@ -359,7 +359,7 @@ impl Settings {
 
     /// The app's public origin (`LAFTLY_PUBLIC_BASE_URL`), without a trailing slash: Twilio
     /// signs the full URL it posted to, so each webhook's URL is this plus the route path and
-    /// query (SEC-016, D-1216). `None` while unset; never hard-coded.
+    /// query (SEC-016). `None` while unset; never hard-coded.
     #[must_use]
     pub fn public_base_url(&self) -> Option<&str> {
         self.public_base_url.as_deref()
@@ -368,7 +368,7 @@ impl Settings {
     /// The security-event rows stored per minute per (kind, client address, route) and per
     /// (kind, route) (`LAFTLY_SECURITY_EVENTS_PER_MINUTE`, a whole number above 0; unset is
     /// `None`). `portals::api::configure_security_events` raises a value below its alert
-    /// threshold to it (T319, SEC-048, D-2207).
+    /// threshold to it (SEC-048).
     #[must_use]
     pub fn security_events_per_minute(&self) -> Option<u32> {
         self.security_events_per_minute
@@ -376,15 +376,15 @@ impl Settings {
 
     /// The web process's whole-request time limit in seconds (`LAFTLY_REQUEST_TIMEOUT_SECS`, a
     /// whole number from 10 to 300, default 60), longer than a handler's longest chain of bounded
-    /// vendor calls (T286, D-1870, FEE-037).
+    /// vendor calls (FEE-037).
     #[must_use]
     pub fn request_timeout_secs(&self) -> u64 {
         self.request_timeout_secs
     }
 
     /// The email footer's postal line (`LAFTLY_POSTAL_ADDRESS`, trimmed): a P.O. box or private
-    /// mailbox, checked by `messaging::api::PostalAddress` where a sender is built (SEC-028,
-    /// D-3095).
+    /// mailbox, checked by `messaging::api::PostalAddress`
+    /// where a sender is built (SEC-028).
     ///
     /// # Errors
     ///
@@ -398,14 +398,14 @@ impl Settings {
     /// The folder of built browser files, one `<crate>/` folder each (`LAFTLY_STATIC_DIR`,
     /// trimmed), that `server` serves at `/static/<crate>/`; `None` while unset, when `server`
     /// picks the image's folder in test and live and the repository's `app/<crate>/static/` in
-    /// dev and CI (PICK-009, A11Y-033, T362, D-2633).
+    /// dev and CI (PICK-009, A11Y-033).
     #[must_use]
     pub fn static_dir(&self) -> Option<&str> {
         self.static_dir.as_deref()
     }
 
     /// The license lists' and records' base URL (`LAFTLY_LICENSE_BASE_URL`, checked by
-    /// [`check_base_url`]): `file://` fixtures or the public lists (SEC-032, D-2954). Optional
+    /// [`check_base_url`]): `file://` fixtures or the public lists (SEC-032). Optional
     /// here; the composition that builds the license source requires it in `test` and `live`, and
     /// in `ci` and `dev` its absence makes every sign-up record read unreadable.
     #[must_use]
@@ -414,29 +414,29 @@ impl Settings {
     }
 
     /// The Laftly main number (`LAFTLY_MAIN_NUMBER`, E.164, trimmed), which the safety voice call
-    /// reads as its callback number and must not call from (CALL-022, D-3134); `None` while unset.
+    /// reads as its callback number and must not call from (CALL-022); `None` while unset.
     #[must_use]
     pub fn main_number(&self) -> Option<&str> {
         self.main_number.as_deref()
     }
 
     /// The business line's own sending number (`LAFTLY_BUSINESS_NUMBER`, E.164, trimmed), the
-    /// only number business texts go from (TXT-035, D-3881); `None` while unset, and then business
+    /// only number business texts go from (TXT-035); `None` while unset, and then business
     /// texting counts as off whatever the stored switch says.
     #[must_use]
     pub fn business_number(&self) -> Option<&str> {
         self.business_number.as_deref()
     }
 
-    /// Casey's own phone (`LAFTLY_OWNER_PHONE`, E.164, trimmed, a secret never logged), which the
-    /// owner calls dial (OPS-028, OPS-035, D-3890); `None` while unset.
+    /// The owner's own phone (`LAFTLY_OWNER_PHONE`, E.164, trimmed, a secret never logged), which
+    /// the owner calls dial (OPS-028, OPS-035); `None` while unset.
     #[must_use]
     pub fn owner_phone(&self) -> Option<&SecretString> {
         self.owner_phone.as_ref()
     }
 
     /// The nightly export's recipient public key (`LAFTLY_EXPORT_RECIPIENT`, an X25519 `age1...`
-    /// recipient, trimmed); its private half never sits on the host (PRIV-024, D-4707).
+    /// recipient, trimmed); its private half never sits on the host (PRIV-024).
     ///
     /// # Errors
     ///
@@ -449,7 +449,7 @@ impl Settings {
     }
 
     /// The `laftly_backup` role's database URL (`LAFTLY_BACKUP_DATABASE_URL`), a secret set on
-    /// the `worker` service only and read only by the nightly export (OPS-051, SEC-052, D-4293).
+    /// the `worker` service only and read only by the nightly export (OPS-051, SEC-052).
     ///
     /// # Errors
     ///
@@ -463,7 +463,7 @@ impl Settings {
 
     /// The throwaway PostgreSQL service's admin URL (`LAFTLY_RESTORE_ADMIN_URL`), a secret set on
     /// the `worker` service only and read only by the monthly test restore; never the live
-    /// database (OPS-013, OPS-051, SEC-052, D-4293).
+    /// database (OPS-013, OPS-051, SEC-052).
     ///
     /// # Errors
     ///
@@ -478,15 +478,15 @@ impl Settings {
     /// `pk_live_`), public by design: the Confirm page hands it to the browser's card form. The
     /// marker check refuses a `pk_test_` key in live and a `pk_live_` key outside it (SEC-002).
     /// Optional here; the composition that builds the Confirm page's card form requires it in
-    /// test and live (FEE-014, D-3813).
+    /// test and live (FEE-014).
     #[must_use]
     pub fn stripe_publishable_key(&self) -> Option<&str> {
         self.stripe_publishable_key.as_deref()
     }
 
     /// The Gate C launch instant (`LAFTLY_LAUNCH_DATE`, RFC 3339) the free first win's 90-day
-    /// join window counts from (FEE-012, D-019). Optional here; the composition that builds the
-    /// Confirm page requires it in test and live (D-3813).
+    /// join window counts from (FEE-012). Optional here; the composition that builds the
+    /// Confirm page requires it in test and live.
     #[must_use]
     pub fn launch_date(&self) -> Option<jiff::Timestamp> {
         self.launch_date
@@ -494,41 +494,41 @@ impl Settings {
 
     /// FEE-046's sales-tax set-aside in basis points (`LAFTLY_SALES_TAX_SET_ASIDE_BASIS_POINTS`,
     /// 0 to 10,000, default 860, that is 8.6%), the rate OPS-039's net per paid introduction
-    /// subtracts (D-3844).
+    /// subtracts.
     #[must_use]
     pub fn sales_tax_set_aside_basis_points(&self) -> u16 {
         self.set_aside_basis_points
     }
 
     /// WEB-028's threshold (`LAFTLY_HOME_NUMBERS_MIN_JOBS`, a whole number above 0, default 50):
-    /// the home page shows its numbers only once this many requests have had a card sent (D-468).
+    /// the home page shows its numbers only once this many requests have had a card sent.
     #[must_use]
     pub fn home_numbers_min_jobs(&self) -> u32 {
         self.home_numbers_min_jobs
     }
 
-    /// OPS-027, OPS-031, OPS-034: the owner flags' numbers (`LAFTLY_FLAG_*`, T524).
+    /// OPS-027, OPS-031, OPS-034: the owner flags' numbers (`LAFTLY_FLAG_*`).
     #[must_use]
     pub fn owner_flag_limits(&self) -> OwnerFlagLimits {
         self.owner_flags
     }
 
     /// OPS-009's spot-check cadence (`LAFTLY_SPOT_CHECK_EVERY_DAYS`), 1 through
-    /// [`MAX_SPOT_CHECK_EVERY_DAYS`], default [`DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
+    /// [`MAX_SPOT_CHECK_EVERY_DAYS`], default [`DEFAULT_SPOT_CHECK_EVERY_DAYS`].
     #[must_use]
     pub fn spot_check_every_days(&self) -> u32 {
         self.owner_reports.0
     }
 
     /// OPS-040's golden-set target (`LAFTLY_GOLDEN_TARGET_PERCENT`, a whole percent from 1 to 100,
-    /// default [`DEFAULT_GOLDEN_TARGET_PERCENT`]) for the intake accuracy report (T434, D-3890).
+    /// default [`DEFAULT_GOLDEN_TARGET_PERCENT`]) for the intake accuracy report.
     #[must_use]
     pub fn golden_target_percent(&self) -> u32 {
         self.owner_reports.1
     }
 
     /// OPS-039's go and stop lines and D-458's ladder as `(key, value)` pairs, every
-    /// `LAFTLY_SCORECARD_*` key once, its `docs/PREBUILD.md` default when unset (T621, D-4448).
+    /// `LAFTLY_SCORECARD_*` key once, its `docs/PREBUILD.md` default when unset.
     pub fn scorecard_lines(&self) -> impl Iterator<Item = (&'static str, u32)> + '_ {
         SCORECARD_DEFAULTS
             .iter()
@@ -536,18 +536,18 @@ impl Settings {
             .map(|((key, _), value)| (*key, value))
     }
 
-    /// OPS-039's defaults for a caller with no `Settings` (T305, D-3890): every go and stop line
+    /// OPS-039's defaults for a caller with no `Settings`: every go and stop line
     /// and ladder rung as [`Self::scorecard_lines`] gives them when no key is set.
     pub fn default_scorecard_lines() -> impl Iterator<Item = (&'static str, u32)> {
         SCORECARD_DEFAULTS.iter().copied()
     }
 
-    /// FEE-046's default set-aside in basis points (860), for a caller with no `Settings` (T305).
+    /// FEE-046's default set-aside in basis points (860), for a caller with no `Settings`.
     pub const DEFAULT_SET_ASIDE_BASIS_POINTS: u16 = DEFAULT_SET_ASIDE_BASIS_POINTS;
 
     /// OPS-047's pushed trades (`LAFTLY_PILOT_PUSHED_TRADES`, comma-separated category code
     /// names, each trimmed, empty ones dropped; default none), outside the `LAFTLY_SCORECARD_*`
-    /// family (T305, D-5318, D-5319).
+    /// family.
     #[must_use]
     pub fn pilot_pushed_trades(&self) -> &[String] {
         &self.pilot_pushed
@@ -555,7 +555,7 @@ impl Settings {
 
     /// WEB-021, WEB-022: the link to the LLC's public record on the Arizona Corporation Commission
     /// site (`LAFTLY_LLC_RECORD_URL`, trimmed); `None` while unset, and the "Who runs" block
-    /// leaves it out (D-3890).
+    /// leaves it out.
     #[must_use]
     pub fn llc_record_url(&self) -> Option<&str> {
         self.llc_record_url.as_deref()
@@ -563,13 +563,13 @@ impl Settings {
 
     /// WEB-021, WEB-022: the Lake Havasu City business license number
     /// (`LAFTLY_CITY_BUSINESS_LICENSE_NUMBER`, trimmed); `None` while unset, and the "Who runs"
-    /// block leaves it out (D-3890).
+    /// block leaves it out.
     #[must_use]
     pub fn city_business_license_number(&self) -> Option<&str> {
         self.city_license.as_deref()
     }
 
-    /// WEB-020, D-3880: the city business-license guide's cost, time and link, in that order
+    /// WEB-020: the city business-license guide's cost, time and link, in that order
     /// (`LAFTLY_CITY_LICENSE_COST`, `LAFTLY_CITY_LICENSE_TIME`, `LAFTLY_CITY_LICENSE_URL`,
     /// trimmed); each `None` while unset, and the business page leaves that part out.
     #[must_use]
@@ -577,9 +577,9 @@ impl Settings {
         self.city_guide.each_ref().map(Option::as_deref)
     }
 
-    /// OPS-052, D-4280: the database volume's size in bytes (`LAFTLY_DB_VOLUME_BYTES`, a whole
+    /// OPS-052: the database volume's size in bytes (`LAFTLY_DB_VOLUME_BYTES`, a whole
     /// number above 0); `None` while unset. Never required here: `server`'s `watch_checks`
-    /// registration refuses a missing one in test and live (T525).
+    /// registration refuses a missing one in test and live.
     #[must_use]
     pub fn db_volume_bytes(&self) -> Option<u64> {
         self.db_volume_bytes

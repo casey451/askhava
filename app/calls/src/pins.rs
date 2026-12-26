@@ -1,6 +1,6 @@
 //! A random stored PIN per line and the stored PIN-try counts behind the inbound voice webhook
-//! (CALL-002, CALL-003, CALL-004, CALL-005, CALL-025, SEC-017, FEE-022; D-1684, D-1685, D-1755,
-//! D-1836, D-2091 to D-2095).
+//! (CALL-002, CALL-003, CALL-004,
+//! CALL-005, CALL-025, SEC-017, FEE-022).
 //!
 //! [`allocate_pin`] draws a line's four digits from the OS random source inside `assign_number`'s
 //! transaction, under the pool lock, and retries a PIN already used by an open line of the same
@@ -11,23 +11,23 @@
 //! per calling number (an HMAC-SHA256 digest under `ID_SECRET` with the label [`PIN_TRY_LABEL`],
 //! never the number, PRIV-002, PRIV-024), pool number and Arizona day. A try is compared, counted
 //! and, at the limit, alerted in one transaction under an advisory lock on those three, so calls
-//! at once never compare more than 6 wrong PINs a day (D-7639). Each try of a call is recorded by
+//! at once never compare more than 6 wrong PINs a day. Each try of a call is recorded by
 //! (CallSid, try number) with the count it was judged on, so a repeated Twilio callback answers
 //! the same step and counts nothing (SEC-017). On a connect the homeowner's phone is read for the
-//! bridge and the call's start is stored once per parent CallSid in `calls.call_start` (D-1836).
-//! T271 (D-3118): [`voice_turn_reporting`] and [`voice_confirm_reporting`] name the dialed leg's
+//! bridge and the call's start is stored once per parent CallSid in `calls.call_start`.
+//! [`voice_turn_reporting`] and [`voice_confirm_reporting`] name the dialed leg's
 //! status-callback URL in the dial; [`dialed_line`] finds the line of a dialed leg whose start was
 //! lost.
 //!
 //! The line a read-back names is bound to its try: `calls.pin_call.readback_line` is written by
 //! the insert that records the try, Twilio's resend of that turn reads the stored line back, never
 //! a newly chosen one, and [`voice_confirm`] connects only that line, only while it is still open on
-//! the call's pool number and still the caller's business's (CALL-005, CALL-002, D-2201).
+//! the call's pool number and still the caller's business's (CALL-005, CALL-002).
 //!
-//! T932 (D-6225, D-6295, D-6343): a parent CallSid binds to the first line it dials, for good.
+//! A parent CallSid binds to the first line it dials, for good.
 //! Every bridge and read-back takes the session-level advisory lock of the parent CallSid
 //! (`models::lock_parent`, a bounded try-lock that hangs up when held, released on every returned
-//! path; a dropped turn's connection is closed by the voice route, D-6377)
+//! path; a dropped turn's connection is closed by the voice route)
 //! and checks `calls.call_start` before any contact read: a call started on another line hangs
 //! up with nothing read, and a replayed first turn re-bridges only its own line while that line
 //! is open. A signed Try (`try_no >= 1`) is PIN-required: no single-own-line shortcut, missing
@@ -58,34 +58,34 @@ use crate::routing::{
     TRIES_PER_CALL, TRIES_PER_DAY, lines_on, open_line_on, party_of, pin_alert, route_rule,
 };
 
-/// How many PINs one assignment draws before it gives up (CALL-003, D-1755).
+/// How many PINs one assignment draws before it gives up (CALL-003).
 pub const PIN_DRAWS: u8 = 8;
 /// The domain label of the calling-number digest in `calls.pin_try` (PRIV-024).
 pub const PIN_TRY_LABEL: &str = "pin-try|v1";
 
 /// Two-byte values drawn at most for one number; each is rejected with odds 5,536 in 65,536, so
-/// all 64 rejected (about 2e-69) is never the reason a draw fails (D-2451).
+/// all 64 rejected (about 2e-69) is never the reason a draw fails.
 const NUMBER_TRIES: u8 = 64;
-/// The largest multiple of 10,000 two bytes hold; values from it up are drawn again (D-2451).
+/// The largest multiple of 10,000 two bytes hold; values from it up are drawn again.
 const UNBIASED_BELOW: u16 = 60_000;
 
 /// The first unused PIN of at most [`PIN_DRAWS`] numbers from `source`; a failed or invalid draw
-/// costs that one draw, not the rest; `None` when no draw gave a free PIN (CALL-003, CALL-017,
-/// D-1755, D-2451).
+/// costs that one draw, not the rest; `None` when
+/// no draw gave a free PIN (CALL-003, CALL-017).
 pub(crate) fn draw_pin(used: &[JobPin], mut source: impl FnMut() -> Option<u16>) -> Option<JobPin> {
     (0..PIN_DRAWS)
         .filter_map(|_| source().and_then(JobPin::from_number))
         .find(|pin| !used.contains(pin))
 }
 
-/// One number below 10,000 from the OS random source, without modulo bias (D-2451).
+/// One number below 10,000 from the OS random source, without modulo bias.
 fn os_number() -> Option<u16> {
     number_from(|bytes| SysRng.try_fill_bytes(bytes).ok())
 }
 
 /// One number below 10,000 from two-byte values `fill` writes, drawing again while a value is at
 /// least [`UNBIASED_BELOW`]; `None` only when `fill` fails (or, never in practice, after
-/// [`NUMBER_TRIES`] rejections) (CALL-003, D-2451).
+/// [`NUMBER_TRIES`] rejections) (CALL-003).
 fn number_from(mut fill: impl FnMut(&mut [u8; 2]) -> Option<()>) -> Option<u16> {
     for _ in 0..NUMBER_TRIES {
         let mut bytes = [0_u8; 2];
@@ -98,7 +98,7 @@ fn number_from(mut fill: impl FnMut(&mut [u8; 2]) -> Option<()>) -> Option<u16> 
     None
 }
 
-/// A PIN no open line on `number` holds, drawn under the pool lock in `tx` (CALL-003, D-1755).
+/// A PIN no open line on `number` holds, drawn under the pool lock in `tx` (CALL-003).
 pub(crate) async fn allocate_pin(
     tx: &mut PgConnection,
     number: &str,
@@ -112,7 +112,7 @@ pub(crate) async fn allocate_pin(
 }
 
 /// The stored PIN of line `line`, open or closed; `None` for a line assigned before T262
-/// (CALL-003, CALL-011, D-1755). Never derived from the ID.
+/// (CALL-003, CALL-011). Never derived from the ID.
 ///
 /// # Errors
 ///
@@ -134,7 +134,7 @@ pub fn arizona_day(at: Timestamp) -> Date {
 /// [`PIN_TRY_LABEL`] and the E.164 number, every field length-prefixed as `IdempotencyKey::derive`
 /// and `core`'s ID derivation do. A number that is not E.164 (withheld, anonymous) is digested as
 /// the one word `anonymous`, so all such callers share one count (PRIV-002, PRIV-024, CALL-025);
-/// no country code starts with 0, so a "+0..." is not E.164 either (D-2092, L-2390).
+/// no country code starts with 0, so a "+0..." is not E.164 either.
 #[must_use]
 pub fn caller_digest(secret: &SecretString, version: u16, caller: &SecretString) -> [u8; 32] {
     let number = caller.expose_secret().trim();
@@ -176,7 +176,7 @@ pub async fn pin_tries_today(
 }
 
 /// The stored start of the call with parent CallSid `parent`: its line and when the webhook
-/// answered with the dial (FEE-022, D-1836); T271 and T282 read it.
+/// answered with the dial (FEE-022); T271 and T282 read it.
 ///
 /// # Errors
 ///
@@ -188,11 +188,11 @@ pub async fn call_start(
     models::call_start(db, parent).await
 }
 
-/// FEE-022, D-1836, D-3118: the open line on pool number `pool_number` whose homeowner has the
+/// FEE-022: the open line on pool number `pool_number` whose homeowner has the
 /// phone `dialed` (the dialed leg's `To`), when exactly one open line on that number is hers;
 /// `None` otherwise. The status route creates a start whose webhook write was lost on it. Her
 /// phone is looked up in the vault's index only, never the business directory: a homeowner whose
-/// phone is also a business's is still her (D-3527, L-2397).
+/// phone is also a business's is still her.
 ///
 /// # Errors
 ///
@@ -204,7 +204,7 @@ pub async fn dialed_line(
     dialed: &SecretString,
 ) -> Result<Option<Uuid>, CallsError> {
     // Her own contact, even when the phone is also a business's: `party_of` would answer the
-    // business first (L-2397).
+    // business first.
     let her = match find_by_phone(db, vault, dialed.expose_secret()).await {
         Ok(Some(contact)) => contact,
         Ok(None) | Err(VaultError::BadPhone) => return Ok(None),
@@ -241,7 +241,7 @@ pub enum VoiceReply {
     /// Read these words back; connect only on the caller's confirm (CALL-005).
     ReadBack(Readback),
     /// The homeowner calls her own open line: ring this business with `call_back_dial`, once its
-    /// phone is opened; nothing is stored yet (CALL-002, D-7659).
+    /// phone is opened; nothing is stored yet (CALL-002).
     CallBack(CallBack),
     /// Hang up: too many tries, refused for the day, or nothing to dial.
     HangUp,
@@ -259,7 +259,7 @@ pub struct VoiceKeys<'a> {
 
 /// [`voice_turn_reporting`] with the dial's status callback at the bare [`DIALED_STATUS_PATH`],
 /// resolved by Twilio against the voice URL; for callers with no public base URL (the done tests
-/// that build [`VoiceKeys`] by literal). The voice route calls [`voice_turn_reporting`] (D-3118).
+/// that build [`VoiceKeys`] by literal). The voice route calls [`voice_turn_reporting`].
 ///
 /// # Errors
 ///
@@ -274,11 +274,11 @@ pub async fn voice_turn(
     voice_turn_reporting(db, vault, (keys, DIALED_STATUS_PATH), v, now).await
 }
 
-/// Answers one turn of `v` at `now` (CALL-002 to CALL-005, CALL-025, SEC-017, D-1755): routes on
+/// Answers one turn of `v` at `now` (CALL-002 to CALL-005, CALL-025, SEC-017): routes on
 /// the stored PINs with the stored counts, counts a wrong try once per (CallSid, try), and on a
 /// connect dials the homeowner from the pool number, asking for the dialed leg's status callbacks
-/// at `status_url` (the public base plus [`DIALED_STATUS_PATH`], CALL-008, D-3118), and stores the
-/// call's start (D-1836). Call it outside a transaction (the vault refuses a read inside one).
+/// at `status_url` (the public base plus [`DIALED_STATUS_PATH`], CALL-008), and stores the
+/// call's start. Call it outside a transaction (the vault refuses a read inside one).
 ///
 /// # Errors
 ///
@@ -305,11 +305,11 @@ pub async fn voice_turn_reporting(
 }
 
 /// How a turn was judged: its step, and the line its try read back, as stored with the try
-/// (`calls.pin_call.readback_line`; SEC-017, CALL-005, D-2201).
+/// (`calls.pin_call.readback_line`; SEC-017, CALL-005).
 type Judged = (Step, Option<Uuid>);
 
-/// Judges one turn, committed before it returns, so no vault read or dial runs inside (CALL-025,
-/// D-7639). A signed Try (`try_no >= 1`) reads the day's count, compares its PIN, counts a wrong
+/// Judges one turn, committed before it returns, so no vault read or dial runs inside (CALL-025).
+/// A signed Try (`try_no >= 1`) reads the day's count, compares its PIN, counts a wrong
 /// one and raises the abuse alert in one transaction under the caller's day lock: calls at once
 /// are judged one after another, so no more than [`TRIES_PER_DAY`] wrong PINs are ever compared,
 /// and a try is never kept without the alert it owes. Any other turn only reads the count.
@@ -345,12 +345,12 @@ async fn judge(
 
 /// [`judge`] for a signed Try, under the caller's day lock in `tx`. A wrong PIN, missing digits
 /// included, is recorded for (CallSid, try) with the count before it and the line it reads back,
-/// then counted once, and a hang-up raises its alert (SEC-017, CALL-025, CALL-005, D-2201,
-/// D-6295). A call already started on line `started` reads back no other line (D-6343). A try
+/// then counted once, and a hang-up raises its alert (SEC-017, CALL-025, CALL-005).
+/// A call already started on line `started` reads back no other line. A try
 /// already recorded is judged again on its stored count and line: nothing is counted or alerted.
 /// Where a wrong PIN would hang up ([`last_chance`]) the alert is written before the PIN is
 /// compared, in a savepoint a right PIN rolls back: an alert that cannot be written fails right
-/// and wrong PINs alike, so no uncounted guess learns anything (D-7639).
+/// and wrong PINs alike, so no uncounted guess learns anything.
 async fn judge_try(
     tx: &mut PgConnection,
     key: &TryKey<'_>,
@@ -402,7 +402,7 @@ fn last_chance(try_no: u8, today: i16) -> bool {
 }
 
 /// A repeated callback of a recorded try: the step of the count `before` it was judged on, and
-/// the line it read back (SEC-017, CALL-005, D-2201).
+/// the line it read back (SEC-017, CALL-005).
 async fn judge_again(
     tx: &mut PgConnection,
     turn: (Party, &VoiceCall<'_>),
@@ -415,7 +415,7 @@ async fn judge_again(
 
 /// Records read-back try `try_no` of call `sid`, judged on `before`, with the line read back, in
 /// the try's own insert (no `UPDATE` is granted); `false` when that try was already recorded
-/// (SEC-017, CALL-005, D-2201).
+/// (SEC-017, CALL-005).
 async fn record_readback_try(
     tx: &mut PgConnection,
     (sid, try_no): (&str, i16),
@@ -437,7 +437,7 @@ async fn record_readback_try(
 }
 
 /// The line read back at try `try_no` of call `sid`; `None` when that try read nothing back or
-/// was never recorded (CALL-005, D-2201).
+/// was never recorded (CALL-005).
 async fn readback_line(
     db: &mut PgConnection,
     (sid, try_no): (&str, i16),
@@ -454,7 +454,7 @@ async fn readback_line(
 }
 
 /// Line `line` when it is still open on `number` and still belongs to `business`; else `None`
-/// (CALL-005, CALL-002, D-2201).
+/// (CALL-005, CALL-002).
 async fn still_bound(
     db: &mut PgConnection,
     (business, number): (Uuid, &str),
@@ -466,8 +466,8 @@ async fn still_bound(
 
 /// The read-back of the bound `line` (a new turn or Twilio's resend of it): its homeowner's first
 /// name and street while the line is still open on `number` and the caller's business's; else the
-/// PIN prompt, never another line's words (CALL-005, D-026, D-2201). Under the parent CallSid's
-/// lock, a call already started on another line hangs up before any read (D-6343).
+/// PIN prompt, never another line's words (CALL-005). Under the parent CallSid's
+/// lock, a call already started on another line hangs up before any read.
 async fn read_back_bound(
     db: &mut PgConnection,
     vault: &Vault,
@@ -485,7 +485,7 @@ async fn read_back_bound(
     reply
 }
 
-/// [`read_back_bound`] under the parent CallSid's lock (CALL-005, D-2201, D-6343).
+/// [`read_back_bound`] under the parent CallSid's lock (CALL-005).
 async fn read_back_locked(
     db: &mut PgConnection,
     vault: &Vault,
@@ -511,7 +511,7 @@ fn count(n: i16) -> u8 {
 }
 
 /// The routing step for turn `v` on the number's open `stored` lines and their PINs and the day's
-/// count `today` (a signed Try is PIN-required, D-6295).
+/// count `today` (a signed Try is PIN-required).
 fn step_of(
     (party, v): (Party, &VoiceCall<'_>),
     today: i16,
@@ -533,10 +533,10 @@ fn first_line(stored: &[(RoutedLine, Option<JobPin>)]) -> Option<Uuid> {
     stored.first().map(|(l, _)| l.line)
 }
 
-/// The webhook's reply for `step`; a connect dials (CALL-002, D-1836). A read-back reaches here
+/// The webhook's reply for `step`; a connect dials (CALL-002). A read-back reaches here
 /// only when no line was bound to the try (the pool changed between the judging and this step, or
 /// the call already started on another line), so nothing is read back and the caller is asked for
-/// the PIN (CALL-005, D-2201, D-6343).
+/// the PIN (CALL-005).
 async fn reply(
     db: &mut PgConnection,
     vault: &Vault,
@@ -553,7 +553,7 @@ async fn reply(
 }
 
 /// [`voice_confirm_reporting`] with the dial's status callback at the bare [`DIALED_STATUS_PATH`],
-/// as [`voice_turn`] (D-3118).
+/// as [`voice_turn`].
 ///
 /// # Errors
 ///
@@ -571,10 +571,10 @@ pub async fn voice_confirm(
 /// Confirms the read-back given at try `v.try_no`: the line stored with that try (the one read
 /// back) is connected when `pressed`, only when that try was recorded as the second of an
 /// A-attested call and the line is still open on the call's pool number and still the caller's
-/// business's (CALL-005, CALL-002, D-026, D-2201). A line closed or moved since, or a try that read
+/// business's (CALL-005, CALL-002). A line closed or moved since, or a try that read
 /// nothing back, never connects another line: the caller is asked for the PIN again or the call
 /// ends. Nothing is counted. A connect asks for the dialed leg's status callbacks at `status_url`
-/// (CALL-008, D-3118).
+/// (CALL-008).
 ///
 /// # Errors
 ///
@@ -607,12 +607,12 @@ pub async fn voice_confirm_reporting(
 }
 
 /// Dials the homeowner of `line` from its pool number and stores the call's start once per
-/// parent CallSid (CALL-002, FEE-022, D-1836). The homeowner herself calling is answered with
-/// [`VoiceReply::CallBack`], for `server` to ring the business (D-7659). A parent CallSid binds to
+/// parent CallSid (CALL-002, FEE-022). The homeowner herself calling is answered with
+/// [`VoiceReply::CallBack`], for `server` to ring the business. A parent CallSid binds to
 /// one line for good: under its advisory lock (taken before any contact read, released on every
-/// returned path; held past its 2 s bound, the turn hangs up, D-6377), a call already started on
+/// returned path; held past its 2 s bound, the turn hangs up), a call already started on
 /// another line hangs up with nothing read, and a replay re-bridges its own line only while that
-/// line is open (SEC-017, CALL-008, D-3527, D-6225).
+/// line is open (SEC-017, CALL-008).
 async fn connect(
     db: &mut PgConnection,
     vault: &Vault,
@@ -634,7 +634,7 @@ async fn connect(
 
 /// [`connect`] under the parent CallSid's lock: the binding is checked before the contact read,
 /// and the start is stored only once the dial is built, so a failure before the dial stores no
-/// start and a replay keeps the first start's time (FEE-022, D-1836, D-6343).
+/// start and a replay keeps the first start's time (FEE-022).
 async fn connect_locked(
     db: &mut PgConnection,
     vault: &Vault,
@@ -677,8 +677,8 @@ async fn connect_locked(
 
 #[cfg(test)]
 mod tests {
-    //! TD-CALL-13's forced-collision cases (CALL-003, D-1755) on the pure draw, and TD-CALL-20's
-    //! failed-draw and rejection cases (CALL-003, CALL-017, D-2451).
+    //! TD-CALL-13's forced-collision cases (CALL-003) on the pure draw, and TD-CALL-20's
+    //! failed-draw and rejection cases (CALL-003, CALL-017).
     use super::{PIN_DRAWS, draw_pin, number_from};
     use crate::routing::JobPin;
 
@@ -714,7 +714,7 @@ mod tests {
     }
 
     /// TD-CALL-20: values of 60,000 or more are drawn again; the first below is taken mod 10,000.
-    /// Six rejected values come first, more than a 4-try cap would allow (D-2597).
+    /// Six rejected values come first, more than a 4-try cap would allow.
     #[test]
     fn td_call_20_rejected_values_are_drawn_again() {
         let rejected = [65_535_u16, 60_000, 61_234, 63_000, 64_999, 60_001];
@@ -738,7 +738,7 @@ mod tests {
     }
 
     /// TD-CALL-20: the rejection cap of 64 draws ends a draw that only ever gives rejected values;
-    /// the literal 64 is pinned so a small cap cannot come back (D-2597).
+    /// the literal 64 is pinned so a small cap cannot come back.
     #[test]
     fn td_call_20_the_rejection_cap_ends_the_draw() {
         let mut calls = 0_u32;

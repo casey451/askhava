@@ -1,10 +1,10 @@
 //! The AI-019 writer's last step: an AI-written question, job card or project file is used only
 //! when it passes every code check, else the fixed template or her own scrubbed words go instead
-//! (AI-019, AI-021, D-430, D-492, D-988).
+//! (AI-019, AI-021).
 //!
 //! The caller makes the AI call (no call for an unverified web chat or past the daily cap,
 //! AI-021) and hands the reply's text here with what she gave and the business names to keep
-//! out (D-493). A question falls back to the bank's fixed wording; a card or project file to her
+//! out. A question falls back to the bank's fixed wording; a card or project file to her
 //! scrubbed words, which are never AI output. The result is what the homeowner is shown; an
 //! AI-written card still needs her approval or her having seen it before it goes out (INT-041,
 //! the caller's step). Nothing here sends anything (AI-006).
@@ -14,7 +14,7 @@ use laftly_privacy::api::ScrubbedText;
 use crate::output_checks::{Against, CheckHit, check_output};
 use crate::schemas::TextKind;
 
-/// What the homeowner gave and what an AI-written text must leave out (AI-019, D-493).
+/// What the homeowner gave and what an AI-written text must leave out (AI-019).
 #[derive(Debug, Clone, Copy)]
 pub struct WriteSources<'a> {
     /// Her scrubbed request (AI-004), and the fallback for a card or project file.

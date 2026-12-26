@@ -1,8 +1,8 @@
-//! Two pilot scorecard inputs `ops` keeps for T158's page (OPS-039, PICK-057; D-3753, D-3883):
-//! the businesses' "Not a fit for us" answers and Casey's weekly minutes entry.
+//! Two pilot scorecard inputs `ops` keeps for the page (OPS-039, PICK-057):
+//! the businesses' "Not a fit for us" answers and the owner's weekly minutes entry.
 //!
 //! This module is the only writer and reader of `ops.not_a_fit_answer` and `ops.minutes_entry`
-//! (migration `0200_ops_scorecard_inputs.sql`, T479). A not-a-fit answer is one row per business
+//! (migration `0200_ops_scorecard_inputs.sql`). A not-a-fit answer is one row per business
 //! and job: a second answer for the same pair adds nothing. The answer changes no routing or fee:
 //! nothing outside this module reads it, and only [`not_a_fit_counts`] reports it, as the count per
 //! trade and reason in an Arizona calendar month. A minutes entry is append-only; the latest entry
@@ -186,8 +186,8 @@ fn as_int(minutes: u32) -> i32 {
     i32::try_from(minutes).unwrap_or(i32::MAX)
 }
 
-/// OPS-039: Casey (`owner`) enters `minutes` for the Arizona week holding `at`; a later entry for
-/// the same week replaces this one when read, and no entry is ever changed.
+/// OPS-039: the owner (`owner`) enters `minutes` for the Arizona week holding `at`; a later entry
+/// for the same week replaces this one when read, and no entry is ever changed.
 ///
 /// # Errors
 ///

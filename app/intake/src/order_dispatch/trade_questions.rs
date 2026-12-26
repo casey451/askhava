@@ -28,13 +28,13 @@ use super::{
     WHICH_FITS_TEMPLATE, asked, kept_words, open_job,
 };
 
-/// INT-014, INT-015, D-4441, INT-005 (D-7288): the open step-5 question again with no row
+/// INT-014, INT-015, INT-005: the open step-5 question again with no row
 /// written: `trade_ask` once asked while no trade is read, else the trade question
 /// ([`trade_opinion::again`]) or "Which fits best?" while asked and not answered; else nothing. An
 /// AI-turn hand-off a 911 hold kept pending has its step taken here (no later turn or backstop sends
 /// it): with no trade read the trade question, never asked, is asked as [`ask_trade`] asks it; with
 /// one, step 5 runs on the reading the hold kept, or waits for one still out
-/// ([`trade_opinion::gate`], D-7602).
+/// ([`trade_opinion::gate`]).
 pub(super) async fn open_question_again<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -87,7 +87,7 @@ pub(super) async fn open_question_again<S: Seam>(
     Ok(vec![ask_fit(tx, sink, request, &options, settings).await?])
 }
 
-/// INT-016, INT-015, D-4441: no trade is read and this reply named none: `trade_ask` while it was
+/// INT-016, INT-015: no trade is read and this reply named none: `trade_ask` while it was
 /// asked fewer than twice (a [`TRADE_ASK`] marker each time), else nothing and the request waits;
 /// each later reply is still read as the trade answer. Never the INT-017 reply for want of a trade.
 pub(super) async fn ask_trade<S: Seam>(
@@ -104,7 +104,7 @@ pub(super) async fn ask_trade<S: Seam>(
     Ok(vec![send_trade_ask(tx, sink, request, settings).await?])
 }
 
-/// D-4441, TXT-003: queues `trade_ask` in the request's language (Spanish only while on).
+/// TXT-003: queues `trade_ask` in the request's language (Spanish only while on).
 async fn send_trade_ask<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -121,7 +121,7 @@ async fn send_trade_ask<S: Seam>(
 
 /// INT-014, INT-012, TXT-003: queues "Which fits best?" in the request's language (Spanish only
 /// while on), `options` numbered from 1 after it (the job type labels as `matching` reads them
-/// back, D-103); writes no row.
+/// back); writes no row.
 async fn ask_fit<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -167,7 +167,7 @@ pub(super) enum Fit<T> {
     Go(Vec<(String, String)>),
 }
 
-/// INT-014, INT-015, INT-012, INT-040, D-103, D-105: "Which fits best?" before the coverage line
+/// INT-014, INT-015, INT-012, INT-040: "Which fits best?" before the coverage line
 /// when the stored candidates call for it ([`rebuilt`]): asked once (an `asked` marker), its
 /// reply read by `Candidates::fit_step`: a chosen job type is stored as the request's one pair
 /// ([`store_pairs`], marker `chosen`), an unusable reply asks once more with the same options in
@@ -218,7 +218,7 @@ pub(super) async fn fit_turn<S: Seam>(
     Ok(Fit::Go(kept.job_types))
 }
 
-/// D-5400, D-7601, PRIV-008, INT-007: on the turn that opens the request's first `job`, keeps the
+/// PRIV-008, INT-007: on the turn that opens the request's first `job`, keeps the
 /// scrubbed words [`read_first`] held under the request's own ID as the job's description, keyed
 /// with the request's first message (scrubbed again, as `order::keep_words` always does), and
 /// deletes the held row, in the same transaction. Returns the words; empty when none were held.
@@ -255,7 +255,7 @@ pub(super) enum Named {
     Nothing,
 }
 
-/// AI-029, AI-028, INT-049, LIC-017, PRIV-008 (D-5178, D-7601): step 5 with no trade read. The AI
+/// AI-029, AI-028, INT-049, LIC-017, PRIV-008: step 5 with no trade read. The AI
 /// turn gets her held description and this reply, each with any ZIP cut; else the reply is read as
 /// the trade answer ([`trade_answer`]). When that opens the job, the held description becomes the
 /// job's kept words and the coverage step reads it with the reply, which is still never kept.
@@ -278,7 +278,7 @@ pub(super) async fn named_trade(
     Ok(Named::Trade(trade, job, words))
 }
 
-/// D-7601: her `held` description and this turn's `reply` as one text: the reply alone when nothing
+/// Her `held` description and this turn's `reply` as one text: the reply alone when nothing
 /// is held or it already holds the description (the AI turn's text does), the description alone
 /// when the reply has no letter (a bare ZIP).
 pub(super) fn step_words(held: &str, reply: &str) -> String {
@@ -291,12 +291,12 @@ pub(super) fn step_words(held: &str, reply: &str) -> String {
     }
 }
 
-/// INT-016, INT-043, INT-009, D-4441: her reply read as the trade answer; its first keyword trade
+/// INT-016, INT-043, INT-009: her reply read as the trade answer; its first keyword trade
 /// opens the request's first job through [`open_job`], keyed with her newest property and with no
 /// INT-009 lookup (INT-007 governs a message's own words, not the order opening the job her answer
 /// named, so a one-word "plumbing" opens it too), then its `trade_reading` row and its keyword
-/// pairs ([`store_pairs`], codes only) are written; her words are never kept (D-4360, D-4441).
-/// INT-040, D-105, D-7596, D-7614: a trade the AI is sure of (never a less sure one) comes before the keyword one, and its job type
+/// pairs ([`store_pairs`], codes only) are written; her words are never kept.
+/// INT-040: a trade the AI is sure of (never a less sure one) comes before the keyword one, and its job type
 /// joins the stored pairs (`AiPick::pair`); the keyword pairs all stay.
 async fn trade_answer(
     tx: &mut PgConnection,

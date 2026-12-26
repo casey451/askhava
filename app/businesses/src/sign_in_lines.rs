@@ -1,4 +1,4 @@
-//! Where one team member's sign-in code may go, as opaque IDs (SEC-004; D-3562, T280).
+//! Where one team member's sign-in code may go, as opaque IDs (SEC-004).
 //!
 //! `portals`' `CodeAddress::code_to` gets only a team-member row ID; the composition needs that
 //! member's business, sign-in mailbox and own texting lines to open the right number or address
@@ -8,8 +8,8 @@
 //! person's own phone") and a text box is ticked for its current number by a current member (as
 //! `consent::may_text` reads it, CON-019), so a code never goes to another person's phone or to a
 //! number nobody ticked: after `team::set_number` raises the line's `number_version` the line is
-//! left out, and the code goes to the sign-in address, until the new number's box is ticked
-//! (D-5081 finding F39, T777). The owner's approval of the line is not asked for here (D-5117).
+//! left out, and the code goes to the sign-in address, until the new number's box is ticked.
+//! The owner's approval of the line is not asked for here.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -28,10 +28,10 @@ pub struct SignInLines {
     pub texting_lines: Vec<Uuid>,
 }
 
-/// SEC-004, CON-019, D-3562: `member`'s sign-in IDs, `None` unless `member` is a current member
+/// SEC-004, CON-019: `member`'s sign-in IDs, `None` unless `member` is a current member
 /// (`removed_at` null). The lines are the `staff_phone` rows `member` linked in the same business,
 /// leaving out the main phone, with a text box ticked by a current member for the line's current
-/// `number_version` (D-4039, D-5117); the owner's approval is not a condition.
+/// `number_version`; the owner's approval is not a condition.
 ///
 /// # Errors
 ///

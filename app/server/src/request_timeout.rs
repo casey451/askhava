@@ -1,4 +1,4 @@
-//! The web process's whole-request time limit and panic answer (T286, D-1870, D-2208; SEC-012).
+//! The web process's whole-request time limit and panic answer (SEC-012).
 //!
 //! `build_router` puts both inside the security-headers and request-ID layers, so every answer
 //! here still carries the SEC-012 headers and the `x-request-id`. A request whose handler or body
@@ -19,20 +19,20 @@ use axum::response::{IntoResponse, Response};
 use laftly_core::api::Settings;
 use tower_http::catch_panic::CatchPanicLayer;
 
-/// Seconds a client is asked to wait before retrying a timed-out request (D-1870).
+/// Seconds a client is asked to wait before retrying a timed-out request.
 const RETRY_AFTER_SECS: &str = "5";
 
 /// The whole-request time limit, from `LAFTLY_REQUEST_TIMEOUT_SECS` (10 to 300 seconds, checked
-/// by `Settings::from_pairs`; default 60, D-1870).
+/// by `Settings::from_pairs`; default 60).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RequestTimeout(Duration);
 
 impl RequestTimeout {
     /// The default limit, 60 seconds: longer than three Stripe calls at the adapters' 15-second
-    /// limit, the longest chain of bounded vendor calls one handler makes (D-1870, FEE-037).
+    /// limit, the longest chain of bounded vendor calls one handler makes (FEE-037).
     pub const DEFAULT: Self = Self(Duration::from_secs(60));
 
-    /// The limit the settings name (`LAFTLY_REQUEST_TIMEOUT_SECS`, D-1870).
+    /// The limit the settings name (`LAFTLY_REQUEST_TIMEOUT_SECS`).
     #[must_use]
     pub fn from_settings(settings: &Settings) -> Self {
         Self(Duration::from_secs(settings.request_timeout_secs()))
@@ -46,7 +46,7 @@ impl RequestTimeout {
 }
 
 /// Middleware (`axum::middleware::from_fn_with_state`) that cuts a request still unanswered at
-/// `limit`, body reading included, with [`timed_out`] and drops its handler (D-1870, FEE-037).
+/// `limit`, body reading included, with [`timed_out`] and drops its handler (FEE-037).
 pub async fn limit_request(
     State(limit): State<RequestTimeout>,
     request: Request,
@@ -65,7 +65,7 @@ pub async fn limit_request(
 }
 
 /// The answer to a cut request: 503 with `Retry-After: 5` and `Cache-Control: no-store`, empty
-/// body; the outer layers add the SEC-012 headers and the request ID (D-1870).
+/// body; the outer layers add the SEC-012 headers and the request ID.
 #[must_use]
 pub fn timed_out() -> Response {
     let mut response = StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -79,14 +79,14 @@ pub fn timed_out() -> Response {
 }
 
 /// The panic layer `build_router` puts innermost: a panicking handler is answered by
-/// [`panicked`], and the process keeps serving (SEC-012, D-2208).
+/// [`panicked`], and the process keeps serving (SEC-012).
 #[must_use]
 pub fn catch_panic() -> CatchPanicLayer<fn(Box<dyn Any + Send + 'static>) -> Response> {
     CatchPanicLayer::custom(panicked as fn(Box<dyn Any + Send + 'static>) -> Response)
 }
 
 /// The answer to a panic: 500 with `Cache-Control: no-store` and an empty body; the panic payload
-/// is dropped unread, so its message reaches neither the client nor the log (SEC-012, D-2208).
+/// is dropped unread, so its message reaches neither the client nor the log (SEC-012).
 #[must_use]
 pub fn panicked(_payload: Box<dyn Any + Send + 'static>) -> Response {
     tracing::error!("a request handler panicked");

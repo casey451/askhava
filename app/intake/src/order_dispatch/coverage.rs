@@ -53,11 +53,11 @@ pub(super) async fn zip_answer<S: Seam>(
 }
 
 /// INT-016, INT-017, INT-009, INT-032, INT-014, INT-013, PRIV-008: step 5 once her town is stored.
-/// First, with a trade read, the second opinion on it ([`trade_opinion::gate`], D-7602): handed to
+/// First, with a trade read, the second opinion on it ([`trade_opinion::gate`]): handed to
 /// the AI turn, asked as the trade question, or settled, perhaps on another trade. Then the
 /// request's own first job and trade ([`trade_job`]); "Which fits best?" comes next when the
 /// candidates call for it ([`fit_turn`]); then the coverage is told, and an ALSO second job's right
-/// after it ([`tell_also`], D-4441); empty when nothing went.
+/// after it ([`tell_also`]); empty when nothing went.
 pub(super) async fn trade_check<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -97,9 +97,9 @@ pub(super) async fn trade_check<S: Seam>(
 
 /// INT-016, INT-007, INT-009, PRIV-008: step 5's trade, its job and the words the coverage step
 /// reads. A short first text that read a trade but opened no job opens it now, keyed with her new
-/// property, its held words kept as the job's ([`keep_held_words`], D-5400); with no trade read,
+/// property, its held words kept as the job's ([`keep_held_words`]); with no trade read,
 /// this reply is read as the trade answer ([`named_trade`]), whose trade is her own word or the
-/// AI's, so it gets no second opinion (D-7602).
+/// AI's, so it gets no second opinion.
 async fn trade_job<S: Seam>(
     tx: &mut PgConnection,
     sink: &S,
@@ -158,7 +158,7 @@ async fn finish_trade_check<S: Seam>(
     Ok(texts)
 }
 
-/// D-6550: a clarification or job offer takes precedence over further coverage.
+/// A clarification or job offer takes precedence over further coverage.
 fn coverage_paused<T: Templated>(texts: &[T]) -> bool {
     texts.iter().any(|q| {
         matches!(
@@ -168,7 +168,7 @@ fn coverage_paused<T: Templated>(texts: &[T]) -> bool {
     })
 }
 
-/// INT-032, INT-017, D-4441: after the first job's coverage line, the coverage line of the second
+/// INT-032, INT-017: after the first job's coverage line, the coverage line of the second
 /// job an ALSO opened before step 5 (the request's other job), through `routing::tell_coverage`;
 /// nothing when step 5 told nothing (no `trade_check` marker) or no ALSO job is open.
 async fn tell_also<S: Seam>(
@@ -293,11 +293,11 @@ async fn linked_pairs(
     Ok(rebuilt(trade, &own).job_types)
 }
 
-/// INT-016, INT-017, LIC-046, D-4441: `job`'s coverage line. For the first job (`first`) a trade
+/// INT-016, INT-017, LIC-046: `job`'s coverage line. For the first job (`first`) a trade
 /// in no open category gets the INT-017 reply through `routing::apply`, else the `trade_check`
 /// marker is written; a second job keeps its own refusal reason. Otherwise the
-/// count, by `quotes::api::pair_coverage` for the stored candidate `pairs` (D-4777), goes through
-/// `routing::tell_coverage`. LIC-017, LIC-018 (T776, D-5081): `route` reads `words`, the
+/// count, by `quotes::api::pair_coverage` for the stored candidate `pairs`, goes through
+/// `routing::tell_coverage`. LIC-017, LIC-018: `route` reads `words`, the
 /// move reading of `refusal_inputs::move_states` and the candidate job types, so a move leaving
 /// Arizona or a property-management request is refused here ([`refuse_card`] checks again later).
 pub(super) async fn tell<S: Seam>(
@@ -386,7 +386,7 @@ async fn tell_routed<S: Seam>(
     Ok(told.into_iter().collect())
 }
 
-/// CARD-001, INT-017, LIC-043, D-4777: the coverage `quotes::api::pair_coverage` counts in
+/// CARD-001, INT-017, LIC-043: the coverage `quotes::api::pair_coverage` counts in
 /// `(town, zip)` for `trade`'s stored candidate `pairs`, each under its own trade's license.
 pub(super) async fn count(
     tx: &mut PgConnection,
@@ -399,7 +399,7 @@ pub(super) async fn count(
         .map_err(|_| IntakeError::Quotes)
 }
 
-/// CARD-001, D-102, D-4777: the card facts of `trade`'s job: every candidate pair's job type.
+/// CARD-001: the card facts of `trade`'s job: every candidate pair's job type.
 pub(super) fn facts(trade: &str, pairs: &[(String, String)]) -> CardFacts {
     CardFacts {
         category: trade.to_owned(),

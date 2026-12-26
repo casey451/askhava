@@ -1,5 +1,5 @@
-//! The "Auto-confirm and pay if picked" tick stored with a quote (T209; PICK-048, PICK-056,
-//! FEE-014, FEE-042, SEC-038, D-401, D-480, D-491).
+//! The "Auto-confirm and pay if picked" tick stored with a quote (PICK-048, PICK-056,
+//! FEE-014, FEE-042, SEC-038).
 //!
 //! [`tick_auto_confirm`] stores one tick of a quote's box in `quotes.auto_confirm`: the member who
 //! ticked it, the fee shown, the authorization version ([`AUTO_CONFIRM_VERSION`], the wording of
@@ -7,8 +7,8 @@
 //! ends it (the business's own untick, or `picks`' void when the member, the card, the fee or the
 //! version no longer match); [`auto_confirm_of`] is the live tick `picks` reads at the pick, only
 //! one placed at or before the pick's own time;
-//! [`stripe_answer_filed`] reads the owner's filed Stripe answer (D-2783); T484's
-//! [`file_stripe_answer`] files one and [`latest_stripe_answer`] shows the newest (D-3753). This
+//! [`stripe_answer_filed`] reads the owner's filed Stripe answer;
+//! [`file_stripe_answer`] files one and [`latest_stripe_answer`] shows the newest. This
 //! module never decides whether the box shows (the answer filed, a saved card and the member's
 //! role are the portals route's), never checks the fresh Verify code (the route's
 //! `require_step_up` first) and never charges anything.
@@ -21,7 +21,7 @@ use sqlx::types::Uuid;
 
 /// The version of the PICK-048 authorization wording; a new wording takes a higher number, and a
 /// tick stored under another version never fires (PICK-056). Version 2 is the wording naming the
-/// renamed legal entity (D-3347, D-3426): a version-1 tick is void and the business ticks again.
+/// renamed legal entity: a version-1 tick is void and the business ticks again.
 pub const AUTO_CONFIRM_VERSION: i32 = 2;
 
 /// PICK-048: the box's own authorization, with the fee shown in whole dollars (cents only when
@@ -211,7 +211,7 @@ pub async fn auto_confirm_of(
     }))
 }
 
-/// PICK-048, FEE-014, D-401, D-2783: the latest Stripe answer filed through the owner
+/// PICK-048, FEE-014: the latest Stripe answer filed through the owner
 /// portal must allow off-session charges. Without an affirmative answer, the box stays
 /// hidden and the business's saved card cannot be charged automatically.
 ///
@@ -224,7 +224,7 @@ pub async fn stripe_answer_filed(db_conn: &mut PgConnection) -> Result<bool, Aut
         .is_some_and(|answer| answer.allows))
 }
 
-/// One filed Stripe written answer (PICK-048, D-2783): the date Stripe answered (`YYYY-MM-DD`),
+/// One filed Stripe written answer (PICK-048): the date Stripe answered (`YYYY-MM-DD`),
 /// the owner's reference to it, whether it allows charges without the business present and when
 /// it was filed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -239,10 +239,10 @@ pub struct StripeAnswer {
     pub filed_at: Timestamp,
 }
 
-/// PICK-048, FEE-014, D-2783, D-3753: files one Stripe written answer: one new append-only
+/// PICK-048, FEE-014: files one Stripe written answer: one new append-only
 /// `quotes.stripe_written_answer` row, with increasing filing time. The newest filing is in
 /// force for [`stripe_answer_filed`]. The owner portal calls it after the SEC-043 fresh factor,
-/// inside its own transaction, and audit-logs the returned row ID (SEC-006, D-4727).
+/// inside its own transaction, and audit-logs the returned row ID (SEC-006).
 ///
 /// # Errors
 /// [`AutoConfirmError::BadField`] for a reference that is blank or over 200 characters,
@@ -273,7 +273,7 @@ pub async fn file_stripe_answer(
     Ok(id)
 }
 
-/// D-3753: the newest filed Stripe written answer, the one in force, for the owner settings page;
+/// The newest filed Stripe written answer, the one in force, for the owner settings page;
 /// `None` when none is filed.
 ///
 /// # Errors
@@ -297,7 +297,7 @@ pub async fn latest_stripe_answer(
     }))
 }
 
-/// PICK-048, L-2921: take the lock in a separate statement so the next read sees
+/// PICK-048: take the lock in a separate statement so the next read sees
 /// the preceding commit. The owner's audit transaction retains it through commit.
 /// Amend D-4584 only for ties at database precision and backward clock steps.
 async fn filing_time(tx: &mut PgConnection, now: Timestamp) -> Result<Timestamp, AutoConfirmError> {

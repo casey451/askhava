@@ -13,7 +13,7 @@ use super::words::{
 };
 use super::{Token, fold, on};
 
-/// Whether a sentence ends after token `j` by `.`, `?` or `!` (D-6090, D-6102): never a period
+/// Whether a sentence ends after token `j` by `.`, `?` or `!`: never a period
 /// after a [`short`] word.
 pub(super) fn stops(tokens: &[Token], j: usize) -> bool {
     let t = &tokens[j];
@@ -25,7 +25,7 @@ pub(super) fn stops(tokens: &[Token], j: usize) -> bool {
 }
 
 /// Whether token `j` is a one-letter word, an [`ABBREVIATIONS`] word, or "No."/"Núm."/"num"
-/// before digits, after which a period ends no sentence (D-6090, D-6102).
+/// before digits, after which a period ends no sentence.
 fn short(tokens: &[Token], j: usize) -> bool {
     let word = fold(&tokens[j].key);
     let digits_next = tokens
@@ -36,10 +36,10 @@ fn short(tokens: &[Token], j: usize) -> bool {
         || (["no", "num"].contains(&word.as_str()) && digits_next)
 }
 
-/// Whether a street or house scan may step from token `j` to `j + 1` (AI-002, INT-038, D-6090):
+/// Whether a street or house scan may step from token `j` to `j + 1` (AI-002, INT-038):
 /// never onto or off a guarded token; across a sentence end only right after the scan's own cue
 /// (`cued`); across a line break also when either side is a house number ("123\nTest St") or
-/// after a [`short`] word ("1234 N.\nTest St", D-6166).
+/// after a [`short`] word ("1234 N.\nTest St").
 pub(super) fn joins(tokens: &[Token], guard: &[bool], j: usize, cued: bool) -> bool {
     let number = |k: usize| is_house_number(&tokens[k].key);
     let wrap = !tokens[j].brk || number(j) || number(j + 1) || short(tokens, j);
@@ -48,12 +48,12 @@ pub(super) fn joins(tokens: &[Token], guard: &[bool], j: usize, cued: bool) -> b
 }
 
 /// Whether a house number at `j` may join the street word after it across a period (not a `?`
-/// or `!`) or a line break: "1234. Test St", "Address: 1234. Test" (AI-002, D-6166).
+/// or `!`) or a line break: "1234. Test St", "Address: 1234. Test" (AI-002).
 pub(super) fn house_edge(tokens: &[Token], guard: &[bool], j: usize) -> bool {
     !guard[j] && !guard[j + 1] && !tokens[j].text.contains(['?', '!'])
 }
 
-/// The tokens of each own-age or own-school form (INT-038, AI-002, D-6090, D-6102, D-6166): an
+/// The tokens of each own-age or own-school form (INT-038, AI-002): an
 /// [`AGE_LEADS`] word, the words after it ([`form_anchor`]), then a [`child_age`] number, an
 /// age number word, a digit ordinal or a [`SCHOOL_WORDS`] word, and its [`TAIL_WORDS`]; or a
 /// leadless child age with a full age unit right after it ("12 years old"). The street, house,
@@ -91,8 +91,8 @@ pub(super) fn age_guard(tokens: &[Token]) -> Vec<bool> {
 /// For each token, the digits of the number run starting there up to its first sentence end or
 /// line break (as [`digit_run`] counts them), and whether that run is a comma list of child ages
 /// ("13, 14, 15"); a [`CONNECTORS`] word before digits carries the count on, as
-/// [`connected`] joins runs ("I'm 15 and 5 0142"); one backward pass, so the guard stays linear
-/// (D-6166, D-6178).
+/// [`connected`] joins runs ("I'm 15 and 5 0142");
+/// one backward pass, so the guard stays linear.
 fn runs_ahead(tokens: &[Token]) -> Vec<(usize, bool)> {
     let mut ahead = vec![(0, true); tokens.len() + 1];
     let ends = |k: usize| stops(tokens, k) || tokens[k].brk;
@@ -122,12 +122,12 @@ fn runs_ahead(tokens: &[Token]) -> Vec<(usize, bool)> {
     ahead
 }
 
-/// Whether the digits `d` are a child age from 1 to 19 without a leading zero (D-6174).
+/// Whether the digits `d` are a child age from 1 to 19 without a leading zero.
 fn listed(d: &str) -> bool {
     !d.starts_with('0') && d.parse::<u32>().is_ok_and(|v| (1..=19).contains(&v))
 }
 
-/// Whether the age number at `found` yields to the number run after it (AI-002, D-6166, D-6176):
+/// Whether the age number at `found` yields to the number run after it (AI-002):
 /// the run's digits up to a sentence end are under seven on their own but reach seven with the
 /// number's own, unless the run is a comma list of child ages ("I'm 12, 13, 14, 15?") whose digits
 /// with the number's are not exactly seven, the one total a whole phone fits ("I'm 5, 5, 5, 5, 1,
@@ -143,7 +143,7 @@ fn yields(tokens: &[Token], ahead: &[(usize, bool)], found: usize) -> bool {
 /// The anchor a form starting at `lead` reads, within six words, and the stated-name slot it
 /// skips, if any ("I'm Zelda, 12 years old"): [`FORM_WORDS`] and hedges between, "have" only
 /// after "I", "por" only after "estoy"; a sentence end stops it, and after a line break only a
-/// school anchor counts ("I'm in\n7th grade") (INT-038, D-6090, D-6166).
+/// school anchor counts ("I'm in\n7th grade") (INT-038).
 fn form_anchor(tokens: &[Token], lead: usize) -> Option<(usize, Option<usize>)> {
     let (mut hole, mut wrapped) = (None, false);
     for j in lead + 1..tokens.len().min(lead + 7) {
@@ -170,7 +170,7 @@ fn form_anchor(tokens: &[Token], lead: usize) -> Option<(usize, Option<usize>)> 
 
 /// Whether word `j`, right after "I'm", "am" or "soy", is a stated name before an age number,
 /// hedge or school word ("I'm Zelda, 12", "soy Zelda menor"): the name is cut as usual, the form
-/// around it kept (INT-038, AI-002, D-6166).
+/// around it kept (INT-038, AI-002).
 fn name_slot(tokens: &[Token], j: usize, prev: &str) -> bool {
     let word = fold(&tokens[j].key);
     let next = tokens.get(j + 1).map(|t| fold(&t.key)).unwrap_or_default();
@@ -185,14 +185,14 @@ fn name_slot(tokens: &[Token], j: usize, prev: &str) -> bool {
         && (age_number(&next) || on(AGE_WORDS, &next) || on(SCHOOL_WORDS, &next))
 }
 
-/// A child age in digits ([`child_age`]) or an age number word (D-6090, D-6166).
+/// A child age in digits ([`child_age`]) or an age number word.
 fn age_number(word: &str) -> bool {
     child_age(word) || on(&AGE_WORDS[..AGE_NUMBER_LINES], word)
 }
 
 /// A one- or two-digit number from 1 to 19, alone, with a decimal part ("12.5", "12,5") or
 /// joined to a year unit ("12yrs", "12yo", "12años", "12y/o", "12-year-old"), the ages the
-/// INT-038 stop reads (D-6166).
+/// INT-038 stop reads.
 fn child_age(word: &str) -> bool {
     let digits = word.chars().take_while(char::is_ascii_digit).count();
     let (whole, rest) = word.split_at(digits);
@@ -206,7 +206,7 @@ fn child_age(word: &str) -> bool {
         && (rest.is_empty() || decimal || joined)
 }
 
-/// Whether the folded `word` starts a T898 or T912 lead (INT-038, D-6102).
+/// Whether the folded `word` starts a T898 or T912 lead (INT-038).
 pub(super) fn age_lead(word: &str) -> bool {
     AGE_LEADS.contains(&word)
 }

@@ -1,13 +1,13 @@
-//! The refused-at-Confirm ending and the public Confirm deadline (PICK-020, PICK-046, PICK-047;
-//! D-056, D-4349, D-5017; T772).
+//! The refused-at-Confirm ending and the public
+//! Confirm deadline (PICK-020, PICK-046, PICK-047).
 //!
-//! The Confirm press (`payments`, T664) re-checks the stored license and account results
+//! The Confirm press (`payments`) re-checks the stored license and account results
 //! (`confirm::check_at_confirm`, PICK-020) against the pick's stored window end, which
 //! [`confirm_deadline`] reads for it. When that check refuses, [`refuse_confirm`] runs the whole
 //! ending in the press's transaction: the pick ends and moves to her backup
 //! (`confirm::refused_at_confirm`), the job returns from Awaiting confirm to Quotes ready when no
 //! pick then waits, and only after that last move her PICK-047 or PICK-046 text event is queued
-//! at the job's new version, as `handlers::lapse_at` and `cant_take::end_waiting` do (D-3750).
+//! at the job's new version, as `handlers::lapse_at` and `cant_take::end_waiting` do.
 //! The press (`portals::confirm_moves`) first closes the PaymentIntent unless a charge may still
 //! succeed; the ending closes one left open.
 
@@ -24,7 +24,7 @@ use crate::models::{self, PicksError};
 use crate::pick_ended::{pick_business, queue_backup_text};
 use crate::status::{PickStatus, awaits_confirm};
 
-/// PICK-020, D-056, D-5017: the stored end of pick `pick`'s Confirm window (`confirm_due`) while
+/// PICK-020: the stored end of pick `pick`'s Confirm window (`confirm_due`) while
 /// it still awaits its Confirm, the deadline `check_at_confirm` takes; `None` when the window has
 /// not started (its notice is not sent yet) or the pick no longer waits. It changes nothing.
 ///
@@ -46,7 +46,7 @@ pub async fn confirm_deadline(
     Ok(due.flatten().map(|t| t.to_jiff()))
 }
 
-/// PICK-020, PICK-047, PICK-046, CON-029, D-4349, D-5017: inside the caller's transaction, ends
+/// PICK-020, PICK-047, PICK-046, CON-029: inside the caller's transaction, ends
 /// waiting pick `pick` of `job` whose Confirm `check_at_confirm` refused for `refusal` (an ended
 /// window expires it, an account or license refusal cancels it as `ineligible`; no fee, nothing
 /// released) and moves it at once to her backup. The job returns from Awaiting confirm to Quotes

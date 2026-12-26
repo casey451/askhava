@@ -1,30 +1,30 @@
-//! The public face of `laftly-portals`: everything other crates may call (D-481).
+//! The public face of `laftly-portals`: everything other crates may call.
 //!
 //! The shared web security (SEC-009, SEC-012, SEC-013, SEC-034, SEC-042, SEC-048): the header
 //! and cross-site middleware, the CSRF form extractor, sessions with their `__Host-` cookies and
 //! realm proofs for vault reads (SEC-046), and the security event log with its hourly alert.
 //! The homeowner's quote page router and its pure numbering and 30-day rules (PICK-008 to
-//! PICK-012, SEC-037, T052). The pick review step's router and the pick result page (PICK-016,
-//! PICK-017, PICK-054, A11Y-014, T055). The business's Confirm review step and its press answers
-//! (PICK-021, FEE-014, FEE-045, CON-029, T224). The "Why was I charged?" page of a charge (FEE-031,
-//! T068). The business sign-up screens, their WEB-024 notice line, fee numbers and done-screen
-//! facts (BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047, T193). Business sign-in by emailed link,
-//! the 30-day session and the business principal with Confirm's scope (SEC-004, SEC-019, PICK-033,
-//! T084); the new-device code by Verify text or email (SEC-004, TXT-038, T194). The private
-//! feedback page's router after Done (JOB-017, T230). The business portal home with "Your numbers",
+//! PICK-012, SEC-037). The pick review step's router and the pick result page (PICK-016,
+//! PICK-017, PICK-054, A11Y-014). The business's Confirm review step and its press answers
+//! (PICK-021, FEE-014, FEE-045, CON-029). The "Why was I charged?" page of a charge (FEE-031).
+//! The business sign-up screens, their WEB-024 notice line, fee numbers and done-screen
+//! facts (BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047). Business sign-in by emailed link,
+//! the 30-day session and the business principal with Confirm's scope (SEC-004, SEC-019, PICK-033);
+//! the new-device code by Verify text or email (SEC-004, TXT-038). The private
+//! feedback page's router after Done (JOB-017). The business portal home with "Your numbers",
 //! the open-cards times and the SEC-038 step-up gate, and the released job's page with its call
-//! log (BIZ-013, BIZ-025, BIZ-035, CARD-022, PICK-024, SEC-038, T085). Owner sign-in: the
+//! log (BIZ-013, BIZ-025, BIZ-035, CARD-022, PICK-024, SEC-038). Owner sign-in: the
 //! argon2id password plus a passkey, TOTP or recovery code, the 12-hour session ending after 30
 //! minutes idle, the 5-minute step-up, logout and "Sign out everywhere", the one-time bootstrap
-//! and the owner-only pause, refund and release gate (SEC-005 to SEC-007, SEC-043, SEC-044, T086).
+//! and the owner-only pause, refund and release gate (SEC-005 to SEC-007, SEC-043, SEC-044).
 //! The homeowner portal: sign-in by phone and texted code, her own record through her session
 //! proof, the texts-off switch, "Download my data" and the code-checked delete or copy request
-//! (SEC-008, PRIV-012, PRIV-021, PRIV-031, CON-035, T087). The rate limits in front of sign-in,
-//! codes, sign-ups and quotes (SEC-014, SEC-020, SEC-040, PICK-055, T089). The email action links
+//! (SEC-008, PRIV-012, PRIV-021, PRIV-031, CON-035). The rate limits in front of sign-in,
+//! codes, sign-ups and quotes (SEC-014, SEC-020, SEC-040, PICK-055). The email action links
 //! for every former text keyword, the action pages, the quote form's fee lines and quote facts,
 //! "Ask about a charge" and email replies that never act (BIZ-028, BIZ-032, BIZ-038, PICK-006,
-//! PICK-039, PICK-040, SEC-025, SEC-026, A11Y-023, T148). Leaving and the optional reason
-//! (BIZ-051, BIZ-054, T228).
+//! PICK-039, PICK-040, SEC-025, SEC-026, A11Y-023). Leaving and the optional reason
+//! (BIZ-051, BIZ-054).
 
 /// The cookie jar the session functions take and give back (axum-extra's).
 pub use axum_extra::extract::cookie::CookieJar;

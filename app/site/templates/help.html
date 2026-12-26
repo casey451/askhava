@@ -1,11 +1,11 @@
 {% extends "site_layout.html" %}
-{#- The help page, /help (T201; WEB-008, WEB-025, WORD-009, AI-018, D-3878, D-4044). AI-018's
-    switched-off sentence shows while `ai_on` (intake::api::ai_on, D-3144) is false. `old_name` is the
-    brand file's forbidden_alone word, never typed (D-4044). The form posts to POST /help, which T309
-    serves (D-2128) through portals::api::send_help_form (T200, D-491); `csrf` is the token server's
-    layer sets, empty when absent (D-3890). The optional mobile number is used only to stop texts
-    when the message asks to (CON-035, D-4293); it is never stored with the message. The WEB-008 line that ends "call 911" is the 911 note (2 px
-    alert border, no shadow) and the form sits on a paper card (T609, D-4246, DESIGN_SPEC section 8). -#}
+{#- The help page, /help (WEB-008, WEB-025, WORD-009, AI-018). AI-018's
+    switched-off sentence shows while `ai_on` (intake::api::ai_on) is false. `old_name` is the
+    brand file's forbidden_alone word, never typed. The form posts to POST /help, which T309
+    serves through portals::api::send_help_form; `csrf` is the token server's
+    layer sets, empty when absent. The optional mobile number is used only to stop texts
+    when the message asks to (CON-035); it is never stored with the message. The WEB-008 line that ends "call 911" is the 911 note (2 px
+    alert border, no shadow) and the form sits on a paper card (DESIGN_SPEC section 8). -#}
 {% block title %}Help{% endblock %}
 {% block content %}
 {%- let brand = laftly_core::api::brand().display_name() %}

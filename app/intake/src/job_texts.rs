@@ -1,39 +1,39 @@
 //! The sender of the homeowner texts a job event asks for: the `jobs.homeowner_text` handler
 //! (JOB-009, JOB-010, JOB-011, JOB-012, JOB-015, JOB-016, JOB-017, JOB-025, JOB-027, TXT-016,
-//! TXT-029, TXT-042, TXT-040, QH-001, QH-006, QH-007, SEC-037, CON-021, CON-028; D-871, D-872,
-//! D-1030 (A), D-1215, D-1301 to D-1303, D-1842).
+//! TXT-029, TXT-042, TXT-040, QH-001, QH-006,
+//! QH-007, SEC-037, CON-021, CON-028).
 //!
 //! `jobs` holds no homeowner contact, so a move that texts the homeowner queues a `core.task` of
 //! kind `jobs::api::TEXT_KIND` with the job ID, the job's version, the template ID and the numbers
-//! the template needs (D-871). [`job_text_step`] sends it: it skips a job whose version moved on
+//! the template needs. [`job_text_step`] sends it: it skips a job whose version moved on
 //! since the event (`jobs::api::text_due`, so a held text of a job that closed meanwhile is
-//! dropped while a close text, whose version is a final status's, still goes: QH-007, D-461),
+//! dropped while a close text, whose version is a final status's, still goes: QH-007),
 //! finds the unique request and homeowner from the job ID through `handlers::request_of_subject`
-//! (durable `intake.request_job` or first job; D-6038), skips a request with no SMS consent
+//! (durable `intake.request_job` or first job), skips a request with no SMS consent
 //! record (CON-021) and asks `messaging::api::send_window` when it may go: an opted-out number
 //! gets nothing (her job carries on by email and the quote page, CON-028), a number outside the
 //! area-code table nothing (QH-003), and outside 8 a.m. to 8 p.m. in Arizona or her area-code
 //! zone the same event is queued again for the next instant both are open (QH-001, QH-006). Intake
-//! never sees her number (D-1196). Inside the window it renders the template in her language with
+//! never sees her number. Inside the window it renders the template in her language with
 //! the request number and, for TXT-042, `quoted` and `count`, and for TXT-042 and TXT-016
-//! (`first_quote`, sent with the first-quote move, D-1517) her quote-page link, and for JOB-017's
-//! `feedback_request` the feedback page's `/f/` link (D-1842), whose token
+//! (`first_quote`, sent with the first-quote move) her quote-page link, and for JOB-017's
+//! `feedback_request` the feedback page's `/f/` link, whose token
 //! `jobs::api::quote_token::live_or_issue` gives at send time (SEC-037; never in a payload or a
-//! log): the job's live one, so the links she already has keep working (D-7605). It queues one
+//! log): the job's live one, so the links she already has keep working. It queues one
 //! outbox row keyed on template, contact and job, in one transaction with the token.
 //!
-//! T328 (PICK-046, PICK-035, QH-004, D-3579): `picks`' `pick_ended` queues `pick_lapsed` with the
+//! PICK-046, PICK-035, QH-004: `picks`' `pick_ended` queues `pick_lapsed` with the
 //! IDs `{job, pick, business}` when a pick `payments` ended has no backup. Its body is
 //! `picks::api::lapse_text` from the business's public name, the TXT-031 lines
 //! (`quotes::api::list_lines`) of the quotes `picks::api::lapse_plan` leaves her and her `/q/`
 //! link; its outbox row is keyed on the job and the pick, so each ended pick gets one, and one that
-//! lists quotes records its PICK-016 Terms line in the same transaction (D-6916). Consent,
+//! lists quotes records its PICK-016 Terms line in the same transaction. Consent,
 //! opt-out and the area-code check apply as above; outside the window a regular job's event is
 //! held, and an emergency job's (read from the job now, never from the event) goes at once through
 //! `messaging::api::enqueue_exempt` with `Exemption::EmergencyJob`. `server` registers
 //! [`run_job_text_at`] on the worker's clock.
 //!
-//! T446 (PICK-046, CON-028, CON-021, PRIV-004; D-3579, D-3880): when that text cannot go (no
+//! PICK-046, CON-028, CON-021, PRIV-004: when that text cannot go (no
 //! consent record, opted out, not textable) and she has an email on file
 //! (`messaging::api::homeowner_has_email`, read outside any transaction: the vault refuses one),
 //! [`lapsed_by_email`] queues one [`PICK_LAPSED_EMAIL`] (`messaging`'s `Notice::PickLapsed`: the
@@ -42,20 +42,20 @@
 //! [`JobTextKeys::with_postal`]; without it the step sends nothing and logs why. A text that can
 //! go goes as above, never both.
 //!
-//! T840 (TXT-018, TXT-034, CON-035, D-5639, D-5640): for a template in `UPDATE_TEMPLATES` only,
+//! TXT-018, TXT-034, CON-035: for a template in `UPDATE_TEMPLATES` only,
 //! [`way`] reads her update channel: `Email`, or `Both` when a text gate fails, skips the text
 //! gates and quiet hours and stores her update email alone (`messaging::api::queue_update_email`,
 //! no text row; none stored is [`JobTextSkip::NoUpdateEmail`]); `Both` in quiet hours with texting
 //! possible holds the whole update. [`first_quote_now`] sends the first-quote text through the
 //! same gates when her first-quote email never reached her.
 //!
-//! T471 (PICK-047, QH-004, D-3750): `picks` queues `pick_moved` with `{job, pick, moved, business}`
+//! PICK-047, QH-004: `picks` queues `pick_moved` with `{job, pick, moved, business}`
 //! when an ended pick moved to her backup. Its body is `picks::api::backup_text` with the ended
 //! business's and the backup's public names (the backup's business read through
 //! `picks::api::pick_business` from the `moved` pick); it carries no link and has no email. Like
 //! `pick_lapsed` it is exempt on an emergency job and keyed and held on the ended pick.
 //!
-//! PICK-045, D-6737: `page_pick_done` is a non-emergency served page-pick notice. The waiting
+//! PICK-045: `page_pick_done` is a non-emergency served page-pick notice. The waiting
 //! pick is checked before the job version, including in the insert transaction. Hard text
 //! refusals fall back to an update-address email; quiet hours hold the text instead.
 
@@ -98,18 +98,18 @@ use crate::service::{Queued, may_text_request};
 pub const ALL_QUOTES_IN_TEMPLATE: &str = "all_quotes_in";
 /// The TXT-016 template, sent with the first-quote move to Quotes ready; it carries the link too.
 const FIRST_QUOTE_TEMPLATE: &str = "first_quote";
-/// JOB-027's close text after the unreachable refund (`picks`' `close_unreachable`, D-1842).
+/// JOB-027's close text after the unreachable refund (`picks`' `close_unreachable`).
 pub const UNREACHABLE_CLOSED_TEMPLATE: &str = "unreachable_closed";
-/// JOB-027's 72-hour question to an email-contact homeowner (sent by T281's step, D-1817).
+/// JOB-027's 72-hour question to an email-contact homeowner (sent by the step).
 pub const EMAILED_QUESTION_TEMPLATE: &str = "emailed_question";
-/// The reply to MORE or MÁS at a check-in: the full list of answers (JOB-015, JOB-028, D-1842).
+/// The reply to MORE or MÁS at a check-in: the full list of answers (JOB-015, JOB-028).
 pub const CHECK_IN_MORE_TEMPLATE: &str = "check_in_more";
 /// Every template a `jobs.homeowner_text` event may name: JOB-010, JOB-011, JOB-012, JOB-025's
 /// closing note, TXT-042 and TXT-016 (`jobs`' `timeout_text`, `handlers` and `first_quote`), the
 /// day-3 and day-14 check-ins and the MORE list (JOB-015), the feedback request (JOB-017), the
-/// TXT-029 PROBLEM reply (JOB-016), JOB-027's close text and 72-hour question (D-1842),
-/// PICK-046's text after a pick ended with no backup (`picks`' `pick_ended`, D-3579) and PICK-047's
-/// after it moved to her backup (D-3750).
+/// TXT-029 PROBLEM reply (JOB-016), JOB-027's close text and 72-hour question,
+/// PICK-046's text after a pick ended with no backup (`picks`' `pick_ended`) and PICK-047's
+/// after it moved to her backup.
 pub const JOB_TEXT_TEMPLATES: [&str; 16] = [
     "no_quotes_yet",
     "closed_no_quotes",
@@ -129,21 +129,21 @@ pub const JOB_TEXT_TEMPLATES: [&str; 16] = [
     "page_pick_done",
 ];
 /// The page a template's `{link}` opens, by path prefix on the brand's domain: her quote page
-/// `/q/` for TXT-016, TXT-042 and PICK-046 (PICK-010), the private feedback page `/f/` for JOB-017 (T230,
-/// D-1821); both take the job's quote-page link token (SEC-037). Other templates carry no link.
+/// `/q/` for TXT-016, TXT-042 and PICK-046 (PICK-010), the private feedback page `/f/` for JOB-017;
+/// both take the job's quote-page link token (SEC-037). Other templates carry no link.
 const LINKED_TEMPLATES: [(&str, &str); 4] = [
     (ALL_QUOTES_IN_TEMPLATE, "q"),
     (FIRST_QUOTE_TEMPLATE, "q"),
     (PICK_LAPSED_TEMPLATE, "q"),
     (FEEDBACK_REQUEST, "f"),
 ];
-/// The link `https://<domain>/<page>/<token>` (PICK-010, TXT-016, JOB-017, D-1932; the `/q/` and
+/// The link `https://<domain>/<page>/<token>` (PICK-010, TXT-016, JOB-017; the `/q/` and
 /// `/f/` routes are `portals`').
 fn page_link(page: &str, token: &str) -> String {
     format!("https://{}/{page}/{token}", brand().domain())
 }
 
-/// PICK-046's email when she can't be texted (T446, D-3579); with the contact and the subject IDs
+/// PICK-046's email when she can't be texted; with the contact and the subject IDs
 /// (the job and the pick) it makes the email's key.
 pub const PICK_LAPSED_EMAIL: &str = "pick_lapsed_email";
 /// Her portal page, the email's "Manage email notices" link.
@@ -176,7 +176,7 @@ impl JobTextKeys {
     }
 
     /// The same keys with the footer's checked postal line, so PICK-046's email can go when she
-    /// can't be texted (T446, SEC-028).
+    /// can't be texted (SEC-028).
     #[must_use]
     pub fn with_postal(self, postal: PostalAddress) -> Self {
         Self {
@@ -186,7 +186,7 @@ impl JobTextKeys {
     }
 }
 
-/// One `jobs.homeowner_text` event, parsed once (D-871).
+/// One `jobs.homeowner_text` event, parsed once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobText {
     /// The job.
@@ -219,7 +219,7 @@ pub enum JobTextSkip {
     MovedOn,
     /// No request names the job.
     NoRequest,
-    /// The job's request has no `sms` consent record of its own (CON-021, D-5848).
+    /// The job's request has no `sms` consent record of its own (CON-021).
     NoConsent,
     /// Her number is on the suppression list (CON-028).
     OptedOut,
@@ -228,7 +228,7 @@ pub enum JobTextSkip {
     /// The same text is already in the outbox (TXT-011).
     AlreadyQueued,
     /// The update could go only by email and none could be stored: no footer, her address
-    /// bounced or no quote link (TXT-018, TXT-034, D-5640).
+    /// bounced or no quote link (TXT-018, TXT-034).
     NoUpdateEmail,
 }
 
@@ -243,9 +243,9 @@ pub enum JobTextStep {
     Skipped(JobTextSkip),
 }
 
-/// [`run_job_text_at`] at the system clock's now (D-1030 (A)). `server` registers
-/// [`run_job_text_at`]; this stays for `src/tests/job_texts.rs`, a file T328 may not change
-/// (D-3573).
+/// [`run_job_text_at`] at the system clock's now. `server` registers
+/// [`run_job_text_at`]; this stays for
+/// `src/tests/job_texts.rs`, a file T328 may not change.
 ///
 /// # Errors
 ///
@@ -258,9 +258,9 @@ pub async fn run_job_text(
     run_job_text_at(pool, keys, task, SystemClock.now()).await
 }
 
-/// The `jobs.homeowner_text` handler `server` registers (D-1030 (A)): [`job_text_step`] on the
+/// The `jobs.homeowner_text` handler `server` registers: [`job_text_step`] on the
 /// task's payload at `now`, the worker clock's time, so a manual clock drives quiet hours in the
-/// registry tests (T328, D-3579).
+/// registry tests.
 ///
 /// # Errors
 ///
@@ -324,7 +324,7 @@ pub async fn job_text_step(
 }
 
 /// How an update or job text goes after the text gates (TXT-018, TXT-034, CON-021, CON-028,
-/// QH-001, D-5639).
+/// QH-001).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Way {
     /// By text (with the shared insert's email for `Both`), now or held to the window's opening.
@@ -333,7 +333,7 @@ pub(crate) enum Way {
     EmailOnly,
 }
 
-/// TXT-018, TXT-034, CON-021, CON-028, QH-001, QH-003, CON-035, D-5639, D-5640: how `template` to
+/// TXT-018, TXT-034, CON-021, CON-028, QH-001, QH-003, CON-035: how `template` to
 /// homeowner `contact` of request `conversation` goes at `now` (D-5848: the gate reads that
 /// request's own `sms` record, never another request's of the same contact). Only a template in `UPDATE_TEMPLATES` reads her update
 /// channel: `Email` goes by email now, without the text gates or text quiet hours; `Both` goes by
@@ -364,7 +364,7 @@ pub(crate) async fn way(
     )
 }
 
-/// CON-021, CON-028, QH-001, QH-003, QH-006, D-5848: the text gates for `contact` at `now`: an
+/// CON-021, CON-028, QH-001, QH-003, QH-006: the text gates for `contact` at `now`: an
 /// `sms` consent record of request `conversation` itself, then `send_window` (opted out, not
 /// textable, now or held until the window opens).
 pub(crate) async fn text_gate(
@@ -387,7 +387,7 @@ pub(crate) async fn text_gate(
     })
 }
 
-/// TXT-018, TXT-034, SEC-037, D-5639: queue only her email and token together.
+/// TXT-018, TXT-034, SEC-037: queue only her email and token together.
 /// A duplicate or pending linked text rolls the replacement back.
 async fn email_update(
     db: &mut PgConnection,
@@ -434,7 +434,7 @@ async fn email_update(
     }))
 }
 
-/// TXT-016, TXT-018, CON-021, CON-028, QH-001, QH-004, D-5639, D-5640: the first-quote text of
+/// TXT-016, TXT-018, CON-021, CON-028, QH-001, QH-004: the first-quote text of
 /// `job` now, for a homeowner whose `update.first_quote` email never reached her: the job's
 /// current version, the gates of [`job_text_step`] (consent, `send_window`, an emergency job going
 /// at any hour) and, in quiet hours, its hold. The caller passes the window read outside
@@ -476,7 +476,7 @@ pub(crate) async fn first_quote_now(
     }
 }
 
-/// PICK-046, CON-028, CON-021, PRIV-004, D-3579, D-3880: PICK-046's text could not go, so with
+/// PICK-046, CON-028, CON-021, PRIV-004: PICK-046's text could not go, so with
 /// the postal line set and an email on file (read before the transaction: the vault refuses one)
 /// one [`PICK_LAPSED_EMAIL`] keyed on the job and the pick, in one transaction with its link
 /// token; an email already stored rolls any new token back. Any other template sends nothing.
@@ -552,7 +552,7 @@ async fn email_postal<'k>(
 }
 
 /// Her quote page `/q/<token>` with the job's live token, or one issued in `tx` when it has none
-/// (PICK-010, SEC-037, D-7605).
+/// (PICK-010, SEC-037).
 pub(crate) async fn quote_link(
     tx: &mut PgConnection,
     keys: &JobTextKeys,
@@ -565,7 +565,7 @@ pub(crate) async fn quote_link(
     Ok(page_link("q", token.as_str()))
 }
 
-/// QH-004, D-3579, D-3750: PICK-046's and PICK-047's texts of a job the homeowner chose as an
+/// QH-004: PICK-046's and PICK-047's texts of a job the homeowner chose as an
 /// emergency may go outside the window; the choice is read from the job now, never from the event.
 async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
     if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE) {
@@ -575,7 +575,7 @@ async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeErr
     Ok(row.emergency)
 }
 
-/// PICK-045, PICK-046, PICK-047, D-3572, D-3750: the outbox and hold key carry the pick ID.
+/// PICK-045, PICK-046, PICK-047: the outbox and hold key carry the pick ID.
 fn per_pick(text: &JobText) -> bool {
     matches!(
         text.template,
@@ -608,7 +608,7 @@ async fn due(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError>
         .map_err(|_| IntakeError::Job)
 }
 
-/// TXT-002, TXT-039, D-6192 TR-15: the language code `template` goes out in for a request stored
+/// TXT-002, TXT-039: the language code `template` goes out in for a request stored
 /// as `stored`: Spanish only while the stored "Spanish conversations" switch is on or the Spanish
 /// template is marked `spanish_stays_on` (`Registry::language_for`; a template outside the
 /// registry, such as `picks`' texts, has no such mark), else English, read at each text, so a
@@ -638,7 +638,7 @@ async fn shown_language(
     })
 }
 
-/// CON-021, D-6038: the unique request of `job`, open or closed, its homeowner's vault
+/// CON-021: the unique request of `job`, open or closed, its homeowner's vault
 /// contact ID and its language. Missing or ambiguous links fail closed.
 async fn homeowner_of(
     db: &mut PgConnection,
@@ -653,7 +653,7 @@ async fn homeowner_of(
 }
 
 /// The homeowner of a job as the page pick needs her: the request, her vault contact ID (never
-/// her number) and the request's language (D-993, D-1516).
+/// her number) and the request's language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JobHomeowner {
     /// The open request (conversation) that opened the job.
@@ -664,9 +664,9 @@ pub struct JobHomeowner {
     pub language: Language,
 }
 
-/// CON-021, D-6038: the homeowner of live job `job`: its unique open request, her vault
+/// CON-021: the homeowner of live job `job`: its unique open request, her vault
 /// contact ID and the request's language, found as [`homeowner_of`] finds a job's request.
-/// `None` for missing, ambiguous or closed requests (PICK-013, PICK-016, TERMS-016, D-1516).
+/// `None` for missing, ambiguous or closed requests (PICK-013, PICK-016, TERMS-016).
 /// The page pick sends its code to this contact and stores terms acceptance on this request.
 ///
 /// # Errors
@@ -694,7 +694,7 @@ pub async fn job_homeowner(
 
 /// Takes the homeowner lock of request `conversation` in the caller's transaction (the lock
 /// [`crate::api::on_opt_out`] and [`crate::api::answer_text_pick`] take), then says whether job
-/// `job` is paused by her (CON-029, D-1605): a CANCEL committing meanwhile is waited for and seen,
+/// `job` is paused by her (CON-029): a CANCEL committing meanwhile is waited for and seen,
 /// so a page pick stored in the same transaction never lands on a paused job.
 ///
 /// # Errors
@@ -713,7 +713,7 @@ pub async fn paused_under_lock(
 }
 
 /// Queues the same event again for `until`, the next instant both zones are open (QH-006); the
-/// dedupe key names that instant (and, for PICK-046's text, the pick, D-3572), so a second run
+/// dedupe key names that instant (and, for PICK-046's text, the pick), so a second run
 /// queues it once and two ended picks held to one instant stay two.
 async fn hold(
     db: &mut PgConnection,
@@ -741,7 +741,7 @@ async fn hold(
 /// JOB-017, PICK-046, SEC-037), re-checking the version inside it; an outbox row already there
 /// rolls any new token back. PICK-046's row is keyed on the job and the pick, so each ended pick
 /// gets its own; `exemption` lets an emergency job's go at any hour (QH-004); a new PICK-046 row
-/// listing quotes records its Terms line before the commit (PICK-016, D-6916).
+/// listing quotes records its Terms line before the commit (PICK-016).
 async fn queue(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -790,11 +790,11 @@ async fn queue(
     }))
 }
 
-/// PICK-046, PICK-016, D-6916, D-6980: a queued `pick_lapsed` text listing quotes ends with the
+/// PICK-046, PICK-016: a queued `pick_lapsed` text listing quotes ends with the
 /// Terms line ([`terms_line`], in either language), so it is recorded for the job in `tx`
 /// with its outbox row and `picks`' template version, and a "<number> YES" after it picks at once;
 /// the no-quote lapse text and every other template record nothing. Recorded at queue time, so a
-/// text held for quiet hours counts as sent (D-492).
+/// text held for quiet hours counts as sent.
 async fn record_lapse_terms(
     tx: &mut PgConnection,
     text: &JobText,
@@ -811,7 +811,7 @@ async fn record_lapse_terms(
 }
 
 /// The body of `text` in `language`: the template's link, with the job's live token or one
-/// issued in `tx` (SEC-037, D-7605), then PICK-046's [`lapsed_body`] or the template's own [`job_text_body`]; PICK-047's
+/// issued in `tx` (SEC-037), then PICK-046's [`lapsed_body`] or the template's own [`job_text_body`]; PICK-047's
 /// [`moved_body`] has no link.
 async fn body_of(
     tx: &mut PgConnection,
@@ -844,7 +844,7 @@ async fn body_of(
     }
 }
 
-/// PICK-047, D-3750: `picks::api::backup_text` in `language` naming the ended pick's business
+/// PICK-047: `picks::api::backup_text` in `language` naming the ended pick's business
 /// (`business`) and her backup's (the `moved` pick's) by their public names.
 async fn moved_body(
     tx: &mut PgConnection,
@@ -864,9 +864,9 @@ async fn moved_body(
     Ok(backup_text(ended, backup, language))
 }
 
-/// PICK-045, PICK-046, PICK-047, D-7632: the business she picked, in `language`, when
-/// `public_names` leaves its name out: her text still goes and that function's alert is kept
-/// (L-1733). The Spanish is a draft (TXT-003).
+/// PICK-045, PICK-046, PICK-047: the business she picked, in `language`, when
+/// `public_names` leaves its name out: her text still goes and that function's alert is kept.
+/// The Spanish is a draft (TXT-003).
 const fn picked_name(language: Language) -> &'static str {
     match language {
         Language::En => "The business you picked",
@@ -874,7 +874,7 @@ const fn picked_name(language: Language) -> &'static str {
     }
 }
 
-/// PICK-047, D-7632: the same for her backup, inside the sentence (Spanish is a draft).
+/// PICK-047: the same for her backup, inside the sentence (Spanish is a draft).
 const fn backup_name(language: Language) -> &'static str {
     match language {
         Language::En => "the other business you chose",
@@ -882,7 +882,7 @@ const fn backup_name(language: Language) -> &'static str {
     }
 }
 
-/// PICK-046, TXT-031, D-7632: the same for a business still in her quote list (Spanish is a draft).
+/// PICK-046, TXT-031: the same for a business still in her quote list (Spanish is a draft).
 const fn listed_name(language: Language) -> &'static str {
     match language {
         Language::En => "A business",
@@ -902,11 +902,11 @@ fn id_value(values: &Value, key: &str) -> Option<Uuid> {
     values[key].as_str().and_then(|v| Uuid::parse_str(v).ok())
 }
 
-/// PICK-046, PICK-035, PICK-016, D-3579, D-3571: `picks::api::lapse_text` naming the ended
+/// PICK-046, PICK-035, PICK-016: `picks::api::lapse_text` naming the ended
 /// business by its public name, with the TXT-031 lines (`quotes::api::list_lines`) of the quotes
 /// `picks::api::lapse_plan` leaves her, never the ended business's own nor any business whose
 /// pick on the job already ended (`picks::api::ended_businesses`), and `link` her quote page;
-/// with none left it is the "we'll text you" text. PICK-008, D-2632, D-3999: each pickable page
+/// with none left it is the "we'll text you" text. PICK-008: each pickable page
 /// quote is numbered by its business's shown number before `lapse_plan`, so `others` and the
 /// lines use the one numbering a "<number> YES" picks by.
 async fn lapsed_body(
@@ -919,7 +919,7 @@ async fn lapsed_body(
     Ok(lapse_text(&name, &lines, link, language))
 }
 
-/// PICK-046, PICK-035, PICK-008, D-3999: the ended business's public name and the TXT-031 lines
+/// PICK-046, PICK-035, PICK-008: the ended business's public name and the TXT-031 lines
 /// of the quotes left to her, as [`lapsed_body`] describes; the email uses only whether any is left.
 async fn lapsed_parts(
     tx: &mut PgConnection,
@@ -1076,7 +1076,7 @@ async fn pending_lapse_link(
     Ok(token.map(|t| page_link("q", t.as_str())))
 }
 
-/// SEC-037, L-1735: check after issuance and deduplication, before committing.
+/// SEC-037: check after issuance and deduplication, before committing.
 /// The live token row's lock, or the one-live-token index on a first issue,
 /// serializes concurrent senders. A fresh read now sees the winner's outbox row.
 /// Roll back this text's outbox rows, and any new token, while the prior one waits.

@@ -1,5 +1,5 @@
-//! The business's money notices: the FEE-020 card-fix notice (FEE-020, BIZ-019, BIZ-037, D-308,
-//! D-491, D-492).
+//! The business's money notices: the FEE-020
+//! card-fix notice (FEE-020, BIZ-019, BIZ-037).
 //!
 //! `payments` cannot call `businesses` or `messaging`, so a decline or a bank approval in
 //! `payments` raises the `core.task` event `payments::api::CARD_FIX_KIND` with IDs, the attempt
@@ -10,11 +10,11 @@
 //! `businesses::api::notice_addresses` (money purpose) and queues one [`BUSINESS_NOTICE_KIND`]
 //! task carrying their opaque address IDs, the job number, the pick (the Confirm link's subject)
 //! and the window's current deadline, for `messaging` to send by the business's chosen channels
-//! through T094's pipeline. A declined card uses [`CARD_FIX_TEMPLATE`], a card waiting on the
+//! through the pipeline. A declined card uses [`CARD_FIX_TEMPLATE`], a card waiting on the
 //! bank [`CARD_APPROVAL_TEMPLATE`]. It is safe to run twice (JOB-006): the queued notice has a
 //! dedupe key per pick and attempt.
 //!
-//! T068 (FEE-031, FEE-053, D-492): [`run_receipt_notice`] handles `payments::api::RECEIPT_KIND`.
+//! FEE-031, FEE-053: [`run_receipt_notice`] handles `payments::api::RECEIPT_KIND`.
 //! It reads the charge through `payments::api::receipt_for` (none for a pick that business was
 //! not charged for), resolves the same money recipients and queues one
 //! `messaging::api::RECEIPT_EMAIL_KIND` task with their address IDs, the job number, the fee and
@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
-/// The `core.task` kind through which `picks` asks `messaging` for a business notice (D-491).
+/// The `core.task` kind through which `picks` asks `messaging` for a business notice.
 pub const BUSINESS_NOTICE_KIND: &str = "messaging.business_notice";
 /// The template of the FEE-020 notice for a declined card, in `app/messaging/templates/` (en, es).
 pub const CARD_FIX_TEMPLATE: &str = "card_fix_notice";
@@ -39,7 +39,7 @@ pub const CARD_FIX_TEMPLATE: &str = "card_fix_notice";
 pub const CARD_APPROVAL_TEMPLATE: &str = "card_approval_notice";
 
 const DB_FAILED: HandlerError = HandlerError("money notice database statement failed");
-/// The High alert raised when a charge's business has no money recipient for its receipt (D-1561).
+/// The High alert raised when a charge's business has no money recipient for its receipt.
 pub const RECEIPT_NO_RECIPIENT_ALERT: &str = "picks.receipt_no_recipient";
 
 fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
@@ -49,7 +49,7 @@ fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
         .ok_or(HandlerError("money event is missing an ID"))
 }
 
-/// The `payments.card_needs_fix` handler (FEE-020, D-492): while the pick still needs a fix,
+/// The `payments.card_needs_fix` handler (FEE-020): while the pick still needs a fix,
 /// queues the card-fix or card-approval notice to the business's money recipients, with the
 /// window's deadline (1 business hour, or 60 clock minutes on an emergency job, PICK-044), none
 /// while charges are paused; a pick paid or ended since gets nothing.
@@ -91,7 +91,7 @@ pub async fn run_card_fix_notice(pool: PgPool, task: Claimed) -> Result<(), Hand
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// FEE-031, D-1561: a charge whose business has no money recipient raises one High
+/// FEE-031: a charge whose business has no money recipient raises one High
 /// [`RECEIPT_NO_RECIPIENT_ALERT`] about the pick and queues no email, so no receipt is lost quietly.
 async fn no_recipient(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
@@ -106,9 +106,9 @@ async fn no_recipient(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// The `payments.receipt` handler (FEE-031, FEE-053, D-492): queues the receipt email of the
+/// The `payments.receipt` handler (FEE-031, FEE-053): queues the receipt email of the
 /// pick's one charge to the business's money recipients, once per pick; a pick with no charge for
-/// that business gets nothing, and a business with no money recipient an alert (D-1561).
+/// that business gets nothing, and a business with no money recipient an alert.
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.

@@ -1,13 +1,13 @@
-//! The business's notice-address and channel page (TD-BIZ-13; BIZ-036, BIZ-040, SEC-024; T196,
-//! D-1848).
+//! The business's notice-address and channel
+//! page (TD-BIZ-13; BIZ-036, BIZ-040, SEC-024).
 //!
 //! [`notice_settings_page`] lists the verified notice addresses and those still waiting for their
 //! code, shows the BIZ-040 banner line for each returned address, offers only email while business
 //! texting is off (text and both only while it is on) and shows the change form to the owner
 //! alone. [`change_channel`] stores a choice only for the signed-in owner (SEC-024), audit-logged
-//! with the acting member in the same transaction, a refusal too (D-1850). The addresses
+//! with the acting member in the same transaction, a refusal too. The addresses
 //! are read from the vault by the composition and handed in; this module reads no contact. The
-//! route [`NOTICE_SETTINGS_ROUTE`] is served with the business portal (D-1728, D-1848); address
+//! route [`NOTICE_SETTINGS_ROUTE`] is served with the business portal; address
 //! changes go through `businesses::api::request_notice_change` (SEC-038's fresh code).
 
 use askama::Template;
@@ -143,7 +143,7 @@ pub enum ChannelChangeError {
 }
 
 /// BIZ-036, SEC-024: stores `channel` for the signed-in owner's business with its audit rows
-/// (`businesses.notice_channel_changed` and the acting member, D-1850) in one transaction; any
+/// (`businesses.notice_channel_changed` and the acting member) in one transaction; any
 /// other person is refused and the refusal logged as `businesses.notice_channel_refused`.
 ///
 /// # Errors

@@ -1,12 +1,12 @@
 //! AI-028's per-step call budgets below the AI-021 daily cap, and the pool-taking reading entry
-//! the app calls (AI-021, AI-028, AI-029, D-1154, D-1757, D-2038, D-7244).
+//! the app calls (AI-021, AI-028, AI-029).
 //!
 //! A call is for one [`CallScope`]: the request (conversation), its job, the homeowner's vault
 //! contact and the [`Step`]. [`admit`] reserves the step's budgets (and the per-day and per-job
 //! backstops) in one short transaction, each reservation one statement that adds a use only while
 //! the budget has room, so concurrent calls (a replayed webhook among them) never pass a budget
 //! together; a refusal rolls back every reservation, makes no call and records outcome `budget`;
-//! it still counts as a use of those budgets for the daily purge (`touch`, D-7658).
+//! it still counts as a use of those budgets for the daily purge (`touch`).
 //! Only then is the AI-021 slot of the Arizona day reserved, so a `budget` refusal never takes a
 //! cap slot. The card call has no budget but its EDIT count and no backstop; a quote read has its
 //! own budget per business per job and no backstop. [`read_scoped`] reads the AI-008 switch, the
@@ -46,7 +46,7 @@ pub const QUOTE_READS_KEY: &str = "LAFTLY_AI_QUOTE_READS";
 /// Characters of a scrubbed message sent to the AI (AI-028); default 1,600.
 pub const TEXT_CHARS_KEY: &str = "LAFTLY_AI_TEXT_CHARS";
 
-/// AI-028's numbers, every one a setting (D-1154).
+/// AI-028's numbers, every one a setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Budgets {
     readings: i32,
@@ -174,7 +174,7 @@ impl Step<'_> {
     }
 }
 
-/// What one AI call is for, passed beside [`IntakeCall`] (AI-028, D-7244).
+/// What one AI call is for, passed beside [`IntakeCall`] (AI-028).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallScope<'a> {
     /// The request (conversation) the call is for.
@@ -269,7 +269,7 @@ pub enum Admission {
 }
 
 /// Adds one use to `key` only while it is below `limit`, in one statement; answers the new count,
-/// or none when the budget had no room (AI-028, AI-029, D-1757).
+/// or none when the budget had no room (AI-028, AI-029).
 pub(crate) async fn reserve_one(
     db: &mut PgConnection,
     key: &str,
@@ -313,7 +313,7 @@ async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, Ai
     Ok(true)
 }
 
-/// D-7658: a refused call is a use too, so a spent budget that is still asked for never ages out
+/// A refused call is a use too, so a spent budget that is still asked for never ages out
 /// (PRIV-010) and starts again. Marks every budget of `list` as used now, on its own, at most once
 /// a day per row, so a flood of refused calls writes nothing more; a row another call holds is
 /// skipped, never waited for. A `daily` key ends with its day and needs no mark.
@@ -356,7 +356,7 @@ fn refused<'a>(config: &'a AiConfig, scope: &CallScope<'_>, cap: bool) -> CallRo
 
 /// Reserves the call's AI-028 budgets, then its AI-021 slot, each on its own short connection;
 /// a refusal makes no call and is recorded (`budget` or `daily_cap`, the latter alerting once a
-/// day). Every AI call the app makes passes here first (AI-021, AI-028, AI-029, D-1757).
+/// day). Every AI call the app makes passes here first (AI-021, AI-028, AI-029).
 ///
 /// # Errors
 ///

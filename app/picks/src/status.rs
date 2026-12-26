@@ -31,14 +31,14 @@ pub enum PickStatus {
     Cancelled,
     /// The charge succeeded; the details may be released (PICK-022).
     Paid,
-    /// A $0 fee decision was recorded; the details may be released (PICK-022, D-477).
+    /// A $0 fee decision was recorded; the details may be released (PICK-022).
     Free,
-    /// JOB-013, FEE-035: the business placed no call within 72 hours of the release (T191).
+    /// JOB-013, FEE-035: the business placed no call within 72 hours of the release.
     NoShow,
-    /// FEE-052: an early fraud warning refunded the charge before the release (T191).
+    /// FEE-052: an early fraud warning refunded the charge before the release.
     FraudRefunded,
     /// FEE-018, FEE-020, FEE-041: `payments` ended the pick before it was paid (Stripe unreachable,
-    /// the card-fix window ran out, the fee limit), `payments::api::PICK_ENDED_KIND` (T328).
+    /// the card-fix window ran out, the fee limit), `payments::api::PICK_ENDED_KIND`.
     PaymentFailed,
 }
 
@@ -72,7 +72,7 @@ impl PickStatus {
 }
 
 /// The only pick status a release proof of `basis` may release from: paid for a paid charge, free
-/// for a $0 fee decision (PICK-022, PRIV-005, D-1564); every other status releases nothing.
+/// for a $0 fee decision (PICK-022, PRIV-005); every other status releases nothing.
 #[must_use]
 pub const fn release_status(basis: ReleaseBasis) -> PickStatus {
     match basis {
@@ -106,7 +106,7 @@ pub(crate) fn settle_step(code: &str, basis: ReleaseBasis) -> SettleStep {
     }
 }
 
-/// The audit action of a settle of `basis` (D-2014).
+/// The audit action of a settle of `basis`.
 #[must_use]
 pub(crate) const fn settle_action(basis: ReleaseBasis) -> &'static str {
     match basis {
@@ -116,7 +116,7 @@ pub(crate) const fn settle_action(basis: ReleaseBasis) -> &'static str {
 }
 
 /// Whether the business portal may show a released pick's details again at `status`: only while
-/// it stays paid or free (PICK-022, PRIV-005, D-1739); a no-show, fraud-refunded or any other
+/// it stays paid or free (PICK-022, PRIV-005); a no-show, fraud-refunded or any other
 /// status shows nothing.
 #[must_use]
 pub const fn shows_release(status: PickStatus) -> bool {
@@ -131,7 +131,7 @@ pub const fn shows_release(status: PickStatus) -> bool {
     }
 }
 
-/// The stored codes of every status [`shows_release`] allows (D-1739).
+/// The stored codes of every status [`shows_release`] allows.
 #[must_use]
 pub fn release_shown_codes() -> Vec<String> {
     PickStatus::ALL
@@ -167,7 +167,7 @@ pub const fn pick_move(stage: Stage) -> Option<(JobStatus, JobStatus)> {
     }
 }
 
-/// Whether an account in `status` may Confirm a pick: Active only (PICK-020, D-056).
+/// Whether an account in `status` may Confirm a pick: Active only (PICK-020).
 #[must_use]
 pub const fn account_confirms(status: AccountStatus) -> bool {
     match status {
@@ -200,7 +200,7 @@ pub const fn awaits_confirm(status: JobStatus) -> bool {
 }
 
 /// Whether the unreachable-homeowner steps act on a job in `status`: only while Connected
-/// (FEE-022, FEE-035, TXT-026, TXT-030, D-1845); a job that moved on gets no step.
+/// (FEE-022, FEE-035, TXT-026, TXT-030); a job that moved on gets no step.
 #[must_use]
 pub const fn steps_run(status: JobStatus) -> bool {
     match status {
@@ -220,7 +220,7 @@ pub const fn steps_run(status: JobStatus) -> bool {
 }
 
 /// Whether the 96-hour step of a pick whose refund succeeded still finishes its decision on a job
-/// in `status` (FEE-022, D-2204, D-3490): only Closed, where the refund's close moved it; a job
+/// in `status` (FEE-022): only Closed, where the refund's close moved it; a job
 /// that went elsewhere (Done on her DONE reply, back to Quotes ready) gets no decision email.
 #[must_use]
 pub const fn refund_finishes(status: JobStatus) -> bool {
@@ -241,7 +241,7 @@ pub const fn refund_finishes(status: JobStatus) -> bool {
 }
 
 /// Whether a job in `status` is Connected, where the settle leaves a `paid` pick, so an
-/// unreleased fraud refund ends it there (FEE-052, D-5888).
+/// unreleased fraud refund ends it there (FEE-052).
 #[must_use]
 pub(crate) const fn connected(status: JobStatus) -> bool {
     match status {
@@ -262,7 +262,7 @@ pub(crate) const fn connected(status: JobStatus) -> bool {
 
 /// Whether a job in `status` still waits for the charge (FEE-041, FEE-018, FEE-020): an ended
 /// pick there moves to no backup until `payments`' caller returns the job to Quotes ready
-/// (PICK-047, D-2662).
+/// (PICK-047).
 #[must_use]
 pub const fn awaits_charge(status: JobStatus) -> bool {
     match status {
@@ -282,7 +282,7 @@ pub const fn awaits_charge(status: JobStatus) -> bool {
 }
 
 /// Whether a waiting pick is dead because its job in `status` no longer waits for this pick's
-/// Confirm and no Confirm moved it on (PICK-019, PICK-044, D-1503): `jobs`' backstop or an
+/// Confirm and no Confirm moved it on (PICK-019, PICK-044): `jobs`' backstop or an
 /// emergency's 60 minutes returned it to Quotes ready, or it closed or was cancelled. Payment
 /// pending, Connected and Done follow a Confirm, so they are not a dead pick.
 #[must_use]
@@ -304,7 +304,7 @@ pub const fn pick_lost(status: JobStatus) -> bool {
 }
 
 /// Whether a waiting pick's job in `status` was returned to Quotes ready without a Confirm, so its
-/// lapse still runs there (PICK-019, PICK-044, PICK-046, PICK-047, D-3750): `jobs`' backstop or an
+/// lapse still runs there (PICK-019, PICK-044, PICK-046, PICK-047): `jobs`' backstop or an
 /// emergency's 60 minutes came before the window's end or the notice's send. A closed or
 /// cancelled job only expires the pick.
 #[must_use]
@@ -325,8 +325,8 @@ pub const fn returned_unconfirmed(status: JobStatus) -> bool {
     }
 }
 
-/// `jobs`' Awaiting confirm backstop in business minutes, read from `jobs`' own wait (JOB-013,
-/// D-805, D-1503), so the Confirm window's restart follows any change there; zero if `jobs` ever
+/// `jobs`' Awaiting confirm backstop in business minutes, read from `jobs`' own wait (JOB-013),
+/// so the Confirm window's restart follows any change there; zero if `jobs` ever
 /// stops counting it in business minutes (the restart then starts at the window's end).
 #[must_use]
 pub const fn confirm_backstop_minutes() -> u32 {
@@ -336,7 +336,7 @@ pub const fn confirm_backstop_minutes() -> u32 {
     }
 }
 
-/// BIZ-025 (T451): true for a status only a Confirm reaches: paid, free, and the later no-show and
+/// BIZ-025: true for a status only a Confirm reaches: paid, free, and the later no-show and
 /// fraud-refund ends of a paid pick; the "Your numbers" panel counts these as confirms.
 #[must_use]
 pub const fn confirmed(status: PickStatus) -> bool {

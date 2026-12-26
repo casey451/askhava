@@ -1,5 +1,5 @@
 //! The job facts the introduction fee by job size needs at the pick, resolved from the catalog
-//! (FEE-004, FEE-005, FEE-007, FEE-045, REC-001; T340, D-2331, D-3547).
+//! (FEE-004, FEE-005, FEE-007, FEE-045, REC-001).
 //!
 //! `picks` reads a job's latest stored category and candidate job types through `jobs::api` and
 //! passes the codes here; [`resolve_fee_facts`] looks them up through `catalog::api` (payments may
@@ -24,7 +24,7 @@ pub struct JobCodes<'a> {
     pub job_types: &'a [String],
 }
 
-/// What the catalog makes of a job's codes for the fee (FEE-004, FEE-045, REC-001, D-2331).
+/// What the catalog makes of a job's codes for the fee (FEE-004, FEE-045, REC-001).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct JobFeeFacts {
     /// The category's set tier for a diagnostic-visit quote.
@@ -36,7 +36,7 @@ pub struct JobFeeFacts {
 }
 
 impl JobFeeFacts {
-    /// D-2331: an emergency job with unsettled facts is priced as a one-time job at the default
+    /// An emergency job with unsettled facts is priced as a one-time job at the default
     /// $25 set tier, never fee-free.
     pub const EMERGENCY_DEFAULT: Self = Self {
         visit_tier: VisitTier::DEFAULT,
@@ -44,7 +44,7 @@ impl JobFeeFacts {
         one_time: true,
     };
 
-    /// FEE-004, FEE-045, REC-001, D-2210, D-2331: the job as the fee sees it for a quote whose
+    /// FEE-004, FEE-045, REC-001: the job as the fee sees it for a quote whose
     /// format is a diagnostic visit (`diagnostic_visit`) and which has a period or not. A one-time
     /// job is a [`Service::OneTimeJobType`]; otherwise the quote's period decides: a period is a
     /// recurring job type (capped at [`RecurringCap::DEFAULT`]), none is not recurring.
@@ -75,7 +75,7 @@ pub enum FeeFactsError {
     Database,
 }
 
-/// FEE-004, FEE-005, FEE-045, D-2331: resolves a job's latest stored `codes` (none when the job
+/// FEE-004, FEE-005, FEE-045: resolves a job's latest stored `codes` (none when the job
 /// has no row) through the catalog. `Ok(None)` when the facts are unsettled: no row, a category
 /// the catalog does not hold, a candidate that is not one of that category's job types (a set
 /// spanning categories included) or a set tier that is not $25 or $75.
@@ -96,7 +96,7 @@ pub async fn resolve_fee_facts(
     Ok(stored.and_then(|c| facts_of(&c, codes.job_types)))
 }
 
-/// FEE-004, FEE-045, REC-001, D-2331: the tie rules over `job_types`, each of which must be one
+/// FEE-004, FEE-045, REC-001: the tie rules over `job_types`, each of which must be one
 /// of `category`'s job types; the category's `trip_fee_tier` is the visit tier.
 fn facts_of(category: &Category, job_types: &[String]) -> Option<JobFeeFacts> {
     let found = job_types

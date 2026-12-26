@@ -90,7 +90,7 @@ pub(super) async fn settle_wait(
     Ok(())
 }
 
-/// D-5550: a partial eligible pool, not a total refusal, triggers INT-040.
+/// A partial eligible pool, not a total refusal, triggers INT-040.
 pub(super) async fn coverage_waits(
     tx: &mut PgConnection,
     routing: &Routing<'_>,

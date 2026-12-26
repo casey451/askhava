@@ -40,7 +40,7 @@ async fn cards_finished(tx: &mut PgConnection, conversation: Uuid) -> Result<boo
     Ok(true)
 }
 
-/// INT-010, INT-022, D-5670: the newest job of this request that is not final, its trade and
+/// INT-010, INT-022: the newest job of this request that is not final, its trade and
 /// the last prior message. The current inbox row is already in `heard`, so it must not start
 /// its own window; a final job (not covered, cancelled, closed early) is never joined.
 async fn prior_job(
@@ -135,7 +135,7 @@ async fn follow_up_action(
         .map(Some)
 }
 
-/// INT-010, D-7609: compare the current reading with the stored job description. A job the trade
+/// INT-010: compare the current reading with the stored job description. A job the trade
 /// question moved also counts as the trade her words read as before.
 async fn joins_prior_job(
     tx: &mut PgConnection,

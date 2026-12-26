@@ -8,14 +8,14 @@
 //! under (MessageSid, MessageStatus) and, on its first delivery, appends a
 //! `messaging.delivery_event` that [`crate::service::delivery_status`] reads. Both open a
 //! transaction (a savepoint inside the caller's own), so the dedupe row and its effect commit
-//! together. Every `received_at` is `now`, which the caller takes from its injected `Clock`
-//! (D-863). The contract for the routing task that wires these to Twilio's webhooks (none exists
-//! yet, D-861): answer Twilio 200 whatever the outcome, except on a database error.
+//! together. Every `received_at` is `now`, which the caller takes from its injected `Clock`.
+//! The contract for the routing task that wires these to Twilio's webhooks (none exists
+//! yet): answer Twilio 200 whatever the outcome, except on a database error.
 //!
 //! A first final status (delivered, undelivered or failed) also reports its audience line's
 //! failures among the line's last 50 and last 200 texts with a final status to `ops`
-//! ([`report_delivery`], OPS-004, OPS-023, OPS-025, D-493), counted in the same transaction under
-//! a per-line lock. The shared alert transition remains serialized in `ops` (L-2140).
+//! ([`report_delivery`], OPS-004, OPS-023, OPS-025), counted in the same transaction under
+//! a per-line lock. The shared alert transition remains serialized in `ops`.
 
 use jiff::Timestamp;
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
@@ -45,7 +45,7 @@ pub enum Callback {
 
 /// Records one verified inbound text (TXT-012): `Some(inbox row ID)` on its first delivery,
 /// `None` when the same MessageSid came before, which changes nothing. `now` is the instant from
-/// the caller's injected clock, stored as each row's `received_at` (D-863).
+/// the caller's injected clock, stored as each row's `received_at`.
 ///
 /// # Errors
 ///
@@ -69,7 +69,7 @@ pub async fn receive_inbound(
 }
 
 /// Records one verified status callback (TXT-012, TXT-013): its first delivery per
-/// (MessageSid, MessageStatus) appends status and error at the caller's `now` (D-863).
+/// (MessageSid, MessageStatus) appends status and error at the caller's `now`.
 ///
 /// # Errors
 ///
@@ -102,8 +102,8 @@ pub async fn receive_status(
     Ok(outcome)
 }
 
-/// OPS-004, OPS-023, OPS-025, D-163: an unmatched SID reports nothing. A callback
-/// received before its send is marked is counted when the SID is linked (L-2141).
+/// OPS-004, OPS-023, OPS-025: an unmatched SID reports nothing. A callback
+/// received before its send is marked is counted when the SID is linked.
 async fn report_delivery(
     tx: &mut PgConnection,
     sid: &str,
@@ -121,7 +121,7 @@ async fn report_delivery(
         Some("business") => Audience::Business,
         _ => return Ok(()),
     };
-    // D-3910: take the line lock before the count's READ COMMITTED snapshot.
+    // Take the line lock before the count's READ COMMITTED snapshot.
     // During rollout share the former global key, so old exclusive writers
     // still serialize with us, but separate lines can count concurrently.
     sqlx::query_scalar!(
@@ -142,7 +142,7 @@ async fn report_delivery(
         .map_err(|_| InboxError::Database)
 }
 
-/// L-2140: skip nonmatching and superseded events before limiting the window.
+/// Skip nonmatching and superseded events before limiting the window.
 /// Event IDs, never timestamps, order both the final states and the window.
 /// Each SID contributes at most once even with multiple outbox matches.
 async fn delivery_window(
@@ -203,10 +203,10 @@ fn error_code(hook: &VerifiedWebhook) -> Result<Option<i32>, InboxError> {
     }
 }
 
-/// TXT-013, OPS-004, L-2141: retry delivery monitoring only, never a text.
+/// TXT-013, OPS-004: retry delivery monitoring only, never a text.
 pub const DELIVERY_REFRESH_KIND: &str = "messaging.delivery_refresh";
 
-/// Use replay's per-SID key (D-3753) before looking for the other half of
+/// Use replay's per-SID key before looking for the other half of
 /// the association. The later transaction reads a fresh committed snapshot.
 async fn lock_sid(tx: &mut PgConnection, sid: &str) -> Result<(), InboxError> {
     sqlx::query!(
@@ -260,7 +260,7 @@ pub(crate) async fn catch_up(tx: &mut PgConnection, id: Uuid, sid: &str, at: Tim
     }
 }
 
-/// Use the callback's injected instant on arrival (D-863). An association or
+/// Use the callback's injected instant on arrival. An association or
 /// delayed retry publishes current counts, so sample the database clock under
 /// the line lock instead of backdating recovery to a historical callback.
 async fn report_time(

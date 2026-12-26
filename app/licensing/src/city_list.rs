@@ -3,7 +3,7 @@
 //! A business is on the list when LIC-011's comparison (`rules::compared`) says one of its names is
 //! one of a row's. The list can hold thousands of rows, so [`candidates`] has PostgreSQL pick the
 //! few rows worth comparing, through the indexes of migration 0273, instead of sending the whole
-//! list (Hermes L-1948). It compares only the ASCII letters and digits of both names: a form that
+//! list. It compares only the ASCII letters and digits of both names: a form that
 //! equal names always share, and that a few unequal ones do too ("AB Test" and "A B Test"). So it
 //! never leaves out a row LIC-011 accepts, and its callers still run that comparison on every row
 //! it gives. A name with no ASCII letter or digit is compared with the other such names. One gap

@@ -1,18 +1,18 @@
 //! A homeowner's "<number> YES" text from her own phone in an open request (PICK-015, PICK-016,
-//! PICK-031, TERMS-016, INT-002, D-4727, D-5732).
+//! PICK-031, TERMS-016, INT-002).
 //!
 //! `replies::in_request` calls [`text_pick_reply`] after the close by text and before the
 //! name-and-address answer, `receive_text` and the order dispatcher; a pick ends the reply as
 //! `Reply::Picked`, `None` falls through unchanged. "From her phone" is read from the data: the
-//! text's ID is a `messaging.inbox` row whose `messaging.inbox_contact` sender is `msg.contact`
-//! (D-6342, T978); a page-sent ID, even one equal to another sender's inbox row, is not, so web
+//! text's ID is a `messaging.inbox` row whose `messaging.inbox_contact` sender is `msg.contact`;
+//! a page-sent ID, even one equal to another sender's inbox row, is not, so web
 //! chat never picks. A 911-list match never picks (`receive_text` keeps the only 911 screen, INT-002). The
 //! pick is `service::answer_text_pick` (its `begin()` a savepoint in the reply's transaction),
-//! logged by `picks` with channel `text`, its terms acceptance with channel `text_pick` (D-5646).
+//! logged by `picks` with channel `text`, its terms acceptance with channel `text_pick`.
 //!
-//! [`answer_opted_out_pick`] (T741, D-4727, D-5670) is the same text from a number on the
+//! [`answer_opted_out_pick`] is the same text from a number on the
 //! suppression list: `server`'s opt-out screen hands it here, and `picks::api::opted_out_yes`
-//! stores a pick with channel `page` and queues no text (PICK-030, CON-013, D-1614).
+//! stores a pick with channel `page` and queues no text (PICK-030, CON-013).
 
 use jiff::Timestamp;
 use laftly_core::api::homeowner_terms;
@@ -30,7 +30,7 @@ use crate::rules::Settings;
 use crate::service::{PublishedTerms, TextIn, answer_text_pick, live_jobs};
 
 /// Picks by text in open request `conversation` (PICK-015, PICK-016, PICK-031, TERMS-016,
-/// INT-002, D-4727): when `msg` is not an opt-out or HELP, has no 911-list match (neither the
+/// INT-002): when `msg` is not an opt-out or HELP, has no 911-list match (neither the
 /// reader's flag nor the stem list), reads as "<number> YES", "<number> SÍ" or "<number> SI"
 /// (`picks::api::read_text_pick`, "2 yes please" too), came in as a text from her phone (an inbox
 /// row) and the request has a live job, `answer_text_pick` answers it with the published Terms:
@@ -63,7 +63,7 @@ pub(crate) async fn text_pick_reply(
     answer_text_pick(tx, secret, msg, (settings, &terms)).await
 }
 
-/// PICK-015, TERMS-016, D-6342 (T978): `msg` came from her own phone through the signed carrier
+/// PICK-015, TERMS-016: `msg` came from her own phone through the signed carrier
 /// webhook: its ID is a `messaging.inbox` row and that row's `messaging.inbox_contact` sender,
 /// written only by `messaging`'s inbound step on verified carrier ingress, is `msg.contact`. An
 /// ID that merely exists (a browser message ID colliding with another sender's text) is not proof.
@@ -85,10 +85,10 @@ async fn from_her_phone(tx: &mut PgConnection, msg: &TextIn<'_>) -> Result<bool,
     Ok(sender == Some(msg.contact))
 }
 
-/// PICK-030, CON-013, D-050, D-478, D-1614, D-4727 (T741): a "<number> YES" text from opted-out
+/// PICK-030, CON-013: a "<number> YES" text from opted-out
 /// homeowner `contact`'s own phone, inside the delivery's transaction. Lock the homeowner,
-/// then recheck and lock the request before reading its live jobs and pauses (CON-029,
-/// D-1605), then `picks::api::opted_out_yes` acts as `Actor::Homeowner`: `Picked` and `Same`
+/// then recheck and lock the request before reading its live jobs and pauses (CON-029),
+/// then `picks::api::opted_out_yes` acts as `Actor::Homeowner`: `Picked` and `Same`
 /// store the pick with channel `page`, `TermsFirst` and `Nothing` store nothing. No text is
 /// queued on any branch (CON-013). `None` with no open request, words that are not a text pick,
 /// or a pick the job moved away from (rolled back).

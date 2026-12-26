@@ -1,6 +1,6 @@
 //! A homeowner's answer to a Connected job's check-in, dispatched from `receive_reply` inside the
-//! delivery's transaction (JOB-015, JOB-016, TXT-029, TXT-020, PRIV-006, FEE-035; D-1810,
-//! D-1811 (3), D-1840, D-3118, T277).
+//! delivery's transaction (JOB-015, JOB-016,
+//! TXT-029, TXT-020, PRIV-006, FEE-035).
 //!
 //! A reply is a check-in answer when `jobs::api::parse_answer` reads it and one of her jobs is
 //! Connected with a check-in due: day 14 once 14 days passed since the job became Connected, else
@@ -11,7 +11,7 @@
 //! kept with `privacy::api::keep_problem_words` before `jobs::api::answer_check_in` closes the job
 //! and raises the alert naming the inbox row; a failed store fails the delivery, so Twilio resends.
 //! An email-contact day-3 NO is not judged here (`intake` may not call `calls`, whose call log the
-//! no-show needs): it queues T281's `picks.unreachable_step` (`day3_no`) for the pick, due now
+//! no-show needs): it queues `picks.unreachable_step` (`day3_no`) for the pick, due now
 //! and once per pick and answer, and that step records the no-show and returns the job.
 
 use std::cmp::Reverse;
@@ -41,11 +41,11 @@ struct Due {
     contact: Contact,
 }
 
-/// JOB-015, JOB-016, FEE-035, D-1840: answers `msg` as a check-in reply when it reads as an answer
+/// JOB-015, JOB-016, FEE-035: answers `msg` as a check-in reply when it reads as an answer
 /// and one of her jobs is Connected with a check-in due; the job answered, or `None` (the text
 /// goes to intake as before). Runs in the caller's transaction. An email-contact day-3 NO queues
 /// the `day3_no` step and, only when newly queued, records the answer (`jobs.check_in_answer`
-/// row, OPS-031, D-4053) in the same transaction, so a repeated NO writes nothing.
+/// row, OPS-031) in the same transaction, so a repeated NO writes nothing.
 ///
 /// # Errors
 ///
@@ -89,7 +89,7 @@ pub(crate) async fn check_in_reply(
     Ok(Some(due.job))
 }
 
-/// PRIV-006, TXT-020, D-3118: scrubs the words again (only ever removing more) and keeps them
+/// PRIV-006, TXT-020: scrubs the words again (only ever removing more) and keeps them
 /// for the job and inbox row.
 async fn keep_words(
     db: &mut PgConnection,
@@ -109,8 +109,8 @@ async fn keep_words(
         .map_err(|_| IntakeError::Database)
 }
 
-/// FEE-035, D-3488: T281's `day3_no` step for `pick`, due `now`, deduped per pick and answer so a
-/// repeated NO queues nothing more. True when the step was newly queued (OPS-031, D-4053).
+/// FEE-035: `day3_no` step for `pick`, due `now`, deduped per pick and answer so a
+/// repeated NO queues nothing more. True when the step was newly queued (OPS-031).
 async fn queue_day_three_no(
     db: &mut PgConnection,
     pick: Uuid,
@@ -146,7 +146,7 @@ async fn due_check_in(
     Ok(None)
 }
 
-/// JOB-015, D-143: the check-in due at `now` on Connected job `job` (`row`), with its pick (the
+/// JOB-015: the check-in due at `now` on Connected job `job` (`row`), with its pick (the
 /// `paid` or `free` one) and her contact choice (`Call` with no pick or no stored choice).
 async fn check_in_of(
     db: &mut PgConnection,
@@ -213,7 +213,7 @@ fn job_err(e: laftly_jobs::api::JobsError) -> IntakeError {
     }
 }
 
-/// JOB-016, PRIV-006, L-1628: store first so a failed write still fails delivery.
+/// JOB-016, PRIV-006: store first so a failed write still fails delivery.
 /// Only an applied close may retain the words. A competing move wins without
 /// sending this check-in reply on to intake or undoing the inbox receipt.
 async fn answer_problem(

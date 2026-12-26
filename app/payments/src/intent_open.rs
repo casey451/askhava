@@ -1,4 +1,4 @@
-//! Opening a pick's one PaymentIntent (FEE-047, SEC-018; D-490, D-1871, D-7671; Hermes L-0620).
+//! Opening a pick's one PaymentIntent (FEE-047, SEC-018).
 //!
 //! [`open_intent`] creates the intent on the first Confirm-page load under the key derived from
 //! `pick-<id>-intent`, and stores it. Stripe makes the intent before any row can name it, so a
@@ -32,19 +32,19 @@ const LOOK_BACK: SignedDuration = SignedDuration::from_hours(24);
 /// Stripe's status of an intent that can never be charged.
 const CANCELED: &str = "canceled";
 /// The High alert about a pick whose intent at Stripe is of another amount or currency: only
-/// canceling that one at Stripe lets the pick be paid (D-7671).
+/// canceling that one at Stripe lets the pick be paid.
 pub const INTENT_MISMATCH_ALERT: &str = "payments.intent_mismatch";
 /// The alert's subject, the pick, as the crate's other alerts about a pick name it.
 const PICK_SUBJECT: &str = "payments.pick_intent";
 
 /// The pick's one PaymentIntent, created on the first call under the key derived from
 /// `pick-<id>-intent`, so two tabs, a reload or a retry reach the same one, also after a lost
-/// answer or insert and after Stripe forgot the key (FEE-047, D-490, D-7671; the module docs).
+/// answer or insert and after Stripe forgot the key (FEE-047; the module docs).
 ///
 /// # Errors
 /// [`ChargeError::BadField`] for a $0 fee or an answer that is not `pi_…`;
 /// [`ChargeError::FeeMismatch`] when the press does not match the fee fixed at the pick (no
-/// Stripe call, D-1871), or the pick's intent found at Stripe is of another amount;
+/// Stripe call), or the pick's intent found at Stripe is of another amount;
 /// [`ChargeError::NoCustomer`]; [`ChargeError::Stripe`] (nothing stored; when the lookup failed,
 /// nothing created either); `Database`.
 pub async fn open_intent(
@@ -86,7 +86,7 @@ pub async fn open_intent(
 }
 
 /// Marks that the pick's create starts at `at`, `None`; or when an earlier load started it.
-/// Committed before Stripe is called, so a crash at any later point leaves it (D-7671).
+/// Committed before Stripe is called, so a crash at any later point leaves it.
 async fn mark_start(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -134,7 +134,7 @@ async fn create(
 }
 
 /// The pick's intent when an earlier load `started` its create: the one Stripe lists for the pick,
-/// else a new one (D-7671). A failed lookup creates nothing, however young the key: a canceled
+/// else a new one. A failed lookup creates nothing, however young the key: a canceled
 /// intent can't be charged, and a key Stripe still holds answers with it again, as it was when
 /// made, so only the list tells. That is a Stripe failure to try again later, never an intent to
 /// store.

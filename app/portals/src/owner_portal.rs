@@ -1,52 +1,52 @@
-//! The owner portal's home and settings pages and the changes their forms post (T108; FEE-007,
-//! LIC-002, OPS-003, OPS-035, SEC-043, CON-024, BIZ-027; D-1843, D-1871, D-2128, D-3882, D-3890).
+//! The owner portal's home and settings pages and the changes their forms post (FEE-007,
+//! LIC-002, OPS-003, OPS-035, SEC-043, CON-024, BIZ-027).
 //!
 //! [`owner_home_page`] shows the pushed alerts with the safe-mode acknowledgement, then the open
-//! alerts that never pushed, each by its plain name with no button (T779, D-5081, OPS-029), the pause
-//! switches (all, charging, texting and one per trade; no town has a record ID to scope one,
-//! D-3181), the fee mode read from `payments.fee_terms`, the homeowner line's texting switch,
+//! alerts that never pushed, each by its plain name with no button (OPS-029), the pause
+//! switches (all, charging, texting and one per trade; no town has a record ID to scope one),
+//! the fee mode read from `payments.fee_terms`, the homeowner line's texting switch,
 //! launch channel and number state (`messaging::api`), the status banner's off switch, each of the
 //! last [`OPT_OUT_WEEKS`] Arizona weeks' opt-out rates by audience, the needs-review sign-ups with
 //! their decision target and the consent-record retention line. [`owner_settings_page`] holds
 //! the category switches. Every form carries the CSRF token and a [`ChangeForm`]; no route
-//! constant has a path parameter, record IDs go in the form body (D-3890). [`parse_change`] reads
+//! constant has a path parameter, record IDs go in the form body. [`parse_change`] reads
 //! a form for its route and [`apply_owner_change`] makes the change through the owning crate,
 //! which logs it, after the SEC-043 fresh factor for the fee mode and every settings change. No
-//! page or error holds a contact detail. `server` (T310) serves these behind the owner session.
+//! page or error holds a contact detail. `server` serves these behind the owner session.
 //!
-//! T205 (FEE-026, FEE-050, SEC-006, D-229, D-4506, D-4481): [`owner_refund_page`] is pick P's
+//! FEE-026, FEE-050, SEC-006: [`owner_refund_page`] is pick P's
 //! refund review step, listing only P's disputes (`payments::api::disputes_of`);
 //! [`owner_refund`] refunds P once through `request_refund` with [`RefundTrigger::Owner`] (a
-//! disputed charge is blocked there), and [`owner_dispute_evidence`] records Casey's own evidence
-//! submission for one of P's disputes through `record_pick_owner_submission`, its audit row in the
-//! same transaction, refusing another pick's. Both need the SEC-043 fresh factor and audit with
-//! the owner as actor and P as subject. [`owner_audit_log_page`] lists the audit log with each
-//! row's actor. `server` (T304) serves these.
+//! disputed charge is blocked there), and [`owner_dispute_evidence`] records the owner's own
+//! evidence submission for one of P's disputes through `record_pick_owner_submission`, its audit
+//! row in the same transaction, refusing another pick's. Both need the SEC-043 fresh factor and
+//! audit with the owner as actor and P as subject. [`owner_audit_log_page`] lists the audit log
+//! with each row's actor. `server` serves these.
 //!
-//! T484 (OPS-028, OPS-035, CON-035, PICK-048; D-3753, D-3890): each pushed critical alert about
+//! OPS-028, OPS-035, CON-035, PICK-048: each pushed critical alert about
 //! an inbound text offers the bridge press ([`owner_bridge_press`]), which only queues one
 //! `calls::api::OWNER_BRIDGE_KIND` task (alert and press IDs, one per press) for `server`'s
 //! handler. The settings page records an opt-out a homeowner asked for by any other contact
 //! ([`owner_record_opt_out`], `messaging::api::suppress` with `RevokeChannel::Owner`, confirmed on
 //! screen, never by text) and files Stripe's written answer ([`owner_file_stripe_answer`],
 //! `quotes::api::file_stripe_answer`), showing the newest filing. All three need the SEC-043 fresh
-//! factor. `server` (T310) serves their `POST`s.
+//! factor. `server` serves their `POST`s.
 //!
-//! T407 (CALL-019, CALL-022, SEC-043, D-275, D-384, D-3134): the settings page shows the stored
+//! CALL-019, CALL-022, SEC-043: the settings page shows the stored
 //! "safety voice call" switch, off at launch, with the attorney approval in force while on.
 //! [`owner_safety_call`] turns it on (with the approval's date and reference) or off through
 //! `calls::api`, each after the SEC-043 fresh factor; a refusal names what is missing: the
 //! approval, or the CALL-022 items the given `Conditions` leave false (production passes
 //! `calls::api::SAFETY_CONDITIONS`).
 //!
-//! T480 (TXT-039, TXT-043, SEC-043, D-427, D-3753, D-3844): the settings page shows the stored
+//! TXT-039, TXT-043, SEC-043: the settings page shows the stored
 //! "Spanish conversations" switch, off at launch, with the review and campaign note in force while
 //! on, and lists each Spanish template's current version for the review record.
 //! [`owner_spanish`] turns it on (with the review's date, reviewer and versions, the campaign
 //! note's date and reference and the Spanish sample) or off through `messaging::api`, each after
 //! the SEC-043 fresh factor; a refusal names each missing record.
 //!
-//! T527 (TXT-035, TERMS-014, SEC-043, D-303, D-305, D-3881): the settings page shows the business
+//! TXT-035, TERMS-014, SEC-043: the settings page shows the business
 //! texting switch, off by default, with the newest filed provider answer on business texting and
 //! why the switch cannot go on while that answer is not a yes with a campaign reference.
 //! [`owner_business_texting`] files an answer or turns the switch on or off through
@@ -109,18 +109,18 @@ pub const OWNER_PAUSE_ROUTE: &str = "/owner/pause";
 pub const OWNER_FEE_MODE_ROUTE: &str = "/owner/fee-mode";
 /// A category switch's `POST` (LIC-002).
 pub const OWNER_CATEGORY_ROUTE: &str = "/owner/category";
-/// The homeowner line's `POST`: texting, launch channel, suspension and restore (D-1843).
+/// The homeowner line's `POST`: texting, launch channel, suspension and restore.
 pub const OWNER_TEXTING_ROUTE: &str = "/owner/texting";
-/// The status banner's off switch `POST` (D-1843).
+/// The status banner's off switch `POST`.
 pub const OWNER_BANNER_ROUTE: &str = "/owner/banner";
 /// The safe-mode acknowledgement of a pushed alert `POST` (OPS-001).
 pub const OWNER_ALERT_ACK_ROUTE: &str = "/owner/alert-ack";
-/// Pick `{pick}`'s refund review step (`GET`, T205; FEE-026, FEE-050, SEC-006, D-3890).
+/// Pick `{pick}`'s refund review step (`GET`; FEE-026, FEE-050, SEC-006).
 pub const OWNER_REFUND_ROUTE: &str = "/owner/refunds/{pick}";
 /// The review step's refund press (`POST`, no body but the CSRF field; FEE-026, SEC-043).
 pub const OWNER_REFUND_PRESS_ROUTE: &str = "/owner/refunds/{pick}/refund";
 /// The review step's "I submitted this dispute's evidence in Stripe myself" press (`POST`, an
-/// [`EvidenceForm`]; FEE-050, D-229, D-4506).
+/// [`EvidenceForm`]; FEE-050).
 pub const OWNER_EVIDENCE_ROUTE: &str = "/owner/refunds/{pick}/evidence";
 /// The audit log viewer (`GET`, `?after=<row ID>`; SEC-006, OPS-010).
 pub const OWNER_AUDIT_LOG_ROUTE: &str = "/owner/audit-log";
@@ -132,24 +132,24 @@ pub const OWNER_OPT_OUT_ROUTE: &str = "/owner/opt-out";
 pub const OWNER_STRIPE_ANSWER_ROUTE: &str = "/owner/stripe-answer";
 /// CALL-019, CALL-022, SEC-043: the safety voice call switch (`to` and the approval in the body).
 pub const OWNER_SAFETY_CALL_ROUTE: &str = "/owner/safety-call";
-/// The "Spanish conversations" switch `POST` (TXT-039, T480).
+/// The "Spanish conversations" switch `POST` (TXT-039).
 pub const OWNER_SPANISH_ROUTE: &str = "/owner/spanish-conversations";
-/// The business texting `POST`: file the provider's answer or flip the switch (TXT-035, T527).
+/// The business texting `POST`: file the provider's answer or flip the switch (TXT-035).
 pub const OWNER_BUSINESS_TEXTING_ROUTE: &str = "/owner/business-texting";
 /// OPS-028: the audit action of one queued bridge press, subject the alert.
 pub const OWNER_BRIDGE_ACTION: &str = "portals.owner_bridge_press";
-/// The audit action of the owner's refund press, about the pick (SEC-006, D-074).
+/// The audit action of the owner's refund press, about the pick (SEC-006).
 pub const OWNER_REFUND_ACTION: &str = "portals.owner_refund";
-/// SEC-006, FEE-026 (L-0472): the High alert kind raised, about the pick, when an owner refund
+/// SEC-006, FEE-026: the High alert kind raised, about the pick, when an owner refund
 /// went through but its [`OWNER_REFUND_ACTION`] audit row could not be written.
 pub const OWNER_REFUND_AUDIT_ALERT: &str = "portals.owner_refund_audit_missing";
-/// The audit action of the owner's own evidence submission, about the pick (SEC-006, D-4481).
+/// The audit action of the owner's own evidence submission, about the pick (SEC-006).
 pub const OWNER_EVIDENCE_ACTION: &str = "portals.owner_dispute_evidence";
 /// How many audit rows one page of the viewer lists.
 pub const AUDIT_PAGE_ROWS: i64 = 100;
-/// The audit action of an owner-recorded opt-out; its row names the opt-out event (SEC-006, D-4727).
+/// The audit action of an owner-recorded opt-out; its row names the opt-out event (SEC-006).
 pub const OWNER_OPT_OUT_ACTION: &str = "portals.owner_opt_out_recorded";
-/// The audit action of a filed Stripe written answer; its row names the filing (SEC-006, D-4727).
+/// The audit action of a filed Stripe written answer; its row names the filing (SEC-006).
 pub const OWNER_STRIPE_ANSWER_ACTION: &str = "portals.owner_stripe_answer_filed";
 /// How many finished Arizona weeks of opt-out rates the home page lists (CON-024).
 pub const OPT_OUT_WEEKS: usize = 4;
@@ -167,7 +167,7 @@ pub enum PauseSwitch {
     Trade(String),
 }
 
-/// One owner change, parsed from its form (OPS-003, FEE-007, LIC-002, OPS-001, D-1843).
+/// One owner change, parsed from its form (OPS-003, FEE-007, LIC-002, OPS-001).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OwnerChange {
     /// Turns a pause switch on (`true`) or off.
@@ -205,7 +205,7 @@ impl OwnerChange {
     }
 
     /// SEC-043: the fee mode and every settings change need a fresh factor; a pause or an
-    /// acknowledgement does not, so Casey can stop things at once (SEC-006).
+    /// acknowledgement does not, so the owner can stop things at once (SEC-006).
     #[must_use]
     pub fn needs_fresh_factor(&self) -> Option<OwnerAction> {
         match self {
@@ -285,7 +285,7 @@ pub fn parse_change(route: &str, form: &ChangeForm) -> Option<OwnerChange> {
     (change.posts_to() == route).then_some(change)
 }
 
-/// OPS-003, FEE-007, LIC-002, OPS-001, SEC-043, D-1843, D-1871: makes `change` for the signed-in
+/// OPS-003, FEE-007, LIC-002, OPS-001, SEC-043: makes `change` for the signed-in
 /// owner at `now` through the crate that owns it, which logs it with the owner as actor; true
 /// when something changed, false for a repeat. The fee mode and each settings change first need a
 /// fresh factor (a refusal is a security event and changes nothing).
@@ -395,7 +395,7 @@ struct AlertRow {
     raised: String,
     pushed: String,
     acknowledged: Option<String>,
-    /// OPS-025, D-4283: a text-delivery alert, which only the delivery path acknowledges, so the
+    /// OPS-025: a text-delivery alert, which only the delivery path acknowledges, so the
     /// page offers no button for it.
     delivery: bool,
     /// OPS-028: a critical alert about an inbound text, which offers the bridge press.
@@ -405,7 +405,7 @@ struct AlertRow {
 }
 
 /// One open alert that never pushed, as listed: its plain name, severity, subject and raised
-/// time (OPS-029, D-5081; IDs and code names only, PRIV-006).
+/// time (OPS-029; IDs and code names only, PRIV-006).
 #[derive(Debug, Clone)]
 struct WaitingRow {
     name: String,
@@ -564,7 +564,7 @@ async fn alert_rows(conn: &mut PgConnection) -> Result<Vec<AlertRow>, OwnerToolE
 /// The kind code of the off-database audit chain alert, raised by `server`'s nightly check.
 const CHAIN_ALERT: &str = "ops.audit_chain_broken";
 
-/// OPS-029, OPS-052, D-5081: an alert kind's plain name on the owner home; a kind without one
+/// OPS-029, OPS-052: an alert kind's plain name on the owner home; a kind without one
 /// shows its code name.
 fn alert_name(kind: String) -> String {
     match kind.as_str() {
@@ -594,7 +594,7 @@ fn alert_name(kind: String) -> String {
     }
 }
 
-/// OPS-029, OPS-052, D-5081: the open alerts that never pushed, newest first, with no button.
+/// OPS-029, OPS-052: the open alerts that never pushed, newest first, with no button.
 async fn waiting_rows(conn: &mut PgConnection) -> Result<Vec<WaitingRow>, OwnerToolError> {
     let alerts = waiting_alerts(conn).await.map_err(store)?;
     Ok(alerts
@@ -660,7 +660,7 @@ async fn review_rows(
 
 /// The owner home page at `now`, its forms carrying `csrf`; `review_days` is the BIZ-027 setting
 /// (`SignupSettings::review_target_days`). Reads only; writes nothing (OPS-003, OPS-035, CON-024,
-/// BIZ-027, FEE-007, D-1843).
+/// BIZ-027, FEE-007).
 ///
 /// # Errors
 ///
@@ -724,9 +724,9 @@ pub async fn owner_settings_page(
     owner_settings_page_with(conn, csrf, None).await
 }
 
-/// LIC-002, CON-035, PICK-048, D-3753: the owner settings page with the on-screen confirmation of
+/// LIC-002, CON-035, PICK-048: the owner settings page with the on-screen confirmation of
 /// the change just made, if any: the category switches, the opt-out form, the Stripe-answer form
-/// and the newest filed answer, and the safety voice call switch (CALL-019, T407).
+/// and the newest filed answer, and the safety voice call switch (CALL-019).
 ///
 /// # Errors
 ///
@@ -740,7 +740,7 @@ pub async fn owner_settings_page_with(
     settings_page(conn, csrf, done, (error, Kept::default())).await
 }
 
-/// A11Y-030, CON-035, PICK-048, D-4727: the owner settings page after a refused opt-out or
+/// A11Y-030, CON-035, PICK-048: the owner settings page after a refused opt-out or
 /// Stripe-answer filing: "Error: " in the title, a focused summary linking the field `error`
 /// names, the message by it and every typed value kept. Nothing here is logged.
 ///
@@ -820,7 +820,7 @@ async fn settings_page(
 }
 
 /// The body of the evidence press: the `dp_` ID of the dispute it names. The pick comes from the
-/// route's `{pick}`; the CSRF field is read by `server`'s `CsrfForm` (D-4506).
+/// route's `{pick}`; the CSRF field is read by `server`'s `CsrfForm`.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct EvidenceForm {
     /// The dispute's Stripe ID.
@@ -860,11 +860,11 @@ async fn refund_gate(
     }
 }
 
-/// FEE-026, SEC-006, SEC-043, D-3883: after a fresh factor, refunds `pick`'s charge in full once
+/// FEE-026, SEC-006, SEC-043: after a fresh factor, refunds `pick`'s charge in full once
 /// through `payments::api::request_refund` with [`RefundTrigger::Owner`]; a replayed press sends
 /// nothing and books no second ledger row, and a disputed charge is `Blocked` there. One owner
 /// audit row about the pick, written once however often it is pressed; a failed audit write after
-/// the refund never hides it: the outcome is answered and Casey alerted (L-0472).
+/// the refund never hides it: the outcome is answered and the owner alerted.
 ///
 /// # Errors
 ///
@@ -880,7 +880,7 @@ pub async fn owner_refund(
     let mut conn = pool.acquire().await.map_err(store)?;
     let route = route_of(OWNER_REFUND_PRESS_ROUTE, pick);
     refund_gate(&mut conn, principal, &route, now).await?;
-    // L-0473: payments borrows this pool for its own transactions around Stripe.
+    // Payments borrows this pool for its own transactions around Stripe.
     drop(conn);
     let outcome = request_refund(pool, stripe, secret, (pick, RefundTrigger::Owner), now)
         .await
@@ -896,10 +896,10 @@ pub async fn owner_refund(
     Ok(outcome)
 }
 
-/// SEC-006, FEE-026 (L-0472): the refund press was answered (refunded, blocked, failed or nothing
-/// left to refund, L-3227) but its owner audit row was not written. What `payments` recorded
-/// stands, so the press still answers its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells Casey
-/// the row is missing (a later press writes it, `audit_once`). A failed alert is logged.
+/// SEC-006, FEE-026: the refund press was answered (refunded, blocked, failed or nothing
+/// left to refund) but its owner audit row was not written. What `payments` recorded
+/// stands, so the press still answers its outcome; one High [`OWNER_REFUND_AUDIT_ALERT`] about the pick, in its own write, tells the
+/// owner the row is missing (a later press writes it, `audit_once`). A failed alert is logged.
 async fn refund_audit_lost(pool: &PgPool, pick: Uuid) {
     tracing::warn!("owner refund press answered; its audit row was not written");
     let raised = async {
@@ -929,7 +929,7 @@ fn owner_entry(
     }
 }
 
-/// FEE-050, D-229, SEC-006, D-4506: after a fresh factor, records that Casey submitted the
+/// FEE-050, SEC-006: after a fresh factor, records that Casey submitted the
 /// evidence of `pick`'s own dispute `form.dispute` in Stripe himself, through
 /// `payments::api::record_pick_owner_submission`. `Recorded` writes one owner audit row about the
 /// pick in the same transaction; `AlreadyIn` writes nothing more; `NotThisPick` (another pick's
@@ -1057,7 +1057,7 @@ fn state_line(state: PickRefundState) -> (&'static str, bool) {
     }
 }
 
-/// FEE-026, FEE-050, SEC-006, D-4506: pick `pick`'s refund review step, its forms carrying `csrf`:
+/// FEE-026, FEE-050, SEC-006: pick `pick`'s refund review step, its forms carrying `csrf`:
 /// where its refund stands, the refund press unless the charge is disputed or refunded or a try is
 /// on its way, and only this pick's own disputes with the fee at stake, each not yet in offering
 /// "I submitted this dispute's evidence in Stripe myself". Reads only.
@@ -1243,7 +1243,7 @@ impl SettingsNotice {
         )
     }
 
-    /// A11Y-030, D-5657: for a refusal, the HTML ID of the control its message sits by and the
+    /// A11Y-030: for a refusal, the HTML ID of the control its message sits by and the
     /// message; `None` for a change made.
     fn control(self) -> Option<(&'static str, &'static str)> {
         let id = match self {
@@ -1336,7 +1336,7 @@ impl SpanishGaps {
     }
 }
 
-/// D-3844: `version` in groups of 8 characters, so the page wraps it at any width (A11Y-008);
+/// `version` in groups of 8 characters, so the page wraps it at any width (A11Y-008);
 /// the form joins the groups again. A template ID is shown split at each `_`, where the page
 /// offers a line break.
 fn grouped(version: &str) -> String {
@@ -1434,7 +1434,7 @@ impl SpanishForm {
     }
 }
 
-/// TXT-039, TXT-043, SEC-043, D-427: after the fresh factor, turns Spanish conversations on (only
+/// TXT-039, TXT-043, SEC-043: after the fresh factor, turns Spanish conversations on (only
 /// with every record `messaging::api::turn_spanish_on` asks for) or off, which stores one row and
 /// one audit row per change. A refusal is a notice naming each missing record and stores nothing.
 ///
@@ -1541,7 +1541,7 @@ impl BusinessTextingForm {
     }
 }
 
-/// TXT-035, TERMS-014, SEC-043, D-303, D-305: after the fresh factor, files the provider's answer
+/// TXT-035, TERMS-014, SEC-043: after the fresh factor, files the provider's answer
 /// on business texting or turns the business switch on (refused unless the newest answer says yes
 /// and names a campaign) or off; the homeowner line is untouched.
 ///
@@ -1588,7 +1588,7 @@ pub struct SafetyCallForm {
     pub reference: String,
 }
 
-/// CALL-019, CALL-022, SEC-043, D-275, D-384: after the fresh factor, turns the safety voice call
+/// CALL-019, CALL-022, SEC-043: after the fresh factor, turns the safety voice call
 /// on (only with an approval date and reference and every item of `met`; production passes
 /// `calls::api::SAFETY_CONDITIONS`) or off through `calls::api`, which stores one row and one
 /// audit row per change. A refusal is a notice naming what is missing and stores nothing.
@@ -1638,10 +1638,10 @@ pub struct BridgeForm {
     pub press: String,
 }
 
-/// OPS-028, SEC-043, D-3753, D-3890: the bridge press after the fresh factor: one
+/// OPS-028, SEC-043: the bridge press after the fresh factor: one
 /// [`OWNER_BRIDGE_KIND`] task holding the alert and press IDs only (deduplicated per press) and
 /// one [`OWNER_BRIDGE_ACTION`] audit row, in one transaction; true when queued, false for a repeat
-/// of the same press. Nothing is dialled here: `server`'s handler rings Casey.
+/// of the same press. Nothing is dialled here: `server`'s handler rings the owner.
 ///
 /// # Errors
 ///
@@ -1700,7 +1700,7 @@ impl std::fmt::Debug for OptOutForm {
     }
 }
 
-/// CON-035, SEC-043, SEC-006, D-3753, D-4727: after the fresh factor, lists the number at once
+/// CON-035, SEC-043, SEC-006: after the fresh factor, lists the number at once
 /// through `messaging::api::suppress_logged` with [`RevokeChannel::Owner`] (logged with its channel
 /// and time) and writes one [`OWNER_OPT_OUT_ACTION`] audit row naming the opt-out event's ID only
 /// (a repeat for a listed number too), in one transaction; confirmed on screen by the returned
@@ -1741,7 +1741,7 @@ pub async fn owner_record_opt_out(
     })
 }
 
-/// SEC-006, D-4727: one [`Actor::Owner`] audit row naming record `id` of `kind` only, in `tx`.
+/// SEC-006: one [`Actor::Owner`] audit row naming record `id` of `kind` only, in `tx`.
 async fn owner_audit(
     tx: &mut PgConnection,
     principal: &OwnerPrincipal,
@@ -1781,7 +1781,7 @@ impl StripeAnswerForm {
     }
 }
 
-/// PICK-048, SEC-043, SEC-006, D-2783, D-3753, D-4727: after the fresh factor, files Stripe's
+/// PICK-048, SEC-043, SEC-006: after the fresh factor, files Stripe's
 /// written answer once through `quotes::api::file_stripe_answer` at `now` and writes one
 /// [`OWNER_STRIPE_ANSWER_ACTION`] audit row naming the new row's ID only, in one transaction; the
 /// newest filing is the one in force.
@@ -1820,7 +1820,7 @@ pub async fn owner_file_stripe_answer(
     Ok(SettingsNotice::StripeAnswerFiled)
 }
 
-/// The field of a refused settings form (A11Y-030, CON-035, PICK-048, D-4727).
+/// The field of a refused settings form (A11Y-030, CON-035, PICK-048).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsField {
     /// The opt-out form's phone number.
@@ -1865,7 +1865,7 @@ enum Typed {
 }
 
 /// A refused opt-out or Stripe-answer filing, for the settings page again (A11Y-030, CON-035,
-/// PICK-048, D-4727): the form's field at fault and every value typed. Its `Debug` prints the
+/// PICK-048): the form's field at fault and every value typed. Its `Debug` prints the
 /// field only, never a typed value (PRIV-016); nothing here is logged.
 #[derive(Clone)]
 pub struct SettingsError {
@@ -1933,7 +1933,7 @@ impl SettingsError {
 #[cfg(test)]
 mod tests {
     //! Owner home pause rows: enabled-trade order, a missing trade switch reads running, and a
-    //! paused trade reads paused (OPS-003, L-0467). Fake data only.
+    //! paused trade reads paused (OPS-003). Fake data only.
 
     use jiff::Timestamp;
     use laftly_catalog::api::{category, category_list, load_embedded};
@@ -1957,7 +1957,7 @@ mod tests {
         codes
     }
 
-    /// OPS-003, L-0467: the home page lists enabled trades in code order, shows a never-set trade
+    /// OPS-003: the home page lists enabled trades in code order, shows a never-set trade
     /// switch as running, and shows a paused trade as paused.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn owner_home_pause_rows_keep_enabled_order_and_switch_states(pool: PgPool) {

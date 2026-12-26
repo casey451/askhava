@@ -1,4 +1,4 @@
-//! The read of one pick's own masked line (CALL-001, CALL-009; T667, D-4349).
+//! The read of one pick's own masked line (CALL-001, CALL-009).
 //!
 //! `calls.number_pool` has no pick column, so a pick's line is the line of its release row's job,
 //! business and bound homeowner contact given at or after that release. `picks`' line retry
@@ -13,7 +13,7 @@ use sqlx::types::Uuid;
 
 use crate::models::CallsError;
 
-/// CALL-001, CALL-009, D-4349: whether job `job` has a masked line, open or closed, between
+/// CALL-001, CALL-009: whether job `job` has a masked line, open or closed, between
 /// business `business` and homeowner contact `homeowner` given at or after `released` (the
 /// pick's `released_at`): the pick's own line. A line of an earlier connection, given before this
 /// release, does not count, so the retry opens the reconnected job's line; once this pick's line

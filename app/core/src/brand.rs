@@ -1,4 +1,4 @@
-//! The brand as data (D-1932; WORD-001, WORD-008, WORD-021, TXT-006, FEE-049).
+//! The brand as data (WORD-001, WORD-008, WORD-021, TXT-006, FEE-049).
 //!
 //! The brand may change before launch, so no customer-visible code names it: everything reads
 //! [`brand()`]. The one source is `app/core/data/brand.json`, compiled in with `include_str!` and
@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use serde::Deserialize;
 use thiserror::Error;
 
-/// The brand file, compiled in (D-1932).
+/// The brand file, compiled in.
 const EMBEDDED: &str = include_str!("../data/brand.json");
 
 /// The fixed part of a card-statement descriptor after the prefix: `<prefix>* JOB ` (FEE-049).
@@ -25,7 +25,7 @@ const JOB_NUMBER_DIGITS: usize = 7;
 /// The card statement's descriptor limit (FEE-049; `payments`' `DESCRIPTOR_MAX`).
 const STATEMENT_MAX: usize = 22;
 
-/// The longest short name a text may open with (WORD-008, D-1932).
+/// The longest short name a text may open with (WORD-008).
 const SHORT_NAME_MAX: usize = 20;
 
 /// The installed brand, set once per process by [`install`].
@@ -51,7 +51,7 @@ pub enum BrandError {
     UnknownToken(String),
 }
 
-/// The brand's Spanish names (WORD-001, D-1932); today the same words as the English ones. Only a
+/// The brand's Spanish names (WORD-001); today the same words as the English ones. Only a
 /// checked [`Brand`] holds one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrandEs {
@@ -61,8 +61,8 @@ pub struct BrandEs {
     legal_name: String,
 }
 
-/// The brand: names, domain, sender, card-statement prefix and the words never used alone
-/// (D-1932). Built only by [`Brand::parse`] or [`Brand::embedded`], so every value passed its
+/// The brand: names, domain, sender, card-statement prefix and the words never used alone.
+/// Built only by [`Brand::parse`] or [`Brand::embedded`], so every value passed its
 /// check: it has no `Default` and no public `Deserialize` (the file is read into [`RawBrand`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Brand {
@@ -132,7 +132,7 @@ impl RawBrand {
 }
 
 impl Brand {
-    /// Parses and checks the compiled-in `app/core/data/brand.json` (D-1932).
+    /// Parses and checks the compiled-in `app/core/data/brand.json`.
     ///
     /// # Errors
     ///
@@ -207,7 +207,7 @@ impl Brand {
 
     /// Replaces `{brand}`, `{brand_business}`, `{brand_short}`, `{brand_legal}` and `{domain}` in
     /// `text`, with the Spanish names when `spanish`; every other `{name}` placeholder (`{job}`)
-    /// is left alone (WORD-001, WORD-008, TXT-006, D-1932). A token is `{`, then no brace, then
+    /// is left alone (WORD-001, WORD-008, TXT-006). A token is `{`, then no brace, then
     /// `}`, the leftmost first, as in `scripts/brand.py`: `{{brand}}` fills to `{<name>}` and a
     /// stray `{` stays as it is.
     ///
@@ -270,7 +270,7 @@ impl Brand {
         &self.business_name
     }
 
-    /// The name every text opens with, as `<short_name>:` (WORD-008, D-064).
+    /// The name every text opens with, as `<short_name>:` (WORD-008).
     #[must_use]
     pub fn short_name(&self) -> &str {
         &self.short_name
@@ -282,7 +282,7 @@ impl Brand {
         &self.legal_name
     }
 
-    /// The legal name as the voice line says it (D-1932).
+    /// The legal name as the voice line says it.
     #[must_use]
     pub fn spoken_legal_name(&self) -> &str {
         &self.spoken_legal_name
@@ -294,7 +294,7 @@ impl Brand {
         &self.domain
     }
 
-    /// The email sender's display name (D-1932).
+    /// The email sender's display name.
     #[must_use]
     pub fn email_from_name(&self) -> &str {
         &self.email_from_name
@@ -398,7 +398,7 @@ fn statement_prefix_fits(prefix: &str) -> bool {
 }
 
 /// Sets the process's brand once: the binaries' start-up installs the checked embedded brand
-/// before anything renders, and a test may install a fake one (D-1932).
+/// before anything renders, and a test may install a fake one.
 ///
 /// # Errors
 ///
@@ -409,7 +409,7 @@ pub fn install(brand: Brand) -> Result<(), BrandError> {
         .map_err(|_| BrandError::AlreadyInstalled)
 }
 
-/// The process's brand: the installed one, or else the embedded one (WORD-001, D-1932). If the
+/// The process's brand: the installed one, or else the embedded one (WORD-001). If the
 /// embedded file failed its check (the start-up refuses to run then, and `src/tests/brand.rs`
 /// fails the build), this is an empty brand rather than a panic.
 #[must_use]

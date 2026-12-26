@@ -1,14 +1,14 @@
-//! The sign-up read of a business's own public record (T385, D-2954; BIZ-002, BIZ-016, LIC-008,
+//! The sign-up read of a business's own public record (BIZ-002, BIZ-016, LIC-008,
 //! LIC-010, LIC-011, LIC-048).
 //!
-//! [`signup_record`] is the one composite the sign-up (T302) calls on the screens that need the
+//! [`signup_record`] is the one composite the sign-up calls on the screens that need the
 //! name check or a record contact. It takes no number from the request: an ROC business is read
 //! under the number `licensing::api::check_license` bound at the license match
 //! (`bound_roc_number`); a city-list or pest business under the number its stored names
-//! (`businesses.business_name`, T165) and stored city license number match on the latest city list
+//! (`businesses.business_name`) and stored city license number match on the latest city list
 //! (`city_match_number`). It makes one `licensing::api::read_own_record` and gives the BIZ-016 name
 //! flag, the [`RecordContacts`], the full record address for [`crate::signup::RecordSeen`] and the
-//! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016, D-1699).
+//! masked contact. Nothing from the record is stored or logged (LIC-010, PRIV-016).
 
 use laftly_adapters::api::LicenseRecords;
 use laftly_catalog::api::any_license_kind;
@@ -53,7 +53,7 @@ impl RecordFound {
         &self.contacts
     }
 
-    /// BIZ-026, D-1712: the record contacts with the full record address.
+    /// BIZ-026: the record contacts with the full record address.
     #[must_use]
     pub fn seen(&self) -> RecordSeen<'_> {
         RecordSeen {
@@ -63,7 +63,7 @@ impl RecordFound {
     }
 
     /// BIZ-026: the masked contact for the step reached (the stored step, else the first step the
-    /// record can take), or the masked landline (D-366) before any step when the record phone is
+    /// record can take), or the masked landline before any step when the record phone is
     /// one.
     #[must_use]
     pub const fn masked(&self) -> Option<&MaskedContact> {
@@ -85,7 +85,7 @@ pub enum SignupRecord {
 }
 
 impl SignupRecord {
-    /// BIZ-016, D-059: the flag this read sends the sign-up to review with, if any.
+    /// BIZ-016: the flag this read sends the sign-up to review with, if any.
     #[must_use]
     pub const fn flag(&self) -> Option<Flag> {
         match self {
@@ -96,7 +96,7 @@ impl SignupRecord {
     }
 }
 
-/// BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048, D-2954: one read of `business`'s own
+/// BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048: one read of `business`'s own
 /// record through `source`, under the ROC number bound at the license match (an ROC business:
 /// one whose sign-up trades include a category licensed by an ROC class) or the city number its
 /// stored names match; see [`SignupRecord`].
@@ -123,7 +123,7 @@ pub async fn signup_record(
     }
 }
 
-/// L-3184: as [`signup_record`], with no checkout of `pool` held during the provider call. A
+/// As [`signup_record`], with no checkout of `pool` held during the provider call. A
 /// sign-up whose names or number changed meanwhile is [`SignupRecord::Unreadable`]: nothing
 /// changes and the business tries again (LIC-008).
 ///
@@ -166,7 +166,7 @@ pub(crate) async fn record_target(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<RecordTarget, BusinessesError> {
-    // L-1423: a license check can exist for a business with no sign-up.
+    // A license check can exist for a business with no sign-up.
     let trades = sqlx::query_scalar!(
         "SELECT trades FROM businesses.signup WHERE business_id = $1",
         business,
@@ -199,7 +199,7 @@ impl RecordTarget {
         }
     }
 
-    /// L-2865: no checkout during the provider call. A worker skips missing
+    /// No checkout during the provider call. A worker skips missing
     /// or unreadable records until the next list.
     pub(crate) async fn lookup(
         &self,
@@ -235,7 +235,7 @@ impl RecordTarget {
     }
 }
 
-/// LIC-006, D-7682: whether a sign-up in `trades` is read under an ROC number, so the form must
+/// LIC-006: whether a sign-up in `trades` is read under an ROC number, so the form must
 /// have one.
 ///
 /// # Errors
@@ -246,7 +246,7 @@ pub async fn needs_roc_number(pool: &PgPool, trades: &[String]) -> Result<bool, 
     is_roc_business(&mut conn, trades).await
 }
 
-/// LIC-007, D-7682 (Hermes L-3452): keeps `number` with `business`'s sign-up, unbound, for
+/// LIC-007: keeps `number` with `business`'s sign-up, unbound, for
 /// [`bind_typed_roc`]; the caller found no ROC list to check it against.
 ///
 /// # Errors
@@ -265,7 +265,7 @@ pub async fn keep_typed_roc(
     q.execute(conn).await.map(drop).map_err(db)
 }
 
-/// LIC-007, BIZ-016, D-7682 (Hermes L-3452): binds the number [`keep_typed_roc`] kept, by the
+/// LIC-007, BIZ-016: binds the number [`keep_typed_roc`] kept, by the
 /// license check the form would have run, once an ROC list exists; before that it changes nothing.
 /// Only while no match or identity step rests on another record. The caller must first prove the
 /// browser made `business`'s sign-up (SEC-019). Two calls at once record one check.
@@ -300,7 +300,7 @@ pub async fn bind_typed_roc(
     tx.commit().await.map_err(db)
 }
 
-/// BIZ-016, D-7682: the ROC number `business` signed up with: the bound one, or the one kept until
+/// BIZ-016: the ROC number `business` signed up with: the bound one, or the one kept until
 /// a list exists.
 ///
 /// # Errors

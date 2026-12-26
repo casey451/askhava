@@ -1,5 +1,5 @@
 //! The English wording of each question set's photo asks, read from the set's `kb_trade` file
-//! (INT-044, D-432, D-5251).
+//! (INT-044).
 //!
 //! The question bank lists photo ids per set (`photos`); the English `ask` of each id lives in that
 //! trade file's `photos_to_request`. Both files are compiled in and parsed once. Spanish wording is
@@ -138,7 +138,7 @@ pub(crate) fn asks_of(set: &QuestionSet) -> Vec<String> {
 }
 
 /// The English photo asks of a question set, in the bank's order (at most 3); none for a set with no
-/// photos or an unknown set (INT-044, D-432).
+/// photos or an unknown set (INT-044).
 pub fn photo_asks(set_id: &str) -> Vec<String> {
     static ASKS: OnceLock<BTreeMap<String, Vec<String>>> = OnceLock::new();
     ASKS.get_or_init(load)

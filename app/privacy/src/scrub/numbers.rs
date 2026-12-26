@@ -29,7 +29,7 @@ fn is_link(t: &Token) -> bool {
 
 /// Whether the typed word holds a bare domain ([`domain_with`]). A [`WORD_ENDINGS`] ending counts
 /// only in small letters ("example(dot)shop" too) or in a word all in capitals, so a sentence typed with no space after its
-/// full stop ("in the garage.Shop vac", "the plug sparks.TV is dead") keeps its words (L-0891).
+/// full stop ("in the garage.Shop vac", "the plug sparks.TV is dead") keeps its words.
 fn typed_domain(t: &Token) -> bool {
     let cased = || {
         let mut words = t.text.split(|c: char| !c.is_alphanumeric()).skip(1);
@@ -45,7 +45,7 @@ fn is_domain(key: &str) -> bool {
 }
 
 /// Whether a part of `key`, cut at the marks that end a host in a link or a list, is dotted labels
-/// ending in one of `endings` (L-0893). An [`EVERYDAY_ENDINGS`] word ends none after a mark that
+/// ending in one of `endings`. An [`EVERYDAY_ENDINGS`] word ends none after a mark that
 /// also stands between two words, nor before a hyphen ("example.com-call" is one, "broke.us-made"
 /// is not).
 fn domain_with(key: &str, endings: &[&[&str]]) -> bool {
@@ -117,12 +117,12 @@ struct DigitRun {
 
 /// Runs of number-spelling tokens (separator-only tokens, a spoken "dash", "guion" or "space" and
 /// "double"/"triple" between them allowed) that together hold 7 or more digits: a phone number in
-/// any spelling (AI-002, AI-020, D-2622). Runs a connector word joins ("928 and 555 and 0142",
+/// any spelling (AI-002, AI-020). Runs a connector word joins ("928 and 555 and 0142",
 /// "nueve dos ocho y cinco cinco cinco y ...") go together when their digits total a phone
 /// length, exactly 7, 10 or 11, so "2 and 3 bedrooms" and "the 1200 and 1300 block" keep every
-/// word (PRIV-005, D-4765). A guarded age number is never in a run; the rest is judged alone
-/// ("I'm 12 928 555 0134" keeps "12", D-6102), and a number that only reaches seven digits with
-/// the run after it is not guarded ([`yields`], D-6176).
+/// word (PRIV-005). A guarded age number is never in a run; the rest is judged alone
+/// ("I'm 12 928 555 0134" keeps "12"), and a number that only reaches seven digits with
+/// the run after it is not guarded ([`yields`]).
 pub(super) fn mark_digit_runs(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
     let (mut runs, mut start) = (Vec::new(), 0);
     while start < tokens.len() {
@@ -169,13 +169,13 @@ fn digit_run(tokens: &[Token], guard: &[bool], start: usize) -> (Option<DigitRun
     (run, end)
 }
 
-/// A token that may sit inside a digit run: separators only, or a spoken separator (D-2622).
+/// A token that may sit inside a digit run: separators only, or a spoken separator.
 pub(super) fn spoken_gap(key: &str) -> bool {
     key.is_empty() || SPOKEN_SEPARATORS.contains(&key)
 }
 
 /// Whether only connector words and separators, with at least one connector, lie between the
-/// digit run ending at `last` and the one starting at `next`: digits on both sides (D-4765).
+/// digit run ending at `last` and the one starting at `next`: digits on both sides.
 fn connected(tokens: &[Token], last: usize, next: usize) -> bool {
     let between = &tokens[last + 1..next];
     let connector = |t: &Token| CONNECTORS.contains(&t.key.as_str());
@@ -183,11 +183,11 @@ fn connected(tokens: &[Token], last: usize, next: usize) -> bool {
 }
 
 /// "steve at gmail dot com", "steve at gmail.com", "gmail dot com", and a spaced `@` with both
-/// its sides ("steve @ gmail.com", "steve @gmail.com") (AI-020, D-2622). A lone "." before a
-/// top-level domain is a dot only in a run with an at ("steve at gmail . com", D-4765). Every form
-/// is cut from the first label before its at, however the dots there are typed ([`Joins`],
-/// L-0896). A guarded age word is never marked ("I'm 12. At example.com" keeps "I'm 12.", INT-038,
-/// D-6166).
+/// its sides ("steve @ gmail.com", "steve @gmail.com") (AI-020). A lone "." before a
+/// top-level domain is a dot only in a run with an at ("steve at gmail . com"). Every form
+/// is cut from the first label before its at, however the dots there are typed ([`Joins`]).
+/// A guarded age word is never marked ("I'm 12.
+/// At example.com" keeps "I'm 12.", INT-038).
 pub(super) fn mark_spelled_emails(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
     let joins = Joins::read(tokens);
     // How far the longest run that starts at each token reaches, so a chain is walked once.
@@ -273,9 +273,9 @@ impl Joins {
     }
 
     /// The first token of the address whose last dot is token `i`, spelled ("gmail dot com") or a
-    /// lone "." in a run with an at, since the top-level domains hold everyday words ("the AC died
-    /// . me and my husband"; D-4765). Only a run with an at may end in the newer endings ("pat at
-    /// example dot shop"); "the red dot store" is a shop (L-0891).
+    /// lone "." in a run with an at, since the top-level domains hold everyday words ("the AC died.
+    /// me and my husband"). Only a run with an at may end in the newer endings ("pat at
+    /// example dot shop"); "the red dot store" is a shop.
     fn spelled_domain(&self, tokens: &[Token], i: usize, ending: &str) -> Option<usize> {
         let known = TLDS.contains(&ending);
         let plain = known || PLAIN_ENDINGS.contains(&ending);
@@ -290,7 +290,7 @@ impl Joins {
     }
 }
 
-/// Whether `t` spells a dot: "dot", "punto", "(dot)" or "[dot]" (AI-020, D-2622).
+/// Whether `t` spells a dot: "dot", "punto", "(dot)" or "[dot]" (AI-020).
 fn dot_word(t: &Token) -> bool {
     DOT_WORDS.contains(&t.key.as_str())
         || (t.key.is_empty() && DOT_MARKS.iter().any(|m| t.text.eq_ignore_ascii_case(m)))
@@ -298,12 +298,12 @@ fn dot_word(t: &Token) -> bool {
 
 /// The number after "gate code", "code", "pin", "código" or "clave": the first digit-spelling
 /// token within three words and every one right after it, when the run holds 3 or more digits
-/// ("Gate code is 4 4 1 2", "gate code 44 12"; "error code 41" stays) (AI-002, D-2622). A cue joined
-/// to its digits or to the word before it is read too ("code:4412", "gate-code 4412"; [`joined_cue`],
-/// L-0895), save a size: 3 digits before a measure, or any after a gate or a pin alone ("drive-gate
-/// 1200 lb"). A joined gate or pin takes the very next word alone ([`near_code`]). The reach of the
-/// others crosses sentence ends ("Gate code? Yes. 4821", D-6102), but a guarded age word ends it
-/// ("Gate code? I'm 12, 13 next month" keeps every word; INT-038, D-6090).
+/// ("Gate code is 4 4 1 2", "gate code 44 12"; "error code 41" stays) (AI-002). A cue joined
+/// to its digits or to the word before it is read too ("code:4412", "gate-code 4412";
+/// [`joined_cue`]), save a size: 3 digits before a measure, or any after a gate or a pin alone
+/// ("drive-gate 1200 lb"). A joined gate or pin takes the very next word alone ([`near_code`]). The
+/// reach of the others crosses sentence ends ("Gate code? Yes. 4821"), but a guarded age word ends
+/// it ("Gate code? I'm 12, 13 next month" keeps every word; INT-038).
 pub(super) fn mark_codes(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
     let digits_of = |j: usize| spelled_digits(&tokens[j].key);
     for (c, t) in tokens.iter().enumerate() {
@@ -338,7 +338,7 @@ pub(super) fn mark_codes(tokens: &[Token], guard: &[bool], cut: &mut [bool]) {
 /// The one token after cue `c` that may hold its digits when the cue is a gate or a pin joined to
 /// other words, or "porton" typed without its accent ("front-gate 4412", "el porton es 4412"), else
 /// none: "fence/gate for $1500", "door/gate model 4400" and "hinge-pin 5/16" are honest, as is
-/// a price after the clause ("reparar porton, 350 total"; D-7651).
+/// a price after the clause ("reparar porton, 350 total").
 fn near_code(tokens: &[Token], guard: &[bool], c: usize) -> Range<usize> {
     let verb = tokens[c].key == "porton" && tokens.get(c + 1).is_some_and(|t| t.key == "es");
     let next = c + 1 + usize::from(verb);
@@ -358,7 +358,7 @@ fn spelled_digits(key: &str) -> usize {
     digit_form(key).or_else(linked).map_or(0, |d| d.len())
 }
 
-/// What one word says about a code (L-0895).
+/// What one word says about a code.
 enum Cue {
     /// Nothing.
     None,

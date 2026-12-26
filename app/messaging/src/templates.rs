@@ -6,7 +6,7 @@
 //! Spanish, the draft mark and whether the text stays on while Spanish conversations are off. Later
 //! tasks add only their own keys, in both files. Placeholders are `{name}`. The brand is not written in
 //! the files: `{brand_short}`, `{brand}`, `{brand_legal}` and `{domain}` are filled once from
-//! `core::api::brand()` while the registry is built (Spanish names in `es.json`, D-1932), before any
+//! `core::api::brand()` while the registry is built (Spanish names in `es.json`), before any
 //! check. Parsing refuses a registry where a kind lacks a language, a filled text does not begin
 //! `<short_name>:` (WORD-008), needs more segments than recorded (TXT-044) or a Spanish text is not
 //! a draft. The link, emoji and wording scan is `tests/docs/test_template_scan.py`.
@@ -137,8 +137,8 @@ impl Registry {
         Registry::parse_with(en_json, es_json, brand())
     }
 
-    /// Parses the two files, fills the brand tokens from `brand` once (Spanish names in `es.json`,
-    /// D-1932) and checks the filled texts: the same IDs in both (TXT-001), every text begins
+    /// Parses the two files, fills the brand tokens from `brand` once (Spanish names in `es.json`)
+    /// and checks the filled texts: the same IDs in both (TXT-001), every text begins
     /// `<short_name>:` (WORD-008, WORD-001), no text needs more segments than recorded (TXT-044),
     /// every Spanish template is a draft (TXT-003) and no English one is. A longer brand that adds
     /// a segment is refused here rather than sent unannounced.
@@ -234,7 +234,7 @@ impl Registry {
     }
 
     /// Whether both languages of a template are marked for the safety desk check before launch: a text
-    /// about danger that someone who knows fire and gas safety must read (INT-004, D-7635).
+    /// about danger that someone who knows fire and gas safety must read (INT-004).
     #[must_use]
     pub fn for_safety_desk(&self, id: &str) -> bool {
         [&self.en, &self.es]
@@ -336,7 +336,7 @@ fn gsm_units(c: char) -> Option<usize> {
 }
 
 /// Counts the encoding and segments of a text with a GSM-7 counter (TXT-044, CON-031). A text over
-/// one part is packed character by character, since a two-unit character never splits (L-2334).
+/// one part is packed character by character, since a two-unit character never splits.
 #[must_use]
 pub fn count_segments(text: &str) -> Segments {
     let gsm: Option<Vec<usize>> = text.chars().map(gsm_units).collect();

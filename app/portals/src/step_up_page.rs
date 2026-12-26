@@ -1,5 +1,5 @@
-//! The business step-up code page and its code (SEC-038, SEC-004, SEC-020; T364, D-2636,
-//! D-3744, D-4045).
+//! The business step-up code page and
+//! its code (SEC-038, SEC-004, SEC-020).
 //!
 //! A guarded change (`business_portal::require_step_up`) passes only within 5 minutes of
 //! `businesses::api::record_step_up`; this page is where a member earns it. [`send_step_up_code`]
@@ -10,14 +10,14 @@
 //!
 //! The step-up record is a `portals.login_link` row whose stored hash is the plain SHA256 of
 //! `step_up:<member>:<session>:<floor(unix seconds / 300)>` (no random part), so reuse is decided
-//! on the server per member, portal session and 5-minute bucket, never from the request (D-6246):
+//! on the server per member, portal session and 5-minute bucket, never from the request:
 //! a session has at most one record per bucket, it lives [`CODE_LIFE`] and its `created_at` is
 //! backdated by `LINK_LIFE`, as action links are, so it never counts toward the sign-in link
 //! limits. A send shows Fresh only when `has_fresh_step_up` holds for this session; a record minted
-//! before the member's later pass in any session is stale (it took Verify's pending code, D-5665;
+//! before the member's later pass in any session is stale (it took Verify's pending code;
 //! a pass is ordered after every record it sees); a send reuses a live unused fresh record of this
 //! bucket or the two before it (its tries continue); a live record used up by [`CODE_TRIES`] wrong
-//! tries (no `right` try row) refuses until it expires (Verify still holds that code, D-2348); a
+//! tries (no `right` try row) refuses until it expires (Verify still holds that code); a
 //! session that already has this bucket's record but nothing usable (stale, or displaced after its
 //! own pass) gets the Wait screen until the next bucket; otherwise it mints this bucket's record
 //! with `ON CONFLICT DO NOTHING` and reads again, so of two racing sends the loser reuses the
@@ -74,7 +74,7 @@ pub enum BusinessStepUpScreen {
     /// A code could not be sent or checked (address or Verify unavailable).
     Unavailable,
     /// Another session of the member passed a code in this bucket after this one's record was
-    /// made: nothing is sent or checked until the next bucket (D-6246).
+    /// made: nothing is sent or checked until the next bucket.
     Wait,
 }
 
@@ -192,7 +192,7 @@ struct Record {
     bucket: i64,
     used: bool,
     right: bool,
-    /// Made before another session's later pass (D-6246): never reused or checked.
+    /// Made before another session's later pass: never reused or checked.
     stale: bool,
 }
 
@@ -212,8 +212,8 @@ fn digest(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
-/// SEC-038, D-5314, D-6246: whether `who`'s own session is fresh (`has_fresh_step_up`), and when
-/// the member last passed a code in any session, this one included (Hermes L-0557).
+/// SEC-038: whether `who`'s own session is fresh (`has_fresh_step_up`), and when
+/// the member last passed a code in any session, this one included.
 async fn standing(
     pool: &PgPool,
     who: &BusinessPrincipal,
@@ -232,7 +232,7 @@ async fn standing(
     Ok((fresh, at))
 }
 
-/// D-3744 (a), D-6246: `who`'s session's live records of this bucket and the two before it,
+/// `who`'s session's live records of this bucket and the two before it,
 /// newest first, each marked stale when made before `other` (the member's last pass, any session).
 async fn records(
     pool: &PgPool,
@@ -283,7 +283,7 @@ enum Found {
     Nothing,
 }
 
-/// SEC-038, D-6246: Fresh only for a fresh session; stale records are skipped; a bucket whose
+/// SEC-038: Fresh only for a fresh session; stale records are skipped; a bucket whose
 /// record exists but is unusable waits (a mint there would change nothing).
 fn decide(found: &[Record], fresh: bool, now: Timestamp) -> Found {
     if fresh {
@@ -302,7 +302,7 @@ fn decide(found: &[Record], fresh: bool, now: Timestamp) -> Found {
     Found::Nothing
 }
 
-/// D-6246: what `who`'s session finds now.
+/// What `who`'s session finds now.
 async fn find(
     pool: &PgPool,
     who: &BusinessPrincipal,
@@ -312,7 +312,7 @@ async fn find(
     Ok(decide(&records(pool, who, other, now).await?, fresh, now))
 }
 
-/// D-3744 (a): mints this bucket's record for `who`, a racing mint changing nothing.
+/// Mints this bucket's record for `who`, a racing mint changing nothing.
 async fn mint(pool: &PgPool, who: &BusinessPrincipal, now: Timestamp) -> Result<(), PortalsError> {
     let made = now
         .checked_sub(LINK_LIFE)
@@ -335,7 +335,7 @@ async fn mint(pool: &PgPool, who: &BusinessPrincipal, now: Timestamp) -> Result<
     .map(|_| ())
 }
 
-/// SEC-004, SEC-038, D-3744 (a), D-6246: sends `who`'s session one step-up code, reusing a live
+/// SEC-004, SEC-038: sends `who`'s session one step-up code, reusing a live
 /// record (and its one send and its tries) or minting this bucket's; Fresh only when this session
 /// is fresh, Wait when this bucket's record is stale or displaced. The caller has passed the
 /// SEC-014 limits. Without `codes` nothing is minted or sent.
@@ -405,7 +405,7 @@ async fn send_once(
 /// after reserving one of [`CODE_TRIES`] tries. A wrong or abandoned fifth try uses the record up.
 /// An inconclusive check shows Unavailable while tries remain.
 /// A right code uses the record in the same transaction as `record_session_step_up`,
-/// bound to `who`'s session (D-5314). The caller has passed the SEC-014 try limit.
+/// bound to `who`'s session. The caller has passed the SEC-014 try limit.
 ///
 /// # Errors
 ///
@@ -474,7 +474,7 @@ async fn verify_try(
     })
 }
 
-/// D-3744 (d), D-5314: uses the record and records the step-up, bound to `who`'s session, in one
+/// Uses the record and records the step-up, bound to `who`'s session, in one
 /// transaction, once.
 async fn confirm(
     pool: &PgPool,
@@ -499,7 +499,7 @@ async fn confirm(
     Ok(BusinessStepUpScreen::Done)
 }
 
-/// D-5665, D-6255 (Hermes L-0558): the pass's time: `now`, or just after the newest other live
+/// The pass's time: `now`, or just after the newest other live
 /// unused step-up record of the member (any of its business sessions, this bucket or the two before)
 /// that this transaction sees, so a record made before the pass commits is stale even when its
 /// request's clock ran ahead of this check's.
@@ -587,13 +587,13 @@ mod tests {
 
 #[cfg(test)]
 mod confirm_tests {
-    //! A right code's step-up is stored with its session (SEC-038, D-5314).
+    //! A right code's step-up is stored with its session (SEC-038).
 
     use laftly_businesses::api::{add_owner, create, step_up_record};
 
     use super::*;
 
-    /// SEC-038, D-5314: confirming the record stores the time and the principal's session.
+    /// SEC-038: confirming the record stores the time and the principal's session.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn sec_038_a_right_code_stores_its_session(pool: PgPool) {
         let now = Timestamp::from_second(1_790_000_000).expect("time");

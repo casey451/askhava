@@ -1,12 +1,12 @@
 {% extends "site_layout.html" %}
-{#- The business page, /business (T202; WEB-018, WEB-020, WEB-021, WEB-024, WEB-025, WORD-002,
-    WORD-017, BIZ-030, REC-009, D-3880, D-4044). Every number comes from the spec: the fees from the
+{#- The business page, /business (WEB-018, WEB-020, WEB-021, WEB-024, WEB-025, WORD-002,
+    WORD-017, BIZ-030, REC-009). Every number comes from the spec: the fees from the
     fee tiers (`payments::api::Tier`), ongoing services count as four months. One fake sample card per
     switched-on trade; the city-license guide shows on no-license cards, each part only while its
     setting is set. A switched-off trade shows its waitlist count. WEB-024's line follows
-    `texting_on`, which the handler passes as false until T526 (D-3881). `facts.old_name` is the brand
-    file's forbidden_alone word, never typed (D-4044). Spanish twin: es_business.html. The fee table
-    and each sample job card sit on paper cards, the fees in tabular figures (T609, D-4246, D-4326). -#}
+    `texting_on`, which the handler passes as false until T526. `facts.old_name` is the brand
+    file's forbidden_alone word, never typed. Spanish twin: es_business.html. The fee table
+    and each sample job card sit on paper cards, the fees in tabular figures. -#}
 {% block title %}For businesses{% endblock %}
 {% block content %}
 {%- let brand = laftly_core::api::brand().display_name() %}

@@ -1,4 +1,4 @@
-//! A forgotten owner password, reset from the server (SEC-005, SEC-007, SEC-043, SEC-048, D-7687).
+//! A forgotten owner password, reset from the server (SEC-005, SEC-007, SEC-043, SEC-048).
 //!
 //! Only the `server reset-owner-password` command calls [`reset_owner_password`], as the migration
 //! role: no route does. Holding that role's URL is the real guard; the code proves the owner is there
@@ -117,7 +117,7 @@ async fn code_ok(
 mod tests {
     use super::ResetCode;
 
-    /// D-7687: the shape alone tells the two codes apart; case, dashes and spaces don't count.
+    /// The shape alone tells the two codes apart; case, dashes and spaces don't count.
     #[test]
     fn a_code_is_read_by_its_shape() {
         let authenticator = ResetCode::read(" 123 456\n");

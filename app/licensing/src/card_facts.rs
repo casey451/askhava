@@ -1,5 +1,5 @@
-//! The license facts one quote card shows for one business and one job category (T393, IC-71;
-//! PICK-041, LIC-024, LIC-026, LIC-034, LIC-037, LIC-038, LIC-047, D-3080, D-3642).
+//! The license facts one quote card shows for one business and one job category (IC-71;
+//! PICK-041, LIC-024, LIC-026, LIC-034, LIC-037, LIC-038, LIC-047).
 //!
 //! [`card_facts`] reads the category's license rule from the stored catalog and, from the rows
 //! `holder_for` reads, the license that makes the business eligible: for an ROC category its
@@ -7,14 +7,14 @@
 //! checked, the Arizona day of that check and the original-issue year the ROC list gives), for an
 //! agency category its `business_license` row unless a homeowner's report paused it, as
 //! `holder_for` reads a paused row as reported wrong, or it is a `typed_unchecked` BTR number nobody
-//! checked (D-4310) (the day it was recorded as the check day; a pest row is self-attested, so `licensed_lines` gives it no check line, LIC-047; D-3646). With
+//! checked (the day it was recorded as the check day; a pest row is self-attested, so `licensed_lines` gives it no check line, LIC-047). With
 //! none of these the card is a no-license card: whether the latest city list matches the business
-//! and the year of the matching entry, when it has one (LIC-038, D-3646). On an ROC category whose
+//! and the year of the matching entry, when it has one (LIC-038). On an ROC category whose
 //! latest check exists and did not show Active (a lapse) the card makes no city-license claim
 //! (`city_listed` false, no year), since LIC-038's lines are for work that needs no license; a
 //! handyman still gets LIC-024's line from `portals`. A business with no ROC check row keeps the
 //! city lookup, as handyman and city-listed businesses quote ROC kinds that allow handymen; no
-//! false claim either way, PICK-041 shows only checked facts (D-4052, D-4064). Read only: no table,
+//! false claim either way, PICK-041 shows only checked facts. Read only: no table,
 //! column or writer. Licensing never calls `businesses`, so the handyman tick and the insurance
 //! answer of [`NoLicenseFacts`] are left `false` and `None` for `portals::quote_cards` to fill.
 
@@ -49,17 +49,17 @@ pub enum CardFacts {
         /// The card's facts; `city_since_year` is the matching city entry's year.
         facts: NoLicenseFacts,
         /// Whether the latest city list matches the business; without a match the card makes no
-        /// city-license claim (D-3646).
+        /// city-license claim.
         city_listed: bool,
     },
 }
 
-/// PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047, D-3642, D-4064: the card facts of
+/// PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047: the card facts of
 /// `business` on a job of catalog `category`, or none for a category the catalog does not hold.
 /// `city_names` are the business's own names for the city-list match; `None` matches nothing. On
 /// an ROC category whose latest check did not show Active the city list is not read. No page calls
 /// it: it stays for the tests that ask about one business in many places, through the statement the
-/// quote cards run (D-7660).
+/// quote cards run.
 ///
 /// # Errors
 ///
@@ -75,7 +75,7 @@ pub async fn card_facts(
     Ok(read.and_then(|mut facts| facts.remove(&business)))
 }
 
-/// PICK-041, D-7660: [`card_facts`] of each `(business, its city names)` of `asked`, by business,
+/// PICK-041: [`card_facts`] of each `(business, its city names)` of `asked`, by business,
 /// each license table and the city list read once for all of them; none for a category the catalog
 /// does not hold. A business asked for twice gets the same facts both times.
 ///
@@ -121,9 +121,9 @@ pub async fn card_facts_of(
     Ok(Some(found))
 }
 
-/// LIC-024, LIC-038, D-3646, D-4064: the no-license card of each business, matched against the
+/// LIC-024, LIC-038: the no-license card of each business, matched against the
 /// latest city list by its names; the rows that may match any of them are read once, and only when
-/// one has names to match (none after an ROC lapse; L-1948).
+/// one has names to match (none after an ROC lapse).
 async fn no_license(
     conn: &mut PgConnection,
     businesses: &[(Uuid, Option<&CityRecord>)],
@@ -145,7 +145,7 @@ async fn no_license(
     Ok(cards.collect())
 }
 
-/// LIC-026, LIC-037, D-3646, D-4064: each business's latest daily check, when it showed the ROC
+/// LIC-026, LIC-037: each business's latest daily check, when it showed the ROC
 /// license Active, with the earliest original-issue year any ROC list gives that number; absent
 /// without a check, `None` when the latest one did not show Active (a lapse).
 async fn roc_facts(
@@ -178,7 +178,7 @@ async fn roc_facts(
     Ok(checks.collect())
 }
 
-/// LIC-034, LIC-047, CARD-015, WORD-003, D-3646, D-4310: each business's `agency` license row, its
+/// LIC-034, LIC-047, CARD-015, WORD-003: each business's `agency` license row, its
 /// recorded day as the check day; the row carries no issue year. A row a homeowner's report paused
 /// gives none, and so does a `typed_unchecked` number (a BTR number typed at sign-up), which no one
 /// checked. The wording rule: a card says a license "showed Active ... when we checked on <date>"
@@ -213,7 +213,7 @@ async fn agency_facts(
     Ok(held.collect())
 }
 
-/// LIC-038, D-3646: none when no entry of `list` matches `names` by the LIC-011 rule, else the
+/// LIC-038: none when no entry of `list` matches `names` by the LIC-011 rule, else the
 /// earliest issue year of the matching entries (none when none has a date).
 fn city_year(list: &[CityEntry], names: &CityRecord) -> Option<Option<i16>> {
     let years: Vec<Option<i16>> = list

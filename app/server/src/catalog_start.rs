@@ -1,4 +1,4 @@
-//! The catalog file stored at start-up (LIC-001, LIC-002, LIC-003; D-3094, D-3100, IC-96).
+//! The catalog file stored at start-up (LIC-001, LIC-002, LIC-003; IC-96).
 //!
 //! `catalog::api::load_embedded` parses the catalog file compiled into the build and stores it,
 //! but nothing ran it, so on a fresh deployment `catalog.category` was empty and every reader

@@ -1,28 +1,28 @@
-//! The AI turn of a homeowner's text (AI-029, AI-023, AI-028, AI-008, INT-021; T299, D-2065).
+//! The AI turn of a homeowner's text (AI-029, AI-023, AI-028, AI-008, INT-021).
 //!
 //! The dispatcher (`order_dispatch`) runs inside the webhook's transaction, so it never awaits the
 //! AI. The inbound route wraps its transaction in [`handing_off`]; when a text reaches the step
-//! that reads the request (step 5: her trade answer, or the one second opinion on a keyword trade,
-//! D-7602; the only step that makes an AI call as the code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
+//! that reads the request (step 5: her trade answer, or the one second opinion on a keyword trade;
+//! the only step that makes an AI call as the code stands), [`hand_off`] writes an `ai_turn.<inbox>` marker (`waiting`), holds the scrubbed
 //! text to read under the inbox ID (`quotes.job_description`, purged at every turn, taken or not;
-//! her description and this reply, never a ZIP, INT-049, D-7601) and queues one
+//! her description and this reply, never a ZIP, INT-049) and queues one
 //! [`AI_TURN_KIND`] backstop task for [`BACKSTOP_AFTER`] later, all in that transaction, and sends
 //! nothing. After the commit the route runs [`run_ai_turn`]: the reading through
 //! `service::read_message` (no connection held while the AI answers, AI-029; no call before the
 //! consent text and the area check, AI-028; the AI-008 switch, the AI-021 cap and the AI-023
 //! budget inside it), then, in a new transaction, `order_dispatch::ai_answer` takes the step: the
-//! reading's [`AiPick`] when it came back current with a trade it is sure of (INT-040, D-7596), or
-//! fairly sure of, which only the second opinion's question uses (D-7614), else the keyword reading (the AI-off path at once, INT-021). A process stopped between the commit and the turn loses nothing: the backstop
+//! reading's [`AiPick`] when it came back current with a trade it is sure of (INT-040), or
+//! fairly sure of, which only the second opinion's question uses, else the keyword reading (the AI-off path at once, INT-021). A process stopped between the commit and the turn loses nothing: the backstop
 //! ([`run_ai_turn_at`]) runs the AI-off path, since the 3-second reply budget is long gone when it
 //! runs. The marker is claimed once (`taken`) under the homeowner lock, so the route and the
 //! backstop never both send; a newer hand-off in the same request supersedes an older one.
 //! While a 911 text waits for SAFE the turn and the backstop send nothing and leave the marker
-//! waiting (INT-005, D-7288); the SAFE path then claims it ([`claim_pending`]) and asks the trade
+//! waiting (INT-005); the SAFE path then claims it ([`claim_pending`]) and asks the trade
 //! question once, so a turn or backstop after it takes nothing.
 //! Outside [`handing_off`] (the retry's rerun, the intake tests) nothing is handed off and the
 //! step runs on the AI-off path inline, as before.
 //!
-//! The web chat page (T1006, D-7308): the page turn wraps its transaction in
+//! The web chat page: the page turn wraps its transaction in
 //! [`page_handing_off`]; the same step for the page sink writes the marker, holds the words and
 //! queues a backstop carrying the session, and shows nothing from that step. After the commit
 //! the caller reads with [`read_page`] (`web_chat: Some(session)`: no call for an unverified
@@ -31,7 +31,7 @@
 //! opted-out session, or once the marker is taken or superseded. A page backstop shows and sends
 //! nothing: it purges the held words and leaves the marker waiting. Once it is [`overdue`], the same
 //! `POST` again ([`overdue_page`]), LIST and, with a keyword trade read, her next message take the
-//! step on the AI-off path (D-7602); with none read, her next message is read as the trade answer (a
+//! step on the AI-off path; with none read, her next message is read as the trade answer (a
 //! new hand-off supersedes the old marker). SAFE's [`claim_pending`] asks the trade question once. Each scope hands off only its own sink.
 
 use std::future::Future;
@@ -60,7 +60,7 @@ use crate::routing_confidence::{ASK_CONFIDENCE, HIGH_CONFIDENCE};
 use crate::rules::{Inbound, Settings};
 use crate::service::{MessageCall, MessageReading, Queued, TextIn, read_message};
 
-/// The backstop task's kind: the AI turn of one handed-off text (AI-029, D-2065).
+/// The backstop task's kind: the AI turn of one handed-off text (AI-029).
 pub const AI_TURN_KIND: &str = "intake.ai_turn";
 /// When the backstop runs after the text came: well past the AI-023 reply budget (at most 5
 /// seconds), so it always takes the AI-off path at once (INT-021).
@@ -77,7 +77,7 @@ pub type ReadingFuture<'a> =
     Pin<Box<dyn Future<Output = Result<MessageReading, IntakeError>> + Send + 'a>>;
 
 /// The AI client a process builds once at start-up and shares by reference (AI-021, AI-023,
-/// AI-024, D-2065): one reading of one message through `service::read_message`.
+/// AI-024): one reading of one message through `service::read_message`.
 pub trait AiReader: Send + Sync {
     /// Reads `msg` in `environment` (the AI-008 gate), holding no connection while the AI answers.
     fn read<'a>(
@@ -161,7 +161,7 @@ impl HandOff {
     }
 }
 
-/// What an AI reading contributes to the step (AI-010, INT-040, D-7596, D-7614): catalog names only.
+/// What an AI reading contributes to the step (AI-010, INT-040): catalog names only.
 /// The trade is kept from [`ASK_CONFIDENCE`], which may ask her about it; only a `sure` one, from
 /// [`HIGH_CONFIDENCE`], acts alone or brings a job type, itself at least [`HIGH_CONFIDENCE`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,7 +176,7 @@ pub struct AiPick {
 }
 
 impl AiPick {
-    /// INT-040, D-7614: the pick in `reading`, or `None` when its trade confidence is under
+    /// INT-040: the pick in `reading`, or `None` when its trade confidence is under
     /// [`ASK_CONFIDENCE`]: the step then runs on the AI-off path, as for no reading (INT-021).
     fn of(reading: IntakeReading) -> Option<Self> {
         Self::graded(
@@ -199,7 +199,7 @@ impl AiPick {
         })
     }
 
-    /// D-102, D-105, D-7596: the (trade, job type) pair this pick adds beside the pairs of the
+    /// The (trade, job type) pair this pick adds beside the pairs of the
     /// `keywords` reading of the same reply: none when it was not sure of the job type or the
     /// keywords already name a job type of that trade. It only adds, so a keyword
     /// license-boundary pair always stays a candidate.
@@ -230,7 +230,7 @@ pub fn handing_off<F: Future>(work: F) -> impl Future<Output = (F::Output, Optio
     scoped(false, work)
 }
 
-/// AI-029, D-7308: runs `work` (the web chat page turn's transaction) with the page sink's AI
+/// AI-029: runs `work` (the web chat page turn's transaction) with the page sink's AI
 /// step handed off rather than run inline; returns its output and the message handed off, if one
 /// was. The caller reads it with [`read_page`] after the commit and applies it with
 /// [`apply_page`].
@@ -252,7 +252,7 @@ fn scoped<F: Future>(page: bool, work: F) -> impl Future<Output = (F::Output, Op
 }
 
 /// What the AI read for the step being applied, if any (AI-010). No read happens here:
-/// `try_with` fails only outside an AI turn's scope, where nothing was read (D-7412).
+/// `try_with` fails only outside an AI turn's scope, where nothing was read.
 pub(crate) fn read_pick() -> Option<AiPick> {
     TURN.try_with(|turn| match turn {
         Turn::Read(pick) => pick.clone(),
@@ -275,7 +275,7 @@ fn marker(message: Uuid) -> String {
 /// module comment says and returns `true`; elsewhere, in the other sink's scope, or when `text`
 /// has nothing to read (no letter outside the scrubber's mark), returns `false` and writes nothing.
 /// `text` is all the AI is given and what the step then reads as her words; the caller cuts any
-/// ZIP from it (`order::without_zip`; INT-049, AI-028, D-7601).
+/// ZIP from it (`order::without_zip`; INT-049, AI-028).
 ///
 /// # Errors
 ///
@@ -352,7 +352,7 @@ pub(crate) async fn claim(
     Ok(free)
 }
 
-/// AI-029, D-7602: when the newest hand-off of `conversation` still pending (waiting, not taken) was
+/// AI-029: when the newest hand-off of `conversation` still pending (waiting, not taken) was
 /// made; `None` when none is.
 ///
 /// # Errors
@@ -378,13 +378,13 @@ pub(crate) async fn pending_since(
     .map_err(|_| IntakeError::Database)
 }
 
-/// AI-029, INT-021, D-7602: whether a hand-off made at `since` is overdue at `now`: past its
+/// AI-029, INT-021: whether a hand-off made at `since` is overdue at `now`: past its
 /// backstop, so no reading of it is still out and the step is taken on the AI-off path.
 pub(crate) fn overdue(since: Timestamp, now: Timestamp) -> bool {
     now >= since + BACKSTOP_AFTER
 }
 
-/// INT-021, INT-043, D-7602: the hand-off of page message `msg` of request `conversation` when it
+/// INT-021, INT-043: the hand-off of page message `msg` of request `conversation` when it
 /// still waits and is [`overdue`] at the message's time, for a repeated `POST`: the process stopped
 /// between the page's two phases, so [`apply_page`] with no pick shows the step.
 ///
@@ -407,10 +407,10 @@ pub async fn overdue_page(
     }))
 }
 
-/// AI-029, INT-005, JOB-006 (D-7288): claims every hand-off of `conversation` still pending (its
+/// AI-029, INT-005, JOB-006: claims every hand-off of `conversation` still pending (its
 /// marker waiting and not taken) at `at`, under the homeowner lock the caller holds, so a turn or
 /// backstop that runs later takes nothing, and purges the held words of every hand-off it claims
-/// (PRIV-008, D-7308); `true` when one was pending. The SAFE path calls it to ask the step a 911
+/// (PRIV-008); `true` when one was pending. The SAFE path calls it to ask the step a 911
 /// hold kept pending, once.
 ///
 /// # Errors
@@ -457,7 +457,7 @@ async fn purge_claimed(tx: &mut PgConnection, keys: &[String]) -> Result<(), Int
     Ok(())
 }
 
-/// INT-038, CON-009, CON-013 (D-7308): whether the page hand-off `msg` of request `conversation`
+/// INT-038, CON-009, CON-013: whether the page hand-off `msg` of request `conversation`
 /// may show nothing new: chat `session` is gone, age-stopped or no longer this contact's and
 /// request's, or her number is on the suppression list (or its listing key cannot be built, as
 /// during a key rotation). Under the homeowner lock the caller holds; the number's opt-out lock is
@@ -540,7 +540,7 @@ async fn read(
 }
 
 /// INT-043, INT-021, R11: takes the handed-off step in one transaction with `pick` (the AI's, or
-/// `None` for the AI-off path) and purges the held words on every outcome (PRIV-008, D-7274): taken,
+/// `None` for the AI-off path) and purges the held words on every outcome (PRIV-008): taken,
 /// superseded, already taken, held by a 911 hold or refused; a later backstop then reads no words.
 async fn apply(
     pool: &PgPool,
@@ -579,7 +579,7 @@ impl HandOff {
     }
 }
 
-/// AI-004, AI-021, AI-028, AI-029, AI-023 (D-7308): the reading of a page hand-off of chat
+/// AI-004, AI-021, AI-028, AI-029, AI-023: the reading of a page hand-off of chat
 /// `session`, awaited with no connection held: `read_message` with `web_chat: Some(session)`, so
 /// an unverified code and a request before its consent record and area check make no call; the
 /// pick when it came back current and sure, else `None` (the AI-off path, INT-021). A hand-off that is
@@ -600,7 +600,7 @@ pub async fn read_page(
     read(pool, (ai, environment), hand).await
 }
 
-/// INT-005, INT-021, INT-038, INT-043, PRIV-008, AI-029 (D-7308): applies a page hand-off of chat
+/// INT-005, INT-021, INT-038, INT-043, PRIV-008, AI-029: applies a page hand-off of chat
 /// `session` on the caller's connection, after `web_chat::lock_chat_page` returned `Some` (this
 /// takes no chat lock), with `pick` from [`read_page`] (`None`: the fixed bank question). `None`
 /// when nothing new is shown: a 911 text waits for SAFE, the session is age-stopped or opted out
@@ -636,10 +636,10 @@ pub async fn apply_page(
     Ok(replies)
 }
 
-/// AI-029, AI-023, AI-028, AI-008, INT-021, INT-043 (D-2065): the AI turn of a handed-off text,
+/// AI-029, AI-023, AI-028, AI-008, INT-021, INT-043: the AI turn of a handed-off text,
 /// run by the route after its transaction committed: the reading through `ai` (none: the AI-off
 /// path, no request made), then the step it leads to. Returns the texts queued. A page hand-off
-/// (D-7308, D-7460) is refused: no call, nothing queued; its backstop purges the words.
+/// is refused: no call, nothing queued; its backstop purges the words.
 ///
 /// # Errors
 ///
@@ -661,10 +661,10 @@ pub async fn run_ai_turn(
     apply(pool, secret, &hand, (pick, settings)).await
 }
 
-/// AI-029, INT-021, JOB-006 (D-2065): the [`AI_TURN_KIND`] backstop: the handed-off step on the
+/// AI-029, INT-021, JOB-006: the [`AI_TURN_KIND`] backstop: the handed-off step on the
 /// AI-off path at once (its reply budget is spent), or nothing when the route or the SAFE path
-/// already took it or a 911 hold keeps it pending (INT-005, D-7288). A page hand-off's backstop
-/// (D-7308) shows and sends nothing: it purges the held words (PRIV-008) and leaves the marker
+/// already took it or a 911 hold keeps it pending (INT-005). A page hand-off's backstop
+/// shows and sends nothing: it purges the held words (PRIV-008) and leaves the marker
 /// waiting.
 ///
 /// # Errors
@@ -696,7 +696,7 @@ pub async fn run_ai_turn_at(
         .map_err(|_| HandlerError(FAILED))
 }
 
-/// Registers the [`AI_TURN_KIND`] backstop (AI-029, D-2065).
+/// Registers the [`AI_TURN_KIND`] backstop (AI-029).
 pub fn register_ai_turn(registry: &mut Registry, secret: &SecretString) {
     let secret = secret.clone();
     registry.register(AI_TURN_KIND, move |pool, task| {

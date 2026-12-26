@@ -1,5 +1,5 @@
-//! The pilot scorecard's request inputs from `intake` (OPS-039, INT-047, INT-041; D-457, D-3753,
-//! D-3883; T478).
+//! The pilot scorecard's request inputs from
+//! `intake` (OPS-039, INT-047, INT-041).
 //!
 //! Read-only, codes and counts only, each over a half-open window (`from` counted, `to` not).
 //! [`requests_by_source`] counts the requests opened per INT-047 source: a `g` link code, "web"
@@ -9,9 +9,9 @@
 //! answer (its question code up to the first dot, so a trade's questions count as one step;
 //! "none" when nothing was answered yet), so a request still in
 //! progress counts where it stands now. [`cards_approved`] counts, for the job IDs passed (one
-//! trade's or all, from `jobs::api::jobs_by_trade`; `intake` stores no trade, D-3883), the cards
+//! trade's or all, from `jobs::api::jobs_by_trade`; `intake` stores no trade), the cards
 //! approved in the window and those approved with no EDIT first (CARD-007's `intake_answer` rows:
-//! `sent.<digest>` and `edit`). No source code reaches a card or routing (D-457).
+//! `sent.<digest>` and `edit`). No source code reaches a card or routing.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -61,7 +61,7 @@ pub struct CardApprovals {
 /// INT-047, OPS-039: the requests opened at or after `from` and before `to`, per source, sources
 /// in code order; a source with none is absent. Total only: no per-trade split, since a request
 /// gets a trade only once routed; a later split would be a job-ID variant over
-/// `intake.conversation.job_id` (D-4264).
+/// `intake.conversation.job_id`.
 ///
 /// # Errors
 ///
@@ -129,7 +129,7 @@ pub async fn intake_completion(
     Ok(out)
 }
 
-/// OPS-039, INT-041, D-3883: of jobs `jobs`, the cards approved at or after `from` and before `to`
+/// OPS-039, INT-041: of jobs `jobs`, the cards approved at or after `from` and before `to`
 /// and those approved with no EDIT before the approval.
 ///
 /// # Errors

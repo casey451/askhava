@@ -1,5 +1,5 @@
 //! The shared web security every browser-facing router uses (SEC-009, SEC-011, SEC-012, SEC-013,
-//! SEC-034, SEC-042, SEC-048, D-480, D-943).
+//! SEC-034, SEC-042, SEC-048).
 //!
 //! [`security_headers`] sets the SEC-012 headers on every response (`server` layers it over the
 //! whole app); [`no_store`] adds `Cache-Control: no-store` on contact and photo pages (SEC-034).
@@ -14,15 +14,15 @@
 //! Autoescaping is never turned off (SEC-011): the template scan in `scripts/check_rust_rules.py`
 //! and this file's test guard it.
 //!
-//! [`admit_security_event`] caps the rows before any pool connection is taken (SEC-048, D-2207,
-//! D-3445): at most N rows per minute per (kind, client address as SEC-040 reads it, route), and
+//! [`admit_security_event`] caps the rows before any pool connection is taken (SEC-048):
+//! at most N rows per minute per (kind, client address as SEC-040 reads it, route), and
 //! at most N per (kind, route) across all addresses, so a forged client-address header buys no
 //! fresh cap. The rest are only counted, one log line per minute with the count and no address.
 //! N is [`configure_security_events`]'s setting, never below [`EVENTS_PER_HOUR_ALERT`], so the
 //! hourly burst alert still fires from the stored rows.
 //!
-//! The one exception to the own-origin CSP is the business Confirm page (FEE-014, D-1480 (c),
-//! D-3813): its route puts [`StripeConfirmCsp`] on its response, and [`security_headers`] then
+//! The one exception to the own-origin CSP is the business Confirm page (FEE-014):
+//! its route puts [`StripeConfirmCsp`] on its response, and [`security_headers`] then
 //! sends [`CONFIRM_CONTENT_SECURITY_POLICY`], the same policy plus Stripe.js from
 //! `https://js.stripe.com` in `script-src` and `frame-src`, `https://hooks.stripe.com` (the bank
 //! approval) in `frame-src` and `https://api.stripe.com` in `connect-src`. The layer reads the marker from the response's extensions, never a header a
@@ -63,8 +63,8 @@ pub const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'
     style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; \
     base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 /// The Confirm page's policy: [`CONTENT_SECURITY_POLICY`] plus Stripe.js, a bank's 3-D Secure step
-/// (`https://hooks.stripe.com`, D-7662) and Stripe's API, with no inline or eval script (SEC-012,
-/// FEE-014, D-3813). Sent only on a response carrying [`StripeConfirmCsp`].
+/// (`https://hooks.stripe.com`) and Stripe's API, with no inline or eval script (SEC-012,
+/// FEE-014). Sent only on a response carrying [`StripeConfirmCsp`].
 pub const CONFIRM_CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
     script-src 'self' https://js.stripe.com; style-src 'self'; img-src 'self'; font-src 'self'; \
     connect-src 'self' https://api.stripe.com; frame-src 'self' https://js.stripe.com \
@@ -88,11 +88,11 @@ const SECURITY_HEADERS: [(HeaderName, &str); 5] = [
 ];
 
 /// Within an hour, the count of one security event kind that raises its High alert (SEC-048,
-/// TD-SEC-26, D-943).
+/// TD-SEC-26).
 pub const EVENTS_PER_HOUR_ALERT: i64 = 50;
 
 /// The default and the floor of the security-event cap: [`EVENTS_PER_HOUR_ALERT`] as a row
-/// count (SEC-048, D-2207).
+/// count (SEC-048).
 pub const SECURITY_EVENT_CAP_FLOOR: u32 = 50;
 const _: () = assert!(SECURITY_EVENT_CAP_FLOOR as i64 == EVENTS_PER_HOUR_ALERT);
 
@@ -104,7 +104,7 @@ static CLIENT_IP: RwLock<Option<ClientIpPolicy>> = RwLock::new(None);
 static WINDOW: LazyLock<Mutex<CapWindow>> = LazyLock::new(Mutex::default);
 
 /// The cap a setting gives: `None` is [`SECURITY_EVENT_CAP_FLOOR`], and a lower value is raised
-/// to it, since the burst alert counts stored rows (SEC-048, D-2207).
+/// to it, since the burst alert counts stored rows (SEC-048).
 #[must_use]
 pub fn security_event_cap(setting: Option<u32>) -> u32 {
     setting.map_or(SECURITY_EVENT_CAP_FLOOR, |n| {
@@ -112,7 +112,7 @@ pub fn security_event_cap(setting: Option<u32>) -> u32 {
     })
 }
 
-/// The process-wide setter `server`'s `main` calls once at start-up (D-3134): the cap from
+/// The process-wide setter `server`'s `main` calls once at start-up: the cap from
 /// `LAFTLY_SECURITY_EVENTS_PER_MINUTE` (a value below the floor is raised and logged) and the
 /// SEC-040 client-address policy. Never called (tests), the floor and the default policy hold.
 /// Returns the cap in force.
@@ -138,7 +138,7 @@ pub fn security_event_client(request: &Request) -> IpAddr {
 }
 
 /// [`security_event_client`] as a handler's argument, for a limit counted per address (SEC-014,
-/// SEC-040, D-7640).
+/// SEC-040).
 #[derive(Debug, Clone, Copy)]
 pub struct ClientAddress(pub(crate) IpAddr);
 
@@ -165,9 +165,9 @@ fn client_of(headers: &HeaderMap, extensions: &Extensions) -> IpAddr {
 
 /// Whether a security event of `kind` from `client` on `route` at `now` may store its row: true
 /// for the first N per (kind, client, route) and per (kind, route) in its minute; the rest are
-/// counted and logged once per minute, count only (SEC-048, SEC-016, D-2207). Checked before any
+/// counted and logged once per minute, count only (SEC-048, SEC-016). Checked before any
 /// pool connection is taken; the 403 is the caller's either way. The count of a minute is logged
-/// when the first event of a later minute arrives (no timer, D-3472): after a flood's last minute
+/// when the first event of a later minute arrives (no timer): after a flood's last minute
 /// it waits for the next security event, and none is lost from the rows or the hourly alert.
 pub fn admit_security_event(
     kind: SecurityEventKind,
@@ -184,7 +184,7 @@ pub fn admit_security_event(
 
 /// The per-minute counts. Keys carry their minute, so a request timed by an earlier clock counts
 /// in its own minute; a new latest minute drops keys older than the minute before it and logs
-/// the held counts of earlier minutes (only then, D-3472). A key per address is made only while
+/// the held counts of earlier minutes (only then). A key per address is made only while
 /// its route is under the ceiling, so a minute holds at most N address keys per kind and route.
 #[derive(Default)]
 struct CapWindow {
@@ -228,7 +228,7 @@ impl CapWindow {
 }
 
 /// The response marker of the business Confirm page, the one page that loads Stripe.js
-/// (FEE-014, SEC-012, D-3813). Only the Confirm route returns it, as a response part:
+/// (FEE-014, SEC-012). Only the Confirm route returns it, as a response part:
 /// `(StripeConfirmCsp, page).into_response()`. It lives in the response's extensions, so no
 /// handler header can stand in for it and it is never sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -245,7 +245,7 @@ impl IntoResponseParts for StripeConfirmCsp {
 
 /// Middleware: the SEC-012 headers on every response, replacing any a handler set. The CSP is
 /// [`CONTENT_SECURITY_POLICY`], or [`CONFIRM_CONTENT_SECURITY_POLICY`] when the response carries
-/// [`StripeConfirmCsp`] (SEC-012, SEC-013, D-3813).
+/// [`StripeConfirmCsp`] (SEC-012, SEC-013).
 pub async fn security_headers(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     for (name, value) in SECURITY_HEADERS {
@@ -287,7 +287,7 @@ impl WebSecurity {
     }
 
     /// The one 403 for `site`, recorded as a `kind` event. It is `no-store` here, so no router's
-    /// layer order can leave the header off (SEC-034, Hermes L-0158, L-3328).
+    /// layer order can leave the header off (SEC-034).
     async fn refuse(&self, kind: SecurityEventKind, site: EventSite) -> Response {
         let refusal = Refusal {
             kind,
@@ -324,7 +324,7 @@ pub struct Refusal {
 ///
 /// The write runs in a task of its own, which this waits for: a client that hangs up, or the
 /// request's time limit, ends the wait and not the write, so an admitted event is never lost with
-/// its request (Hermes L-0170). The cap is checked before the task exists, so a flood starts at most
+/// its request. The cap is checked before the task exists, so a flood starts at most
 /// the cap's tasks a minute per route.
 pub async fn record_refusal(pool: &PgPool, refusal: Refusal, now: Timestamp) {
     record(pool, refusal, None, now).await;
@@ -380,7 +380,7 @@ tokio::task_local! {
     static REQUEST_ID: Option<Uuid>;
 }
 
-/// SEC-048 (L-0282): the `x-request-id` of the request being answered, for an event stored where
+/// SEC-048: the `x-request-id` of the request being answered, for an event stored where
 /// no request is in hand; `None` when it was not a UUID, so no other text can reach the event
 /// (PRIV-016), or outside a route behind [`refuse_cross_site`].
 pub(crate) fn current_request_id() -> Option<Uuid> {
@@ -408,7 +408,7 @@ impl EventSite {
     }
 }
 
-/// Whether a request that changes state comes from another site (SEC-042, SEC-012, D-4292).
+/// Whether a request that changes state comes from another site (SEC-042, SEC-012).
 ///
 /// When `Sec-Fetch-Site` is present it alone decides, since a page cannot set it: `same-origin`
 /// is not cross-site whatever `Origin` says, and `same-site`, `cross-site`, `none` or any other
@@ -521,7 +521,7 @@ struct TokenOnce {
 
 /// The posted form, refused with a 422 when it carries `csrf` more than once: a form type that reads
 /// its fields by hand cannot let one through, and the check never has two tokens to choose from
-/// (SEC-010, Hermes L-0015).
+/// (SEC-010).
 async fn read_once<S, T>(request: Request, state: &S) -> Result<T, Box<Response>>
 where
     S: Send + Sync,
@@ -593,7 +593,7 @@ pub struct SecurityEvent<'a> {
 
 impl SecurityEvent<'_> {
     /// Logs once that `error` stopped this event's record: a failed burst alert, whose row is
-    /// stored, reads differently from a row that is not (SEC-048, Hermes L-3322).
+    /// stored, reads differently from a row that is not (SEC-048).
     pub fn log_failure(&self, error: &PortalsError) {
         let request_id = self.request_id.map(|id| id.to_string());
         let (kind, route) = (self.kind.as_str(), self.route);
@@ -640,7 +640,7 @@ pub async fn record_security_event(
     .await
     .map_err(|_| PortalsError::Database)?;
     let failed = |_| PortalsError::Database;
-    // L-0550: the row and its alert share a savepoint. A failed alert insert rolls both back and
+    // The row and its alert share a savepoint. A failed alert insert rolls both back and
     // the row is stored again without the mark, so the next event retries the alert.
     let mut step = tx.begin().await.map_err(failed)?;
     let alert = store_event(&mut step, event, now, EVENTS_PER_HOUR_ALERT).await?;
@@ -657,7 +657,7 @@ pub async fn record_security_event(
 
 /// [`record_security_event`] for a refusal whose answer waits on its record: a failed burst alert is
 /// logged here and is no error, since the row is stored and the next event retries the alert, so the
-/// person still gets the refusal's own answer, never a failure page (SEC-048, D-7661).
+/// person still gets the refusal's own answer, never a failure page (SEC-048).
 ///
 /// # Errors
 ///

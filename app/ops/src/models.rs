@@ -37,7 +37,7 @@ pub fn is_code_name(name: &str) -> bool {
 pub enum Actor {
     /// A worker task, timer or inbound event with no person behind it.
     System,
-    /// Casey, by his owner record ID.
+    /// The owner, by his owner record ID.
     Owner(Uuid),
     /// A business, by its record ID.
     Business(Uuid),
@@ -202,7 +202,7 @@ impl AuditRow {
     }
 }
 
-/// How urgent an alert is; what pushes to Casey's phone is decided by later `ops` rules (OPS-029).
+/// How urgent an alert is; what pushes to the owner's phone is decided by later `ops` rules (OPS-029).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
     /// A critical safety alert (OPS-028).

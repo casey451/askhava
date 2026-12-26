@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{#- The site layout every public site page extends (T101; WEB-007, D-3144, D-1843). The page's
+{#- The site layout every public site page extends (WEB-007). The page's
     handler sets `banner_shown` from `site::api::banner_shown` before it renders; while it is true
     the WEB-007 sentence shows above the header, and by default it is hidden. Portal pages extend
     base.html directly and never show it. A site page fills `content`; the footer follows it, written
-    once here (T102, D-3878; laid out by T609, D-4246, D-5386): the tagline (WEB-004) and the
+    once here (laid out by T609): the tagline (WEB-004) and the
     not-a-contractor statement (WORD-002), the "Homeowners" column (How it works, Services, Get
     quotes, Help; never a directory, events or /chat link, WEB-003), the brand column (For
-    businesses, Español with lang="es", Terms, Privacy, Accessibility; A11Y-004, D-4252) and the
+    businesses, Español with lang="es", Terms, Privacy, Accessibility; A11Y-004) and the
     city line (DESIGN_SPEC :117). base.html has no block after `main`, so the footer sits
-    at the end of `main` (D-3994). A Spanish page overrides the `footer` block; the decorative
-    mark and the brand name beside it (`.footer-brand`, S3, D-7035) sit before it, so every footer
-    keeps them (T216, D-4629). -#}
+    at the end of `main`. A Spanish page overrides the `footer` block; the decorative
+    mark and the brand name beside it (`.footer-brand`, S3) sit before it, so every footer
+    keeps them. -#}
 {% block banner %}
 {%- if banner_shown %}
 <section class="site-banner" aria-label="Site status" role="status">

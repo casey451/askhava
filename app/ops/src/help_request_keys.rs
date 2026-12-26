@@ -1,5 +1,5 @@
 //! The help requests one homeowner asked, by ID, for "Delete my data" (PRIV-011, PRIV-006,
-//! PRIV-030; T757, D-4765).
+//! PRIV-030).
 //!
 //! A help request with no job keeps its words in `privacy.message_body` under the request's own ID
 //! (`open_help` in `intake`), so `privacy`'s `delete_my_data` reads her request IDs here to delete
@@ -12,7 +12,7 @@ use sqlx::types::Uuid;
 
 use crate::models::OpsError;
 
-/// PRIV-011, PRIV-030, D-4765: the ID of every help request the homeowner with vault contact
+/// PRIV-011, PRIV-030: the ID of every help request the homeowner with vault contact
 /// `contact` asked (`Asker::Homeowner(contact)`), open or closed, oldest first; empty when none.
 ///
 /// # Errors

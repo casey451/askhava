@@ -1,5 +1,5 @@
 //! Filing a number's opt-out and START events under the active `VAULT_INDEX_KEY` version (CON-022,
-//! CON-036, PRIV-024; D-7672).
+//! CON-036, PRIV-024).
 //!
 //! `messaging.optout_event` keeps the digest an event was logged under, and nothing changes that
 //! row. Once that key version is dropped the number's own digest under it goes too
@@ -34,7 +34,7 @@ fn database<E>(_: E) -> RekeyError {
 
 /// Files the opt-out and START events of numbers a contact holds, found only under an older index
 /// key version, under `vault`'s active one, until at least `limit` are filed or none is left, and
-/// returns how many it filed; run it until it returns 0 (CON-022, PRIV-024, D-7672). Each number is
+/// returns how many it filed; run it until it returns 0 (CON-022, PRIV-024). Each number is
 /// its own transaction under its opt-out lock, so the consent sweep and an opt-out wait for it. `db`
 /// must be outside any transaction (the vault read audits and commits first, PRIV-003). Safe to run
 /// twice: an event is filed once per version.
@@ -65,7 +65,7 @@ pub async fn link_optout_events_batch(
 }
 
 /// Counts the events [`link_optout_events_batch`] still has to file under `vault`'s active index
-/// version (CON-022, PRIV-024, D-7672): `server rotate-keys` caps its loop by it, and
+/// version (CON-022, PRIV-024): `server rotate-keys` caps its loop by it, and
 /// `server retire-index-version` refuses while it is above 0.
 ///
 /// # Errors
@@ -138,7 +138,7 @@ async fn next_held(
 }
 
 /// Files every event found by `held`, under an older version, with the same phone's digest under the
-/// active one, inside the number's opt-out lock; returns how many (D-7672). 0 when the contact lost
+/// active one, inside the number's opt-out lock; returns how many. 0 when the contact lost
 /// that phone meanwhile.
 async fn link_number(
     db: &mut PgConnection,

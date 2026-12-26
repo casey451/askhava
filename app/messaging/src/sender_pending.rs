@@ -1,4 +1,4 @@
-//! The sender-directory steps of a "LINK <PIN>" reply (CALL-011, CALL-012; D-492, D-3079, T391).
+//! The sender-directory steps of a "LINK <PIN>" reply (CALL-011, CALL-012).
 //!
 //! [`sender_line`] answers which linked phone wrote, its business and its line ID (the
 //! `businesses.staff_phone` ID), so `calls::api::link_reply` can check the reply came from the
@@ -14,7 +14,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models::{self, OutboxError};
 
 /// The business and line ID of linked phone `phone`, if it is a linked main or staff phone
-/// (D-492, CALL-012). Matches any `sender-dir` key version (PRIV-024).
+/// (CALL-012). Matches any `sender-dir` key version (PRIV-024).
 ///
 /// # Errors
 ///
@@ -44,7 +44,7 @@ pub async fn sender_line(
 }
 
 /// Files `digests` (one per `sender-dir` key version, already keyed) as phone `line` of
-/// `business`, in a savepoint of the caller's transaction (CALL-011, D-3079). A digest another
+/// `business`, in a savepoint of the caller's transaction (CALL-011). A digest another
 /// phone holds rolls back the savepoint only and is [`OutboxError::SenderTaken`].
 ///
 /// # Errors

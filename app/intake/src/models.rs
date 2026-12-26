@@ -1,8 +1,8 @@
-//! Row types and queries of the `intake` schema (migration `0053_intake_tables.sql`, D-492, D-493).
+//! Row types and queries of the `intake` schema (migration `0053_intake_tables.sql`).
 //!
 //! One row type per table; T181 added the consent and terms records (`0054_intake_terms_acceptance.sql`);
 //! T039, T040 and T043 add their queries here. T040 keeps a request's jobs as `intake_answer` rows
-//! (no new table, D-993); T050 adds the homeowner pause (`0076_intake_optout_jobs.sql`, CON-029);
+//! (no new table); T050 adds the homeowner pause (`0076_intake_optout_jobs.sql`, CON-029);
 //! T251 adds the property's ZIP (`0165_intake_property_zip.sql`, INT-049) and the card sender's
 //! reads ([`insert_property`], [`property_town`]).
 //! Every row holds IDs, codes
@@ -43,7 +43,7 @@ pub enum IntakeError {
     /// The vault could not store the name and address.
     #[error("intake could not store the name and address")]
     Vault,
-    /// The compiled-in question bank or golden set did not load (T156).
+    /// The compiled-in question bank or golden set did not load.
     #[error("intake catalog files failed to load")]
     Catalog,
     /// The quotes module could not read the quotes or build the LIST text (TXT-031).
@@ -52,14 +52,14 @@ pub enum IntakeError {
     /// The `ops` alert could not be raised (INT-023's call-back).
     #[error("intake could not raise an alert")]
     Alert,
-    /// The card sender found no stored card to send, so its task fails and retries (T251, D-3189).
+    /// The card sender found no stored card to send, so its task fails and retries.
     #[error("intake found no stored card to send")]
     NoStoredCard,
-    /// The consent guard refused a request text: no consent record lets it go (CON-005, CON-021,
-    /// D-5848); nothing is queued.
+    /// The consent guard refused a request text: no consent record lets it go (CON-005, CON-021);
+    /// nothing is queued.
     #[error("intake request has no consent for this text")]
     NoConsent,
-    /// The page's photo could not be cleaned, sealed or stored; not a database error (D-7652).
+    /// The page's photo could not be cleaned, sealed or stored; not a database error.
     #[error("intake could not store the photo")]
     Photo,
 }
@@ -86,7 +86,7 @@ pub struct PropertyRow {
     pub contact_id: Uuid,
     /// The catalog town code.
     pub town: String,
-    /// The 5-digit ZIP of the home; none on rows written before the ZIP question (T251).
+    /// The 5-digit ZIP of the home; none on rows written before the ZIP question.
     pub zip: Option<String>,
     /// When it was recorded.
     pub created_at: Timestamp,
@@ -99,7 +99,7 @@ pub struct ConversationRow {
     pub id: Uuid,
     /// The homeowner.
     pub homeowner_id: Uuid,
-    /// The `jobs.job` once opened (T040).
+    /// The `jobs.job` once opened.
     pub job_id: Option<Uuid>,
     /// `en` or `es`, the consent text's language (CON-026).
     pub language: String,
@@ -166,7 +166,7 @@ pub struct TermsAcceptanceRow {
     pub accepted_at: Timestamp,
 }
 
-/// `intake.intake_answer`: one answer to one question (T040).
+/// `intake.intake_answer`: one answer to one question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntakeAnswerRow {
     /// Row ID.
@@ -183,7 +183,7 @@ pub struct IntakeAnswerRow {
     pub answered_at: Timestamp,
 }
 
-/// `intake.emergency_event`: one 911-list match (INT-004, T039).
+/// `intake.emergency_event`: one 911-list match (INT-004).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmergencyEventRow {
     /// Row ID.
@@ -202,7 +202,7 @@ pub struct EmergencyEventRow {
     pub created_at: Timestamp,
 }
 
-/// `intake.recruiting_demand`: a request no business covers yet (T043, OPS-041).
+/// `intake.recruiting_demand`: a request no business covers yet (OPS-041).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecruitingDemandRow {
     /// Row ID.
@@ -282,7 +282,7 @@ pub(crate) async fn conversation(
     Ok(conversations(db, &[id]).await?.pop())
 }
 
-/// The conversation rows of `ids`, oldest first; an unknown ID is left out (D-7660).
+/// The conversation rows of `ids`, oldest first; an unknown ID is left out.
 pub(crate) async fn conversations(
     db: &mut PgConnection,
     ids: &[Uuid],
@@ -341,7 +341,7 @@ pub(crate) async fn consent_records(
     consent_records_of(db, &[conversation]).await
 }
 
-/// The consent records of every request of `conversations`, oldest first (CON-022, D-7660).
+/// The consent records of every request of `conversations`, oldest first (CON-022).
 pub(crate) async fn consent_records_of(
     db: &mut PgConnection,
     conversations: &[Uuid],
@@ -388,7 +388,7 @@ pub(crate) async fn contact_consented(
 }
 
 /// Whether request `conversation` has an `sms` consent record of its own, the one predicate that
-/// lets a request be texted (CON-005, CON-007, CON-021, D-5848); a `web_chat` record never counts.
+/// lets a request be texted (CON-005, CON-007, CON-021); a `web_chat` record never counts.
 pub(crate) async fn sms_consented(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -404,7 +404,7 @@ pub(crate) async fn sms_consented(
 }
 
 /// Locks request `conversation`'s row until the transaction ends (`SELECT ... FOR UPDATE`), so two
-/// racing first texts into a web-opened request append one `sms` record (D-5848); true while it
+/// racing first texts into a web-opened request append one `sms` record; true while it
 /// is still open.
 pub(crate) async fn lock_conversation(
     db: &mut PgConnection,
@@ -495,7 +495,7 @@ pub(crate) async fn acceptances(
 }
 
 /// How the INT-004 warning of a SAFE hold was issued (`intake.emergency_event.warned_by`,
-/// migration 0219; INT-004, INT-005, D-5989, D-5997).
+/// migration 0219; INT-004, INT-005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Warned {
     /// The INT-004 text was queued in the outbox.
@@ -519,7 +519,7 @@ impl Warned {
 
 /// Records one emergency-list event of inbound text `inbox` (INT-004, INT-037): `matched` is the
 /// 911-list code or `beep_question`; `hold` when this event starts a SAFE hold, with the time the
-/// INT-004 warning was issued (`text_queued_at`) and how (`warned_by`, D-5989). Once per inbound
+/// INT-004 warning was issued (`text_queued_at`) and how (`warned_by`). Once per inbound
 /// text.
 pub(crate) async fn insert_event(
     db: &mut PgConnection,
@@ -593,7 +593,7 @@ pub(crate) async fn mark_safe(
 
 /// Whether `conversation` has a SAFE hold whose INT-004 warning was shown on the page
 /// (`warned_by = 'page'`, not yet answered SAFE): T858 leads every page reply with the INT-004
-/// words while it waits (D-5989, D-6036).
+/// words while it waits.
 pub(crate) async fn page_warned(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -608,8 +608,8 @@ pub(crate) async fn page_warned(
     .map_err(|_| IntakeError::Database)
 }
 
-/// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023,
-/// D-5997): the subject of the call-back alert its retry task raises.
+/// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023):
+/// the subject of the call-back alert its retry task raises.
 pub(crate) async fn event_contact(
     db: &mut PgConnection,
     inbox: Uuid,
@@ -665,7 +665,7 @@ pub(crate) async fn latest_answer(
     .map_err(|_| IntakeError::Database)
 }
 
-/// The time of the latest stored answer to `question` in `conversation`, if any (T208).
+/// The time of the latest stored answer to `question` in `conversation`, if any.
 pub(crate) async fn latest_answer_time(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -685,7 +685,7 @@ pub(crate) async fn latest_answer_time(
 
 /// Whether a question that can be asked more than once in one request is open: it was asked, and
 /// its newest ask (`asked`) is later than its newest stored answer (`answered`), so an answer to
-/// an earlier ask never closes a later one (INT-027, INT-037, D-7405).
+/// an earlier ask never closes a later one (INT-027, INT-037).
 pub(crate) fn asked_since_answer(asked: Option<Timestamp>, answered: Option<Timestamp>) -> bool {
     asked.is_some_and(|asked| answered.is_none_or(|answered| asked > answered))
 }
@@ -698,7 +698,7 @@ pub(crate) struct ReleaseState {
     pub(crate) property: Option<Uuid>,
 }
 
-/// INT-005, INT-029, L-1904: all gates and this request's linked or legacy property together.
+/// INT-005, INT-029: all gates and this request's linked or legacy property together.
 pub(crate) async fn release_state(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -859,10 +859,10 @@ pub(crate) fn linked_jobs(links: Vec<Option<String>>) -> Vec<Uuid> {
 }
 
 /// Closes request `conversation` at `at` and drops its job links (INT-038); `false` if it was
-/// already closed. Its `intake.request_job` rows stay (D-4748). PRIV-008, D-7601: a request
+/// already closed. Its `intake.request_job` rows stay. PRIV-008: a request
 /// that opened no job also loses the words held for one under its own ID (`order_dispatch`); once
 /// a job opened, the hold is already its kept words, which stay with the job. A text that asks for
-/// SAFE and still waits to go is expired: nothing waits for SAFE any more (INT-025, D-7649).
+/// SAFE and still waits to go is expired: nothing waits for SAFE any more (INT-025).
 pub(crate) async fn close_request(
     db: &mut PgConnection,
     conversation: Uuid,
@@ -948,8 +948,8 @@ pub(crate) async fn latest_property(
 }
 
 /// Sets request `conversation`'s first job if it has none (`conversation.job_id`) and records
-/// `job` in `intake.request_job`, which a close never drops (CARD-023, FEE-013, PRIV-011, D-4748,
-/// D-5553). Both job openers (`begin_job`, `order_dispatch`'s `open_job`) call it in their
+/// `job` in `intake.request_job`, which a close never drops (CARD-023, FEE-013, PRIV-011).
+/// Both job openers (`begin_job`, `order_dispatch`'s `open_job`) call it in their
 /// transaction right after the job's `job.%` link, whose time is the row's `opened_at`.
 pub(crate) async fn set_first_job(
     db: &mut PgConnection,
@@ -1098,8 +1098,8 @@ pub(crate) async fn is_paused(db: &mut PgConnection, job: Uuid) -> Result<bool, 
     .map_err(|_| IntakeError::Database)
 }
 
-/// `intake.golden_result` (T156, `0083_intake_golden_result.sql`): one golden-set run per catalog
-/// version, counts only (OPS-040, D-493).
+/// `intake.golden_result` (`0083_intake_golden_result.sql`): one golden-set run per catalog
+/// version, counts only (OPS-040).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoldenResultRow {
     /// The catalog version the run was made for.
@@ -1131,7 +1131,7 @@ pub(crate) async fn insert_golden(
     .map_err(|_| IntakeError::Database)
 }
 
-/// Whether `intake.golden_result` already holds a run for `version` (OPS-040, L-1686).
+/// Whether `intake.golden_result` already holds a run for `version` (OPS-040).
 pub(crate) async fn golden_exists(
     db: &mut PgConnection,
     version: &str,

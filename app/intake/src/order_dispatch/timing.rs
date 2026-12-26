@@ -47,7 +47,7 @@ pub(super) enum Open {
     Questions,
 }
 
-/// INT-030, INT-006, D-4360: the open step of `conversation` and its "How soon?" code. The choice
+/// INT-030, INT-006: the open step of `conversation` and its "How soon?" code. The choice
 /// is due with no `emergency_choice` row after answer 1, or after any answer but 4 when a 911 text
 /// was queued before that answer (as `service::answer_how_soon` reads it).
 pub(super) async fn open_step(
@@ -135,7 +135,7 @@ async fn ask_open<S: TimingSink>(
     })
 }
 
-/// INT-015, D-5400: the result of counting a screened, unusable reply.
+/// INT-015: the result of counting a screened, unusable reply.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Miss {
     /// The one permitted re-ask.
@@ -175,7 +175,7 @@ pub(crate) async fn count_miss(
     Ok(result)
 }
 
-/// INT-030, INT-006, D-5400: feed the existing answer handlers their canonical fallback on
+/// INT-030, INT-006: feed the existing answer handlers their canonical fallback on
 /// the second miss. Preserve the original inbox ID and time; no synthetic text is retained.
 async fn bounded_answer<'a>(
     tx: &mut PgConnection,
@@ -263,7 +263,7 @@ pub(super) async fn timing_answer<S: TimingSink>(
 /// [`TRADE_QUESTION_TEMPLATE`]; a gas or burning smell answer holds the order ([`hold_911`]); when
 /// the set is done, steps 9 and 10 (`photos::photo_steps`: the photo ask, her answers to shown
 /// photos, the look questions of a design category) and then step 11 (`order::ask_last_question`,
-/// once per request; T675, D-4360).
+/// once per request).
 pub(super) async fn questions<S: TimingSink>(
     tx: &mut PgConnection,
     sink: &S,
@@ -357,7 +357,7 @@ async fn question_turn<S: TimingSink>(
 /// 911-list match does (`service::start_hold`): the INT-004 text in the request's language (its
 /// Spanish stays on) when the consent guard lets a `Request` text go, the SAFE hold keyed with
 /// this reply's inbox ID and the `intake.emergency_matched` audit row. A refused text is a value,
-/// not an error (D-5997 (b)): the hold and audit are kept with `warned_by` 'none', no text, and
+/// not an error: the hold and audit are kept with `warned_by` 'none', no text, and
 /// the High call-back alert is raised. SAFE then resumes at the next question.
 pub(super) async fn hold_911(
     tx: &mut PgConnection,
@@ -380,7 +380,7 @@ pub(super) async fn hold_911(
 }
 
 /// [`hold_911`] on the web chat page of chat session `session` (INT-039, INT-004, INT-005,
-/// TXT-034, D-5989), in the caller's transaction: the INT-004 words in the request's language
+/// TXT-034), in the caller's transaction: the INT-004 words in the request's language
 /// for the page and the hold stamped `warned_by` 'page'; no outbox or email row.
 ///
 /// # Errors

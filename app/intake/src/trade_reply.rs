@@ -1,5 +1,5 @@
 //! How her reply to the numbered trade question reads: the option it names, or the ones it refuses.
-//! Requirements: INT-012, INT-013, INT-015. Decisions: D-103, D-7602, D-7609.
+//! Requirements: INT-012, INT-013, INT-015.
 //!
 //! An option is named by its number, unless the words name only another one, or by a non-generic word
 //! of its label or a keyword phrase of its trade. Three ways of refusing one are read, each inside
@@ -194,7 +194,7 @@ fn number(words: &[&str]) -> Option<Naming> {
         .copied()
 }
 
-/// INT-012, INT-015, D-103: see `matching::TradeQuestion::read`.
+/// INT-012, INT-015: see `matching::TradeQuestion::read`.
 pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
     let said = said(reply);
     let words: Vec<&str> = said.iter().map(|s| s.word.as_str()).collect();
@@ -202,7 +202,7 @@ pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
     let named = |o: &&String| namings(&words, o).iter().any(|n| !refuses(&said, *n));
     let hits: Vec<&String> = options.iter().filter(named).collect();
     if let Some(trade) = lone_number(&folded, options) {
-        // "2 plumbing", where 2 is another option, chooses neither (L-1748, D-7632).
+        // "2 plumbing", where 2 is another option, chooses neither.
         let other = !hits.is_empty() && !hits.contains(&trade);
         return match number(&words) {
             Some(naming) if refuses(&said, naming) => TradeAnswer::Unusable,
@@ -217,7 +217,7 @@ pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
     }
 }
 
-/// INT-012, INT-015, D-7609: see `matching::TradeQuestion::refused`.
+/// INT-012, INT-015: see `matching::TradeQuestion::refused`.
 pub(crate) fn refused(options: &[String], reply: &str) -> Vec<String> {
     let said = said(reply);
     let words: Vec<&str> = said.iter().map(|s| s.word.as_str()).collect();

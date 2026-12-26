@@ -1,4 +1,4 @@
-//! Routing confidence (INT-040, AI-017, D-395, D-477, D-478): when intake goes on, when it asks
+//! Routing confidence (INT-040, AI-017): when intake goes on, when it asks
 //! the INT-013 trade question and then the INT-014 job-type question, and when a job goes out
 //! marked "Job type not certain".
 //!
@@ -10,22 +10,22 @@
 //! every remaining candidate marked [`NOT_CERTAIN`], which `quotes::api::rules::match_job` sends
 //! only to a business whose license covers every candidate (CARD-001), so never to one covering
 //! part of the job or outside the trade. [`unsure_reach`] says when none does: no card goes, and
-//! the homeowner's text and the owner's OPS-041 email are T215's (D-493). No license class is
+//! the homeowner's text and the owner's OPS-041 email are T215's. No license class is
 //! read or guessed here (AI-017).
 
 use crate::matching::{FitStep, KeywordReading, Opinion, Reading, TradeQuestion, second_opinion};
 
-/// The high-confidence setting's default (INT-040, D-1270): both readings at or above it.
+/// The high-confidence setting's default (INT-040): both readings at or above it.
 pub const HIGH_CONFIDENCE: f64 = 0.8;
-/// INT-040, INT-013, D-7614: from this confidence an AI trade that differs from her words' is worth
+/// INT-040, INT-013: from this confidence an AI trade that differs from her words' is worth
 /// the trade question; below [`HIGH_CONFIDENCE`] it is offered only, never applied for her. A first
 /// value from a small measurement, checked again by T137.
 pub const ASK_CONFIDENCE: f64 = 0.5;
 /// The card marker for a job sent with every remaining candidate (INT-040, CARD-007).
 pub const NOT_CERTAIN: &str = "Job type not certain";
-/// The keyword rules' confidence for one trade and one job type named (D-1270).
+/// The keyword rules' confidence for one trade and one job type named.
 const KEYWORD_SURE: f64 = 1.0;
-/// The keyword rules' confidence for a trade with no single job type (D-1270).
+/// The keyword rules' confidence for a trade with no single job type.
 const KEYWORD_TRADE_ONLY: f64 = 0.5;
 
 /// One reading with its confidence, 0 to 1 (INT-040).
@@ -81,7 +81,7 @@ fn sure(s: &Scored<'_>, high: f64) -> bool {
 
 /// INT-040: with AI on, both readings agree on trade and job type at or above `high`; with AI off
 /// (`ai` is `None`), the keyword reading alone at or above it. Anything else asks, offering every
-/// distinct trade of the readings and the keywords (`matching::second_opinion`, D-104).
+/// distinct trade of the readings and the keywords (`matching::second_opinion`).
 #[must_use]
 pub fn decide(kw: &KeywordReading, ai: Option<Scored<'_>>, high: f64) -> Decision {
     let keyword = keyword_scored(kw);
@@ -133,7 +133,7 @@ pub fn after_fit(step: &FitStep) -> Option<Outgoing> {
     })
 }
 
-/// Whether an unsure job reaches anyone (INT-040, D-477, D-478).
+/// Whether an unsure job reaches anyone (INT-040).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnsureReach {
     /// The marked card goes to this many businesses covering every candidate.

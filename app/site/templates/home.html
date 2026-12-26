@@ -1,23 +1,23 @@
 {% extends "site_layout.html" %}
-{#- The home page (T102; WEB-001, WEB-005, WEB-009, WEB-022, WEB-028), worded from
+{#- The home page (WEB-001, WEB-005, WEB-009, WEB-022, WEB-028), worded from
     docs/copy/site-copy.md. It also answers the old directory paths (WEB-012). The chat is always
-    offered (WEB-009, D-297); the texting number shows only after Gate C (WEB-017). The numbers
-    come from `quotes`' card and quote records and show only past the setting (D-466, D-468).
-    The hero (T216, WEB-027, D-3331, D-4252) puts the decorative photo above the headline on
+    offered (WEB-009); the texting number shows only after Gate C (WEB-017). The numbers
+    come from `quotes`' card and quote records and show only past the setting.
+    The hero (WEB-027) puts the decorative photo above the headline on
     phones and beside the text from 1024 px; under 768 px the phone crop replaces it (WebP only
-    for now, D-4630), and no text ever sits on the photo. T593 (D-3331, D-4098): the hero's words
+    for now), and no text ever sits on the photo. The hero's words
     and the request box, whose form posts her words (`words`) to /request (never a URL) with the `csrf` token
     server's chat layer sets, to land on the CON-025 start screen with them in the chat box; the
-    market names come from docs/catalog/markets.yaml (`market`, D-1515, INT-048), never typed.
-    T608 (WEB-027, WEB-029, WEB-030, D-4246, D-4252): the V6 reference's section classes on the
+    market names come from docs/catalog/markets.yaml (`market`, INT-048), never typed.
+    WEB-027, WEB-029, WEB-030: the V6 reference's section classes on the
     same words. The headline's one italic accent is a span on words it already has; the kicker's
     capitals and the steps' numbers are CSS alone; the hero photo is never lazy; nothing here
     carries `rise`. "Get quotes" keeps its bare markup and no arrow, since a test reads that
     markup (`app/site/src/pages.rs`). From 1024 px the "Who runs" facts sit as one ruled row.
-    T725 (WEB-017, CON-005, D-4709, D-5279): only while `texting` holds the homeowner number (from
+    WEB-017, CON-005: only while `texting` holds the homeowner number (from
     Gate C, texting live) does the hero show it in place of the request box, the consent line
     word for word directly after it in the same block, and the steps' start line point to it;
-    otherwise the page is as before. T808 (D-7035, BIZ-030): "For businesses" shows
+    otherwise the page is as before. BIZ-030: "For businesses" shows
     business.html's fee card, same markup and words, in place of the fee sentence. -#}
 {% block title %}Local quotes for {{ market.short_name }} homes{% endblock %}
 {% block content %}

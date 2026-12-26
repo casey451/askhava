@@ -1,7 +1,7 @@
 {% extends "site_layout.html" %}
-{#- The business help page, /business/help (T202; WEB-020, D-249): the safety tip for people working
-    alone in customers' homes, and where to ask for help (Get help: portals::api::GET_HELP_ROUTE). The safety list sits on a paper card as ruled rows (T610,
-    D-4246). -#}
+{#- The business help page, /business/help (WEB-020): the safety tip for people working
+    alone in customers' homes, and where to ask for help (Get help:
+    portals::api::GET_HELP_ROUTE). The safety list sits on a paper card as ruled rows. -#}
 {% block title %}Help for businesses{% endblock %}
 {% block content %}
 {%- let brand = laftly_core::api::brand().display_name() %}

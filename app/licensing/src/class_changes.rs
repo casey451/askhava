@@ -1,9 +1,9 @@
-//! The class changes between recorded ROC lists, for the daily license-map re-apply (T372, D-2705;
-//! BIZ-050, LIC-043, LIC-006, CARD-015).
+//! The class changes between recorded ROC lists, for the daily license-map re-apply
+//! (BIZ-050, LIC-043, LIC-006, CARD-015).
 //!
 //! [`roc_lists`] lists every recorded ROC list, oldest first; [`class_changes`] reads, one bounded
 //! batch at a time, each license number whose set of Active classes on a list differs from the one
-//! on the latest earlier list where the number had any Active class (D-3355), with the old and new
+//! on the latest earlier list where the number had any Active class, with the old and new
 //! classes. A number missing from the newer list, or with no Active class on it, is not a change: a
 //! truncated list must not strip and pause everyone, and a lapsed license is the daily check's
 //! (CARD-015) and the lookup's, never a class change.
@@ -66,7 +66,7 @@ pub async fn roc_lists(conn: &mut PgConnection) -> Result<Vec<RocList>, ImportEr
         .collect()
 }
 
-/// BIZ-026, LIC-006 (Hermes L-2858): the date of the latest recorded ROC list, the last of
+/// BIZ-026, LIC-006: the date of the latest recorded ROC list, the last of
 /// [`roc_lists`]; `None` before any.
 ///
 /// # Errors
@@ -82,7 +82,7 @@ pub async fn latest_roc_list(conn: &mut PgConnection) -> Result<Option<Date>, Im
     day.transpose().map_err(|_| ImportError::Database)
 }
 
-/// BIZ-050, LIC-043, D-2705, D-3355: of the license numbers after `after` (sorted), at most
+/// BIZ-050, LIC-043: of the license numbers after `after` (sorted), at most
 /// `limit` whose set of Active classes on list `new` differs from the one on the latest earlier
 /// ROC list (by date) where the number had any Active class, with both sets. A number absent from
 /// `new`, or with no Active class on it, is never a change (a truncated list or a lapsed license,
@@ -135,7 +135,7 @@ pub async fn class_changes(
         .collect())
 }
 
-/// BIZ-050, CARD-015, D-2744: each business whose latest daily check is under one of `numbers`,
+/// BIZ-050, CARD-015: each business whose latest daily check is under one of `numbers`,
 /// with that number, sorted by business.
 ///
 /// # Errors

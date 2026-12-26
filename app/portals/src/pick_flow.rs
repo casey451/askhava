@@ -1,16 +1,16 @@
 //! The quote page's pick review step and the pick result (PICK-016, PICK-017, PICK-045, PICK-054,
-//! A11Y-014, A11Y-031; T055, D-1248 to D-1251).
+//! A11Y-014, A11Y-031).
 //!
 //! A quote card's Pick form posts to the quote page's own address (`POST /q/{token}`); the answer
 //! is the review step (`templates/pick_review.html`): what happens next, "or reply <n> YES", a
 //! "Go back" link to the card, and the final Pick form posting to [`PICK_ROUTE`] with only "By
 //! picking, you agree to the Terms" directly beside its button (PICK-016) and no Confirm end time
-//! (TD-PICK-28). The review lists the Verify code step (PICK-013, T187) the final Pick starts;
+//! (TD-PICK-28). The review lists the Verify code step (PICK-013) the final Pick starts;
 //! until it and the stored page pick exist, the final POST re-checks the link and the quote and
-//! shows the review again under "Nothing was picked", so no page claims a pick that was not made
-//! (D-1248, D-1251). A quote can be picked from the first quote (PICK-012) until the business
-//! confirms: in Awaiting confirm a new page pick replaces the waiting one (PICK-032, PICK-045,
-//! D-1251). [`result_page`] renders the page shown once a pick is stored: its heading takes focus
+//! shows the review again under "Nothing was picked", so no page claims a pick that was not made.
+//! A quote can be picked from the first quote (PICK-012) until the business
+//! confirms: in Awaiting confirm a new page pick replaces the waiting one (PICK-032, PICK-045).
+//! [`result_page`] renders the page shown once a pick is stored: its heading takes focus
 //! on load (A11Y-014), it shows the acceptance end time when the caller has it (PICK-045), the Ask
 //! Hava contact card and the after-Done line (PICK-054). Both routes are POST only,
 //! behind the cross-site refusal, read through [`CsrfForm`], `no-store` and `noindex`; neither
@@ -24,9 +24,9 @@
 //! focused summary linking each field and kept values (A11Y-011, A11Y-012); the code's 10-minute
 //! limit is said up front in plain words, with "Send a new code" in the same form keeping her
 //! choices (A11Y-015, A11Y-016). Without [`PickCodeKeys`] (dev, `Ci` and the end-to-end runs) the
-//! page says no code was sent and nothing is picked, word for word as before (D-1248, D-1264).
+//! page says no code was sent and nothing is picked, word for word as before.
 //!
-//! T246 (D-1516) builds the page pick with the keys: the final Pick is the code step. It
+//! T246 builds the page pick with the keys: the final Pick is the code step. It
 //! re-checks the link and [`JobStatus::takes_pick`]; picking the quote that already waits shows
 //! the result and sends no code; a job paused by the homeowner (CON-029) or a number
 //! `messaging::api::send_window` says can't be texted gets no code and a line saying nothing was
@@ -35,34 +35,34 @@
 //! (`picks::api::check_page_code`; a malformed code counts no try), and on a passed code runs one
 //! transaction: `picks::api::page_pick` and the terms acceptance with channel `quote_page`
 //! (PICK-016, TERMS-016), then the result page (PICK-045). From Payment pending on the page shows
-//! the confirmed line and stores nothing. T266 (D-1761): the same transaction stores her contact
+//! the confirmed line and stores nothing. The same transaction stores her contact
 //! choice (`picks::api::record_contact_choice`) and, for email, seals the address into her vault
 //! contact only (`privacy::api::store_shared_email`); a failed code keeps both on the page and
 //! stores nothing (PICK-018, PICK-042, PRIV-001). A text pick stores no choice: a masked call.
 //!
-//! T157 (PICK-047, D-400): the review step lists the other available quotes in arrival order under
+//! PICK-047: the review step lists the other available quotes in arrival order under
 //! "If the business for quote #<n> can't take it, move my pick to:", "No backup" selected and
 //! nothing else preselected.
 //! The final Pick stores what she asked for with `picks::api::store_backup`, tied to her
 //! browser (the SHA256 of the page's CSRF token); it counts only once `store` binds it with
-//! `picks::api::bind_backup` in the pick's transaction after her code passed (D-2661). Pressing
+//! `picks::api::bind_backup` in the pick's transaction after her code passed. Pressing
 //! Pick again on the waiting quote with a different backup (`picks::api::backup_changed`) sends a
 //! code instead of the result, and the change counts after it passes. Laftly never fills it in.
 //!
-//! T214 (PICK-049, D-3032): the review step's share box (`share`, value `yes`) starts unticked and
+//! PICK-049: the review step's share box (`share`, value `yes`) starts unticked and
 //! sits before the final Pick button. Unticked or missing, the final Pick shows the review again
 //! with a focused error summary and the error beside the box, her backup kept, and sends and stores
 //! nothing; ticked, `picks::api::tick_share` logs it with the backup, `store` stores no pick for a
 //! quote this browser never ticked, and `picks::api::bind_share` logs the tick with the pick.
 //!
-//! T440 (PICK-053, PICK-021, D-2332, D-3626): a tiers quote's card posts one package (`tier`, its
+//! PICK-053, PICK-021: a tiers quote's card posts one package (`tier`, its
 //! place, cents and hex name as [`tier_value`] writes them). The review step checks it against the
 //! quote's packages now and keeps it in the `__Host-laftly-tier` cookie, bound to this link and
 //! quote, which the final Pick and the code step read (their templates carry no package). No
 //! package or a stale one sends the card back with the choices and an error (`?choose=<n>`);
 //! [`store`] calls `picks::api::page_pick_tier`, whose [`TierPick::Choose`] rolls back too.
 //!
-//! T441 (PICK-008, PRIV-005, D-2632, D-3878, D-3879): the page, its packages and the forms number
+//! PICK-008, PRIV-005: the page, its packages and the forms number
 //! quotes by their kept shown number (`quote_page::shown_page`), and the review, pick and code
 //! forms carry `business`, the business that number was shown for (optional: a post without it
 //! resolves the number). A number that no longer maps to that business is a quote that can't be
@@ -70,7 +70,7 @@
 //! a package pick goes through `page_pick_tier` at the business's list place and is re-checked in
 //! its transaction ([`still_bound`]). The backup, share and waiting-pick calls take the list place.
 //!
-//! T363 (SEC-014, SEC-020, D-2634, D-3144, D-3880): every pick code send (the final Pick and "Send
+//! SEC-014, SEC-020: every pick code send (the final Pick and "Send
 //! a new code") first passes `crate::limits::admit_code_send` with no contact (`picks` already
 //! counts the per-number and global caps), and every shaped "Finish my pick" code first passes
 //! `admit_code_try`, both for the client IP [`ClientIp`] reads through the keys' `ClientIpPolicy`
@@ -131,7 +131,7 @@ use crate::session::csrf_token;
 /// The final Pick's route on the review step (PICK-016, PICK-017).
 pub const PICK_ROUTE: &str = "/q/{token}/pick";
 
-/// The code-and-contact step's route (PICK-013, PICK-018, T187).
+/// The code-and-contact step's route (PICK-013, PICK-018).
 pub const CODE_ROUTE: &str = "/q/{token}/code";
 
 /// The language of the review step's Terms line (PICK-016: English and Spanish).
@@ -146,7 +146,7 @@ pub enum PageLanguage {
 impl PageLanguage {
     /// The page language for the request's language `language` (`intake::api::job_language`):
     /// the one rule the review step, the code step and the stored acceptance all read, so the
-    /// acceptance names the line the page showed (PICK-016, TERMS-016, D-7418, L-0496).
+    /// acceptance names the line the page showed (PICK-016, TERMS-016).
     pub(crate) const fn of(language: Language) -> Self {
         match language {
             Language::En => Self::En,
@@ -166,7 +166,7 @@ impl PageLanguage {
 /// The posted Pick form: the CSRF token, the quote's number on the page (PICK-008), the
 /// backup's number, empty for "No backup" (PICK-047), the share box, `yes` when ticked
 /// (PICK-049), a tiers quote's package as [`tier_value`] writes it (PICK-053), and the business
-/// the number was shown for, optional so a post without it resolves the number (D-3879).
+/// the number was shown for, optional so a post without it resolves the number.
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PickForm {
@@ -206,9 +206,9 @@ pub(crate) struct ReviewView {
     /// `true` once the pick is stored: the result shows instead of the review.
     pub(crate) done: bool,
     /// `true` when the final Pick was pressed before the page pick exists: the review shows again
-    /// under "Nothing was picked" (D-1251).
+    /// under "Nothing was picked".
     pub(crate) not_open: bool,
-    /// The result's acceptance end time, worded by the caller (PICK-045, T063's window).
+    /// The result's acceptance end time, worded by the caller (PICK-045, the window).
     pub(crate) accept_by: Option<String>,
     /// The other available quotes' numbers in arrival order, the backup's choices (PICK-047).
     pub(crate) others: Vec<usize>,
@@ -220,7 +220,7 @@ pub(crate) struct ReviewView {
     language: PageLanguage,
     /// The picked business's name for the share box; `None` names it by its quote number.
     business: Option<String>,
-    /// The business quote `quote` was shown for, carried by the final form (PICK-008, D-2632).
+    /// The business quote `quote` was shown for, carried by the final form (PICK-008).
     pub(crate) bound: String,
 }
 
@@ -246,7 +246,7 @@ impl ReviewView {
         }
     }
 
-    /// PICK-049, D-3032: the share box's label, "Share my first name and the job address with
+    /// PICK-049: the share box's label, "Share my first name and the job address with
     /// <Business> once they accept.", in the page's language.
     fn share_label(&self) -> String {
         let quote = self.quote;
@@ -284,7 +284,7 @@ impl ReviewView {
     }
 
     /// The same view with the Terms line and the share box in `language` (PICK-016, PICK-049);
-    /// [`review_view`] gives it the request's language (D-4052 item B42).
+    /// [`review_view`] gives it the request's language.
     #[must_use]
     pub(crate) fn in_language(mut self, language: PageLanguage) -> Self {
         self.terms = language.terms();
@@ -292,8 +292,8 @@ impl ReviewView {
         self
     }
 
-    /// The same view naming `business` in the share box (PICK-049, D-3032); [`review_view`]
-    /// gives it the business's public name (D-4052 item B42).
+    /// The same view naming `business` in the share box (PICK-049); [`review_view`]
+    /// gives it the business's public name.
     #[must_use]
     pub(crate) fn for_business(mut self, business: &str) -> Self {
         self.business = Some(business.to_owned());
@@ -304,8 +304,8 @@ impl ReviewView {
 /// The page shown once a page pick of quote `quote` on request `request` is stored, with `token`
 /// for the link back to the quote page: its heading takes focus (A11Y-014), then PICK-045's next
 /// steps and, when `accept_by` is given, "The business has until <accept_by> to accept." (PICK-045:
-/// the portal shows the acceptance end time; T063's Confirm window supplies it, D-1251), the "Add
-/// Laftly to your contacts" card and the after-Done line (PICK-054). The stored page pick (T187)
+/// the portal shows the acceptance end time; the Confirm window supplies it), the "Add
+/// Laftly to your contacts" card and the after-Done line (PICK-054). The stored page pick
 /// calls it. Only the review step hides the end time (TD-PICK-28).
 ///
 /// # Errors
@@ -323,15 +323,15 @@ pub fn result_page(
     view.render()
 }
 
-/// The global daily Verify count at which page codes stop and the High alert goes (PICK-055,
-/// D-1244); [`PickCodeKeys::new`] uses it until a setting names another (D-1603).
+/// The global daily Verify count at which page codes stop and the High alert goes (PICK-055);
+/// [`PickCodeKeys::new`] uses it until a setting names another.
 pub const VERIFY_DAILY_THRESHOLD: i64 = 500;
 
-/// What the page pick needs beyond the pool (D-1516): the Verify client, the vault `picks` reads
+/// What the page pick needs beyond the pool: the Verify client, the vault `picks` reads
 /// the phone from, the `ID_SECRET` for the send's idempotency key, the published homeowner Terms
 /// a pick accepts (version and exact text, TERMS-016), the global daily Verify threshold and the
 /// client-IP policy the per-IP code limits read (SEC-040; the default one until set).
-/// `server` builds it as it builds the job-text keys (D-1302); no `Debug`, it holds keys.
+/// `server` builds it as it builds the job-text keys; no `Debug`, it holds keys.
 pub struct PickCodeKeys<V> {
     verify: V,
     vault: Vault,
@@ -371,7 +371,7 @@ impl<V> PickCodeKeys<V> {
     }
 
     /// The same keys reading the client IP for the per-IP code limits through `policy` (SEC-014,
-    /// SEC-020, SEC-040, D-3144); `server` sets it from the settings.
+    /// SEC-020, SEC-040); `server` sets it from the settings.
     #[must_use]
     pub fn with_client_ip(mut self, policy: ClientIpPolicy) -> Self {
         self.client_ip = Some(policy);
@@ -444,7 +444,7 @@ impl<V> FromRef<PickFlow<V>> for WebSecurity {
     }
 }
 
-/// The pick flow's router over `pool`, timed by `clock` (PICK-013, PICK-016, PICK-017, D-1516):
+/// The pick flow's router over `pool`, timed by `clock` (PICK-013, PICK-016, PICK-017):
 /// `POST /q/{token}` (the review step), `POST` [`PICK_ROUTE`] and `POST` [`CODE_ROUTE`], behind
 /// the cross-site refusal and `no-store`. With `keys` the final Pick sends the code and "Finish my
 /// pick" stores the pick; without them nothing is sent or stored and the page says so.
@@ -458,7 +458,7 @@ where
     V: VerifyAdapter + Send + Sync + 'static,
 {
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
-    // D-7605: `None` too for an `ID_SECRET` too short to key a token.
+    // `None` too for an `ID_SECRET` too short to key a token.
     let secret = keys
         .as_ref()
         .and_then(|k| IdSecret::new(1, k.secret.clone()).ok());
@@ -516,10 +516,10 @@ async fn review<V>(
     }
 }
 
-/// `POST /q/{token}/pick`: the final Pick, the code step (PICK-013, D-1516). It re-checks the link
+/// `POST /q/{token}/pick`: the final Pick, the code step (PICK-013). It re-checks the link
 /// and the quote; an unticked share box shows the review again with its error, keys or not, and
-/// sends and stores nothing (PICK-049, D-3032); without keys it shows the review again under
-/// "Nothing was picked" (D-1248, D-1251); with them [`start_code`] decides; from Payment pending on it shows the confirmed line.
+/// sends and stores nothing (PICK-049); without keys it shows the review again under
+/// "Nothing was picked"; with them [`start_code`] decides; from Payment pending on it shows the confirmed line.
 async fn final_pick<V>(
     State(flow): State<PickFlow<V>>,
     Path(raw): Path<String>,
@@ -581,7 +581,7 @@ where
 }
 
 /// The final Pick of quote `quote` without Verify keys: the review again, in the request's
-/// language, under "Nothing was picked" (D-1248, D-1251, D-4052 item B42); a quote that can't be
+/// language, under "Nothing was picked"; a quote that can't be
 /// picked goes back to the quote page, a bad link is its bare status.
 async fn without_keys<V>(
     flow: &PickFlow<V>,
@@ -608,7 +608,7 @@ async fn without_keys<V>(
 /// The final Pick's checks before a code: the package she chose, when the quote has packages
 /// (PICK-053, D-2332: none or a stale one is the card again), then her backup and share tick
 /// ([`keep_backup`], `backup` the backup's list place). `quotes` are the page's quotes as
-/// [`pickable`] read them (L-0488). The package it answers is `None` for any
+/// [`pickable`] read them. The package it answers is `None` for any
 /// other quote.
 async fn prepare<V>(
     flow: &PickFlow<V>,
@@ -626,7 +626,7 @@ async fn prepare<V>(
 
 /// The cookie that keeps the package she chose on the card for the final Pick and the code step:
 /// `__Host-` attributes, an hour long, its value bound to this link (a SHA256 prefix of `raw`)
-/// and to quote `quote` (PICK-053, SEC-009, D-3626). It holds no contact detail.
+/// and to quote `quote` (PICK-053, SEC-009). It holds no contact detail.
 fn tier_cookie(raw: &str, quote: usize, tier: &ChosenTier) -> Cookie<'static> {
     let value = tier_value(tier.index, &tier.name, tier.cents);
     let tag = link_tag(raw);
@@ -636,7 +636,7 @@ fn tier_cookie(raw: &str, quote: usize, tier: &ChosenTier) -> Cookie<'static> {
     .unwrap_or_else(|_| unreachable!("hex, digits and dots always make a valid cookie"))
 }
 
-/// The package cookie's name (D-3626).
+/// The package cookie's name.
 const TIER_COOKIE: &str = "__Host-laftly-tier";
 
 /// The first 8 bytes of the SHA256 of link `raw`, in hex: the cookie names the link without
@@ -674,11 +674,11 @@ fn read_tier(value: &str) -> Option<ChosenTier> {
     Some(ChosenTier { index, name, cents })
 }
 
-/// PICK-053, D-2332: the package `given` for quote `quote` of `job` when the quote has packages
+/// PICK-053: the package `given` for quote `quote` of `job` when the quote has packages
 /// and `given` is one of them now, at the same place, name and price; `None` for a quote without
 /// packages. No package or a stale one is `Err`: the card again with its choices and an error,
 /// nothing sent or stored. A failed read is a bare 500, logged once. `quotes` are the page's quotes
-/// as [`pickable`] read them for the same press; the packages are read here (L-0488).
+/// as [`pickable`] read them for the same press; the packages are read here.
 async fn tier_or_again<V>(
     flow: &PickFlow<V>,
     (job, quote, quotes): (Uuid, usize, &[Numbered]),
@@ -708,7 +708,7 @@ fn again(raw: &str, quote: usize) -> Response {
 enum NoTier {
     /// No package, or one the quote no longer has: [`again`].
     Again,
-    /// This address stored too many new choices this hour (L-3104): the `TOO_MANY` line, no form.
+    /// This address stored too many new choices this hour: the `TOO_MANY` line, no form.
     Capped,
     /// A failed read or write: its bare status.
     Failed(StatusCode),
@@ -725,7 +725,7 @@ impl NoTier {
     }
 }
 
-/// PICK-016, PICK-049, TXT-039, CON-026, D-4052 (B42): the review step for quote `quote` of
+/// PICK-016, PICK-049, TXT-039, CON-026: the review step for quote `quote` of
 /// job `job` (request number `request`) bound to `bound`, behind link and CSRF token `link`, in
 /// the request's language (`intake::api::job_language`) and naming the business's public name in
 /// the share box; a failed read keeps the English page with the generic wording, never an error.
@@ -749,7 +749,7 @@ async fn review_view<V>(
 
 /// The review step's reads for job `job` and business `business`: the request's language and the
 /// business's public name (`None` when it has none that passes the screen); `None` when a read
-/// fails (D-4052 item B42).
+/// fails.
 async fn review_reads<V>(
     flow: &PickFlow<V>,
     job: Uuid,
@@ -761,7 +761,7 @@ async fn review_reads<V>(
     Some((language, names.into_iter().next().map(|(_, name)| name)))
 }
 
-/// PICK-049, A11Y-011, A11Y-012, D-3032: `view`, the review shown again after a final Pick with
+/// PICK-049, A11Y-011, A11Y-012: `view`, the review shown again after a final Pick with
 /// the share box unticked: nothing sent or stored, the posted backup kept, the box unticked with
 /// its error.
 fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) -> ReviewView {
@@ -777,12 +777,12 @@ fn refused(mut view: ReviewView, form: &PickForm, backups: &[(usize, usize)]) ->
     view
 }
 
-/// PICK-047, PICK-049, D-400, D-2661, D-3032: stores the backup posted with the final Pick of the
+/// PICK-047, PICK-049: stores the backup posted with the final Pick of the
 /// quote `bound` on `job` from `browser` (`None` is "No backup"; `ask_backup`
 /// keeps only another available quote) and logs the ticked share box; both count only once bound
-/// after her code, and both are stored or neither (L-0489). The backup is named by list place, the
-/// share tick by its business. A failed write is a bare 500, logged once with no value. SEC-014,
-/// L-3104: a press that repeats what this browser last chose stores nothing; a new choice counts
+/// after her code, and both are stored or neither. The backup is named by list place, the
+/// share tick by its business. A failed write is a bare 500, logged once with no value. SEC-014:
+/// a press that repeats what this browser last chose stores nothing; a new choice counts
 /// against `ip` first, committed before either is stored, and past `PICK_CHOICES_PER_IP` it is
 /// `false`: nothing stored, and the caller sends no code, so an older choice is never bound in its
 /// place.
@@ -869,10 +869,10 @@ enum Start {
 }
 
 /// Sends the page code for the quote at list place `quote` of `job`, unless that quote already waits with the backup
-/// `browser` last asked for (no code; a different backup needs one, D-2661; a package choice,
-/// `tiered`, always needs one, as the waiting pick may hold another package, D-3626), the
+/// `browser` last asked for (no code; a different backup needs one; a package choice,
+/// `tiered`, always needs one, as the waiting pick may hold another package), the
 /// homeowner paused the job (CON-029) or her number can't be texted (`send_window`): then a
-/// line saying nothing was picked and no form (PICK-013, PICK-055, D-1516). Failures are a bare
+/// line saying nothing was picked and no form (PICK-013, PICK-055). Failures are a bare
 /// 500, logged once with no value.
 async fn start_code<V>(
     flow: &PickFlow<V>,
@@ -920,9 +920,9 @@ where
 }
 
 /// PICK-029, CON-029: the line for a pick that gets no code (a paused job, an opted-out number,
-/// or before Gate C one that can't be texted, L-3228):
+/// or before Gate C one that can't be texted):
 /// `CANT_TEXT` before Gate C, as before T863; after it `CODE_UNAVAILABLE`, which never
-/// says "text", so email mode and suspended texting stay truthful (D-6749).
+/// says "text", so email mode and suspended texting stay truthful.
 fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
     if keys.texting.1.is_none_or(|launch| launch > now) {
         CANT_TEXT
@@ -933,7 +933,7 @@ fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
 
 /// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page. `db` is
 /// given back before the send limit and the code send, which take their own connections, so no
-/// pooled connection waits on a second or on Verify (D-2349, D-3041; L-0494).
+/// pooled connection waits on a second or on Verify.
 async fn route_code<V: VerifyAdapter>(
     flow: &PickFlow<V>,
     mut db: PoolConnection<Postgres>,
@@ -975,7 +975,7 @@ async fn route_code<V: VerifyAdapter>(
     .await
 }
 
-/// PICK-029, PICK-013, SEC-014, TD-PICK-76, D-6749: with texting off, her conversation address
+/// PICK-029, PICK-013, SEC-014, TD-PICK-76: with texting off, her conversation address
 /// first, behind the same per-IP send limit and `CAPPED` line (with the form) as the SMS path; with
 /// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out
 /// (`opted_out` holds the refusal line: `CANT_TEXT` before Gate C, as before T863, else
@@ -1043,10 +1043,10 @@ fn delivery(sent: Result<CodeSent, laftly_picks::api::PicksError>, channel: Code
     Start::Delivery(line, true, Some(channel))
 }
 
-/// SEC-014, PICK-055, D-2634, D-3144, D-3880: whether one pick code send from `ip` passes the
+/// SEC-014, PICK-055: whether one pick code send from `ip` passes the
 /// per-IP send limit, with no contact (`picks` counts the per-number and global caps itself). A
 /// threshold that does not fit an `i32` refuses the send; a failed count is a bare 500. Counted
-/// at `real_now()` (D-5836); `send_page_code`'s per-number cap stays on `now()` (C2).
+/// at `real_now()`; `send_page_code`'s per-number cap stays on `now()` (C2).
 async fn send_admitted<V>(
     flow: &PickFlow<V>,
     keys: &PickCodeKeys<V>,
@@ -1062,8 +1062,8 @@ async fn send_admitted<V>(
     }
 }
 
-/// SEC-020, D-2634: whether one shaped pick code try from `ip` passes the per-IP try limit,
-/// counted at `real_now()` (D-5836); a failed count is a bare 500.
+/// SEC-020: whether one shaped pick code try from `ip` passes the per-IP try limit,
+/// counted at `real_now()`; a failed count is a bare 500.
 async fn try_admitted<V>(flow: &PickFlow<V>, ip: IpAddr) -> Result<bool, StatusCode> {
     match admit_code_try(&flow.pool, (ip, None), flow.clock.real_now()).await {
         Ok(admission) => Ok(!matches!(admission, Admission::Refused(_))),
@@ -1071,7 +1071,7 @@ async fn try_admitted<V>(flow: &PickFlow<V>, ip: IpAddr) -> Result<bool, StatusC
     }
 }
 
-/// The page code's send: a text, outside any session, no local-hour rule (PICK-013, D-1516).
+/// The page code's send: a text, outside any session, no local-hour rule (PICK-013).
 const PAGE_ASK: SendAsk = SendAsk {
     via: CodeVia::Text,
     own_session: false,
@@ -1105,7 +1105,7 @@ fn render(view: impl Template) -> Response {
 
 /// True while the job takes a page pick: [`JobStatus::takes_pick`], Quotes ready and Awaiting
 /// confirm, where a new pick replaces the waiting one until the business confirms (PICK-012,
-/// PICK-032, PICK-045, D-1516).
+/// PICK-032, PICK-045).
 pub(crate) const fn takes_pick(status: JobStatus) -> bool {
     status.takes_pick()
 }
@@ -1138,8 +1138,8 @@ enum Pickable {
 
 /// Whether the posted quote behind token `raw` can be picked now: the link opens (SEC-037,
 /// PICK-011), the job takes a pick ([`takes_pick`]: PICK-012, PICK-032) and the shown number is on
-/// the page, available and, when the form names one, shown for that business (PICK-008, PRIV-005,
-/// D-2632, D-3879); a confirmed job is [`Pickable::Confirmed`]. `Err(404)` for a bad link,
+/// the page, available and, when the form names one, shown for that business (PICK-008, PRIV-005);
+/// a confirmed job is [`Pickable::Confirmed`]. `Err(404)` for a bad link,
 /// `Err(500)` on a failed read (logged once, with no value).
 async fn pickable<V>(
     flow: &PickFlow<V>,
@@ -1201,7 +1201,7 @@ fn arrival(quotes: &[Numbered]) -> Vec<Uuid> {
     arrival.into_iter().map(|(_, business)| business).collect()
 }
 
-/// PICK-008, PRIV-005, D-2632, D-3878: shown number `number` among `quotes`, the business it was
+/// PICK-008, PRIV-005: shown number `number` among `quotes`, the business it was
 /// shown for and that business's list place in arrival order (the place `picks`' page calls still
 /// resolve); `None` when no quote has that number or `posted`, when not empty, names another
 /// business, which is `Taken`: nothing is stored, notified or charged for another business.
@@ -1229,21 +1229,21 @@ fn bound_at(
     })
 }
 
-/// A quote as a pick form names it (PICK-008, D-2632): its shown number, the business it was
+/// A quote as a pick form names it (PICK-008): its shown number, the business it was
 /// shown for and that business's list place in arrival order.
 #[derive(Debug, Clone, Copy)]
 struct Bound {
-    /// The shown number, never changed (D-084).
+    /// The shown number, never changed.
     number: usize,
     /// The business the number was shown for.
     business: Uuid,
-    /// Its list place, what `picks`' page calls other than `bound_pick` still take (D-3878).
+    /// Its list place, what `picks`' page calls other than `bound_pick` still take.
     place: usize,
     /// It can be picked: not withdrawn or unavailable.
     open: bool,
 }
 
-/// A posted pick form: its shown number and the business it carries, empty when none (D-3879).
+/// A posted pick form: its shown number and the business it carries, empty when none.
 trait Posted {
     /// `(quote, business)` as posted.
     fn posted(&self) -> (usize, &str);
@@ -1304,14 +1304,14 @@ struct CodeForm {
     #[serde(default)]
     send: String,
     /// The review form's backup choice, accepted so that form posted here is not refused
-    /// (PICK-047, D-2661) and never read: only the final Pick stores a backup.
+    /// (PICK-047) and never read: only the final Pick stores a backup.
     #[serde(default, rename = "backup")]
     _backup: String,
     /// The review form's share box, accepted and never read here: only the final Pick logs it
-    /// (PICK-049, D-3032).
+    /// (PICK-049).
     #[serde(default, rename = "share")]
     _share: String,
-    /// The business the number was shown for; optional, as on [`PickForm`] (D-3879).
+    /// The business the number was shown for; optional, as on [`PickForm`].
     #[serde(default)]
     business: String,
 }
@@ -1336,7 +1336,7 @@ struct CodeView {
     /// The form's CSRF token (SEC-042).
     csrf: String,
     /// The code as typed or pasted, for the server's checks only: not kept, the template never
-    /// renders it, so the code field is always empty (SEC-033, D-6870).
+    /// renders it, so the code field is always empty (SEC-033).
     code: String,
     /// `call` or `email` when chosen (PICK-018).
     reach: String,
@@ -1356,7 +1356,7 @@ struct CodeView {
     line: Option<PageLine>,
     /// Whether the form shows (not after a line saying no code can come).
     form: bool,
-    /// The business the quote was shown for, carried by the form (PICK-008, D-2632).
+    /// The business the quote was shown for, carried by the form (PICK-008).
     bound: String,
     language: PageLanguage,
     channel: Option<CodeChannel>,
@@ -1372,7 +1372,7 @@ impl CodeView {
     fn called(&self) -> bool {
         self.channel == Some(CodeChannel::Call)
     }
-    /// PICK-029 (D-6807): "from our text" only when the code went by SMS; with no attempt
+    /// PICK-029: "from our text" only when the code went by SMS; with no attempt
     /// (a failed or capped send, then Finish) the hint names no channel.
     fn texted(&self) -> bool {
         self.channel == Some(CodeChannel::Sms)
@@ -1544,7 +1544,7 @@ fn email_problem(email: &str) -> Option<&'static str> {
     (!shaped).then_some("Enter your email address, like name@example.com.")
 }
 
-/// The code field's message for Verify's answer (PICK-013, D-015), `None` for a passed code.
+/// The code field's message for Verify's answer (PICK-013), `None` for a passed code.
 fn check_message(check: CodeCheck) -> Option<String> {
     match check {
         CodeCheck::Accepted => None,
@@ -1565,7 +1565,7 @@ fn check_message(check: CodeCheck) -> Option<String> {
     }
 }
 
-/// PICK-013 (D-5848): an empty code names the channel the code went by, email or call.
+/// PICK-013: an empty code names the channel the code went by, email or call.
 fn empty_code_line(view: &mut CodeView) {
     if !view.code.trim().is_empty() {
         return;
@@ -1583,7 +1583,7 @@ fn empty_code_line(view: &mut CodeView) {
 
 /// `POST /q/{token}/code`: the code-and-contact step for a quote that can still be picked
 /// (PICK-013, PICK-018); a bad link is a bare 404, a quote that can't be picked goes back to its
-/// card. Without keys it sends and stores nothing and says so (D-1264); with them "Send a new
+/// card. Without keys it sends and stores nothing and says so; with them "Send a new
 /// code" sends one and "Finish my pick" checks the fields, then the code, then stores the pick.
 async fn code_step<V>(
     State(flow): State<PickFlow<V>>,
@@ -1645,8 +1645,8 @@ where
 }
 
 /// PICK-029: `view`, about to show its form again, in the words of the last code's channel. Copy
-/// only, so a failed read (logged) falls to the words that name no channel (L-3234), and a Finish
-/// that shows no form never reads it (L-3233).
+/// only, so a failed read (logged) falls to the words that name no channel, and a Finish
+/// that shows no form never reads it.
 async fn worded<V>(flow: &PickFlow<V>, job: Uuid, mut view: CodeView) -> CodeView {
     view.channel = latest_channel(flow, job).await.unwrap_or(None);
     view
@@ -1682,7 +1682,7 @@ async fn code_language<V>(flow: &PickFlow<V>, job: Uuid) -> PageLanguage {
 /// "Finish my pick" with every field shaped: past the per-IP try limit ([`try_admitted`]; refused,
 /// the daily-cap line and no Verify call), checks the code against her vaulted phone, then
 /// stores the pick, her contact choice and the terms acceptance in one transaction (PICK-013,
-/// PICK-016, PICK-018, TERMS-016, D-1516, D-1761).
+/// PICK-016, PICK-018, TERMS-016).
 async fn finish<V>(
     flow: &PickFlow<V>,
     (keys, ip): (&PickCodeKeys<V>, IpAddr),
@@ -1753,17 +1753,17 @@ enum Stored {
 }
 
 /// One transaction under the homeowner lock (the text pick's, so a CANCEL committing meanwhile is
-/// seen: CON-029, D-1602): the pause re-checked, the page pick, then the terms acceptance with
+/// seen: CON-029): the pause re-checked, the page pick, then the terms acceptance with
 /// channel `quote_page`, the line shown beside the final Pick and the published Terms (PICK-016,
-/// TERMS-016, D-1516). [`Stored::Taken`] when nothing could be picked (rolled back: the job moved,
+/// TERMS-016). [`Stored::Taken`] when nothing could be picked (rolled back: the job moved,
 /// was paused or the quote went, the shown number no longer maps to the bound business, or this
-/// browser never ticked the share box for the quote: PICK-049, PICK-008, PRIV-005, D-2632); without
+/// browser never ticked the share box for the quote: PICK-049, PICK-008, PRIV-005); without
 /// `tier` the pick is `picks::api::bound_pick`'s; with it `picks::api::page_pick_tier`'s at the
 /// list place, then [`still_bound`] re-checked, and a package the quote no
-/// longer has is [`Stored::Again`], rolled back (PICK-053, D-2332);
+/// longer has is [`Stored::Again`], rolled back (PICK-053);
 /// a failed acceptance insert rolls the pick back too. The backup and the share tick the browser
-/// sent and her contact choice are bound to the pick, new or kept, in the same transaction
-/// (D-2661, D-3032, D-1761).
+/// sent and her contact choice are bound to the
+/// pick, new or kept, in the same transaction.
 async fn store<V>(
     flow: &PickFlow<V>,
     keys: &PickCodeKeys<V>,
@@ -1804,7 +1804,7 @@ async fn store<V>(
     Ok(Stored::Done)
 }
 
-/// SEC-037, D-7605: whether the email she shares would replace a different one on file, so
+/// SEC-037: whether the email she shares would replace a different one on file, so
 /// [`bind`] must replace her links. If so, her waiting picks and then all her jobs are locked here,
 /// before the pick locks its own job: the lock order `jobs`' `quote_token` module states.
 async fn replaces_email<V>(
@@ -1864,7 +1864,7 @@ async fn store_pick(
     })
 }
 
-/// PICK-008, PRIV-005, D-2632: after a package pick at `bound`'s list place, inside its
+/// PICK-008, PRIV-005: after a package pick at `bound`'s list place, inside its
 /// transaction (the job's row lock held), whether shown number `bound.number` still maps to
 /// `bound.business` and the waiting pick is that business's; `false` rolls the pick back.
 async fn still_bound(
@@ -1883,8 +1883,8 @@ async fn still_bound(
 
 /// The terms acceptance stored with a new page pick of job `job`: channel `quote_page`, the
 /// published Terms, and the line shown beside the final Pick in the language the review step
-/// read, [`PageLanguage::of`] the request's language (PICK-016, TERMS-016, D-1516, D-7418,
-/// L-0496); a failed read rolls the pick back rather than store a line she may not have seen.
+/// read, [`PageLanguage::of`] the request's language (PICK-016, TERMS-016);
+/// a failed read rolls the pick back rather than store a line she may not have seen.
 async fn accept_terms<V>(
     tx: &mut sqlx::PgConnection,
     keys: &PickCodeKeys<V>,
@@ -1920,12 +1920,12 @@ struct Asked {
     email: Option<SecretString>,
 }
 
-/// PICK-047, PICK-049, PICK-018, PRIV-001, D-2661, D-3032, D-1761: binds the browser's backup and
+/// PICK-047, PICK-049, PICK-018, PRIV-001: binds the browser's backup and
 /// share tick and her contact choice to the pick, new or kept, in the transaction that stores it;
 /// a newly stored email choice seals the address into her vault contact `contact`, and nowhere
 /// else. A kept pick that already has a choice keeps it, and its vault email too. PICK-046's email
 /// and a failed text's copy carry her links to that address, so replacing a different one replaces
-/// her live links too (SEC-037, D-7605); her browser is sent on by `moved_link`.
+/// her live links too (SEC-037); her browser is sent on by `moved_link`.
 async fn bind<V>(
     tx: &mut sqlx::PgConnection,
     pick: Uuid,
@@ -2071,7 +2071,7 @@ mod share_tests {
 
 #[cfg(test)]
 mod real_time_tests {
-    //! D-5836: the pick code limits count at `real_now()` under an advanced test-control clock.
+    //! The pick code limits count at `real_now()` under an advanced test-control clock.
 
     use std::net::IpAddr;
     use std::sync::Arc;

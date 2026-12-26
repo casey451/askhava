@@ -1,5 +1,5 @@
-//! Leaving Laftly in the portal and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491;
-//! T228).
+//! Leaving Laftly in the portal and the
+//! optional reason (BIZ-051, BIZ-054).
 //!
 //! [`leave_page`] renders `templates/business_leave.html`: what leaving does, the BIZ-054 question
 //! while the business was never asked (`businesses::api::reason_asked`), and one button; the
@@ -12,7 +12,7 @@
 //! and ends every session of the business. It queues one recovery task per card in the same
 //! transaction. After the commit it attempts to detach each card at Stripe
 //! through the caller's [`CardDetach`]. The ledger and prior audit rows stay. [`pause_reason`]
-//! stores the pause answer under the business lock. Routes are served by the server (D-5929).
+//! stores the pause answer under the business lock. Routes are served by the server.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -34,9 +34,9 @@ use sqlx::{Connection, PgConnection, PgPool};
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::business_portal::{SensitiveChange, StepUpError, require_step_up};
 
-/// The leave page's route (D-5929).
+/// The leave page's route.
 pub const LEAVE_ROUTE: &str = "/b/leave";
-/// The pause question's route (D-5929).
+/// The pause question's route.
 pub const PAUSE_REASON_ROUTE: &str = "/b/pause-reason";
 
 /// Which screen [`leave_page`] shows.
@@ -134,7 +134,7 @@ pub struct Left {
     pub sessions: u64,
 }
 
-/// BIZ-051, BIZ-054, SEC-038, D-446: the owner's leave button with the optional `answer`; see the
+/// BIZ-051, BIZ-054, SEC-038: the owner's leave button with the optional `answer`; see the
 /// module comment. The step-up check runs before the transaction, so its refusal event is kept.
 ///
 /// # Errors
@@ -151,7 +151,7 @@ pub async fn leave<D: CardDetach + Sync>(
     }
     let step = (SensitiveChange::SavedCard, LEAVE_ROUTE);
     // Only a recorded refusal should prompt for a code. A failed lookup
-    // or refusal write must reach the route as a service failure (L-0212).
+    // or refusal write must reach the route as a service failure.
     require_step_up(db, principal, step, now).await?;
     let (mut left, cards) = leave_in_one(db, principal.business, answer, now).await?;
     for card in &cards {
@@ -211,7 +211,7 @@ async fn leave_in_one(
     Ok((left, cards))
 }
 
-/// BIZ-051, L-0213: durable fallback for one card, including when the request is cancelled.
+/// BIZ-051: durable fallback for one card, including when the request is cancelled.
 pub const DETACH_KIND: &str = "portals.detach_card";
 
 /// Give the synchronous call a head start. Overlap is safe because both calls use Stripe's
@@ -292,7 +292,7 @@ pub async fn run_card_detach<D: CardDetach + Sync>(
 
 /// BIZ-051, PICK-047, CON-029: ends each waiting pick of `business`, with the job's homeowner
 /// pause read under the transaction. Keep oldest-first pick order after locking
-/// all affected jobs in UUID order (L-0281).
+/// all affected jobs in UUID order.
 async fn end_picks(
     tx: &mut PgConnection,
     business: Uuid,
@@ -337,7 +337,7 @@ async fn end_sessions(
     Ok(ended.rows_affected())
 }
 
-/// BIZ-054, D-463: the pause question's answer (or `None`, skipped), stored once, only from the
+/// BIZ-054: the pause question's answer (or `None`, skipped), stored once, only from the
 /// owner or a "Confirm and billing" member while the business has been paused more than 14 days
 /// and was never asked; `false` when nothing was stored. Changes no status, card or fee.
 ///
@@ -368,7 +368,7 @@ impl From<StepUpError> for LeaveError {
     }
 }
 
-/// BIZ-051, L-0215: a status race is a repeat only if the winner removed the
+/// BIZ-051: a status race is a repeat only if the winner removed the
 /// account. A missing business or failed read cannot confirm a departure.
 async fn leave_failure(
     db: &mut PgConnection,

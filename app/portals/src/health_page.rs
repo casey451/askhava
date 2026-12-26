@@ -1,22 +1,22 @@
-//! The owner health page and its monthly spot-check (OPS-008, OPS-009; T476, D-3753, D-3844,
-//! D-3882, D-4280).
+//! The owner health page and its monthly
+//! spot-check (OPS-008, OPS-009).
 //!
-//! [`owner_health_page`] renders `templates/health.html` from T475's readers only
+//! [`owner_health_page`] renders `templates/health.html` from the readers only
 //! (`messaging::api`, `quotes::api`, `payments::api`, `ai::api`) and computes no figure itself; it
 //! only words them. Windows, all ending at `now`: the last 7 days for text and email rates, the
 //! OPS-037 medians and 6-hour share, payment errors and AI errors; the Arizona day and month for
 //! sending-limit use; the Arizona month for the share of cards that ended without a quote; the last
 //! `spot_check_every_days` days (`LAFTLY_SPOT_CHECK_EVERY_DAYS`, default 30) for the OPS-009
 //! spot-check of [`SPOT_CHECK_CARDS`] random cards, each shown with only the owner card view's
-//! fields (card, job, trade, send time). No business-call rate (D-331, D-344).
+//! fields (card, job, trade, send time). No business-call rate.
 //!
-//! `portals` cannot read `Settings` or the process, so the serving route (T304, D-2128) passes in
+//! `portals` cannot read `Settings` or the process, so the serving route passes in
 //! [`HealthInputs`]: the email limits, the quote limit, the spot-check cadence, the uptime (web
 //! time since start and the worker state `/healthz` reports), one [`SecretLine`] per required
-//! secret (name and three flags, converted from T304's `SecretReport`; never a value, length or
-//! hash, D-492) and the four SEC-036 [`AccountIds`] (D-3882). No uptime history is stored, so the
+//! secret (name and three flags, converted from `SecretReport`; never a value, length or
+//! hash) and the four SEC-036 [`AccountIds`]. No uptime history is stored, so the
 //! page links UptimeRobot's own 30-day figure. The last backup is the newest stored nightly export's
-//! time, read through `ops::api::latest_audit` (T109, OPS-013), with a failure newer than it shown
+//! time, read through `ops::api::latest_audit` (OPS-013), with a failure newer than it shown
 //! beside it; "Not yet recorded" before the first. A GET: reads only, writes nothing.
 
 use askama::Template;
@@ -33,7 +33,7 @@ use sqlx::PgConnection;
 
 use crate::owner_portal::OwnerToolError;
 
-/// The owner health page's path (OPS-008); `server` serves it (T304).
+/// The owner health page's path (OPS-008); `server` serves it.
 pub const OWNER_HEALTH_ROUTE: &str = "/owner/health";
 /// OPS-009: how many random job cards the spot-check shows.
 pub const SPOT_CHECK_CARDS: u32 = 10;
@@ -43,7 +43,7 @@ pub const DEFAULT_QUOTED_WITHIN: SignedDuration = SignedDuration::from_hours(6);
 pub const UPTIME_HISTORY_URL: &str = "https://dashboard.uptimerobot.com/monitors";
 
 /// One required secret as the page shows it: its name and three flags, never a value, a length
-/// or a hash (SEC-002, SEC-036, OPS-008, D-492, D-3844).
+/// or a hash (SEC-002, SEC-036, OPS-008).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretLine {
     /// The setting's name, such as `LAFTLY_STRIPE_SECRET_KEY`.
@@ -56,7 +56,7 @@ pub struct SecretLine {
     pub env_matched: bool,
 }
 
-/// The four SEC-036 account identifiers (not secrets, D-3882); `None` when unset.
+/// The four SEC-036 account identifiers (not secrets); `None` when unset.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AccountIds {
     /// The Twilio Account SID.
@@ -70,7 +70,7 @@ pub struct AccountIds {
 }
 
 /// What the serving route passes in, since `portals` reads neither `Settings` nor the process
-/// (OPS-008, OPS-009, D-3753, D-4280).
+/// (OPS-008, OPS-009).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthInputs {
     /// `LAFTLY_EMAIL_DAILY_LIMIT` (OPS-004).
@@ -80,11 +80,11 @@ pub struct HealthInputs {
     /// OPS-037's quote limit; [`DEFAULT_QUOTED_WITHIN`] by default.
     pub quoted_within: SignedDuration,
     /// `LAFTLY_SPOT_CHECK_EVERY_DAYS` (OPS-009): `Settings::spot_check_every_days`, default
-    /// [`laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`] (D-4625).
+    /// [`laftly_core::api::DEFAULT_SPOT_CHECK_EVERY_DAYS`].
     pub spot_check_every_days: u32,
     /// How long the web process has run.
     pub web_up_for: SignedDuration,
-    /// The worker state `/healthz` reports: `true` when up (T106).
+    /// The worker state `/healthz` reports: `true` when up.
     pub worker_up: bool,
     /// One line per required secret.
     pub secrets: Vec<SecretLine>,
@@ -119,7 +119,7 @@ struct HealthView<'a> {
     uptime_url: &'a str,
     spot_days: u32,
     spot: Vec<SpotRow>,
-    /// Fewer than [`SPOT_CHECK_CARDS`] cards in the window, so every one is shown (D-4626).
+    /// Fewer than [`SPOT_CHECK_CARDS`] cards in the window, so every one is shown.
     spot_all: bool,
     secrets: &'a [SecretLine],
     accounts: Vec<Figure>,
@@ -313,7 +313,7 @@ fn backup_line(stored: Option<Timestamp>, failed: Option<Timestamp>) -> String {
     }
 }
 
-/// OPS-008, OPS-013: the last-backup figure from the newest export audit rows (T109).
+/// OPS-008, OPS-013: the last-backup figure from the newest export audit rows.
 async fn last_backup(conn: &mut PgConnection) -> Result<String, OwnerToolError> {
     let stored = latest_audit(conn, BACKUP_EXPORTED_ACTION)
         .await

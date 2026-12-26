@@ -1,5 +1,5 @@
 //! The owner's authenticator (TOTP) secret, sealed for `portals` under `VAULT_KEY` (SEC-005,
-//! PRIV-002, PRIV-024, D-7663; Hermes L-0393).
+//! PRIV-002, PRIV-024).
 //!
 //! `portals.owner_factor.totp_secret` holds what [`Vault::seal_owner_totp`] returns. The associated
 //! data names that column, the owner and the factor row, so no contact field opens through these

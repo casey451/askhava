@@ -106,7 +106,7 @@ pub(super) async fn regular_place(
     Ok(None)
 }
 
-/// INT-044, D-6605: the job a picture text or the page photo step of request `conversation`
+/// INT-044: the job a picture text or the page photo step of request `conversation`
 /// binds to now: the job [`regular_place`] makes active (the second live job once the first job's
 /// path is done), else `first` (`intake.conversation.job_id`), so a single-job request reads as
 /// before.
@@ -222,7 +222,7 @@ async fn emergency_after_address(
     questions(tx, &TextSink(secret), request, original, (settings, false)).await
 }
 
-/// INT-041, INT-043, INT-029, CARD-007, PRIV-008, D-4360, D-4880: step 12, as the module comment
+/// INT-041, INT-043, INT-029, CARD-007, PRIV-008: step 12, as the module comment
 /// says: the active job's card built from her kept words and shown, with the wait
 /// before it goes out as shown. Empty when the step is skipped.
 ///
@@ -273,7 +273,7 @@ async fn show_regular_card(
     })
 }
 
-/// T875's prepared regular page card or the shared routing refusal; T860 owns presentation.
+/// The prepared regular page card or the shared routing refusal; T860 owns presentation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageCard {
     /// Card revision committed; not yet shown. The job is for the internal T860 handoff.
@@ -285,7 +285,7 @@ pub enum PageCard {
 }
 
 /// INT-041, INT-043: prepare the regular page card after address capture, using the same
-/// refusal and card inputs as text. Does not show the card or start its timer (D-5997); during
+/// refusal and card inputs as text. Does not show the card or start its timer; during
 /// a 911 hold or on an emergency job it builds nothing.
 ///
 /// # Errors
@@ -303,7 +303,7 @@ pub async fn show_card_step_for_page(
     Ok(result)
 }
 
-/// INT-041: use T865's page refusal before building, never a text or an emergency card.
+/// INT-041: use the page refusal before building, never a text or an emergency card.
 async fn prepare_page_card(
     tx: &mut PgConnection,
     session: Uuid,
@@ -338,7 +338,7 @@ async fn prepare_page_card(
     Ok(built.map_or(PageCard::Skipped, |built| PageCard::Built(card.job, built)))
 }
 
-/// INT-041, PRIV-008, D-4360: her reply while the active job has a card row. A shown card
+/// INT-041, PRIV-008: her reply while the active job has a card row. A shown card
 /// takes EDIT or SEND (`summary_step::answer_card`; any other reply sends nothing); after EDIT the
 /// reply is kept as her words and the new card shown (a SEND or EDIT word there is not kept).
 /// `None` when no card waits (never shown, or already sent), so the reply goes on as before.
@@ -386,7 +386,7 @@ pub(super) async fn card_answer(
     }
 }
 
-/// INT-041, INT-025, D-4360: the card shown again for [`ask_open_again`] (after SAFE or START):
+/// INT-041, INT-025: the card shown again for [`ask_open_again`] (after SAFE or START):
 /// only a card that is shown and waiting (a new show with its own wait); nothing when none was
 /// shown, after EDIT or once it is sent.
 pub(super) async fn card_again(
@@ -405,7 +405,7 @@ pub(super) async fn card_again(
     show_card_step(tx, secret, (msg, conversation)).await
 }
 
-/// INT-041, INT-043, INT-005, D-4360, D-5041: step 12 after SAFE when her name and address were
+/// INT-041, INT-043, INT-005: step 12 after SAFE when her name and address were
 /// stored while a 911 text waited (the hold skipped [`show_card_step`]): the card shown for the
 /// first time, so the job never stalls. Only with an `address_contact` row and no card row of the
 /// job; [`show_card_step`]'s own skip rules still hold. Never on START (TD-INT-54).
@@ -425,10 +425,10 @@ pub(super) async fn card_first(
     show_card_step(tx, secret, (msg, conversation)).await
 }
 
-/// LIC-017, LIC-018, INT-017, D-5081, D-5178: the refusal check again on all the kept words of the
+/// LIC-017, LIC-018, INT-017: the refusal check again on all the kept words of the
 /// request's first job, before its card is built, shown or sent (her EDIT words arrive after
 /// [`tell`]): a move leaving Arizona or a property-management request goes through
-/// `routing::apply` (the INT-017 reply, the request closed, no recruiting-demand row, D-1008).
+/// `routing::apply` (the INT-017 reply, the request closed, no recruiting-demand row).
 /// `Some` with the reply (none when the request was already closed) when refused, so the caller
 /// stores, shows and sends no card; `None` when the card may go on.
 pub(super) async fn refuse_card<S: Seam>(
@@ -517,7 +517,7 @@ pub(super) async fn card_in(
     }))
 }
 
-/// CARD-007, INT-004 (D-436, D-4833): the situation of the request's latest 911 text that was
+/// CARD-007, INT-004: the situation of the request's latest 911 text that was
 /// sent, for the card's "911 text sent: ..." line; `None` when no 911 text went out.
 async fn danger(tx: &mut PgConnection, conversation: Uuid) -> Result<Option<Danger>, IntakeError> {
     let kinds = [
@@ -536,7 +536,7 @@ async fn danger(tx: &mut PgConnection, conversation: Uuid) -> Result<Option<Dang
     }))
 }
 
-/// INT-041, JOB-006, QH-001, R11, R12 (T718, D-4441, D-6581): the `CARD_TIMER_KIND` handler
+/// INT-041, JOB-006, QH-001, R11, R12: the `CARD_TIMER_KIND` handler
 /// `server` registers on the worker clock in place of `summary_step::run_card_timer_at`. One
 /// transaction: the card-timer step runs as a savepoint (it locks the homeowner first, as a reply
 /// does), then [`timer_next`] queues the second job's first question from stored rows, so the

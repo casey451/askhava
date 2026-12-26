@@ -1,5 +1,5 @@
 //! The owner's release button: re-sends a release that already went out, never makes one
-//! (PICK-022, PICK-023, SEC-006, SEC-042, SEC-043; TD-PICK-41; T540, D-074, D-3890, D-3892).
+//! (PICK-022, PICK-023, SEC-006, SEC-042, SEC-043; TD-PICK-41).
 //!
 //! [`owner_release_page`] renders `templates/owner_release.html`: one form where the owner types
 //! a job number and presses "Re-send the release notice", carrying the CSRF token and a one-time
@@ -26,7 +26,7 @@ use crate::owner_auth::{OwnerAuthError, OwnerPower, owner_power};
 use crate::owner_portal::OwnerToolError;
 
 /// The release page (`GET`) and its "Re-send the release notice" press (`POST`, a
-/// [`ReleaseForm`]); a fixed path, the job number in the body (D-3890).
+/// [`ReleaseForm`]); a fixed path, the job number in the body.
 pub const OWNER_RELEASE_ROUTE: &str = "/owner/release";
 
 /// The body of the press: the job number as typed and the press ID the page rendered. The CSRF
@@ -39,7 +39,7 @@ pub struct ReleaseForm {
     pub press: String,
 }
 
-/// What the release page shows (PICK-022, D-074).
+/// What the release page shows (PICK-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReleaseScreen {
     /// The empty form.
@@ -121,7 +121,7 @@ pub fn owner_release_page(
     .render()
 }
 
-/// PICK-022, PICK-023, SEC-006, D-074, D-3892: one press of "Re-send the release notice" for the
+/// PICK-022, PICK-023, SEC-006: one press of "Re-send the release notice" for the
 /// owner in `jar` at `now`: re-sends the typed job's standing release through
 /// `picks::api::resend_release` and never makes one; see the module docs.
 ///
@@ -180,7 +180,7 @@ fn job_number_typed(typed: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    //! The page's screens and the number reading (PICK-023, D-3892). Fake numbers only.
+    //! The page's screens and the number reading (PICK-023). Fake numbers only.
 
     use super::{ReleaseScreen, job_number_typed, owner_release_page};
 

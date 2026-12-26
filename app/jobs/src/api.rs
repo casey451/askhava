@@ -1,19 +1,19 @@
-//! The public face of `laftly-jobs`: everything other crates may call (D-481).
+//! The public face of `laftly-jobs`: everything other crates may call.
 //!
 //! The twelve statuses and their arrows (JOB-001, JOB-002), creating and moving a job with its
-//! history, audit row and timer (JOB-005, JOB-006), restarting a wait (D-807), and the timer
+//! history, audit row and timer (JOB-005, JOB-006), restarting a wait, and the timer
 //! handler `server` registers under [`TIMER_KIND`] (JOB-003, JOB-006), and the quote-page link
 //! tokens: issue, revoke and resolve (SEC-037, PICK-028), and job numbers, never reused, even after
 //! a restore (JOB-024); the homeowner-text event and its due check, the every-window-ended entry
 //! point and the Connected check-in reply (JOB-010 to JOB-015, JOB-025, JOB-026, TXT-042); the
 //! first-quote move to Quotes ready that `quotes` calls in the quote's transaction (JOB-009,
-//! JOB-011, TXT-016, D-1517); the day-3 and day-14 check-ins, their answers, the PROBLEM listing
-//! and the feedback request after Done (JOB-015, JOB-016, JOB-028, TXT-029, T097); a job's category
-//! and candidate job type codes as append-only narrowing rows (INT-018, FEE-005, T339); blanking
-//! a job's feedback words at the 3-year purge and on "Delete my data" (PRIV-009, PRIV-011, T315);
+//! JOB-011, TXT-016); the day-3 and day-14 check-ins, their answers, the PROBLEM listing
+//! and the feedback request after Done (JOB-015, JOB-016, JOB-028, TXT-029); a job's category
+//! and candidate job type codes as append-only narrowing rows (INT-018, FEE-005); blanking
+//! a job's feedback words at the 3-year purge and on "Delete my data" (PRIV-009, PRIV-011);
 //! the daily timer backstop that revives a dead or missing job timer (JOB-003, JOB-006, OPS-004,
-//! PRIV-007, T366); the masked line's queued close after a cancel or a check-in PROBLEM or NO
-//! (CALL-009, CALL-010, T662).
+//! PRIV-007); the masked line's queued close after a cancel or a check-in PROBLEM or NO
+//! (CALL-009, CALL-010).
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;
@@ -66,7 +66,7 @@ pub use crate::timer_backstop::{
     run_backstop, schedule_backstop,
 };
 
-/// Quote-page link tokens (SEC-037, PICK-028, D-491).
+/// Quote-page link tokens (SEC-037, PICK-028).
 pub mod quote_token {
     pub use crate::quote_token::{
         Browser, TokenError, issue, live_or_issue, locked_live, moved_to, replace_for, resolve,
@@ -74,7 +74,7 @@ pub mod quote_token {
     };
 }
 
-/// The pure lifecycle rules, callable without a database (D-481).
+/// The pure lifecycle rules, callable without a database.
 pub mod rules {
     pub use crate::rules::{
         CheckIn, Contact, Refused, Reply, Timeout, Wait, Windows, WindowsEnd, after_windows,
@@ -91,7 +91,7 @@ pub async fn current(db: &mut PgConnection, id: Uuid) -> Result<JobRow, JobsErro
     crate::models::load(db, id).await
 }
 
-/// [`current`] of every job in `ids` (each once), in one read, by ID (JOB-015, D-7666).
+/// [`current`] of every job in `ids` (each once), in one read, by ID (JOB-015).
 ///
 /// # Errors
 ///
@@ -103,12 +103,12 @@ pub async fn current_all(
     crate::models::load_all(db, ids).await
 }
 
-/// The homeowner text the first-quote move sends (TXT-016; English and Spanish templates, T047).
+/// The homeowner text the first-quote move sends (TXT-016; English and Spanish templates).
 const FIRST_QUOTE: &str = "first_quote";
 /// How many times [`first_quote`] re-reads the job after losing a race to another move.
 const FIRST_QUOTE_TRIES: usize = 3;
 
-/// The first confirmed quote on job `id` arrived at `at` (JOB-009, JOB-011, TXT-016, D-1517):
+/// The first confirmed quote on job `id` arrived at `at` (JOB-009, JOB-011, TXT-016):
 /// when the job's status `moves_on_first_quote` (Open, No quotes yet) it moves to Quotes ready
 /// with the `first_quote` homeowner-text event, in the caller's transaction (a savepoint), so a
 /// quote that is not stored rolls the move and its text back (R11). The move bumps the version, so
@@ -139,7 +139,7 @@ pub async fn first_quote(
     Ok(Guarded::MovedOn)
 }
 
-/// PICK-051, D-2912 (T164): takes job `id`'s row lock (`SELECT ... FOR UPDATE`) in the caller's
+/// PICK-051: takes job `id`'s row lock (`SELECT ... FOR UPDATE`) in the caller's
 /// transaction and returns its status read under it. A pick's status move updates this row, so a
 /// quote edit or withdrawal holding the lock either commits before the move or reads the moved
 /// status and refuses.
@@ -160,7 +160,7 @@ pub async fn lock_for_quote_change(
 }
 
 /// The homeowner's private feedback after Done, its share tick, removals and author marks
-/// (JOB-017, T230, D-083, D-466, D-493). Table `jobs.feedback` (migration 0139): one row per job,
+/// (JOB-017). Table `jobs.feedback` (migration 0139): one row per job,
 /// the words and tick as sent and never changed; there is no rating or tone column, so
 /// [`feedback::shown`] cannot leave feedback out for being negative.
 pub mod feedback {
@@ -343,7 +343,7 @@ pub mod feedback {
 
     /// JOB-017: every feedback that may appear on laftly.com, newest first: ticked, not removed
     /// and not from the owner, a relative of the owner or a business; words blanked by the purge
-    /// or "Delete my data" are gone (PRIV-009, PRIV-011, T315). Nothing else filters it.
+    /// or "Delete my data" are gone (PRIV-009, PRIV-011). Nothing else filters it.
     ///
     /// # Errors
     /// [`JobsError::Database`].

@@ -1,21 +1,21 @@
 //! `intake`'s part of the retention purge: on `privacy`'s [`PURGE_KIND`] event it clears the job's
 //! homeowner contact (contact stage, 180 days after close) and deletes the job's intake answers
-//! (text stage, 3 years after close) (PRIV-007, PRIV-008, D-013, D-491).
+//! (text stage, 3 years after close) (PRIV-007, PRIV-008).
 //!
 //! `intake` knows which homeowner a job belongs to (`intake.conversation.job_id`, and
-//! `intake.request_job` for every job a request opened, D-5553), so it is the one
-//! that calls `privacy::api::purge_contact`, which keeps the phone with its consent records
-//! (D-079). The contact belongs to the homeowner, not the job, so it stays while another request
+//! `intake.request_job` for every job a request opened), so it is the one
+//! that calls `privacy::api::purge_contact`, which keeps the phone with its consent records.
+//! The contact belongs to the homeowner, not the job, so it stays while another request
 //! of hers is live (open, or closed less than 180 days ago; an open request with no job counts as
 //! ended at its last answer) or while any of her jobs has an unreleased `privacy.retention_hold`;
 //! the job or request that blocked it clears it at its own purge. A request that never got a job
 //! (refused or abandoned) has no `jobs` purge task, so the daily sweep ([`sweep_requests`]) queues
-//! [`REQUEST_PURGE_KIND`] 180 days after it ended (D-1799). Consent records and terms acceptances
-//! are never deleted here (CON-022, PRIV-010, D-492).
+//! [`REQUEST_PURGE_KIND`] 180 days after it ended. Consent records and terms acceptances
+//! are never deleted here (CON-022, PRIV-010).
 //!
 //! [`PURGE_KIND`]: laftly_privacy::api::PURGE_KIND
 //!
-//! Decide and clear are one transaction under the retention lock order (D-1839, second audit B03,
+//! Decide and clear are one transaction under the retention lock order (second audit B03,
 //! `docs/architecture.md` section 8): (1) the retention advisory key, exclusive
 //! (`privacy::api::lock_retention_for_purge`; every hold placement and release takes it shared);
 //! (2) the homeowner row (`models::lock_homeowner`, which every request-opening writer takes);
@@ -23,7 +23,7 @@
 //! only after (1) and (2) are held, so a request or hold that committed first is seen and one that
 //! comes later waits for the clear. No outside call is made inside the transaction.
 //!
-//! A hold still on its way counts as a hold (D-2152, D-2153): an unfinished (pending, running or
+//! A hold still on its way counts as a hold: an unfinished (pending, running or
 //! dead-lettered) contact-stage `jobs.purge_due` or `privacy.purge_recheck` task of another of her
 //! jobs (the composition places `payments`' dispute holds on those tasks) or any unfinished
 //! `businesses.complaint_hold` event (its key names the complaint, not the job), read through
@@ -33,7 +33,7 @@
 //! unfinished nothing is cleared and the purge queues itself again [`WAIT_AGAIN`] later under a
 //! dedupe key naming the task that queued it, so it repeats until the task finishes and never
 //! depends on another job's purge to come back. A dead-lettered purge-stage task raises its own
-//! alert (`alert_if_last`); a dead-lettered complaint hold event does not yet (D-2152), so a
+//! alert (`alert_if_last`); a dead-lettered complaint hold event does not yet, so a
 //! purge it keeps back repeats hourly, keeping the details, until it is cleared.
 
 use jiff::{SignedDuration, Timestamp};
@@ -57,11 +57,11 @@ use crate::models::lock_homeowner;
 pub const REQUEST_PURGE_KIND: &str = "intake.request_purge";
 const DB_FAILED: HandlerError = HandlerError("intake purge database call failed");
 const CONTACT_DAYS: SignedDuration = SignedDuration::from_hours(180 * 24);
-/// PRIV-007, D-2153: how long a contact purge kept back by an unfinished hold-producing task waits
+/// PRIV-007: how long a contact purge kept back by an unfinished hold-producing task waits
 /// before it runs again.
 const WAIT_AGAIN: SignedDuration = SignedDuration::from_hours(1);
 
-/// How many ended requests the daily sweep reads and queues at a time (D-7666).
+/// How many ended requests the daily sweep reads and queues at a time.
 const SWEEP_PAGE: i64 = 500;
 
 /// What one run of the contact purge did.
@@ -121,7 +121,7 @@ struct Standing {
 /// PRIV-007: in one statement, whether a request of `homeowner` other than `job`'s is live at
 /// `cutoff` (now less 180 days: closed after it, open with a job, or open with no job and answered
 /// after it), and all of her jobs. A request's jobs are its `conversation.job_id` and its
-/// `intake.request_job` rows (D-5553), so a later (INT-032) job counts as hers and its request as
+/// `intake.request_job` rows, so a later (INT-032) job counts as hers and its request as
 /// its own.
 async fn standing(
     db: &mut PgConnection,
@@ -154,7 +154,7 @@ async fn standing(
     })
 }
 
-/// PRIV-007, D-1839: true while a hold-producing task is unfinished: any complaint hold event, or
+/// PRIV-007: true while a hold-producing task is unfinished: any complaint hold event, or
 /// a contact-stage purge task (where `payments`' dispute holds are placed) of any of `jobs` but
 /// `own` (the task that handed this purge on has placed its own).
 async fn hold_on_its_way(
@@ -181,7 +181,7 @@ async fn hold_on_its_way(
     Ok(false)
 }
 
-/// PRIV-007, D-1839: with (1) and (2) held, whether `owner`'s contact may go: no other request of
+/// PRIV-007: with (1) and (2) held, whether `owner`'s contact may go: no other request of
 /// hers live at `now` less 180 days and no job of hers held.
 async fn free_under_locks(
     db: &mut PgConnection,
@@ -193,7 +193,7 @@ async fn free_under_locks(
     Ok(!seen.live && !any_held(db, &seen.jobs).await.map_err(|_| DB_FAILED)?)
 }
 
-/// PRIV-007, D-2153: before any lock, whether a hold-producing task for `target`'s homeowner is
+/// PRIV-007: before any lock, whether a hold-producing task for `target`'s homeowner is
 /// unfinished (her jobs as one unlocked statement reads them; a job added later is on a live
 /// request, which the locked read sees).
 async fn waiting_for_hold(
@@ -215,7 +215,7 @@ fn own_job(target: Target) -> Option<Uuid> {
     }
 }
 
-/// PRIV-007, D-1839, D-2153: the contact purge of `target` at `now`. With a hold-producing task
+/// PRIV-007: the contact purge of `target` at `now`. With a hold-producing task
 /// unfinished it changes nothing and returns [`Purged::Waiting`]; otherwise it decides and clears
 /// in one transaction under the retention lock order. Safe to run twice and to run beside request
 /// writers and hold events.
@@ -247,7 +247,7 @@ async fn purge_owner_contact(
     Ok(Purged::Settled)
 }
 
-/// PRIV-007, D-2153: runs the contact purge of `target` for `task`; when it is
+/// PRIV-007: runs the contact purge of `target` for `task`; when it is
 /// [`Purged::Waiting`], queues `kind` with the same payload [`WAIT_AGAIN`] from `now`, keyed by
 /// the target and `task`'s row ID (so a second run of the same task queues nothing more, and each
 /// queued run queues its own next one), so it runs again until the hold-producing task finished.
@@ -267,7 +267,7 @@ async fn purge_or_wait(
     enqueue(db, &again).await.map(|_| ()).map_err(|_| DB_FAILED)
 }
 
-/// PRIV-008, D-5553: deletes the intake answers `job` owns; returns how many went. For the first
+/// PRIV-008: deletes the intake answers `job` owns; returns how many went. For the first
 /// job of a request (`conversation.job_id`) that is every answer of the request, its later jobs'
 /// included; for a later job (`intake.request_job` only) its own `bank.<job, 32 hex>.` rows, so
 /// the first job's answers stay until its own purge.
@@ -289,11 +289,11 @@ pub async fn purge_answers(db: &mut PgConnection, job: Uuid) -> Result<u64, Hand
     Ok(gone.rows_affected())
 }
 
-/// PRIV-011, PRIV-031, FEE-013, D-1939, D-5553: the jobs opened by requests (open or closed) of
+/// PRIV-011, PRIV-031, FEE-013: the jobs opened by requests (open or closed) of
 /// the homeowner whose vault contact is `contact`: each request's `conversation.job_id` and its
-/// `intake.request_job` rows, so a delete in her portal clears only her own jobs' photos (T087)
+/// `intake.request_job` rows, so a delete in her portal clears only her own jobs' photos
 /// and the Confirm page's same-customer check sees an INT-032 ALSO-reply job after its request
-/// closed (D-3719).
+/// closed.
 ///
 /// # Errors
 ///
@@ -323,7 +323,7 @@ pub async fn run_purge(pool: PgPool, task: Claimed) -> Result<(), HandlerError> 
     run_purge_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, PRIV-008, D-2641: the [`PURGE_KIND`](laftly_privacy::api::PURGE_KIND) handler at
+/// PRIV-007, PRIV-008: the [`PURGE_KIND`](laftly_privacy::api::PURGE_KIND) handler at
 /// `now` (the worker's clock); safe to run twice.
 ///
 /// # Errors
@@ -340,12 +340,12 @@ pub async fn run_purge_at(pool: PgPool, task: Claimed, now: Timestamp) -> Result
     }
 }
 
-/// PRIV-007, D-1799: queues [`REQUEST_PURGE_KIND`] for every request with no job that has ended
+/// PRIV-007: queues [`REQUEST_PURGE_KIND`] for every request with no job that has ended
 /// (closed, or open with its last answer at or before `now` less 180 days), due 180 days after it
 /// ended; the dedupe key is the request and its end, so a request that ends again is queued again.
 /// Returns how many tasks were new. It reads and queues [`SWEEP_PAGE`] requests at a time, by ID, each
 /// page stored before the next is read, so a run that stops part way keeps what it queued and the
-/// next one queues the rest (D-7666).
+/// next one queues the rest.
 ///
 /// # Errors
 /// [`TaskError::Db`].
@@ -401,7 +401,7 @@ pub async fn run_request_sweep(pool: PgPool, task: Claimed) -> Result<(), Handle
     run_request_sweep_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, D-2641: [`sweep_requests`] at `now` (the worker's clock).
+/// PRIV-007: [`sweep_requests`] at `now` (the worker's clock).
 ///
 /// # Errors
 /// A fixed [`HandlerError`] when the database call fails.
@@ -427,7 +427,7 @@ pub async fn run_request_purge(pool: PgPool, task: Claimed) -> Result<(), Handle
     run_request_purge_at(pool, task, Timestamp::now()).await
 }
 
-/// PRIV-007, D-2641: [`run_request_purge`] at `now` (the worker's clock).
+/// PRIV-007: [`run_request_purge`] at `now` (the worker's clock).
 ///
 /// # Errors
 /// A fixed [`HandlerError`] for a bad payload or a database or vault failure.

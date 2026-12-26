@@ -1,14 +1,14 @@
-//! The one off-session charge: the PICK-048 auto-confirm charge (T209; PICK-048, PICK-056,
-//! FEE-014, FEE-016, FEE-041, D-401, D-480, D-1758).
+//! The one off-session charge: the PICK-048 auto-confirm charge (PICK-048, PICK-056,
+//! FEE-014, FEE-016, FEE-041).
 //!
 //! [`charge_off_session`] is the only code that charges a card without its business's press, and
 //! `picks::auto_confirm` its only caller. In order: the caller must have found Stripe's written
 //! answer filed and allowing it (`answer_filed`, read through `quotes::api`, which `payments` may
-//! not call, D-2783), else nothing is charged; the card the
+//! not call), else nothing is charged; the card the
 //! box was ticked with must still be the business's saved card ([`saved_card_of`]), else nothing
 //! is charged; then one attempt goes through [`confirm_and_pay`] itself, so it passes every check
 //! a press passes (the fee fixed at the pick, the FEE-017 state, the charging pause, an earlier
-//! undecided try, and the hard monthly limit reserved in `begin_attempt`'s transaction, D-1758),
+//! undecided try, and the hard monthly limit reserved in `begin_attempt`'s transaction),
 //! with the pick's ID as its one press ID: the attempt key is `pick-<id>-try<n>` like every
 //! attempt, and a second call answers from the first attempt and never sends again (FEE-016).
 //! Only the confirm call differs: [`OffSessionStripe::confirm_off_session`] instead of the
@@ -164,7 +164,7 @@ pub struct OffSessionCharge<'a> {
     /// The job was chosen as an emergency (PICK-044).
     pub emergency: bool,
     /// The caller read Stripe's written answer filed and allowing the charge just now
-    /// (`quotes::api::stripe_answer_filed`, PICK-048, D-2783).
+    /// (`quotes::api::stripe_answer_filed`, PICK-048).
     pub answer_filed: bool,
 }
 
@@ -186,7 +186,7 @@ pub enum OffSessionOutcome {
     FellBack,
 }
 
-/// PICK-048, PICK-056, FEE-014, FEE-016, FEE-041, D-401, D-1758: the one off-session charge of
+/// PICK-048, PICK-056, FEE-014, FEE-016, FEE-041: the one off-session charge of
 /// `charge`'s pick (see the module docs for the order of checks). Never retried here.
 ///
 /// # Errors
@@ -231,12 +231,12 @@ pub async fn charge_off_session(
     })
 }
 
-/// PICK-048, D-2784: ends the card-fix window a declined off-session attempt opened, so its end
+/// PICK-048: ends the card-fix window a declined off-session attempt opened, so its end
 /// never runs and its notice, read after this, sends nothing; the pick keeps the normal Confirm
 /// window (PICK-019). It runs just after `confirm_and_pay` commits the decline (and queues the
 /// notice task), not in that transaction, so a worker that runs the notice in between can still
 /// send it, and a failure here leaves the window open; a rerun of [`charge_off_session`] answers
-/// from the recorded attempt and ends the window again, never sending to Stripe (D-2784). Only
+/// from the recorded attempt and ends the window again, never sending to Stripe. Only
 /// while the pick's latest attempt is the off-session one (press ID = pick ID): a window a later
 /// press of the business opened is never ended here.
 async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ChargeError> {
@@ -254,7 +254,7 @@ async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), C
     .map_err(|_| ChargeError::Database)
 }
 
-/// PICK-056 (Hermes L-0678): a charge that moved on reads the saved card again: the attempt's own
+/// PICK-056: a charge that moved on reads the saved card again: the attempt's own
 /// check stops on a card that is no longer the one ticked ([`OffSessionOutcome::CardChanged`], so
 /// the tick is voided); anything else moved on falls back to the normal Confirm step.
 async fn moved_on(

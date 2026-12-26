@@ -1,5 +1,5 @@
 //! The `worker` process: starts the claim loop over `core.task` (`docs/architecture.md` sections 2
-//! and 5; JOB-006, SEC-029, D-491, D-710).
+//! and 5; JOB-006, SEC-029).
 //!
 //! Same TLS provider, settings checks and JSON log as the web process (SEC-002, PRIV-016) and one
 //! Tokio runtime. It builds a `laftly_core::api::Worker` from the registry `register_handlers()`
@@ -8,21 +8,21 @@
 //! LOCKED`, the drain, `release_leases`) lives in `app/core/src/tasks.rs`, so the integration
 //! tests drive the same code (rust brain R14). It also builds the off-database stream writer from
 //! `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` and queues the nightly chain check (OPS-011,
-//! PRIV-029, D-734), the daily retention purge sweep (PRIV-007, D-491) and the daily message body
-//! cut (TXT-020, D-1854). At start-up it runs the intake golden set once for the compiled-in catalog
-//! version (OPS-040, D-493). With `VAULT_KEY` and `VAULT_INDEX_KEY` set (required in the test and
-//! live projects) it registers `intake`'s homeowner job-text sender (D-1302). With the Twilio
+//! PRIV-029), the daily retention purge sweep (PRIV-007) and the daily message body
+//! cut (TXT-020). At start-up it runs the intake golden set once for the compiled-in catalog
+//! version (OPS-040). With `VAULT_KEY` and `VAULT_INDEX_KEY` set (required in the test and
+//! live projects) it registers `intake`'s homeowner job-text sender. With the Twilio
 //! settings (required in the test and live projects) it registers `picks`' masked-line retry,
-//! `picks.line_retry`, over the masked pool (CALL-001, D-1688, T254), and `messaging`'s day-31
-//! body delete at Twilio (PRIV-027, D-1841, T276), and with the vault keys too `messaging`'s outbox
-//! sender, `messaging.send_due`, whose first run `schedule_start` queues (D-2628, T356). It registers `privacy`'s sealed photo object
-//! delete and queues its daily orphan sweep over the same store (PRIV-009, D-1841, T276), and
-//! `messaging`'s paused-emergency follow-up with no email keys, so each homeowner goes on Casey's
-//! call list until a footer postal setting exists (TXT-023, D-2186, T279). All of these
+//! `picks.line_retry`, over the masked pool (CALL-001), and `messaging`'s day-31
+//! body delete at Twilio (PRIV-027), and with the vault keys too `messaging`'s outbox
+//! sender, `messaging.send_due`, whose first run `schedule_start` queues. It registers `privacy`'s sealed photo object
+//! delete and queues its daily orphan sweep over the same store (PRIV-009), and
+//! `messaging`'s paused-emergency follow-up with no email keys, so each homeowner goes on the
+//! owner's call list until a footer postal setting exists (TXT-023). All of these
 //! registrations live in `laftly_server::worker_registry`, which the task-kind registry test
-//! builds too (TD-OPS-36), with the hourly no-handler check (OPS-004, D-2285, T327), whose first
+//! builds too (TD-OPS-36), with the hourly no-handler check (OPS-004), whose first
 //! run `schedule_start` queues. It exits non-zero once its database round trip or claim-loop
-//! tick has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049, T106).
+//! tick has failed for `LAFTLY_LIVENESS_LIMIT_SECS` (`liveness`, OPS-049).
 
 use std::io;
 use std::sync::Arc;
@@ -43,7 +43,7 @@ async fn main() -> io::Result<()> {
     let (settings, _log_guard) = laftly_server::start_up()?;
     let shutdown = laftly_server::shutdown_signal()?;
     let pool = app_pool(&settings).map_err(io::Error::other)?;
-    // No task runs under a key set missing a held index version (D-4418, D-4473).
+    // No task runs under a key set missing a held index version.
     let vault = laftly_server::business_portal::vault_from_settings(&settings, std::env::vars())?;
     laftly_server::check_index_keys(&pool, vault.as_ref()).await?;
     laftly_server::set_update_footer_from(&settings, std::env::vars())?;
@@ -89,7 +89,7 @@ async fn main() -> io::Result<()> {
     }
 }
 
-/// L-1500, L-1574, L-2132, L-2228: check each schedule independently until worker exit.
+/// Check each schedule independently until worker exit.
 async fn watch_schedule(
     worker: &Worker,
     interval: Duration,
@@ -112,7 +112,7 @@ async fn watch_schedule(
 }
 
 /// `messaging`'s daily tasks at start: the body cut, the day-31 body scan, OPS-046's
-/// deferral check (T531, D-3883), the alert push and hourly checks (T204), and the
+/// deferral check, the alert push and hourly checks, and the
 /// weekly opt-out rate check.
 async fn schedule_messaging(conn: &mut sqlx::PgConnection, now: jiff::Timestamp) -> io::Result<()> {
     laftly_messaging::api::schedule_cut(conn, now)
@@ -135,8 +135,8 @@ async fn schedule_messaging(conn: &mut sqlx::PgConnection, now: jiff::Timestamp)
         .map_err(io::Error::other)
 }
 
-/// The three alert checks' first runs: this hour's dead-letter check (T327), this 5-minute
-/// slot's health check (T624, D-4280) and its Stripe-or-webhook-errors check (T518, D-3877), each
+/// The three alert checks' first runs: this hour's dead-letter check, this 5-minute
+/// slot's health check and its Stripe-or-webhook-errors check, each
 /// under its own slot's dedupe key.
 async fn schedule_alert_checks(
     conn: &mut sqlx::PgConnection,
@@ -153,12 +153,12 @@ async fn schedule_alert_checks(
         .map_err(io::Error::other)
 }
 
-/// The first nightly Stripe reconcile (T433), then the first runs of `watch_checks`' hourly
-/// vault-read check and daily volume check (T525, SEC-047, OPS-052), the nightly encrypted export
-/// (T109, OPS-013), the first monthly test restore (T648, OPS-013), `businesses`' daily
-/// deliverability re-test run (T686, BIZ-042), `picks`' hourly open-cards email run (T684,
-/// CARD-022), consent sweep (T563, CON-022) and the enabled drains for SMS (T356)
-/// and email (T470, D-3750) plus its digest check (T524, OPS-030).
+/// The first nightly Stripe reconcile, then the first runs of `watch_checks`' hourly
+/// vault-read check and daily volume check (SEC-047, OPS-052), the nightly encrypted export
+/// (OPS-013), the first monthly test restore (OPS-013), `businesses`' daily
+/// deliverability re-test run (BIZ-042), `picks`' hourly open-cards email run
+/// (CARD-022), consent sweep (CON-022) and the enabled drains for SMS
+/// and email plus its digest check (OPS-030).
 async fn schedule_checks(
     conn: &mut sqlx::PgConnection,
     now: jiff::Timestamp,
@@ -206,9 +206,9 @@ async fn schedule_checks(
         .map_err(io::Error::other)
 }
 
-/// The first runs of the license chains: the license-map re-apply (T372), the record resume run
-/// (T690, BIZ-026), the unknown-license run
-/// (T655, LIC-008) and each daily license list (T371), on the list run's settings.
+/// The first runs of the license chains: the license-map re-apply, the record resume run
+/// (BIZ-026), the unknown-license run
+/// (LIC-008) and each daily license list, on the list run's settings.
 async fn schedule_licenses(
     conn: &mut sqlx::PgConnection,
     now: jiff::Timestamp,
@@ -228,11 +228,11 @@ async fn schedule_licenses(
         .map_err(io::Error::other)
 }
 
-/// Queues the daily tasks at start (the chain check, the masked-line expiry sweep (T662), the retention sweep, the body cut, the
+/// Queues the daily tasks at start (the chain check, the masked-line expiry sweep, the retention sweep, the body cut, the
 /// photo orphan sweep, the day-31 body scan, this hour's dead-letter and health checks ([`schedule_alert_checks`]), the job timer
-/// backstop, the hourly request count (T105), the safe-mode check (T487), the session sweep and rate-limit prune (T436), the purge of short-lived rows (D-7658), the license-map re-apply, each daily license list (T371), the outbox sender's
+/// backstop, the hourly request count, the safe-mode check, the session sweep and rate-limit prune, the purge of short-lived rows, the license-map re-apply, each daily license list, the outbox sender's
 /// first run, the deferral check, the weekly opt-out rate check ([`schedule_messaging`]) and the first nightly Stripe reconcile
-/// (T433) with the hourly vault-read and daily volume checks and the daily consent sweep ([`schedule_checks`], T525, T563)) and runs the intake golden set once.
+/// with the hourly vault-read and daily volume checks and the daily consent sweep ([`schedule_checks`])) and runs the intake golden set once.
 async fn schedule_start(
     pool: &sqlx::PgPool,
     now: jiff::Timestamp,
@@ -282,7 +282,7 @@ async fn schedule_start(
         .map_err(io::Error::other)
 }
 
-/// L-2068: a failed seed or stalled query on one chain must not prevent
+/// A failed seed or stalled query on one chain must not prevent
 /// another watcher from polling. Both alert handlers run even without email.
 async fn watch_alert_schedules(worker: &Worker, minute: Duration) -> std::convert::Infallible {
     use laftly_messaging::api::{

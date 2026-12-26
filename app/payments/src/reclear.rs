@@ -1,5 +1,5 @@
 //! The re-clear of a pick whose release waited for an emergency address (INT-029, PICK-022,
-//! SEC-030; T255, D-1563, D-1739, D-3358, D-3384).
+//! SEC-030).
 //!
 //! On an emergency job a release that comes before the address stores a `picks.address_wait` row
 //! and releases nothing; the proof it was given is consumed. When the address arrives, `server`'s
@@ -7,7 +7,7 @@
 //! the pick already had a proof `paid_release` or `no_fee_release` verified, and then calls
 //! [`reclear_release`] with the pick ID only. A pick with a `payments.pick_intent` row is cleared
 //! only from its own stored success (`Releasable::from_stored_success`); a pick with none only
-//! through `no_fee_release` with the pair of its own `payments.pick_fee` row (D-2302). No redirect,
+//! through `no_fee_release` with the pair of its own `payments.pick_fee` row. No redirect,
 //! homeowner message, new event or caller value but the pick can clear a pick. `payments` cannot
 //! read `picks` tables, so the wait-row precondition is the caller's; a source scan below keeps
 //! the callers to `server`'s sink and its test.
@@ -18,8 +18,8 @@ use sqlx::types::Uuid;
 use crate::pick_fee::pick_fee;
 use crate::release_proof::{Releasable, ReleaseError, no_fee_release};
 
-/// Re-clears `pick` for the release that waited for its address (INT-029, PICK-022, SEC-030,
-/// D-3358): its stored charge success when it has a PaymentIntent, else its recorded $0 decision
+/// Re-clears `pick` for the release that waited for its address (INT-029, PICK-022, SEC-030):
+/// its stored charge success when it has a PaymentIntent, else its recorded $0 decision
 /// for its own `payments.pick_fee` business and job. Call it only after
 /// `picks::api::awaiting_address` found the pick's wait row, in the transaction that then settles.
 ///
@@ -42,7 +42,7 @@ pub async fn reclear_release(
     no_fee_release(conn, pick, (stored.business.0, stored.job)).await
 }
 
-/// TD-INT-39's `payments` cases (T255, D-3358, D-3431): rows inserted directly, fake IDs only.
+/// TD-INT-39's `payments` cases: rows inserted directly, fake IDs only.
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(cleared(&mut db, pick).await, Err(ReleaseError::Database));
     }
 
-    /// L-0699: the same app role and pick first reach the fee lookup (`NoFeeDecision`); after
+    /// The same app role and pick first reach the fee lookup (`NoFeeDecision`); after
     /// `pick_fee` SELECT is revoked, intent lookup still answers `WrongIntent` and the fee read
     /// is `Database`, so an earlier grant failure cannot stand in for the fee-read error.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -346,8 +346,8 @@ mod tests {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("read {file:?}: {e}"))
     }
 
-    /// The source without its `//` comments: docs may name the re-clear, code may not (D-3349).
-    /// Literals and block comments are kept whole, so a `//` inside one hides nothing (L-0695).
+    /// The source without its `//` comments: docs may name the re-clear, code may not.
+    /// Literals and block comments are kept whole, so a `//` inside one hides nothing.
     fn code_of(text: &str) -> String {
         let (mut code, mut rest) = (String::new(), text);
         while let Some(next) = rest.chars().next() {
@@ -421,7 +421,7 @@ mod tests {
         rest.len()
     }
 
-    /// L-0695: only a comment is cut. A `//` in a string, a raw string, a character or a block
+    /// Only a comment is cut. A `//` in a string, a raw string, a character or a block
     /// comment ends nothing, so a call after it on the line is still read.
     #[test]
     fn the_scan_reads_code_after_a_literal_with_slashes() {
@@ -457,14 +457,14 @@ mod tests {
         }
     }
 
-    /// L-0698: a file or a folder the scan cannot read fails it.
+    /// A file or a folder the scan cannot read fails it.
     #[test]
     #[should_panic(expected = "no_such_file.rs")]
     fn the_scan_fails_on_a_file_it_cannot_read() {
         source(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/no_such_file.rs"));
     }
 
-    /// L-0698: as above, for a folder.
+    /// As above, for a folder.
     #[test]
     #[should_panic(expected = "no_such_folder")]
     fn the_scan_fails_on_a_folder_it_cannot_read() {
@@ -472,7 +472,7 @@ mod tests {
         sources(&folder, &mut Vec::new());
     }
 
-    /// D-3358: only the re-clear, the `api` export, `server`'s sink and its test name
+    /// Only the re-clear, the `api` export, `server`'s sink and its test name
     /// `reclear_release`, and only `payments`' own sources name `from_stored_success`.
     #[test]
     fn td_int_39_only_the_named_files_call_the_re_clear() {

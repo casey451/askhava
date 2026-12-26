@@ -1,5 +1,5 @@
-//! The weekly digest email to the owner inbox (OPS-030, OPS-033, OPS-041, BIZ-054; D-219,
-//! D-3880, D-3882, D-4932, D-5319, D-5526; T524).
+//! The weekly digest email to the owner inbox
+//! (OPS-030, OPS-033, OPS-041, BIZ-054).
 //!
 //! [`DIGEST_KIND`] runs daily, first queued from the worker's `schedule_checks` under a dedupe key
 //! for its UTC day ([`schedule_digest`]); each run queues the next before it works. When no digest
@@ -9,7 +9,7 @@
 //! `LAFTLY_OWNER_INBOX_EMAIL`. A digest still unopened 4 days after it went out is re-sent once
 //! (`digest_reminded`, OPS-033). The email holds counts, job numbers and the one owner-portal link
 //! (`OWNER_DIGEST_ROUTE`), never a vault field or a PROBLEM reply's words (PRIV-006). It keeps the
-//! shared business footer (D-5526). The restore actions are T648's (`recovery::api`, D-4932).
+//! shared business footer. The restore actions are T648's (`recovery::api`).
 
 use std::io;
 use std::sync::Arc;

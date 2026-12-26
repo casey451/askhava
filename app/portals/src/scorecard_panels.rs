@@ -1,17 +1,17 @@
 //! OPS-046's first-six-weeks email panel and OPS-047's figures per pushed trade, as plain view
-//! structs for T158's scorecard page (T622, D-490, D-4280, D-4639).
+//! structs for the scorecard page.
 //!
 //! This module computes no input itself: every count comes from another crate's reader. The email
-//! panel is `messaging::api::email_days` (T531) shown only while the window lasts: from the
+//! panel is `messaging::api::email_days` shown only while the window lasts: from the
 //! Arizona day of the sending subdomain's first send for `messaging::api::WINDOW_DAYS` days. Its
 //! deferral alert is open when the Arizona day before now (the day the daily check
 //! `messaging::api::check_deferrals` judges) has deferrals above 5% of its sends; the panel never
 //! calls that check, because a page read changes nothing (SEC-026). The OPS-047 figures take one
-//! trade's job IDs from `quotes::api::jobs_by_trade` (T477), then the median quote minutes and
+//! trade's job IDs from `quotes::api::jobs_by_trade`, then the median quote minutes and
 //! each business's quotes from `quotes::api`, that business's picks on those jobs in the window
 //! from `picks::api::picks_per_business` (one grouped read per trade), refund
 //! requests by reason from `payments::api::refund_reasons`, and not-a-fit answers by reason from
-//! `ops::api::not_a_fit_counts` (T479) for the Arizona month of the window's last second.
+//! `ops::api::not_a_fit_counts` for the Arizona month of the window's last second.
 //! Counts, code names and record IDs only, never a contact detail.
 
 use jiff::tz::{TimeZone, offset};
@@ -40,7 +40,7 @@ pub struct EmailPanel {
     pub alert_open: bool,
 }
 
-/// OPS-046, D-490, D-4639: the email panel at `now`; `None` before the first send and from the
+/// OPS-046: the email panel at `now`; `None` before the first send and from the
 /// day after the six-week window ends, when the page shows no panel. Reads only.
 ///
 /// # Errors
@@ -101,7 +101,7 @@ pub struct TradeFigures {
     pub refund_reasons: Vec<(String, i64)>,
 }
 
-/// OPS-047, D-490, D-4639: the figures of each of `pushed` (trade code names, in that order) for
+/// OPS-047: the figures of each of `pushed` (trade code names, in that order) for
 /// quotes, picks and refund requests at or after `from` and before `to`; not-a-fit answers for the
 /// Arizona calendar month of `to`'s last second (`ops::api::not_a_fit_counts` takes only a month),
 /// so a week or pilot-to-date window shows that month's answers. A pushed trade with no job gets
@@ -146,7 +146,7 @@ pub async fn trade_figures(
     Ok(figures)
 }
 
-/// OPS-047, D-3877: each business's quotes on `jobs` in the window with its picks on `jobs` in the
+/// OPS-047: each business's quotes on `jobs` in the window with its picks on `jobs` in the
 /// window. Keep the quote reader's order, including businesses with no picks.
 async fn business_quotes(
     db: &mut PgConnection,

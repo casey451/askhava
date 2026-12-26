@@ -1,10 +1,10 @@
-//! A Connected job's follow-ups (T097, D-1809 to D-1812): the day-3 and day-14 check-ins, the
-//! homeowner's answers (JOB-015, JOB-028), the PROBLEM listing for Casey and the TXT-029 reply
-//! (JOB-016, D-071, D-222) and the one private feedback request after Done (JOB-017, D-083).
+//! A Connected job's follow-ups: the day-3 and day-14 check-ins, the
+//! homeowner's answers (JOB-015, JOB-028), the PROBLEM listing for the owner and the TXT-029 reply
+//! (JOB-016) and the one private feedback request after Done (JOB-017).
 //!
 //! Each check-in task and its text carry the job's version at the connection, so a check-in of an
-//! earlier connection, or of a job that moved on, does nothing (D-1812). A PROBLEM raises one
-//! `ops.alert` naming the inbound row, never its words; nothing here touches a fee (D-071).
+//! earlier connection, or of a job that moved on, does nothing. A PROBLEM raises one
+//! `ops.alert` naming the inbound row, never its words; nothing here touches a fee.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
@@ -27,13 +27,13 @@ pub const CHECK_IN_KIND: &str = "jobs.check_in";
 pub const CHECK_IN_DAY3: &str = "check_in_day3";
 /// The day-14 check-in text's template ID (JOB-015).
 pub const CHECK_IN_DAY14: &str = "check_in_day14";
-/// The one private feedback request, sent with the move to Done (JOB-017, D-083, D-466).
+/// The one private feedback request, sent with the move to Done (JOB-017).
 pub const FEEDBACK_REQUEST: &str = "feedback_request";
-/// The TXT-029 reply to a PROBLEM (D-222).
+/// The TXT-029 reply to a PROBLEM.
 pub const PROBLEM_REPLY: &str = "problem_reply";
 /// The `ops.alert` kind listing a PROBLEM reply in the weekly digest (JOB-016, OPS-005).
 pub const PROBLEM_ALERT: &str = "jobs.problem_report";
-/// The `ops.alert` kind of a PROBLEM reply holding a safety word, for the OPS-032 push (D-277).
+/// The `ops.alert` kind of a PROBLEM reply holding a safety word, for the OPS-032 push.
 pub const PROBLEM_SAFETY_ALERT: &str = "jobs.problem_report_safety";
 /// The alert's subject: the inbound text row, whose scrubbed words the digest shows.
 const INBOX: &str = "messaging.inbox";
@@ -69,12 +69,12 @@ pub enum Next {
 }
 
 /// The inbound text an answer came in: its `messaging.inbox` row and whether its words hold a
-/// safety word (`businesses::api::has_safety_word`, OPS-005; the caller reads it, D-1810).
+/// safety word (`businesses::api::has_safety_word`, OPS-005; the caller reads it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Inbound {
     /// The `messaging.inbox` row ID.
     pub inbox: Uuid,
-    /// True when the words hold a safety word (D-222).
+    /// True when the words hold a safety word.
     pub safety: bool,
 }
 
@@ -132,7 +132,7 @@ pub fn check_in_times(
 }
 
 /// JOB-015: queues job `id`'s check-ins ([`check_in_times`]) in the caller's transaction, tagged
-/// with the job's current version; dedupe key `jobs.check_in.<job>.<version>.<day>` (D-1812).
+/// with the job's current version; dedupe key `jobs.check_in.<job>.<version>.<day>`.
 ///
 /// # Errors
 ///
@@ -156,7 +156,7 @@ pub async fn schedule_check_ins(
     Ok(())
 }
 
-/// The [`CHECK_IN_KIND`] handler (JOB-015, JOB-028, D-1812): queues the check-in text at its time
+/// The [`CHECK_IN_KIND`] handler (JOB-015, JOB-028): queues the check-in text at its time
 /// only while the job is Connected at the task's version; a gone job, a move or a later
 /// connection makes it do nothing. The text's dedupe key holds the version too.
 ///
@@ -195,13 +195,13 @@ fn db_err<E>(_: E) -> HandlerError {
     HandlerError(DB)
 }
 
-/// JOB-015, JOB-016, JOB-028, TXT-029, D-071: applies `answer` to check-in `check` on job `id`,
+/// JOB-015, JOB-016, JOB-028, TXT-029: applies `answer` to check-in `check` on job `id`,
 /// which came in as `inbound`. A move ([`after_answer`]) is guarded on Connected and sends its
 /// text in its transaction; a PROBLEM close raises its alert in the same transaction, and no fee
 /// or ledger row changes. LATER changes nothing. A job no longer Connected changes nothing and
 /// raises nothing ([`Guarded::MovedOn`]), so a repeated answer is never listed twice. An applied
-/// move also writes one `jobs.check_in_answer` audit row in its transaction (OPS-031, D-3881),
-/// and a PROBLEM or NO queues the masked line's close there too (CALL-009, D-4338).
+/// move also writes one `jobs.check_in_answer` audit row in its transaction (OPS-031),
+/// and a PROBLEM or NO queues the masked line's close there too (CALL-009).
 ///
 /// # Errors
 ///
@@ -239,7 +239,7 @@ pub async fn answer_check_in(
     Ok(Guarded::Applied(next))
 }
 
-/// CALL-009, JOB-015, D-4338: the masked line's close an applied move out of Connected queues:
+/// CALL-009, JOB-015: the masked line's close an applied move out of Connected queues:
 /// a PROBLEM's as a complaint, a NO's as a no-show; DONE, ONGOING and OTHER queue none (their
 /// lines close in the 30-day sweep).
 fn line_close_reason(answer: Answer) -> Option<LineCloseReason> {
@@ -250,8 +250,8 @@ fn line_close_reason(answer: Answer) -> Option<LineCloseReason> {
     }
 }
 
-/// JOB-016, OPS-005, D-222: one alert naming the PROBLEM text's inbox row: the digest kind, or
-/// the safety kind for the OPS-032 push. Severity Normal either way, as for complaints (D-1810).
+/// JOB-016, OPS-005: one alert naming the PROBLEM text's inbox row: the digest kind, or
+/// the safety kind for the OPS-032 push. Severity Normal either way, as for complaints.
 async fn flag_problem(tx: &mut PgConnection, inbound: Inbound) -> Result<(), JobsError> {
     let alert = NewAlert {
         kind: [PROBLEM_ALERT, PROBLEM_SAFETY_ALERT][usize::from(inbound.safety)],

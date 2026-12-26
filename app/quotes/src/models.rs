@@ -49,7 +49,7 @@ pub enum QuotesError {
 pub struct OfferTown {
     /// The catalog town code, as `businesses.town` stores it.
     pub code: String,
-    /// Its two-letter state; only `AZ` towns are ever offered (INT-022, D-382).
+    /// Its two-letter state; only `AZ` towns are ever offered (INT-022).
     pub state: String,
 }
 
@@ -58,13 +58,13 @@ pub struct OfferTown {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CardLines {
     /// The N of "Sent to <N> businesses.": the count of businesses whose card notice the
-    /// provider accepted, which the card-notice sender passes (CARD-019, T147).
+    /// provider accepted, which the card-notice sender passes (CARD-019).
     pub sent_to: u32,
     /// The homeowner prefers Spanish; shown only to a business that ticked "We speak Spanish"
     /// (CARD-012). It is never a matching input, so no business can skip a job by language.
     pub prefers_spanish: bool,
     /// The job type is one of the catalog's `fee_free_job_types`, read from
-    /// `catalog::api::JobType::fee_free` (FEE-045, D-403).
+    /// `catalog::api::JobType::fee_free` (FEE-045).
     pub fee_free: bool,
 }
 
@@ -172,7 +172,7 @@ pub struct BusinessReach {
     pub radius_miles: u8,
 }
 
-/// The radius side of matching (CARD-024, D-1519): the job's location and each business's reach,
+/// The radius side of matching (CARD-024): the job's location and each business's reach,
 /// filled by the caller. The empty `Reach` (no job location, no business reach) is the towns rule
 /// alone, which is what every function without `_in_reach` uses.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -207,7 +207,7 @@ pub enum Coverage {
     /// This many businesses would receive the card (at least 1).
     Send(usize),
     /// Nobody is licensed for every candidate, but the job spans two or more trades and one
-    /// trade's part alone would reach a business: offer SPLIT (INT-032, D-1019).
+    /// trade's part alone would reach a business: offer SPLIT (INT-032).
     Split,
     /// No active business in the town covers it (INT-017).
     NotCovered,
@@ -336,10 +336,10 @@ fn columns(quote: &Quote) -> Columns {
 }
 
 /// PICK-002, PICK-051: stores the quote; a second quote from the same business replaces the first
-/// as an edit (`edited_at`), and one after a withdrawal clears `withdrawn_at` (D-1049). A form
+/// as an edit (`edited_at`), and one after a withdrawal clears `withdrawn_at`. A form
 /// quote is confirmed as sent; an AI-read one waits for the business's confirm on the read-back
-/// screen, after every edit too (PICK-006, D-149). The caller refuses an edit after a pick.
-/// PICK-008, D-2632: a confirmed quote with no shown number gets the job's highest plus one in
+/// screen, after every edit too (PICK-006). The caller refuses an edit after a pick.
+/// PICK-008: a confirmed quote with no shown number gets the job's highest plus one in
 /// this statement (the caller holds the job's row lock); a number once given is kept, through an
 /// AI-read edit waiting for its confirm too (migration 0202).
 pub(crate) async fn upsert_quote(
@@ -438,8 +438,8 @@ pub(crate) async fn mark_unavailable(
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
-/// PICK-006: marks the business's quote on the job confirmed, unless it is withdrawn. PICK-008,
-/// D-2632: one shown for the first time gets the job's highest shown number plus one, in this
+/// PICK-006: marks the business's quote on the job confirmed, unless it is withdrawn. PICK-008:
+/// one shown for the first time gets the job's highest shown number plus one, in this
 /// statement (the caller holds the job's row lock); one already numbered keeps its number.
 pub(crate) async fn confirm_quote(
     db: &mut PgConnection,
@@ -459,7 +459,7 @@ pub(crate) async fn confirm_quote(
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
-/// PICK-008, D-084, D-2632: `job`'s shown numbers as `(number, business)`, lowest first. Every
+/// PICK-008: `job`'s shown numbers as `(number, business)`, lowest first. Every
 /// quote ever shown keeps its number (migration 0202): a withdrawn or unavailable quote and an
 /// AI-read edit waiting for its confirm are listed too; a quote never shown has none. Callers that
 /// pick filter by availability themselves.
@@ -514,7 +514,7 @@ pub(crate) struct WindowState {
 }
 
 /// Counts the job's cards (`sent`), its confirmed quotes (`quoted`) and those neither withdrawn
-/// nor marked unavailable by a failed pick (`choosable`, JOB-025, D-1051).
+/// nor marked unavailable by a failed pick (`choosable`, JOB-025).
 pub(crate) async fn window_state(
     db: &mut PgConnection,
     job: Uuid,
@@ -542,7 +542,7 @@ pub(crate) async fn window_state(
 }
 
 /// What a quote card reads of one shown quote: its format, the business's original wording and
-/// the earliest visit (PICK-003, PICK-040). No AI output is stored with a quote (PICK-003, D-373).
+/// the earliest visit (PICK-003, PICK-040). No AI output is stored with a quote (PICK-003).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StoredCard {
     pub format: Format,
@@ -553,7 +553,7 @@ pub(crate) struct StoredCard {
 }
 
 /// PICK-003: the stored card of each of `businesses`' confirmed, unwithdrawn quotes on `job`, by
-/// business; one without such a quote is absent (PICK-002, PICK-006, D-7660).
+/// business; one without such a quote is absent (PICK-002, PICK-006).
 pub(crate) async fn stored_cards(
     db: &mut PgConnection,
     job: Uuid,
@@ -592,7 +592,7 @@ pub(crate) struct Pickable {
     pub earliest_visit: Option<(jiff::civil::Date, DayPart)>,
 }
 
-/// One confirmed quote of the LIST, listed with its shown number (TXT-031, PICK-051, D-2632).
+/// One confirmed quote of the LIST, listed with its shown number (TXT-031, PICK-051).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ListRow {
     /// It can be picked.
@@ -626,7 +626,7 @@ struct ListColumns {
 }
 
 impl ListColumns {
-    /// PICK-051, D-084: a withdrawn quote is `Withdrawn` (even when also marked unavailable), a
+    /// PICK-051: a withdrawn quote is `Withdrawn` (even when also marked unavailable), a
     /// marked one `Unavailable`; only a pickable one's price is read back.
     fn row(self) -> Result<(u32, ListRow), QuotesError> {
         let number = u32::try_from(self.shown_number).map_err(|_| QuotesError::Database)?;
@@ -720,8 +720,8 @@ fn price_of(c: PriceColumns) -> Option<Price> {
     }
 }
 
-/// TXT-031, PICK-002, PICK-051, PICK-008, D-084, D-2632: the job's confirmed quotes as
-/// `(shown number, row)`, lowest number first (the number "<n> YES" picks, T564), withdrawn and
+/// TXT-031, PICK-002, PICK-051, PICK-008: the job's confirmed quotes as
+/// `(shown number, row)`, lowest number first (the number "<n> YES" picks), withdrawn and
 /// unavailable ones kept with their number. A confirmed row always has its number (migration 0202).
 pub(crate) async fn list_rows(
     db: &mut PgConnection,
@@ -743,7 +743,7 @@ pub(crate) async fn list_rows(
 }
 
 /// CARD-023, CARD-019: what the business job page counts for `job`, and whether `business` holds a
-/// card for it (T213).
+/// card for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct PageCounts {
     /// `business` holds a `quotes.job_card` row for the job, so the page may open.
@@ -753,7 +753,7 @@ pub(crate) struct PageCounts {
     /// The quotes shown so far: confirmed and not withdrawn (PICK-002, PICK-006), the
     /// homeowner's quote page's own rule (`shown_quotes`). On purpose not [`window_state`]'s
     /// `quoted`, which counts a withdrawn quote too, since TXT-042's "X of N businesses quoted"
-    /// says who quoted, not what she can still see (D-1294).
+    /// says who quoted, not what she can still see.
     pub quoted: u32,
 }
 

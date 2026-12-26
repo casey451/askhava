@@ -1,5 +1,5 @@
 //! The AI-008 gate: when the app may call the AI at all, the owner's "AI on scrubbed text"
-//! switch, and the AI-014 weekly counts (AI-008, AI-014, D-412, D-492).
+//! switch, and the AI-014 weekly counts (AI-008, AI-014).
 //!
 //! Outside the live project (build, `Ci`, the Railway test project on fake data) the AI may run.
 //! In live it runs only once the newest provider-terms row holds a zero-retention signed date on
@@ -28,7 +28,7 @@ pub enum AiMode {
     KeywordOnly,
 }
 
-/// The first thing the switch still needs before it may turn on (AI-008, D-412, D-492).
+/// The first thing the switch still needs before it may turn on (AI-008).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Missing {
     /// No provider-terms row is recorded, or the newest has a future check date.
@@ -67,7 +67,7 @@ pub(crate) struct Readiness {
 }
 
 impl Readiness {
-    /// Every record the switch still needs, in the gate's order (AI-008, D-492, D-5534).
+    /// Every record the switch still needs, in the gate's order (AI-008).
     fn gaps(self) -> impl Iterator<Item = Missing> {
         [
             (self.terms, Missing::Terms),
@@ -80,7 +80,7 @@ impl Readiness {
         .filter_map(|(held, missing)| (!held).then_some(missing))
     }
 
-    /// The first record the switch still needs, or none (AI-008, D-492).
+    /// The first record the switch still needs, or none (AI-008).
     pub(crate) fn missing(self) -> Option<Missing> {
         self.gaps().next()
     }
@@ -127,7 +127,7 @@ async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
     })
 }
 
-/// Whether intake may call the AI now in `env` (AI-008, D-412, D-492).
+/// Whether intake may call the AI now in `env` (AI-008).
 ///
 /// # Errors
 ///
@@ -138,7 +138,7 @@ pub async fn ai_mode(db: &mut PgConnection, env: Environment) -> Result<AiMode, 
 
 /// Every record the switch still needs before it may turn on, in the gate's order (the first is
 /// what [`set_ai_switch`] names when it refuses), and whether the switch is on now; from the same
-/// read as [`ai_mode`]. Reads only (AI-008, D-492, D-5534).
+/// read as [`ai_mode`]. Reads only (AI-008).
 ///
 /// # Errors
 ///
@@ -150,7 +150,7 @@ pub async fn missing_records(db: &mut PgConnection) -> Result<(Vec<Missing>, boo
 
 /// Whether the newest provider-terms row holds a zero-retention signing date on or before today
 /// in Arizona, so [`ai_mode`] answers [`AiMode::Ai`] in live whatever the switch says; from the
-/// same read as [`ai_mode`]. Reads only (AI-008, D-412, D-841, D-5690).
+/// same read as [`ai_mode`]. Reads only (AI-008).
 ///
 /// # Errors
 ///
@@ -160,8 +160,8 @@ pub async fn zero_retention_in_force(db: &mut PgConnection) -> Result<bool, AiEr
 }
 
 /// Turns the owner's "AI on scrubbed text" switch on or off, with its history row and audit row
-/// in one transaction (AI-008, D-418). Off always works; on is refused while anything is
-/// [`Missing`] (D-412, D-492).
+/// in one transaction (AI-008). Off always works; on is refused while anything is
+/// [`Missing`].
 ///
 /// # Errors
 ///
@@ -205,7 +205,7 @@ pub async fn set_ai_switch(
 /// [`AiOff::SwitchOff`] without calling the adapter, and intake runs keyword-only (AI-008).
 /// A thin wrapper over a held connection that no app code calls: it applies only the AI-008 gate
 /// and the AI-021 admission, records null scope columns, and holds `db` across the call; the app
-/// reads through `budget::read_scoped` (AI-029, D-7244).
+/// reads through `budget::read_scoped` (AI-029).
 ///
 /// # Errors
 ///
@@ -229,7 +229,7 @@ pub struct WeeklyCounts {
     /// AI calls made (daily-cap and budget refusals excluded, AI-028).
     pub calls: i64,
     /// Calls that ended in an error, so the step ran on the AI-off path. One answered "no category
-    /// fits" (`no_trade`) ran on it too but is a call, not an error (D-7611).
+    /// fits" (`no_trade`) ran on it too but is a call, not an error.
     pub ended: i64,
     /// Readings recorded.
     pub readings: i64,

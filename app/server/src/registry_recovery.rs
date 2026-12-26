@@ -41,8 +41,8 @@ pub(super) fn stripe_client(
     Ok(stripe_hooks(settings, pairs)?.map(|h| h.stripe.clone()))
 }
 
-/// `server replay <plain-dump-file> <export-object-name> <backup-time>` (T206; OPS-013, OPS-018,
-/// OPS-019; D-3889, D-4932): restores the operator's already-decrypted `pg_dump -Fc` file into the
+/// `server replay <plain-dump-file> <export-object-name> <backup-time>` (OPS-013, OPS-018,
+/// OPS-019): restores the operator's already-decrypted `pg_dump -Fc` file into the
 /// fresh database behind `LAFTLY_MIGRATION_DATABASE_URL` and replays there from Twilio's sent log
 /// and Stripe's charge list (`recovery::api::run_drill`), waiting while a vendor is unreachable,
 /// then prints the counts. The object is fetched and `age -d` run by the operator, with the key
@@ -103,9 +103,9 @@ pub async fn replay_drill(
 }
 
 /// The worker's Stripe webhook state (`release_sink::stripe_webhook`, read when
-/// [`stripe_wanted`]): its one Stripe client, shared by `picks`' steps and [`payment_jobs`]
-/// (D-3118, D-3134, T433), and the held-release task's client, account and releaser (T408,
-/// D-3144); `None` in dev and CI without the webhook secret.
+/// [`stripe_wanted`]): its one Stripe client, shared by `picks`' steps and [`payment_jobs`],
+/// and the held-release task's client, account and releaser;
+/// `None` in dev and CI without the webhook secret.
 ///
 /// # Errors
 /// A missing or bad Stripe setting in test or live, named, never its value.

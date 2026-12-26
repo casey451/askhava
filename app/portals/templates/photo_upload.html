@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{#- The homeowner's photo upload page (T212; INT-044, PRIV-015, A11Y-027, A11Y-030, PRIV-025).
+{#- The homeowner's photo upload page (INT-044, PRIV-015, A11Y-027, A11Y-030, PRIV-025).
     One native file input with a visible label, no drag-and-drop; the PRIV-015 line before it.
     A refused upload gives an "Error: " title, a focused summary linking to the field and the
     same message by it. A stored photo shows as it will look on the card before she sends it; its form names
-    that photo's ID, so her answer acts on it and no other (D-6246). -#}
+    that photo's ID, so her answer acts on it and no other. -#}
 {% block title %}{% if error.is_some() %}Error: {% endif %}{% if preview.is_some() %}Check your photo for request {{ job_number }}{% else %}Add photos to request {{ job_number }}{% endif %}{% endblock %}
 {% block main %}
 {% if let Some(link) = preview %}

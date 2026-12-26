@@ -125,7 +125,7 @@ impl AiEndpointConfig {
     ///
     /// # Errors
     ///
-    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off (D-2065).
+    /// Refused mode, base or key; names the setting only. Missing live key allows AI-off.
     pub fn from_settings<I>(settings: &Settings, pairs: I) -> Result<Self, SettingsError>
     where
         I: IntoIterator<Item = (String, String)>,
@@ -161,7 +161,7 @@ impl AiEndpointConfig {
         &self.base
     }
 
-    /// Builds a client or explicitly reports the missing live key (D-2065).
+    /// Builds a client or explicitly reports the missing live key.
     ///
     /// # Errors
     /// If the HTTP client cannot be built, names the base setting only.
@@ -245,7 +245,7 @@ fn check_key(
     }
 }
 
-/// Either checked HTTP client or a missing live key (AI-001, AI-009, D-2065).
+/// Either checked HTTP client or a missing live key (AI-001, AI-009).
 #[derive(Debug)]
 pub enum AiEndpoint {
     /// The deterministic stand-in over HTTP.

@@ -1,5 +1,5 @@
-//! The settle and the masked-line retry (PICK-022, PRIV-005, BIZ-014, CALL-001; D-1564, D-1688,
-//! D-1739).
+//! The settle and the masked-line retry
+//! (PICK-022, PRIV-005, BIZ-014, CALL-001).
 //!
 //! [`settle`] is the only code that moves a pick to `paid` or `free`. It takes `payments`'
 //! cleared [`Releasable`] by reference, never a bare basis, so no crate can mark a pick paid or
@@ -8,27 +8,27 @@
 //! `awaiting_confirm` pick that has not ended, under the pick's row lock, with one audit row in
 //! the caller's transaction, and leaves every other status alone ([`Settled`]); a pick already
 //! `paid` or `free` for this basis answers [`Settled::Was`], so a restart between the settle's
-//! commit and the release's claim releases on the retry (D-1739).
+//! commit and the release's claim releases on the retry.
 //!
 //! [`retry_line`] is the [`LINE_RETRY_KIND`] handler `release` queues when a shown release's
-//! masked line fails to open (D-1688). It opens the line from the release row's bound contact
-//! (T253) only when this pick has none of its own (`calls::api::pick_has_line`: a line of the
-//! release's job, business and contact given at or after the release; T667, D-4349), so a line
+//! masked line fails to open. It opens the line from the release row's bound contact
+//! only when this pick has none of its own (`calls::api::pick_has_line`: a line of the
+//! release's job, business and contact given at or after the release), so a line
 //! closed after 30 days is never reopened, a job connected again after a return gets its second
 //! line, and an earlier connection's closed line is left closed; while that earlier line is still
 //! open the retry opens nothing and fails, so it stays queued; only while the pick
-//! is still `paid` or `free` (`status::release_shown_codes`, D-2017), and never for a job in a
+//! is still `paid` or `free` (`status::release_shown_codes`), and never for a job in a
 //! final status (`jobs::api::current`, D-4338: a cancel's close may have run first); a failure is the task's
 //! error, so the worker's retries and dead letter apply, and the release's High alert stays.
 //!
-//! The move is the Confirm (PICK-042, T388, D-3074): in the same transaction [`settle`] queues one
+//! The move is the Confirm (PICK-042): in the same transaction [`settle`] queues one
 //! [`ACCEPTED_QUOTE_KIND`] task (pick, job and business IDs only, deduped per pick), whose
 //! handler (`intake`'s) emails the homeowner a copy of the accepted quote; [`accepted_pick`] is the
 //! read of a job's `paid` or `free` pick that handler and the quote page use. In the same
 //! transaction it queues the loss notice to every other quoter (`aftermath::lost_notices`,
-//! PICK-026, PICK-038, D-1575, D-4361).
+//! PICK-026, PICK-038).
 //!
-//! The settle also connects the job (D-2930, D-4349): in its transaction the job moves to
+//! The settle also connects the job: in its transaction the job moves to
 //! Connected before the pick moves (`connect::connect_on_settle`); a job not in Awaiting confirm
 //! or Payment pending ends the pick through `connect::end_pending` and answers [`Settled::Left`].
 
@@ -50,7 +50,7 @@ use crate::connect::{PendingEnd, connect_on_settle, end_pending};
 use crate::models::PicksError;
 use crate::status::{release_shown_codes, release_status, settle_action, settle_step};
 
-/// The masked-line retry task a failed line queues, one per pick (CALL-001, D-1688).
+/// The masked-line retry task a failed line queues, one per pick (CALL-001).
 pub const LINE_RETRY_KIND: &str = "picks.line_retry";
 
 /// The task a Confirm queues for the homeowner's accepted-quote email, one per pick (PICK-042).
@@ -58,8 +58,8 @@ pub const ACCEPTED_QUOTE_KIND: &str = "picks.accepted_quote";
 
 const RETRY_FAILED: HandlerError = HandlerError("masked line retry failed");
 
-/// What the settle does with a pick stored at `code` for a clearing of `basis` (PICK-022,
-/// D-1564, D-1739): move it from awaiting confirm, note that an earlier call moved it, or leave
+/// What the settle does with a pick stored at `code` for a clearing of `basis` (PICK-022):
+/// move it from awaiting confirm, note that an earlier call moved it, or leave
 /// any other status alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettleStep {
@@ -71,7 +71,7 @@ pub(crate) enum SettleStep {
     Leave,
 }
 
-/// What [`settle`] did with the pick (PICK-022, D-1564).
+/// What [`settle`] did with the pick (PICK-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Settled {
     /// Moved from awaiting confirm to `paid` or `free` now; the pick's job.
@@ -83,10 +83,10 @@ pub enum Settled {
 }
 
 /// Moves the pick `cleared` names from `awaiting_confirm` to `paid` (a paid charge) or `free` (a
-/// $0 decision), in the caller's transaction (PICK-022, PRIV-005, BIZ-014, D-1564, D-1739).
+/// $0 decision), in the caller's transaction (PICK-022, PRIV-005, BIZ-014).
 /// Before it, in the same transaction, its job moves to Connected (`connect::connect_on_settle`:
 /// from Payment pending, or both moves from Awaiting confirm, PICK-048), so the release's claim
-/// sees Connected (D-2930, D-4349); a job in any other status is not settled: the pick ends as
+/// sees Connected; a job in any other status is not settled: the pick ends as
 /// `payment_failed` through `connect::end_pending` and the answer is [`Settled::Left`] (the sink
 /// queues the FEE-021 refund and releases nothing, PRIV-005).
 ///
@@ -97,7 +97,7 @@ pub async fn settle(tx: &mut PgConnection, cleared: &Releasable) -> Result<Settl
     settle_at(tx, cleared, Timestamp::now()).await
 }
 
-/// [`settle`] at `at` (PICK-022, D-5836): the job's Connected instant, a `payment_failed` end and
+/// [`settle`] at `at` (PICK-022): the job's Connected instant, a `payment_failed` end and
 /// the accepted-quote task's `run_at` all read `at`, the release instant the caller's clock gave,
 /// so a test-control advance reaches day 3's check-in through Connected's `status_at`.
 ///
@@ -154,7 +154,7 @@ pub async fn settle_at(
     Ok(Settled::Moved(row.job_id))
 }
 
-/// PICK-042, PICK-026, PICK-038, D-1575, D-4361: in the settle's transaction, once the pick is
+/// PICK-042, PICK-026, PICK-038: in the settle's transaction, once the pick is
 /// `paid` or `free`, queues the accepted-quote email and the loss notice to every other quoter
 /// (`aftermath::lost_notices`, on the homeowner's `tier` of a tiers quote, default settings).
 async fn after_move(
@@ -170,7 +170,7 @@ async fn after_move(
         .map(drop)
 }
 
-/// PICK-042, D-3074: queues the accepted-quote email's task for `pick` of `job` and `business` in
+/// PICK-042: queues the accepted-quote email's task for `pick` of `job` and `business` in
 /// the settle's transaction, IDs only (PRIV-002), once per pick, due at `at`.
 async fn queue_accepted_quote(
     tx: &mut PgConnection,
@@ -196,7 +196,7 @@ pub struct AcceptedPick {
     pub business: Uuid,
 }
 
-/// PICK-042, PICK-011, D-3074: `job`'s pick that is `paid` or `free` now and not ended (at most one:
+/// PICK-042, PICK-011: `job`'s pick that is `paid` or `free` now and not ended (at most one:
 /// a job's pick settles once), or none; the quote page shows its quote and the accepted-quote
 /// email goes only while this answers that pick.
 ///
@@ -222,9 +222,9 @@ pub async fn accepted_pick(
     }))
 }
 
-/// TXT-027, D-4349: the current pick's release time for a delayed caller notice.
+/// TXT-027: the current pick's release time for a delayed caller notice.
 /// Lock the pick through enqueue so a no-show cannot transfer its notice to a
-/// replacement. The request itself need not be open (D-6949).
+/// replacement. The request itself need not be open.
 ///
 /// # Errors
 /// [`laftly_calls::api::CallsError::Database`] on a failed read.
@@ -250,10 +250,10 @@ pub async fn calling_release(
 
 /// The [`LINE_RETRY_KIND`] handler: opens the released job's masked line from `masked` for the
 /// release row's bound contact, only when this pick has no line of its own (one given at or after
-/// its release, so a reconnected job gets its second line; D-4349) and the pick is still `paid` or
+/// its release, so a reconnected job gets its second line) and the pick is still `paid` or
 /// `free` (`status::shows_release`; a no-show or fraud-refunded pick gets nothing) and the job is
-/// not final (a cancel, PROBLEM or NO that ran first leaves no line to open; D-4338) (CALL-001,
-/// CALL-009, CALL-010, D-1688, D-2017). Safe to run twice: once its line exists it does nothing.
+/// not final (a cancel, PROBLEM or NO that ran first leaves no line to open) (CALL-001,
+/// CALL-009, CALL-010). Safe to run twice: once its line exists it does nothing.
 ///
 /// # Errors
 /// A [`HandlerError`] when the payload has no pick or the line still fails to open; the worker
@@ -295,7 +295,7 @@ pub async fn retry_line(
     open_own_line(tx, &masked, own, at).await
 }
 
-/// CALL-001, CALL-009, D-4349: opens the line of a pick that has none of its own, for the
+/// CALL-001, CALL-009: opens the line of a pick that has none of its own, for the
 /// release's `(job, business, contact)`. `assign_number` answers a job's open line again, so
 /// when it answers the newest earlier line of the same three (`calls::api::job_line`), that
 /// earlier connection's line is still open and nothing was opened: the retry fails and stays
@@ -340,7 +340,7 @@ pub(crate) async fn assign_pick_line(
     outcome
 }
 
-/// CALL-009, CALL-010, D-4338, D-6194 V06 (T925): in the caller's transaction, takes `calls`'
+/// CALL-009, CALL-010: in the caller's transaction, takes `calls`'
 /// line-assignment lock, then job `job`'s row lock (`jobs::api::lock_for_quote_change`), and
 /// answers whether the job is final (cancelled, closed, done, closed early or not covered). Both
 /// locks hold to the transaction's end, so a line the caller then opens in it with
@@ -362,7 +362,7 @@ pub(crate) async fn line_job_final(tx: &mut PgConnection, job: Uuid) -> Result<b
 
 #[cfg(test)]
 mod tests {
-    //! D-2017: `retry_line` opens a released pick's line only while the pick is paid or free.
+    //! `retry_line` opens a released pick's line only while the pick is paid or free.
     //! The pick and release rows are seeded in this crate's own schema; fake IDs and numbers.
 
     use jiff::Timestamp;
@@ -445,7 +445,7 @@ mod tests {
         }
     }
 
-    /// TD-PICK-50, D-2017 (CALL-001, PRIV-005): a released pick that is now a no-show or
+    /// TD-PICK-50 (CALL-001, PRIV-005): a released pick that is now a no-show or
     /// fraud-refunded gets no line from the retry; a paid one does.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_pick_50_the_line_retry_opens_only_for_a_paid_or_free_pick(pool: PgPool) {
@@ -464,7 +464,7 @@ mod tests {
             .expect("opened");
         assert!(job_had_line(&mut db, job).await.expect("line"));
     }
-    /// TD-CALL-27, D-4338 (CALL-009, CALL-010): a paid pick's retry for a job cancelled before it
+    /// TD-CALL-27 (CALL-009, CALL-010): a paid pick's retry for a job cancelled before it
     /// ran opens no line.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn td_call_27_the_line_retry_opens_nothing_for_a_final_job(pool: PgPool) {

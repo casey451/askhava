@@ -1,8 +1,8 @@
 {% extends "business_layout.html" %}
-{#- The business step-up page (T364; SEC-038, A11Y-030, A11Y-031; D-3744, D-4045). A button sends
+{#- The business step-up page (SEC-038, A11Y-030, A11Y-031). A button sends
     a code to the member's own phone or email; the code form checks it. A wrong code puts "Error: "
     in the title and a focused summary first, linked to the field. Every form carries the CSRF
-    token and the same-site path to go back to. The wait screen (D-6246) keeps the send form. Forms post with novalidate and never disable their
+    token and the same-site path to go back to. The wait screen keeps the send form. Forms post with novalidate and never disable their
     button. -#}
 {% block title %}{% if screen == BusinessStepUpScreen::Wrong %}Error: {% endif %}Confirm it's you{% endblock %}
 {% block main %}<h1>Confirm it's you</h1>

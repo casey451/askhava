@@ -1,6 +1,6 @@
 //! Resume the nightly open-charge pass across worker invocations.
 //!
-//! Requirements: FEE-029, FEE-030. Decisions: D-1872, D-2304, D-5255.
+//! Requirements: FEE-029, FEE-030.
 //! Only the current step can commit a page. Its rows, running totals and successor
 //! task share that commit. Stripe is called before it, under the original night's keys.
 
@@ -171,7 +171,7 @@ async fn publish(
     db(tx.commit().await)
 }
 
-/// D-1555: only the regular task schedules the next 10 UTC run. Retry pages do not shift its time.
+/// Only the regular task schedules the next 10 UTC run. Retry pages do not shift its time.
 async fn schedule_night(pool: &PgPool, now: Timestamp) -> Result<(), MoneyEventError> {
     let task = next_reconcile_task(now).map_err(|_| MoneyEventError::Database)?;
     let mut conn = db(pool.acquire().await)?;
@@ -181,7 +181,7 @@ async fn schedule_night(pool: &PgPool, now: Timestamp) -> Result<(), MoneyEventE
     Ok(())
 }
 
-/// L-0719: direct reconciliation uses one transaction per alert page. As in
+/// Direct reconciliation uses one transaction per alert page. As in
 /// the worker, the final page and the checkpoint are committed together.
 pub(super) async fn finish_direct(
     pool: &PgPool,

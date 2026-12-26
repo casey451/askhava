@@ -1,5 +1,5 @@
 //! The composition of the business contact store (BIZ-037, BIZ-040, BIZ-051, SEC-024, PRIV-002,
-//! PRIV-016; D-963, D-3262, T415).
+//! PRIV-016).
 //!
 //! [`ContactDirectory`] is the production `businesses::api::SenderLink`: a linked or changed
 //! phone writes `messaging`'s sender-directory digest and `privacy`'s sealed number for the same
@@ -27,7 +27,7 @@ pub const FRESH_FOR: SignedDuration = SignedDuration::from_hours(2 * 24);
 
 const SWEEP_FAILED: HandlerError = HandlerError("business contact sweep database call failed");
 
-/// The production phone link (D-963, SEC-004, PRIV-002): the sender directory digest through
+/// The production phone link (SEC-004, PRIV-002): the sender directory digest through
 /// `messaging::api::sender_add` and the sealed number through `privacy::api::store_staff_phone`.
 pub struct ContactDirectory {
     vault: Vault,
@@ -42,7 +42,7 @@ impl ContactDirectory {
 }
 
 impl SenderLink for ContactDirectory {
-    /// BIZ-037, PRIV-002, D-963: links `line` of `business` to `number` in the sender directory
+    /// BIZ-037, PRIV-002: links `line` of `business` to `number` in the sender directory
     /// and seals the number under the line, replacing both earlier values, on the caller's
     /// transaction; `BadPhone` and `SenderTaken` map to [`TeamError::BadPhone`] and
     /// [`TeamError::PhoneTaken`].
@@ -68,7 +68,7 @@ impl SenderLink for ContactDirectory {
     }
 }
 
-/// BIZ-040, BIZ-051, SEC-024, PRIV-002, D-3262: forgets every business mailbox and staff phone
+/// BIZ-040, BIZ-051, SEC-024, PRIV-002: forgets every business mailbox and staff phone
 /// no longer named, as of `now`; returns how many rows went.
 ///
 /// The in-use list is `businesses`' [`contact_ids_in_use`] with mailboxes out of use for under

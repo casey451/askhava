@@ -1,4 +1,4 @@
-//! The business mailbox code email (BIZ-040, SEC-018, SEC-026, PRIV-016; T468, D-3743).
+//! The business mailbox code email (BIZ-040, SEC-018, SEC-026, PRIV-016).
 //!
 //! [`MailboxCodeSender::send`] queues one business email holding a 6-digit mailbox code (the
 //! sign-up email's check, `businesses::api::start_signup_check`) through the shared account-email
@@ -24,7 +24,7 @@ use crate::api::{
 };
 use crate::email::{EmailConnection, send_email_on};
 
-/// The mailbox code email's template ID (en, draft es; D-491).
+/// The mailbox code email's template ID (en, draft es).
 pub const MAILBOX_CODE_TEMPLATE: &str = "business_mailbox_code";
 /// What the stored copy shows in place of the code (SEC-026, PRIV-016).
 pub const CODE_MARK: &str = "[email code]";
@@ -82,7 +82,7 @@ impl<E: EmailAdapter + Send + Sync> MailboxCodeSender<E> {
     }
 
     /// As [`Self::send`], returning the checkout `db` to `pool` before the provider is called and
-    /// taking another only to record its answer (L-3442).
+    /// taking another only to record its answer.
     ///
     /// # Errors
     ///

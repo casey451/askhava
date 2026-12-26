@@ -1,25 +1,25 @@
 //! Stripe customers and saved cards: the steps that touch Stripe and `payments`' tables (FEE-009,
-//! FEE-014, FEE-015, FEE-036, D-089, D-365).
+//! FEE-014, FEE-015, FEE-036).
 //!
 //! [`ensure_customer`] runs at business sign-up: it creates the business's Stripe customer with no
 //! card, once, and stores its ID (FEE-036). [`save_card`] records a card the business saved through
 //! Stripe Elements, with the FEE-015 authorization text, version and time, in one transaction; it
 //! charges nothing. Neither takes a homeowner, and nothing in this file creates a charge (FEE-009,
-//! FEE-014): charges are the Confirm-and-pay task's (T062). No transaction, and no pooled
+//! FEE-014): charges are the Confirm-and-pay task's. No transaction, and no pooled
 //! connection, is held across the Stripe call (R11).
 //!
-//! T060 (FEE-005 to FEE-007, JOB-016, D-071, D-072): [`switch_fee_mode`] logs the owner's
+//! FEE-005 to FEE-007, JOB-016: [`switch_fee_mode`] logs the owner's
 //! fee-mode switch and returns the new [`FeeTerms`]; [`accept_authorization`] records a business's
 //! acceptance of the new authorization version; [`may_confirm`] refuses a Confirm until it has and
 //! must gate the charge itself: it runs before the Stripe charge and returns the [`Authorized`]
 //! proof; `record_fee_at_confirm` (test-only; the production writers are `book_success` and
-//! `waive_at_confirm`, D-2623, D-4052) takes that proof and writes the fee fixed at the pick with
-//! no second authorization read (D-1415). T287 (D-1871): the switch stores the terms in
+//! `waive_at_confirm`) takes that proof and writes the fee fixed at the pick with
+//! no second authorization read. The switch stores the terms in
 //! `payments.fee_terms`; [`may_confirm`] takes the pick, reads those terms itself and refuses a
 //! pick whose stored fee was fixed under another mode before any charge; the test-only
 //! `record_fee_at_confirm` writes the stored fee of that pick. No function here takes a final bill
-//! or a check-in reply, so a PROBLEM reply about the bill can never change a fee (FEE-006, JOB-016,
-//! D-071).
+//! or a check-in reply, so a PROBLEM reply about the
+//! bill can never change a fee (FEE-006, JOB-016).
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -60,7 +60,7 @@ pub async fn customer_of(
 }
 
 /// Creates the business's Stripe customer at sign-up, with no card, or returns the one it has
-/// (FEE-036, D-089). The customer names only the business record (FEE-009); the key is derived
+/// (FEE-036). The customer names only the business record (FEE-009); the key is derived
 /// from the business ID, so a retry after a lost answer reaches the same customer (SEC-018).
 ///
 /// # Errors
@@ -219,11 +219,11 @@ pub enum ConfirmError {
     #[error("the charge ID does not fit the fee")]
     ChargeId,
     /// The [`Authorized`] proof is for another pick, business or fee mode than the stored fee,
-    /// or the pick has no fee fixed (a wiring error, D-1417, D-1871).
+    /// or the pick has no fee fixed (a wiring error).
     #[error("the authorization proof does not match the Confirm")]
     Mismatch,
     /// The fee mode changed after the pick: its fee was fixed under other terms, so nothing is
-    /// charged and the pick ends with no fee (FEE-005, FEE-007, D-1871).
+    /// charged and the pick ends with no fee (FEE-005, FEE-007).
     #[error("the fee terms changed after this pick")]
     FeeModeChanged,
     /// The ledger refused the entry.
@@ -234,10 +234,10 @@ pub enum ConfirmError {
     Database,
 }
 
-/// FEE-007, D-072, D-1871: switches the fee mode in force to `to`, in its own transaction on
+/// FEE-007: switches the fee mode in force to `to`, in its own transaction on
 /// `conn`: the stored terms row is locked, the switch logged with the owner as actor (JOB-005) and
 /// `payments.fee_terms` updated to the new terms (the version after [`required_version`] of the
-/// stored one, so it is above every version a card save stored, D-3397), which it returns. Choosing the mode in force logs and stores nothing and returns none. A pick fixing its
+/// stored one, so it is above every version a card save stored), which it returns. Choosing the mode in force logs and stores nothing and returns none. A pick fixing its
 /// fee holds the row's share lock, so a switch waits for it (and it for the switch).
 ///
 /// # Errors
@@ -288,7 +288,7 @@ pub async fn switch_fee_mode(
     Ok(Some(next))
 }
 
-/// FEE-007, FEE-015, D-072: records the business's acceptance of `terms`' authorization version,
+/// FEE-007, FEE-015: records the business's acceptance of `terms`' authorization version,
 /// with the exact text it was shown and the time; the table is append-only.
 ///
 /// # Errors
@@ -320,7 +320,7 @@ pub async fn accept_authorization(
 
 /// Proof that [`may_confirm`] passed for a pick under the fee terms in force: the pick, its
 /// business and the terms whose authorization version was checked before the charge, whose mode
-/// matched the pick's stored fee (FEE-007, D-072, D-1415, D-1871). Only [`may_confirm`] makes one.
+/// matched the pick's stored fee (FEE-007). Only [`may_confirm`] makes one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Authorized {
     pick: Uuid,
@@ -348,13 +348,13 @@ impl Authorized {
     }
 }
 
-/// FEE-005, FEE-007, D-072, D-1871: `business` may confirm `pick`, and be charged, only when the
+/// FEE-005, FEE-007: `business` may confirm `pick`, and be charged, only when the
 /// pick's stored fee was fixed under the fee mode in force (read here, never passed in) and the
 /// business has accepted the authorization version those terms need and the current
-/// [`AUTHORIZATION_TEXT`] (D-3397, checked by `authorized`); after any fee-mode change or wording
+/// [`AUTHORIZATION_TEXT`] (checked by `authorized`); after any fee-mode change or wording
 /// change it can't confirm until then. The Confirm step calls this before any PaymentIntent is opened or
 /// confirmed, never after; tests pass the returned [`Authorized`] to `record_fee_at_confirm`
-/// (test-only; the production writers are `book_success` and `waive_at_confirm`, D-4052).
+/// (test-only; the production writers are `book_success` and `waive_at_confirm`).
 ///
 /// # Errors
 ///
@@ -411,15 +411,15 @@ pub struct Confirmed<'a> {
     pub charge: Option<&'a str>,
 }
 
-/// Test-only; the production writers are `book_success` and `waive_at_confirm` (D-2623, D-4052):
+/// Test-only; the production writers are `book_success` and `waive_at_confirm`:
 /// hidden from the docs, and `tests/security/tests/fee_writer_callers.rs` fails when non-test code
 /// under `app/` calls it, since its key (job and business) differs from `charge_key(pick)` and a
-/// new caller would book a second entry. FEE-005, FEE-006, FEE-007, FEE-045, JOB-016, D-1871:
+/// new caller would book a second entry. FEE-005, FEE-006, FEE-007, FEE-045, JOB-016:
 /// writes the fee stored at `pick` to the ledger after the charge, in the caller's transaction: a charge of exactly that amount with its
 /// `ch_…` ID, or a $0 fee-free entry with none. `authorized` is [`may_confirm`]'s proof for this
 /// pick, taken before the charge when the pick's mode matched the terms in force; it is compared
 /// with the stored mode, never with the terms now, so a switch committed after the gate cannot
-/// make this write fail (D-1415). The key is derived from the job and business IDs only, so a
+/// make this write fail. The key is derived from the job and business IDs only, so a
 /// repeat appends once (SEC-018, JOB-006). The amount is never re-read from a quote, a final bill
 /// or a reply. A success's `charge` entry is written by the success path under its per-pick key
 /// (`book_success`) and a $0 entry by `waive_at_confirm`, so this must never be called for a

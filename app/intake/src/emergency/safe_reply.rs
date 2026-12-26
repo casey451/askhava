@@ -1,5 +1,5 @@
 //! Whether a reply says everyone is safe, which ends the SAFE hold of a 911 text.
-//! Requirements: INT-005, INT-025. Decisions: D-128, D-419, D-7406, D-7635.
+//! Requirements: INT-005, INT-025.
 //!
 //! It fails closed: a reply is the safe reply only when every word of it is known here and the words
 //! say so. No list of dangers can be complete ("my son's insde", "wife upstairs"), so there is none:
@@ -13,7 +13,7 @@
 use crate::reply_words::{self, CLAUSE};
 
 /// Yes and ok, harmless anywhere and never the safe reply by themselves: they may only mean "got it",
-/// so she is asked again (D-7635 amends D-128 and D-419).
+/// so she is asked again (D-7635 amends D-128).
 const YES: &[&[&str]] = &[&["yes"], &["si"], &["yep"], &["yeah"]];
 const OKAY: &[&[&str]] = &[&["ok"], &["okay"]];
 /// Thanks, harmless anywhere.
@@ -40,11 +40,11 @@ const FIXED: &[&[&str]] = &[
 ];
 /// A new clause, or a last word of [`THANKS`] or [`FIXED`]: after one, "were" is "we're".
 const ENDS: &[&str] = &[CLAUSE, "thanks", "thx", "you", "help", "worry", "hurt"];
-/// The safe words of INT-025, which say it alone (D-128).
+/// The safe words of INT-025, which say it alone.
 const SAFE: &[&str] = &["safe", "seguro", "segura", "seguros", "seguras"];
-/// The words that say it only right after a verb ("we're ok", "everyone is fine", D-419).
+/// The words that say it only right after a verb ("we're ok", "everyone is fine").
 const OK: &[&str] = &["ok", "okay", "fine", "bien"];
-/// Out of the house: a safe phrase after "we're", "I'm" or "everyone is" (D-7635), else harmless.
+/// Out of the house: a safe phrase after "we're", "I'm" or "everyone is", else harmless.
 const OUT: &[&str] = &["out", "outside", "afuera"];
 const HERE: &[&str] = &["here", "aqui"];
 const NOW: &[&str] = &["now", "ya"];
@@ -52,7 +52,7 @@ const EVERYONE: &[&str] = &["everyone", "everybody", "all", "todos"];
 const AND: &[&str] = &["and", "y"];
 /// "All good" and "everyone fine" in Spanish, the two that need no verb.
 const ALL_GOOD: &[&[&str]] = &[&["all", "good"], &["todos", "bien"]];
-/// "We're out already", a safe phrase in Spanish (D-7635).
+/// "We're out already", a safe phrase in Spanish.
 const WE_LEFT: &[&str] = &["ya", "salimos"];
 /// The same as [`OUT`] in one phrase only: "fuera" is also "away".
 const WE_ARE_OUT: &[&str] = &["estamos", "fuera"];
@@ -80,7 +80,7 @@ const SAID: &[&[&str]] = &[
     &["todos", "estan"],
 ];
 /// Family, harmless only as the subject of its own safe statement, and a safe phrase only with herself
-/// in it: "my kids and I are safe" is one, "my kids are safe" says nothing of her (D-7635).
+/// in it: "my kids and I are safe" is one, "my kids are safe" says nothing of her.
 #[rustfmt::skip]
 pub(super) const FAMILY: &[&str] = &[
     "family", "husband", "wife", "spouse", "partner", "kid", "kids", "child", "children", "son", "sons",
@@ -105,7 +105,7 @@ const QUIET: &[char] = &[
     '\u{1f3ff}', '\u{fe0f}',
 ];
 
-/// Whether a reply is the safe reply (INT-025, D-128, D-7406, D-7635): a safe phrase with only
+/// Whether a reply is the safe reply (INT-025): a safe phrase with only
 /// harmless words beside it, as the module comment says ("SAFE", "we're all fine, thanks", "todos
 /// bien, ya salimos", "my kids and I are safe", "yes we are"). A bare "ok" or "yes", "I'm ok but my son
 /// isn't", "wife upstairs, I'm safe", "almost safe" and "safe?" are not, nor is any word it does not
@@ -136,7 +136,7 @@ pub fn is_safe_reply(words: &str) -> bool {
 }
 
 /// Whether a reply is only a yes or an ok, with or without thanks: no safe reply, but likely an answer
-/// to the question before it (INT-025, D-7635).
+/// to the question before it (INT-025).
 pub(crate) fn is_bare_yes(words: &str) -> bool {
     let folded = reply_words::fold_words(words);
     let all: Vec<&str> = folded.iter().map(String::as_str).collect();

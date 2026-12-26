@@ -1,5 +1,5 @@
 //! The job card as a business notice, and the card's sent count (CARD-019, CARD-020, BIZ-019,
-//! BIZ-036, BIZ-037, PRIV-027, TXT-036; D-308, D-491, D-493, D-1715).
+//! BIZ-036, BIZ-037, PRIV-027, TXT-036).
 //!
 //! [`queue_card_notice`] runs for each business a card goes to: it checks
 //! `businesses::api::may_get_cards` (no card before the welcome email, CON-020), resolves the owner
@@ -23,13 +23,13 @@ use sqlx::types::Uuid;
 use crate::models::{self, QuotesError};
 
 /// The signed-in job page a card email links to, on the brand's domain; the job number follows
-/// (PRIV-027, D-493, D-1932).
+/// (PRIV-027).
 #[must_use]
 pub fn job_page_prefix() -> String {
     format!("https://{}/b/jobs/", brand().domain())
 }
 
-/// PICK-001, CARD-020, D-1828: the quote window's length; `messaging` writes "Quote by" as the
+/// PICK-001, CARD-020: the quote window's length; `messaging` writes "Quote by" as the
 /// send time plus this, so a card held to 8 a.m. (QH-005) counts from 8 a.m.
 pub const QUOTE_HOURS: i64 = 24;
 
@@ -63,7 +63,7 @@ pub fn card_payload(
     })
 }
 
-/// CARD-020, BIZ-037, CON-020, D-1715: queues `business`'s card notice for `job` at `now`, once
+/// CARD-020, BIZ-037, CON-020: queues `business`'s card notice for `job` at `now`, once
 /// per job and business; `false` when the business may not get cards yet or has nobody to send to.
 /// `business_texting_on` is the business-texting switch (TXT-035).
 ///

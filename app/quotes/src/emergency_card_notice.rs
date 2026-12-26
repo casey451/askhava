@@ -1,5 +1,5 @@
 //! The EMERGENCY job card notice and who gets it when (CARD-021, BIZ-007, BIZ-037, QH-004,
-//! QH-005, INT-029, INT-030; T150, D-344, D-346, D-492).
+//! QH-005, INT-029, INT-030).
 //!
 //! For a job the homeowner chose as an emergency, [`queue_emergency_card`] queues the card notice
 //! by email with the subject [`emergency_card_subject`] and the first line

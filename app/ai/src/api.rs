@@ -1,4 +1,4 @@
-//! The public face of `laftly-ai`: everything other crates may call (D-481).
+//! The public face of `laftly-ai`: everything other crates may call.
 //!
 //! [`read_intake`] reads one scrubbed request through the AI adapter once the AI-008 gate
 //! ([`ai_mode`], [`set_ai_switch`]) allows it (AI-001, AI-005, AI-008, AI-010, AI-013, AI-021,
@@ -8,7 +8,7 @@
 //! fall back to the fixed template or her scrubbed words (AI-019, AI-021); [`write_scoped`] makes
 //! one gated writing call (reword, follow-up, job card, project file) and checks its text (AI-010,
 //! AI-019, AI-028, AI-029); [`quote_summary`] returns no
-//! summary while AI quote summaries are off (AI-006, PICK-003, D-373). Nothing here sends a text,
+//! summary while AI quote summaries are off (AI-006, PICK-003). Nothing here sends a text,
 //! moves money, releases a detail or chooses a recipient (AI-006).
 
 use laftly_privacy::api::ScrubbedText;
@@ -45,7 +45,7 @@ pub use crate::writing::{
 };
 
 /// The categories switched on in the catalog with their job types, for the AI-005 check, read in
-/// one statement (L-2565).
+/// one statement.
 ///
 /// # Errors
 ///
@@ -58,7 +58,7 @@ pub async fn open_trades(db: &mut PgConnection) -> Result<OpenTrades, AiError> {
 }
 
 /// The AI summary of a business quote: none, for every quote, while AI quote summaries are off,
-/// as they are at launch (AI-006, PICK-003, D-373). Turning them on needs Casey's recorded
+/// as they are at launch (AI-006, PICK-003). Turning them on needs the owner's recorded
 /// decision and the privacy-policy sentence first, then a task that builds the summary.
 #[must_use]
 pub fn quote_summary(_quote: &ScrubbedText) -> Option<String> {

@@ -1,10 +1,10 @@
-//! The repeat-requester flag's input (OPS-034; D-284, D-4280, D-4311), read-only.
+//! The repeat-requester flag's input (OPS-034), read-only.
 //!
 //! A request is one `intake.conversation`, counted when opened in `[from, to)`. A homeowner is
 //! her vault contact ID (`intake.homeowner.contact_id`), never a phone. "Never picked" means no
 //! request of hers in the window has a `picks.pick` row on its job, read through
 //! `picks::api::picked_jobs`, so `intake` queries no `picks` table; a request not yet carded has
-//! no job and so no pick (D-4311). Vault IDs and counts only; no contact field (PRIV-028).
+//! no job and so no pick. Vault IDs and counts only; no contact field (PRIV-028).
 
 use std::collections::BTreeMap;
 
@@ -16,7 +16,7 @@ use sqlx::types::Uuid;
 
 use crate::models::IntakeError;
 
-/// OPS-034, D-284, D-4311: each homeowner (vault contact ID) with `min` or more requests opened
+/// OPS-034: each homeowner (vault contact ID) with `min` or more requests opened
 /// in `[from, to)` and no pick on any of them, with her request count, by vault ID.
 ///
 /// # Errors
@@ -122,7 +122,7 @@ mod tests {
         assert!(!job_is_picked::<Uuid>(&[], &uuid(1)));
     }
 
-    /// L-1680: membership in the ordered picked-job list must stay logarithmic.
+    /// Membership in the ordered picked-job list must stay logarithmic.
     #[test]
     fn l_1680_picked_lookup_comparisons_stay_logarithmic() {
         let (ids, cmps) = counted_ids(256);

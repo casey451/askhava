@@ -1,16 +1,16 @@
-//! The public face of `laftly-core`: everything other crates may call (D-481).
+//! The public face of `laftly-core`: everything other crates may call.
 //!
 //! Settings (SEC-001, SEC-002, SEC-003, SEC-036), the clock and business clock
 //! (JOB-007), the database pool, migrations and the guarded-update outcome
-//! (JOB-004, D-092), and logging with `Redacted` contact values and the Sentry
-//! scrubber (PRIV-016, PRIV-017, PRIV-028), the numbers-only database metrics (D-3292), the task queue and its `unfinished` and `due_or_running` reads (JOB-006, PRIV-007, LIC-039), its dead-letter reads and one-row revive (OPS-004, JOB-006, T327, T366) and the rate-limit counters with
+//! (JOB-004), and logging with `Redacted` contact values and the Sentry
+//! scrubber (PRIV-016, PRIV-017, PRIV-028), the numbers-only database metrics, the task queue and its `unfinished` and `due_or_running` reads (JOB-006, PRIV-007, LIC-039), its dead-letter reads and one-row revive (OPS-004, JOB-006) and the rate-limit counters with
 //! the client IP they are keyed on (SEC-014, SEC-040), and the test-control router and clock,
 //! whose routes exist only under the `test-control` feature (SEC-035), derived IDs and link tokens
 //! (CARD-017, PICK-028, SEC-037) and the webhook dedupe outcome and event key (SEC-017, SEC-039), and
-//! the brand as data: `brand()`, `install_brand` and `Brand::fill` (WORD-001, WORD-008, D-1932), and
-//! the published homeowner Terms, `homeowner_terms()` (TERMS-016, D-4727), and the one text
-//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text` (D-7425),
-//! and the number words a phone number can be spelled in, [`spoken_digits`] over [`number_tokens`] (D-7653).
+//! the brand as data: `brand()`, `install_brand` and `Brand::fill` (WORD-001, WORD-008), and
+//! the published homeowner Terms, `homeowner_terms()` (TERMS-016), and the one text
+//! normalization every screen reads through: `visible_text`, `unify_text` and `fold_text`,
+//! and the number words a phone number can be spelled in, [`spoken_digits`] over [`number_tokens`].
 
 pub use crate::brand::{Brand, BrandError, BrandEs, brand, install as install_brand};
 pub use crate::clock::{
@@ -66,10 +66,10 @@ pub use crate::text_fold::{
 };
 pub use crate::webhooks::{Dedupe, EventKey, WebhookError};
 
-/// LIC-007, LIC-039, JOB-006, D-3416: true while any `core.task` of `kind` whose dedupe key
+/// LIC-007, LIC-039, JOB-006: true while any `core.task` of `kind` whose dedupe key
 /// starts with `key_prefix` is due or running: not done and not dead-lettered (unlike
 /// [`unfinished`], which counts a dead letter). The daily license lists' start-up seed reads it, so
-/// a live chain is never doubled and a dead one is seeded again (T371). It searches
+/// a live chain is never doubled and a dead one is seeded again. It searches
 /// `task_unfinished_idx` as [`unfinished`] does.
 ///
 /// # Errors
@@ -91,9 +91,9 @@ pub async fn due_or_running(
     .map_err(|_| TaskError::Db)
 }
 
-/// PRIV-007 to PRIV-009, D-2641: of `keys`, the dedupe keys no `core.task` row holds yet, in
+/// PRIV-007 to PRIV-009: of `keys`, the dedupe keys no `core.task` row holds yet, in
 /// `keys`' order; one statement over the unique dedupe index, so `jobs`' daily purge sweep skips a
-/// page of jobs whose stages are all queued without one insert each (T367).
+/// page of jobs whose stages are all queued without one insert each.
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -111,9 +111,9 @@ pub async fn keys_not_queued(
     .map_err(|_| TaskError::Db)
 }
 
-/// OPS-004, JOB-006, D-2285: each task kind with a dead-lettered `core.task` whose last error is
+/// OPS-004, JOB-006: each task kind with a dead-lettered `core.task` whose last error is
 /// [`NO_HANDLER`], with how many, in kind order. Kinds and counts only, never a payload; the
-/// server's hourly no-handler check reads it (`app/server/src/no_handler_alert.rs`, T327).
+/// server's hourly no-handler check reads it (`app/server/src/no_handler_alert.rs`).
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -131,7 +131,7 @@ pub async fn dead_without_handler(
     Ok(rows.into_iter().map(|r| (r.kind, r.count)).collect())
 }
 
-/// OPS-004, JOB-006, D-2640: consume the oldest pending UTC day and kind with
+/// OPS-004, JOB-006: consume the oldest pending UTC day and kind with
 /// its count of ordinary dead letters. Migration 0250 retains the count across
 /// downtime and timer revival. Commit only with the alert or its prior audit mark.
 ///
@@ -152,7 +152,7 @@ pub async fn take_dead_day(
     Ok(row.map(|r| (r.kind, r.utc_day, r.deaths)))
 }
 
-/// What [`revive_dead`] found for a dedupe key (JOB-006, D-2640).
+/// What [`revive_dead`] found for a dedupe key (JOB-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Revival {
     /// The dead task was revived; how many times it has been revived now.
@@ -165,10 +165,10 @@ pub enum Revival {
     Missing,
 }
 
-/// JOB-006, D-2640: revives the dead-lettered task holding `dedupe_key` under a row lock.
+/// JOB-006: revives the dead-lettered task holding `dedupe_key` under a row lock.
 /// It clears `dead_at` and `last_error`, resets attempts to 0, sets the task due at `now` and raises
 /// the payload's `revived` count by one unless already revived `most` times. Answers what
-/// it found; the jobs timer backstop (T366) calls it in its audit row's transaction.
+/// it found; the jobs timer backstop calls it in its audit row's transaction.
 ///
 /// # Errors
 /// [`TaskError::Db`] when a statement fails.

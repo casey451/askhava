@@ -1,6 +1,6 @@
 //! The business's Confirm window, the license re-checks at the pick and at Confirm, the recurring
 //! fee line and the reply to a business's YES or CONFIRM text (PICK-019, PICK-020, PICK-033 to
-//! PICK-035, PICK-037; D-056, D-196, D-345, D-365).
+//! PICK-035, PICK-037).
 //!
 //! The window is [`ConfirmSettings::window_minutes`] business minutes (4 business hours by
 //! default, a setting) from the pick notice's send, so a notice held by the email limit counts
@@ -12,12 +12,12 @@
 //! until" to 4 business hours ahead and [`window_start`] starts a delayed clock when it ends, and
 //! [`emergency_plan`] and [`emergency_fix_by`] time an emergency job's 60 clock minutes.
 //!
-//! T197 added the bounce grace (PICK-019, D-345): [`bounce_grace`] adds 1 business hour, once, to
+//! T197 added the bounce grace (PICK-019): [`bounce_grace`] adds 1 business hour, once, to
 //! a non-emergency pick whose notice emails all bounced or failed ([`EmailOutcome`]); a delivery
 //! to a spam folder counts as sent. The reminders live in `confirm_reminders`.
 //!
 //! T157 added [`refused_at_confirm`]: a Confirm refused by the re-check ends the pick and moves
-//! it at once to the homeowner's backup (PICK-020, PICK-047, D-400).
+//! it at once to the homeowner's backup (PICK-020, PICK-047).
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
@@ -45,20 +45,20 @@ pub const PICK_NOTICE_TEMPLATE: &str = "pick_notice";
 /// The pick notice's subject on a job chosen as an emergency (PICK-037, PICK-044).
 pub const PICK_NOTICE_EMERGENCY_TEMPLATE: &str = "pick_notice_emergency";
 /// The reply to YES or CONFIRM from a linked phone: the fee and the Confirm link (PICK-033). Its
-/// `{number}` value is the [`fee_line`], `{link}` the Confirm review step (D-1501).
+/// `{number}` value is the [`fee_line`], `{link}` the Confirm review step.
 pub const FEE_REPLY_TEMPLATE: &str = "pick_fee_reply";
 /// The reply to a business that answers after its window ended (PICK-035).
 pub const EXPIRED_TEMPLATE: &str = "pick_expired";
 
-/// The setting that sets [`ConfirmSettings::window_minutes`] (PICK-019, D-345, D-1503).
+/// The setting that sets [`ConfirmSettings::window_minutes`] (PICK-019).
 pub const WINDOW_KEY: &str = "LAFTLY_PICK_CONFIRM_WINDOW_MINUTES";
 /// The longest window the setting accepts: five Arizona business days of 12 hours.
 const WINDOW_MAX: u32 = 5 * 12 * 60;
 
-/// How long a daily license result stays usable when the pick lookup fails (D-056, LIC-008).
+/// How long a daily license result stays usable when the pick lookup fails (LIC-008).
 const DAILY_FRESH: SignedDuration = SignedDuration::from_hours(24);
 
-/// The Confirm window's settings (PICK-019, D-345): changing a value moves every new deadline
+/// The Confirm window's settings (PICK-019): changing a value moves every new deadline
 /// with no code change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfirmSettings {
@@ -75,7 +75,7 @@ impl Default for ConfirmSettings {
 }
 
 impl ConfirmSettings {
-    /// PICK-019, D-345, D-1503: reads [`WINDOW_KEY`] from the process's `LAFTLY_*` pairs, so the
+    /// PICK-019: reads [`WINDOW_KEY`] from the process's `LAFTLY_*` pairs, so the
     /// worker's pick notice and the window's real deadline use one value; absent or empty keeps
     /// the default of 240. Every other key is ignored (`Settings::from_pairs` checks the names).
     ///
@@ -103,7 +103,7 @@ impl ConfirmSettings {
     }
 }
 
-/// PICK-019, D-345, D-482: the end of the Confirm window of a non-emergency pick whose notice was
+/// PICK-019: the end of the Confirm window of a non-emergency pick whose notice was
 /// sent (or whose BIZ-034 away time ended) at `start`. Only 8 a.m. to 8 p.m. Arizona time counts:
 /// a notice sent at 7:41 p.m. counts 19 minutes that day and ends at 11:41 a.m. the next day.
 #[must_use]
@@ -111,7 +111,7 @@ pub fn confirm_by(start: Timestamp, settings: ConfirmSettings) -> Timestamp {
     add_business_minutes(start, settings.window_minutes)
 }
 
-/// The license answer at the pick (PICK-020, D-056).
+/// The license answer at the pick (PICK-020).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LicenseAtPick {
     /// The live lookup, or a daily result under 24 hours old when it failed, showed Active.
@@ -122,7 +122,7 @@ pub enum LicenseAtPick {
     Waits,
 }
 
-/// PICK-020, D-056: the pick's license answer from the one live lookup and, only when it failed,
+/// PICK-020: the pick's license answer from the one live lookup and, only when it failed,
 /// whether a daily Active result under 24 hours old is on record.
 #[must_use]
 pub const fn license_at_pick(lookup: LookupOutcome, fresh_daily_active: bool) -> LicenseAtPick {
@@ -134,7 +134,7 @@ pub const fn license_at_pick(lookup: LookupOutcome, fresh_daily_active: bool) ->
     }
 }
 
-/// PICK-020, D-056, LIC-007, LIC-008: makes the pick's one live lookup of ROC license `number`
+/// PICK-020, LIC-007, LIC-008: makes the pick's one live lookup of ROC license `number`
 /// (recorded by `licensing` when it reads) and answers [`license_at_pick`].
 ///
 /// # Errors
@@ -157,7 +157,7 @@ pub async fn check_at_pick(
 }
 
 /// Whether the latest stored check of `number` is Active and under 24 hours old: at exactly 24 hours
-/// it no longer counts (D-056; L-3113). Both the pick and Confirm ask it here.
+/// it no longer counts. Both the pick and Confirm ask it here.
 async fn fresh_active(
     conn: &mut PgConnection,
     (business, number): (Uuid, &str),
@@ -184,7 +184,7 @@ pub enum Refusal {
     License,
 }
 
-/// The stored facts a Confirm re-checks with no second live lookup (PICK-020, D-056).
+/// The stored facts a Confirm re-checks with no second live lookup (PICK-020).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoredFacts {
     /// The business's account status.
@@ -195,7 +195,7 @@ pub struct StoredFacts {
     pub bond_cancelled_on: Option<Date>,
 }
 
-/// PICK-020, PICK-035, D-056: whether the business may Confirm at `now` before `deadline`, from
+/// PICK-020, PICK-035: whether the business may Confirm at `now` before `deadline`, from
 /// the stored results only: the latest check of ROC license `number` (the pick lookup or a later
 /// daily check) Active and under 24 hours old, no end or bond date reached, the account Active.
 ///
@@ -221,12 +221,12 @@ pub async fn check_at_confirm(
     Ok(Ok(()))
 }
 
-/// PICK-020, PICK-035, PICK-047, D-400: ends waiting pick `pick` after [`check_at_confirm`]
+/// PICK-020, PICK-035, PICK-047: ends waiting pick `pick` after [`check_at_confirm`]
 /// refused its Confirm for `refusal`, inside the caller's transaction, and moves it at once to
 /// the homeowner's backup when still pickable. An ended window is the lapse
 /// ([`crate::confirm_reminders::lapse`]); an account or license refusal cancels the pick as
 /// `ineligible`, and its business gets "This job is no longer active." at once in the same
-/// transaction (`aftermath::refused_after_confirm`, PICK-026, D-043, D-044, D-4361).
+/// transaction (`aftermath::refused_after_confirm`, PICK-026).
 /// [`Backup::NoBackup`] means the caller sends PICK-046's text; a pick no longer
 /// waiting is [`Backup::Done`]. `paused` is the job's homeowner pause (CON-029).
 ///
@@ -253,7 +253,7 @@ pub async fn refused_at_confirm(
     backup_choice(tx, pick, paused, by).await
 }
 
-/// How a recurring service's fee was set (PICK-034, FEE-039, D-196).
+/// How a recurring service's fee was set (PICK-034, FEE-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FeeBasis {
     /// The quote's monthly amount in cents.
@@ -280,7 +280,7 @@ pub(crate) fn dollars(cents: i64) -> String {
     }
 }
 
-/// PICK-034, D-196, D-1503: the fee line of the pick text and the Confirm review step in
+/// PICK-034: the fee line of the pick text and the Confirm review step in
 /// `language`, for example "Fee $75 (ongoing services count as 4 months: $125 x 4 = $500)" or
 /// "Fee $75 (ongoing services count as 4 months, capped at $75)"; a one-time job's is "Fee $75".
 /// No fee (zero or less) has no fee line.
@@ -309,7 +309,7 @@ pub fn fee_line(fee_cents: i64, basis: Option<FeeBasis>, language: Language) -> 
     })
 }
 
-/// A business's answer word to a pick text (PICK-033, D-259).
+/// A business's answer word to a pick text (PICK-033).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusinessWord {
     /// YES, SÍ or SI.
@@ -318,7 +318,7 @@ pub enum BusinessWord {
     Confirm,
 }
 
-/// PICK-033, D-259: reads "YES 1042", "SÍ 1042", "CONFIRM 1042" or "CONFIRMAR 1042" (any case),
+/// PICK-033: reads "YES 1042", "SÍ 1042", "CONFIRM 1042" or "CONFIRMAR 1042" (any case),
 /// or the word alone, with any trailing periods or exclamation marks ("YES 1042."); anything else
 /// is none.
 #[must_use]
@@ -350,7 +350,7 @@ pub enum ConfirmReply {
     Nothing,
 }
 
-/// PICK-033, PICK-035, D-365: a text never confirms or charges, so YES and CONFIRM get the same
+/// PICK-033, PICK-035: a text never confirms or charges, so YES and CONFIRM get the same
 /// answer: from a phone linked to the picked business, the fee and the Confirm link while the
 /// window is open and the expired reply after; another phone or business gets nothing.
 #[must_use]
@@ -393,7 +393,7 @@ impl Default for WindowRules {
     }
 }
 
-/// A business's HOLD or AWAY text word (PICK-043, BIZ-034, D-285).
+/// A business's HOLD or AWAY text word (PICK-043, BIZ-034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimeWord {
     /// HOLD or ESPERA, with the job number.
@@ -402,7 +402,7 @@ pub enum TimeWord {
     Away(u32),
 }
 
-/// PICK-043, BIZ-034, D-285, D-309: reads "HOLD 1042", "ESPERA 1042", "AWAY 3" or "AUSENTE 3"
+/// PICK-043, BIZ-034: reads "HOLD 1042", "ESPERA 1042", "AWAY 3" or "AUSENTE 3"
 /// (any case, trailing periods or exclamation marks dropped); the number is required. These are
 /// never opt-out words; anything else is none.
 #[must_use]
@@ -453,7 +453,7 @@ pub enum TimeRefusal {
     TooFar,
 }
 
-/// PICK-043, D-252, D-284, D-344: whether the "Hold for 2 more hours" link is offered and a HOLD
+/// PICK-043: whether the "Hold for 2 more hours" link is offered and a HOLD
 /// text can extend the window; the reasons are checked in this order.
 ///
 /// # Errors
@@ -475,7 +475,7 @@ pub fn hold_allowed(ask: HoldAsk) -> Result<(), TimeRefusal> {
     Ok(())
 }
 
-/// PICK-043, D-252, D-477: the Confirm window's new end when HOLD arrives at `now` on a window
+/// PICK-043: the Confirm window's new end when HOLD arrives at `now` on a window
 /// ending at `due`: [`WindowRules::hold_minutes`] business minutes past `due`. The business is
 /// told the new end; the homeowner gets no text (PICK-045), and she can still pick another quote.
 ///
@@ -494,7 +494,7 @@ pub fn hold(
     Ok(add_business_minutes(due, rules.hold_minutes))
 }
 
-/// BIZ-034, D-285: "Away until `until`", set at `now` by a person with `by`'s roles, from the
+/// BIZ-034: "Away until `until`", set at `now` by a person with `by`'s roles, from the
 /// portal or the Away link; allowed after `now` and at most [`WindowRules::away_max_minutes`]
 /// business minutes ahead.
 ///
@@ -515,7 +515,7 @@ pub fn away_until(
     Ok(until)
 }
 
-/// BIZ-034, D-285: AWAY <hours> (AUSENTE <hours>) at `now`: away until `hours` business hours
+/// BIZ-034: AWAY <hours> (AUSENTE <hours>) at `now`: away until `hours` business hours
 /// ahead; AWAY 0 (at any hour, even at night when no business minute has passed yet) or more
 /// than the setting allows is refused.
 ///
@@ -538,7 +538,7 @@ pub fn away_for(
     away_until(by, (now, add_business_minutes(now, minutes)), rules)
 }
 
-/// BIZ-034, PICK-019, D-285: where a pick's Confirm clock starts, and whether Away delayed it: a
+/// BIZ-034, PICK-019: where a pick's Confirm clock starts, and whether Away delayed it: a
 /// non-emergency pick whose notice goes at `sent` while the business is away until `away` starts
 /// at `away`, with no text to the homeowner; away never delays an emergency pick.
 #[must_use]
@@ -553,7 +553,7 @@ pub fn window_start(
     }
 }
 
-/// What the homeowner is told about an emergency pick at night (PICK-044, D-346).
+/// What the homeowner is told about an emergency pick at night (PICK-044).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NightLine {
     /// Nothing about the night: the business ticked after-hours emergencies, or it's daytime.
@@ -587,7 +587,7 @@ impl EmergencyPlan {
     }
 }
 
-/// PICK-044, D-270, D-346: the emergency pick made at `picked` of a business that ticked
+/// PICK-044: the emergency pick made at `picked` of a business that ticked
 /// after-hours emergencies (BIZ-007) when `after_hours`. Clock minutes at any hour; a business
 /// without the tick picked between 8 p.m. and 8 a.m. gets its notice at 8 a.m. and the window
 /// counts from then; picked before 8 p.m. with the window ending after it, its notice goes at once
@@ -640,7 +640,7 @@ pub enum EmailOutcome {
     Waiting,
     /// The receiving mail server accepted it.
     Delivered,
-    /// Delivered to a spam folder: counts as sent (D-332).
+    /// Delivered to a spam folder: counts as sent.
     Spam,
     /// Bounced.
     Bounced,
@@ -648,10 +648,10 @@ pub enum EmailOutcome {
     Failed,
 }
 
-/// PICK-019, D-345, D-477: the window's new end when the pick notice of a window ending at `due`
+/// PICK-019: the window's new end when the pick notice of a window ending at `due`
 /// had `outcomes`, one per email and address: [`WindowRules::bounce_grace_minutes`] business
 /// minutes more when every one bounced or failed, the job is not an emergency, the grace was not
-/// `granted` before and `now` is still before `due` (as [`hold`], D-1974); none otherwise (a spam
+/// `granted` before and `now` is still before `due` (as [`hold`]); none otherwise (a spam
 /// delivery or a wait counts as sent). The homeowner gets no text about it (PICK-045).
 #[must_use]
 pub fn bounce_grace(
@@ -669,7 +669,7 @@ pub fn bounce_grace(
 }
 
 impl StoredFacts {
-    /// PICK-020, D-4897: check the Confirm window and stored account for every trade.
+    /// PICK-020: check the Confirm window and stored account for every trade.
     /// Trades requiring an ROC class also need the license checks in [`check_at_confirm`].
     ///
     /// # Errors

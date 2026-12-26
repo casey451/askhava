@@ -1,9 +1,9 @@
-//! T281: the worker steps that run T191's unreachable-homeowner rules (FEE-022, FEE-035, FEE-052,
-//! JOB-013, JOB-027, TXT-026, TXT-030; D-1814, D-1818, D-1819, D-1845, D-2204, D-3486 to D-3490).
+//! The worker steps that run the unreachable-homeowner rules (FEE-022, FEE-035, FEE-052,
+//! JOB-013, JOB-027, TXT-026, TXT-030).
 //!
 //! One `core.task` kind, [`UNREACHABLE_STEP_KIND`], carries `{"pick", "step"}` ([`Step`]). The
 //! release queues four in its claim's transaction ([`schedule_steps`]: reminders 24 and 48
-//! hours after it, the 72-hour step, the 96-hour step); T271's route queues [`Step::BusinessCall`]
+//! hours after it, the 72-hour step, the 96-hour step); the route queues [`Step::BusinessCall`]
 //! after each logged business call and T277 queues [`Step::EmailedAnswer`] for the homeowner's
 //! YES or NO to the 72-hour emailed question (a mark only) and [`Step::DayThreeNo`] for an
 //! email-contact day-3 NO (the no-show), each through [`step_task`]. Each run acts only while the
@@ -14,12 +14,12 @@
 //! only once it is queued. A refund still waiting runs the 96-hour step again an hour later
 //! ([`RERUN_AFTER`]); the missed-call text is queued only at its send time; a number that can't be
 //! texted gets the TXT-030 copy by email. [`run_fraud_warning`] runs `payments`' `picks.fraud_warning` task.
-//! Payloads and keys hold IDs only (PRIV-002). Her language (TXT-039, D-4052 item B22, T590):
+//! Payloads and keys hold IDs only (PRIV-002). Her language (TXT-039):
 //! [`run_unreachable_step_in`] reads it through a `calls::api::JobLanguage` the composition passes
 //! in (`picks` may not read `intake`), so the missed-call text, its email copy and the other
 //! `ReleasedPick` texts follow her request's language; [`run_unreachable_step`] reads none and
-//! stays English (D-3489), and a failed read is English. Her consent (CON-005, CON-021, D-5848,
-//! D-6926, T693): [`run_unreachable_step_consented`] also takes a `calls::api::JobSms` (the
+//! stays English, and a failed read is English. Her consent (CON-005, CON-021):
+//! [`run_unreachable_step_consented`] also takes a `calls::api::JobSms` (the
 //! request's own `sms` record): without one the missed-call notice treats her as not textable
 //! without reading her phone, so TXT-030's email copy goes when an email is on file and the
 //! FEE-022 mark follows the existing rule; a failed read fails the step so it runs again.
@@ -54,21 +54,21 @@ use crate::unreachable_refund::{
     reminder_times,
 };
 
-/// The unreachable-homeowner step task kind (D-1845).
+/// The unreachable-homeowner step task kind.
 pub const UNREACHABLE_STEP_KIND: &str = "picks.unreachable_step";
-/// JOB-027: the 72-hour question to an email-contact homeowner (D-1817, D-1818).
+/// JOB-027: the 72-hour question to an email-contact homeowner.
 pub const EMAILED_QUESTION_TEMPLATE: &str = "emailed_question";
-/// The audit mark of the homeowner's answer to the emailed question (JOB-027, D-3488).
+/// The audit mark of the homeowner's answer to the emailed question (JOB-027).
 pub const EMAILED_YES_ACTION: &str = "picks.emailed_yes";
-/// The audit mark of a NO to the emailed question (JOB-027, D-3488): stored only, never a no-show.
+/// The audit mark of a NO to the emailed question (JOB-027): stored only, never a no-show.
 pub const EMAILED_NO_ACTION: &str = "picks.emailed_no";
 /// The audit mark that the missed-call text or its email copy is queued for the pick (FEE-022,
-/// TXT-030, D-3490): once stored, the notice counts as attempted at every later run.
+/// TXT-030): once stored, the notice counts as attempted at every later run.
 pub const NOTICE_QUEUED_ACTION: &str = "picks.missed_call_notice_queued";
 /// A waiting refund's step, or a fraud warning's refund in flight, runs again this much later.
 pub const RERUN_AFTER: SignedDuration = SignedDuration::from_hours(1);
 
-/// One unreachable-homeowner step (D-1845).
+/// One unreachable-homeowner step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
     /// TXT-026: the no-call reminders (+ 24 and + 48 hours).
@@ -79,9 +79,9 @@ pub enum Step {
     NinetySix,
     /// TXT-030: after a logged business call: the missed-call text at its send time.
     BusinessCall,
-    /// JOB-027: her answer to the 72-hour emailed question, `true` for YES; only stored (D-3488).
+    /// JOB-027: her answer to the 72-hour emailed question, `true` for YES; only stored.
     EmailedAnswer(bool),
-    /// FEE-035: an email-contact homeowner's day-3 check-in NO (T277): the no-show (D-3488).
+    /// FEE-035: an email-contact homeowner's day-3 check-in NO: the no-show.
     DayThreeNo,
 }
 
@@ -124,7 +124,7 @@ pub const RELEASE_STEPS: [(Step, i64); 4] = [
 ];
 
 /// The task for `step` of `pick` due `at`, deduped per pick, step and due second, so each due
-/// time queues once (D-1845).
+/// time queues once.
 #[must_use]
 pub fn step_task(pick: Uuid, step: Step, at: Timestamp) -> NewTask {
     let payload = json!({"pick": pick, "step": step.code()});
@@ -137,7 +137,7 @@ pub fn step_task(pick: Uuid, step: Step, at: Timestamp) -> NewTask {
     task
 }
 
-/// D-1845: queues [`RELEASE_STEPS`] for `pick` released at `at`, in the caller's transaction
+/// Queues [`RELEASE_STEPS`] for `pick` released at `at`, in the caller's transaction
 /// (the release's claim), each once.
 ///
 /// # Errors
@@ -197,12 +197,12 @@ struct Gathered {
     calls: Vec<CallRecord>,
     /// Her `(language, spanish_on)`: English unless a [`JobLanguage`] read says Spanish (TXT-039).
     language: (Language, bool),
-    /// Her consent source (CON-005, D-6926): `None` reads none and keeps today's behaviour.
+    /// Her consent source (CON-005): `None` reads none and keeps today's behaviour.
     consent: Option<JobSms>,
 }
 
 impl Gathered {
-    /// TXT-039: in the language read for her (English without a source, D-3489, D-4052 B22).
+    /// TXT-039: in the language read for her (English without a source).
     const fn case(&self) -> ReleasedPick<'_> {
         ReleasedPick {
             pick: self.pick,
@@ -260,7 +260,7 @@ async fn released(db: &mut PgConnection, pick: Uuid) -> Result<Option<Gathered>,
 }
 
 /// [`released`] plus the masked line opened for this pick (its job, business and her contact) and
-/// its call log (CALL-007, D-1836, D-3486), so a later pick's line is never read.
+/// its call log (CALL-007), so a later pick's line is never read.
 async fn gather(db: &mut PgConnection, pick: Uuid) -> Result<Option<Gathered>, HandlerError> {
     let Some(mut facts) = released(db, pick).await? else {
         return Ok(None);
@@ -279,11 +279,11 @@ fn read_payload(payload: &Value) -> Option<(Uuid, Step)> {
     Some((pick, Step::parse(payload["step"].as_str()?)?))
 }
 
-/// The `picks.unreachable_step` handler (D-1845): reads the step, gathers the facts and runs it
+/// The `picks.unreachable_step` handler: reads the step, gathers the facts and runs it
 /// at `now`. A pick no longer `paid` or `free`, or a job no longer Connected, gets no step,
 /// except the 96-hour step of a pick whose refund already succeeded on a job the close moved to
 /// Closed, so a run that refunded and closed but failed before the decision email is finished by
-/// the queue's retry (the email's key keeps it once, D-2204, D-3490).
+/// the queue's retry (the email's key keeps it once).
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, a missing setting or a failed step (retried).
@@ -296,7 +296,7 @@ pub async fn run_unreachable_step<P: PaymentsAdapter>(
     run_step(pool, (&parts, (None, None)), task, now).await
 }
 
-/// TXT-030, TXT-039, D-4052 (B22): [`run_unreachable_step`] with her texts and the missed-call
+/// TXT-030, TXT-039: [`run_unreachable_step`] with her texts and the missed-call
 /// email copy in her request's language, read through `language` (English when the read fails).
 ///
 /// # Errors
@@ -311,7 +311,7 @@ pub async fn run_unreachable_step_in<P: PaymentsAdapter>(
     run_step(pool, (&parts, (Some(language), None)), task, now).await
 }
 
-/// CON-005, CON-021, D-5848, D-6926, TXT-030: [`run_unreachable_step_in`] whose missed-call
+/// CON-005, CON-021, TXT-030: [`run_unreachable_step_in`] whose missed-call
 /// notice first asks `sms` whether her request has its own `sms` consent record; without one she
 /// is not textable and no phone is read (the email copy when an email is on file).
 ///
@@ -371,7 +371,7 @@ async fn requeue(
     enqueue(db, &again).await.map(drop).map_err(|_| FAILED)
 }
 
-/// TXT-026, BIZ-019, D-3490: the no-call reminders due by `now` and still owed (a business call
+/// TXT-026, BIZ-019: the no-call reminders due by `now` and still owed (a business call
 /// before a reminder's time cancels it), each a business notice at its time, once per pick and
 /// time. A reminder not yet due is left to its own step, so a call before it still cancels it.
 async fn reminders(
@@ -402,7 +402,7 @@ async fn reminders(
     Ok(())
 }
 
-/// FEE-035, JOB-013, JOB-027, D-1818: + 72 hours: a call-contact job with no business call
+/// FEE-035, JOB-013, JOB-027: + 72 hours: a call-contact job with no business call
 /// returns to Quotes ready as a no-show; an email-contact job gets the emailed question.
 async fn at_72(
     db: &mut PgConnection,
@@ -436,7 +436,7 @@ async fn no_call(
     }
 }
 
-/// JOB-027, D-1818, D-3488: one `jobs.homeowner_text` event for [`EMAILED_QUESTION_TEMPLATE`] at
+/// JOB-027: one `jobs.homeowner_text` event for [`EMAILED_QUESTION_TEMPLATE`] at
 /// the job's version with the business's public name, deduped per job and pick (a later pick on
 /// the same job gets its own question); `intake`'s sender applies consent, opt-out and quiet hours.
 async fn emailed_question(
@@ -456,7 +456,7 @@ async fn emailed_question(
     enqueue(db, &task).await.map(drop).map_err(|_| FAILED)
 }
 
-/// JOB-027, FEE-022, D-3488: stores her answer to the 72-hour question once as an audit mark on
+/// JOB-027, FEE-022: stores her answer to the 72-hour question once as an audit mark on
 /// the pick, which the 96-hour step reads; a NO changes nothing else (only a YES keeps the fee).
 async fn answered(db: &mut PgConnection, pick: Uuid, yes: bool) -> Result<(), HandlerError> {
     let entry = AuditEntry {
@@ -473,7 +473,7 @@ async fn answered(db: &mut PgConnection, pick: Uuid, yes: bool) -> Result<(), Ha
     audit_once(db, &entry).await.map(drop).map_err(|_| FAILED)
 }
 
-/// FEE-035, JOB-013, D-3488: an email-contact homeowner's day-3 check-in NO (T277's step) records
+/// FEE-035, JOB-013: an email-contact homeowner's day-3 check-in NO (the step) records
 /// the no-show (`no_call_at_72_hours` with the day-3 NO); a call-contact pick gets nothing.
 async fn day_three_no(
     db: &mut PgConnection,
@@ -499,7 +499,7 @@ enum Missed {
     Held(Timestamp),
 }
 
-/// TXT-030, QH-001, QH-004, D-1819, D-3487, D-3490: the missed-call notice when the first business
+/// TXT-030, QH-001, QH-004: the missed-call notice when the first business
 /// attempt went unanswered: texted now inside her window or at any hour on an emergency job;
 /// outside it the caller queues its step again for the window's opening, so the text is never
 /// queued early; a number that can't be texted gets the same words by email when one is on file.
@@ -546,7 +546,7 @@ async fn missed_call<P>(
     Ok(Missed::Done(queued))
 }
 
-/// CON-005, CON-021, D-5848, D-6926, QH-001: her send window, or `NotTextable` without reading
+/// CON-005, CON-021, QH-001: her send window, or `NotTextable` without reading
 /// her phone when her request has no `sms` consent record of its own; a failed consent read fails.
 async fn her_reach(
     db: &mut PgConnection,
@@ -562,7 +562,7 @@ async fn her_reach(
         .map_err(|_| FAILED)
 }
 
-/// TXT-030, FEE-022, D-3490: queues the text, or else its email copy when `emailable` (an email
+/// TXT-030, FEE-022: queues the text, or else its email copy when `emailable` (an email
 /// on file, read before the transaction: the vault is not read inside it), in the caller's
 /// transaction and marks the pick with [`NOTICE_QUEUED_ACTION`] when either is queued.
 async fn queue_notice<P>(
@@ -651,7 +651,7 @@ async fn email_check(db: &mut PgConnection, pick: Uuid) -> Result<EmailCheck, Ha
     })
 }
 
-/// FEE-022, JOB-027, D-1819, D-2204, D-3487: the 96-hour decision; a refund waiting or in flight
+/// FEE-022, JOB-027: the 96-hour decision; a refund waiting or in flight
 /// queues this step again [`RERUN_AFTER`] later. The missed-call step runs first, so
 /// `notice_attempted` means the text or its email copy is in the outbox (this run or an earlier
 /// one, by the pick's mark), never just owed; only when none was queued yet does the decision
@@ -692,10 +692,10 @@ async fn at_96<P: PaymentsAdapter>(
     requeue(db, facts.pick, Step::NinetySix, at).await
 }
 
-/// The `picks.fraud_warning` handler (FEE-052, JOB-014, D-1845, D-2071): runs
+/// The `picks.fraud_warning` handler (FEE-052, JOB-014): runs
 /// `fraud_warning` for the payload's pick (its job, and whether it was released); while an
 /// unreleased pick's refund is still in flight it queues itself again [`RERUN_AFTER`] later. A
-/// released pick changes nothing here (`payments` lists it for Casey).
+/// released pick changes nothing here (`payments` lists it for the owner).
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, no Stripe client or a failed step (retried).

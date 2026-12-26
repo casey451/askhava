@@ -1,14 +1,14 @@
-//! The production picture-text media at Twilio (INT-044, SEC-018, SEC-032, SEC-041, PRIV-014;
-//! T794, D-5251): [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition
+//! The production picture-text media at Twilio (INT-044, SEC-018, SEC-032, SEC-041, PRIV-014):
+//! [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition
 //! hands to `take_picture_text` (registered by T675). The fetch is `privacy`'s guarded
 //! `fetch_twilio_media` (Twilio's hosts only), except that a stand-in-mode client reads the
-//! stand-in's copy through `TwilioSms::fetch_stand_in_media` or refuses (T915); the delete only delegates to the adapter's
+//! stand-in's copy through `TwilioSms::fetch_stand_in_media` or refuses; the delete only delegates to the adapter's
 //! `SmsMediaDelete::delete_media_at`, so the URL parse and its tests live in `adapters`.
 
 use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
 use laftly_privacy::api::{PictureTextMedia, fetch_twilio_media};
 
-/// A picture text's media at Twilio, reached through the one texting client (D-453, SEC-032).
+/// A picture text's media at Twilio, reached through the one texting client (SEC-032).
 #[derive(Debug, Clone)]
 pub struct TwilioPictureMedia {
     sms: TwilioSms,
@@ -24,7 +24,7 @@ impl TwilioPictureMedia {
 
 impl PictureTextMedia for TwilioPictureMedia {
     /// SEC-041: the guarded fetch from Twilio's hosts only, with its size cap and timeout; a
-    /// stand-in client instead reads the stand-in's copy or refuses, never the real guard (T915).
+    /// stand-in client instead reads the stand-in's copy or refuses, never the real guard.
     async fn fetch_media(&self, url: &str) -> Result<Vec<u8>, FetchError> {
         match self.sms.fetch_stand_in_media(url).await {
             Some(result) => result,
@@ -43,7 +43,7 @@ impl PictureTextMedia for TwilioPictureMedia {
     }
 }
 
-/// INT-044, SEC-041 (T915): the actual composition media against a recording loopback Twilio:
+/// INT-044, SEC-041: the actual composition media against a recording loopback Twilio:
 /// with test control built in, a stand-in client reads the picture from the configured root and
 /// deletes it there; without it, the fetch is refused and nothing is sent. Fake SIDs only.
 #[cfg(test)]
@@ -119,7 +119,7 @@ mod tests {
         TwilioPictureMedia::new(twilio_clients(&config).unwrap().0)
     }
 
-    /// SEC-041 (L-1537): the `Authorization` header name and `Basic` scheme compare without
+    /// SEC-041: the `Authorization` header name and `Basic` scheme compare without
     /// case, but the opaque synthetic credential keeps its exact case.
     fn has_basic_auth(head: &str, fixture: &str) -> bool {
         let Some((name, rest)) = fixture.split_once(':') else {
@@ -141,7 +141,7 @@ mod tests {
         })
     }
 
-    /// SEC-041 (L-1537): a scheme case change passes, while changing only the case of the
+    /// SEC-041: a scheme case change passes, while changing only the case of the
     /// opaque fixture value fails.
     #[test]
     fn basic_auth_helper_keeps_fixture_value_case() {

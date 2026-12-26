@@ -1,5 +1,5 @@
-//! The safety call's key press, kept when the database fails (CON-035, CALL-022, PRIV-016;
-//! D-4051, D-4088).
+//! The safety call's key press, kept when the
+//! database fails (CON-035, CALL-022, PRIV-016).
 //!
 //! The safety call's `Gather` action (`server`'s `voice_status`) takes "press 9" through
 //! [`safety_key_once`]. When that step fails, the route queues [`SAFETY_KEY_RETRY_KIND`] with
@@ -13,7 +13,7 @@
 //!
 //! Twilio and the key (checked for D-4051): Twilio retries no voice action (`Gather`) on a non-2xx
 //! answer; it speaks an application error or fetches the number's fallback URL, and the stand-in
-//! (`stand_ins/twilio.py`) models no `Gather` or `Redirect` (D-2763). So when the step and the
+//! (`stand_ins/twilio.py`) models no `Gather` or `Redirect`. So when the step and the
 //! queue both fail (a pool that cannot hand out a connection fails both), the route answers 200
 //! with a bounded `<Redirect>` back to itself, and after the last one a spoken STOP line and the
 //! same alert when one can be raised.
@@ -40,7 +40,7 @@ pub const SAFETY_KEY_RETRY_ATTEMPTS: i32 = 8;
 
 const RETRY_FAILED: HandlerError = HandlerError("the safety key retry failed");
 
-/// CON-035, PRIV-016, D-4051: queues one [`SAFETY_KEY_RETRY_KIND`] task for `call` and the key
+/// CON-035, PRIV-016: queues one [`SAFETY_KEY_RETRY_KIND`] task for `call` and the key
 /// `digits`, due at `now`; a second queue for the same call is refused by its dedupe key.
 ///
 /// # Errors
@@ -67,7 +67,7 @@ pub async fn queue_safety_key_retry(
     Ok(())
 }
 
-/// CON-035, CALL-022, D-4051: the [`SAFETY_KEY_RETRY_KIND`] handler: takes the key once through
+/// CON-035, CALL-022: the [`SAFETY_KEY_RETRY_KIND`] handler: takes the key once through
 /// [`safety_key_once`] with `vault` at `now`; a failure (or no vault) fails the task for the queue
 /// to retry, and on its last attempt raises [`SAFETY_KEY_LOST_ALERT`] first.
 ///

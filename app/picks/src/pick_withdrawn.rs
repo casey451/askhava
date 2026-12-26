@@ -1,4 +1,4 @@
-//! The withdrawn-pick notice to the business (PICK-032, CON-029, BIZ-037; D-2288; T330).
+//! The withdrawn-pick notice to the business (PICK-032, CON-029, BIZ-037).
 //!
 //! [`run_pick_withdrawn`] is the handler on `picks.pick_withdrawn`, which `service::end` queues in
 //! the transaction that cancels a waiting pick as `replaced` (a second "<number> YES" or a page
@@ -32,7 +32,7 @@ fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
         .ok_or(BAD_EVENT)
 }
 
-/// The `picks.pick_withdrawn` handler (PICK-032, CON-029, BIZ-037, D-2288): tells the business
+/// The `picks.pick_withdrawn` handler (PICK-032, CON-029, BIZ-037): tells the business
 /// whose waiting pick was withdrawn (`reason` `replaced` or `paused`), once per pick, through one
 /// `messaging.business_notice` task to its owner and "Confirm and billing" members. Any other
 /// `reason` is a malformed event.

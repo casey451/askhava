@@ -1,5 +1,5 @@
 //! The kept vault phone behind one opt-out listing, for the suppression re-keying run (PRIV-024,
-//! CON-035, CON-013, PRIV-003, D-079, D-4748).
+//! CON-035, CON-013, PRIV-003).
 //!
 //! `messaging.suppression` holds a listed number only as its homeowner-phone digest under an index
 //! key version. To list it under a newer version, `messaging::api::rekey_suppression_batch` needs
@@ -17,9 +17,9 @@ use crate::vault::{Vault, db_err, ensure_bare, own_grant, read_audited};
 
 /// The kept vault phone of the number whose homeowner-phone digest under index key `version` is
 /// `digest`, or `None` when no contact with a phone holds that digest (the caller then leaves the
-/// listing, never guessing; PRIV-024, CON-035, D-079, D-4748). The read is `privacy`'s rotation
+/// listing, never guessing; PRIV-024, CON-035). The read is `privacy`'s rotation
 /// read of the phone field alone, audited and counted in a transaction that commits before the
-/// phone is returned (PRIV-003, SEC-047), so `conn` must be outside any transaction (D-752).
+/// phone is returned (PRIV-003, SEC-047), so `conn` must be outside any transaction.
 ///
 /// # Errors
 ///

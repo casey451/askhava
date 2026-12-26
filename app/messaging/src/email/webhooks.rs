@@ -1,7 +1,7 @@
 //! Stores the email provider's events once each and notices when they stop coming.
 //! Requirements: SEC-050, SEC-051, OPS-004, TXT-018, BIZ-045.
 //!
-//! A complaint raises an alert; a bounce on an update email sets her channel back to text (D-5442).
+//! A complaint raises an alert; a bounce on an update email sets her channel back to text.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
@@ -52,9 +52,9 @@ struct ResendData {
 /// only `Ok`) may be acknowledged; a complaint raises the [`COMPLAINT_ALERT`] in that transaction.
 /// An event whose type is not `email.*` is [`EmailEvent::Ignored`] before anything is written, so
 /// the table's checks never turn a valid provider event into a 500 sent again forever. The
-/// signature, constant-time comparison and 5-minute tolerance are `adapters`' (T018).
+/// signature, constant-time comparison and 5-minute tolerance are `adapters`'.
 /// An `email.bounced` event on an update email to her current update address sets her channel
-/// back to text and marks the address bounced in the same transaction (TXT-018, D-5442).
+/// back to text and marks the address bounced in the same transaction (TXT-018).
 ///
 /// # Errors
 ///
@@ -145,8 +145,8 @@ pub const WEBHOOK_GRACE: SignedDuration = SignedDuration::from_hours(1);
 /// Raises the [`WEBHOOKS_SILENT_ALERT`] when no provider webhook arrived in the 24 hours before
 /// `now` while emails were sent in them (SEC-051, OPS-004); returns whether it raised a new one.
 /// Only emails sent at least [`WEBHOOK_GRACE`] before `now` count, so an email sent minutes ago
-/// never raises it. A scheduled task calls it, so it raises through `ops::api::raise_kind_once`
-/// (D-3144): while webhooks stay silent one alert stays open and a later run raises none; a new
+/// never raises it. A scheduled task calls it, so it raises through `ops::api::raise_kind_once`:
+/// while webhooks stay silent one alert stays open and a later run raises none; a new
 /// one opens only after that one is resolved.
 ///
 /// # Errors

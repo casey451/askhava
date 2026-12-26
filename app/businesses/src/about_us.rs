@@ -1,20 +1,20 @@
 //! The "About us" line and the public business name screen (BIZ-022, PICK-007, PICK-041,
-//! WORD-003; D-190, D-288, D-336, D-491).
+//! WORD-003).
 //!
 //! `businesses` cannot call `quotes`, so the PICK-007 contact rule and the channel rule are
 //! applied here: no phone number (seven or more digits, however split; three number words in a
 //! row, or seven digits and number words mixed), no link or email, whole, split or spelled out
-//! (`contact_shapes`, D-7653), no "call me" or "call us" contact wording, no
+//! (`contact_shapes`), no "call me" or "call us" contact wording, no
 //! direction to another channel ("find us on", "follow us", search, Google, Facebook, Yelp), none of the WORD-003 claims, no carrier-restricted phrase (CARD-010) and, on a
 //! no-license card, no license claim in English or Spanish ("licensed", "con licencia", a license
-//! number). Word lists match whole words, so "Asbestos" is not "best" (D-1703). A refused line
+//! number). Word lists match whole words, so "Asbestos" is not "best". A refused line
 //! goes back with its reason.
 //!
 //! Every check reads the line as a homeowner sees it: through `core`'s one normalization
 //! (`fold_text`: NFKC, invisible characters dropped, every script's digits and every dash in ASCII,
 //! accents dropped, lower-cased), so "９２８", "lla\u{301}mame" and "acme.\u{200B}com" read as
 //! their plain forms; a bidi control, which draws the line in another order than any check reads
-//! it, is refused as a hidden contact detail (D-7425, D-7426).
+//! it, is refused as a hidden contact detail.
 
 use laftly_catalog::api::restricted_match;
 use laftly_core::api::{
@@ -30,8 +30,8 @@ use crate::signup::SignupError;
 /// The longest About us line (BIZ-022).
 pub const ABOUT_US_MAX: usize = 140;
 
-/// Contact wording, folded: "e-mail me" reads "e mail me", "llámame" reads "llamame" (D-7425). A
-/// business writes "us" as often as "me" (L-2678), so each verb has both, English and Spanish.
+/// Contact wording, folded: "e-mail me" reads "e mail me", "llámame" reads "llamame". A
+/// business writes "us" as often as "me", so each verb has both, English and Spanish.
 pub(crate) const CONTACT: &[&str] = &[
     "call me",
     "call us",
@@ -104,7 +104,7 @@ pub(crate) const CONTACT: &[&str] = &[
 /// The [`CONTACT`] phrases a [`FIGURES_OF_SPEECH`] word may turn into a figure of speech.
 const FIGURE_PHRASES: &[&str] = &["call me", "call us", "llamame", "llamanos"];
 /// What makes one a figure of speech right after it: "call us old-fashioned", "llámanos
-/// anticuados" (L-2678). Anything else, "old homes" or a new sentence, leaves it contact wording.
+/// anticuados". Anything else, "old homes" or a new sentence, leaves it contact wording.
 const FIGURES_OF_SPEECH: &[&str] = &[
     "old fashioned",
     "old school",
@@ -150,7 +150,7 @@ pub(crate) const CLAIMS: &[&str] = &[
     "verificados",
     "verificadas",
 ];
-/// Names of materials and work places that hold "top" and rank nothing (Hermes L-2681); a claim
+/// Names of materials and work places that hold "top" and rank nothing; a claim
 /// beside one is still a claim.
 const TOP_TERMS: &[&str] = &[
     "top coat",
@@ -197,7 +197,7 @@ const ENGLISH_NUMBERS: &[&str] = &[
 /// `businesses` cannot call it).
 pub(crate) const NUMBER_WORDS: &[&str] = &["o", "hundred", "thousand", "double", "triple"];
 /// LIC-019: a license claim a no-license card may not make, English (either spelling) and
-/// Spanish, folded (D-7426).
+/// Spanish, folded.
 pub(crate) const LICENSED: &[&str] = &[
     "licensed",
     "licenced",
@@ -229,7 +229,7 @@ pub enum AboutUsRefusal {
 
 impl AboutUsRefusal {
     /// The reason shown beside the returned line; the contact and channel reasons name the brand's
-    /// display name (WORD-001, D-1932).
+    /// display name (WORD-001).
     #[must_use]
     pub fn reason(self) -> String {
         let name = brand().display_name();
@@ -255,7 +255,7 @@ impl AboutUsRefusal {
 }
 
 /// The longest run of digits, across the marks a phone number is written with. A year ending a
-/// sentence ends the run: "Since 1998. 500 homes served" holds no phone number (Hermes L-2680).
+/// sentence ends the run: "Since 1998. 500 homes served" holds no phone number.
 fn digits_in_a_row(text: &str) -> usize {
     let mut best = 0;
     let mut run = String::new();
@@ -294,7 +294,7 @@ fn has_phrase(words: &[&str], list: &[&str]) -> bool {
 /// PICK-007, CARD-008: three number words in a row, or seven or more digits and number words
 /// mixed ("nine two eight", "928 five five five 0142"), as `quotes::gate::number_run` reads them.
 /// Words are cut at any punctuation and between a letter and a digit, so "nine,two,eight" and
-/// "9two8" are three words (D-7426, D-7653).
+/// "9two8" are three words.
 fn spoken_number(lower: &str) -> bool {
     let (mut said, mut digits) = (0, 0);
     let words: Vec<&str> = number_tokens(lower).iter().map(|t| t.0).collect();
@@ -316,7 +316,7 @@ fn spoken_number(lower: &str) -> bool {
 }
 
 /// What word `i` adds to a run of number words: one, or nothing for the "y" and the unit of
-/// "treinta y cinco", one number with its ten (L-2582); `None` for any other word.
+/// "treinta y cinco", one number with its ten; `None` for any other word.
 fn number_word(words: &[&str], i: usize) -> Option<usize> {
     spoken_digits(words, i)
         .map(|digits| digits.min(1))
@@ -324,7 +324,7 @@ fn number_word(words: &[&str], i: usize) -> Option<usize> {
 }
 
 /// Whether word `i` is the Spanish "or" of a range that ends there ("uno o dos pisos"), not a spoken
-/// zero: a Spanish number on each side and none after the second (Hermes L-2673).
+/// zero: a Spanish number on each side and none after the second.
 fn spanish_or(words: &[&str], i: usize) -> bool {
     let spanish =
         |at: usize| spoken_digits(words, at).is_some() && !ENGLISH_NUMBERS.contains(&words[at]);
@@ -355,14 +355,14 @@ fn claims(words: &[&str]) -> bool {
 }
 
 /// A link or email: `@`, `.com`, a link word, or a domain, whole, split or spelled out
-/// ([`domain`], L-2685).
+/// ([`domain`]).
 fn link(shown: &str, lower: &str, words: &[&str]) -> bool {
     (["@", ".com", "(at)", "[at]"].iter()).any(|sign| lower.contains(sign))
         || has_phrase(words, LINK_WORDS)
         || domain(shown, words)
 }
 
-/// PICK-007, L-2678: a [`CONTACT`] phrase in `lower`, unless a [`FIGURES_OF_SPEECH`] entry follows
+/// PICK-007: a [`CONTACT`] phrase in `lower`, unless a [`FIGURES_OF_SPEECH`] entry follows
 /// with only a space between.
 fn contact_wording(lower: &str, words: &[&str]) -> bool {
     CONTACT.iter().any(|entry| {
@@ -392,7 +392,7 @@ fn figurative(lower: &str, words: &[&str], at: usize) -> bool {
             .is_empty()
 }
 
-/// PICK-007, PICK-041, D-336: a phone number, link or channel direction in a public name or line.
+/// PICK-007, PICK-041: a phone number, link or channel direction in a public name or line.
 /// `text` is the text as written and `lower` as [`as_read`] gives it.
 fn contact_or_channel(text: &str, lower: &str) -> Option<AboutUsRefusal> {
     let words = words(lower);
@@ -404,7 +404,7 @@ fn contact_or_channel(text: &str, lower: &str) -> Option<AboutUsRefusal> {
     has_phrase(&words, CHANNELS).then_some(AboutUsRefusal::Channel)
 }
 
-/// LIC-011, BIZ-022, D-7653: whether a city license number is no license number but a way to reach
+/// LIC-011, BIZ-022: whether a city license number is no license number but a way to reach
 /// the business: an address or domain ([`link`]), or digits that alone read as a US phone number
 /// ([`national`]). Real numbers hold 7 and more digits ("2024-00123"), so [`split_phone`] does not
 /// apply.
@@ -441,7 +441,7 @@ pub fn screen(line: &str, no_license: bool) -> Result<(), AboutUsRefusal> {
     Ok(())
 }
 
-/// D-7425: `text` as every check reads it, `core`'s [`fold_text`]; a bidi control is refused as
+/// `text` as every check reads it, `core`'s [`fold_text`]; a bidi control is refused as
 /// a hidden contact detail, since the words it draws are not in the order any check reads.
 fn as_read(text: &str) -> Result<String, AboutUsRefusal> {
     if text.chars().any(is_bidi_control) {
@@ -450,7 +450,7 @@ fn as_read(text: &str) -> Result<String, AboutUsRefusal> {
     Ok(fold_text(text))
 }
 
-/// LIC-019, D-7426: a [`LICENSED`] word, or a [`LICENSE_WORDS`] word before a number or a
+/// LIC-019: a [`LICENSED`] word, or a [`LICENSE_WORDS`] word before a number or a
 /// [`NUMBER_NAMES`] word ("License #12345"; "license plate" is no claim).
 fn claims_license(words: &[&str]) -> bool {
     let numbered = |w: &[&str]| {
@@ -460,8 +460,8 @@ fn claims_license(words: &[&str]) -> bool {
     has_phrase(words, LICENSED) || words.windows(2).any(numbered)
 }
 
-/// PICK-041, D-336: screens the public business name for a phone number, a link or a direction
-/// to another channel, read as [`screen`] reads a line (D-7425).
+/// PICK-041: screens the public business name for a phone number, a link or a direction
+/// to another channel, read as [`screen`] reads a line.
 ///
 /// # Errors
 /// [`AboutUsRefusal::Contact`] or [`AboutUsRefusal::Channel`].

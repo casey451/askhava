@@ -1,4 +1,4 @@
-//! The append-only money ledger, `payments.ledger_entry` (FEE-028, FEE-032, D-092, D-491).
+//! The append-only money ledger, `payments.ledger_entry` (FEE-028, FEE-032).
 //!
 //! [`ledger_append`] is the only code that writes a ledger row: the free-win, refund, dispute,
 //! charge and reconcile tasks each build a checked [`LedgerEntry`] and append it inside their own
@@ -193,7 +193,7 @@ impl LedgerEntry {
         })
     }
 
-    /// FEE-028, D-1753: the `refund-reversal` of this `refund` entry: the same business, job,
+    /// FEE-028: the `refund-reversal` of this `refund` entry: the same business, job,
     /// amount and Stripe ID under `key` ([`REFUND_REVERSAL_CODE`]; [`Self::kind`] stays `Refund`).
     ///
     /// # Errors
@@ -213,7 +213,7 @@ impl LedgerEntry {
         })
     }
 
-    /// FEE-028, FEE-050, D-2625: the `dispute-reversal` of a won dispute: `amount_cents`, the
+    /// FEE-028, FEE-050: the `dispute-reversal` of a won dispute: `amount_cents`, the
     /// disputed amount without Stripe's dispute fee, back to the business's job, naming the
     /// dispute `dp_…` (or `du_…`) under `key` ([`DISPUTE_REVERSAL_CODE`]; [`Self::kind`] is
     /// `Dispute`).
@@ -287,7 +287,7 @@ fn key_ok(key: &str) -> bool {
 
 /// The ledger key of `step` for `dispute`, the same on every resend (JOB-006, SEC-018). A dispute ID
 /// too long for a ledger key beside its step gives its SHA256 instead, so an ID the dispute table
-/// takes always posts (FEE-027, Hermes L-0643); every shorter ID keeps the key it always had.
+/// takes always posts (FEE-027); every shorter ID keeps the key it always had.
 pub(crate) fn dispute_key(step: &str, dispute: &str) -> String {
     let key = format!("{step}.{dispute}");
     if key.len() <= KEY_MAX {

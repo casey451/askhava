@@ -1,11 +1,11 @@
-//! The home page's three numbers (WEB-028; D-466, D-468, D-3144; T102).
+//! The home page's three numbers (WEB-028).
 //!
 //! [`home_numbers`] reads the append-only card and quote records, `quotes.job_card` (`sent_at`)
 //! and `quotes.quote` (`received_at`, confirmed quotes only), never a typed figure: the number of
 //! jobs with at least one card sent (one job is one request), the median time from a job's first
 //! card to its first quote, the average number of quotes per such job, the date range of those
 //! cards and the number of trades they cover (every job's trade read at once through
-//! `jobs::api::categories_of`, so it makes 2 statements however many jobs exist, D-4098). Below
+//! `jobs::api::categories_of`, so it makes 2 statements however many jobs exist). Below
 //! the caller's threshold (`LAFTLY_HOME_NUMBERS_MIN_JOBS`, default 50) it answers `None` after
 //! 1 statement and reads no trade. Counts and times only; no business or homeowner detail.
 
@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 
 use crate::models::QuotesError;
 
-/// WEB-028's figures, each over the same cards (D-468).
+/// WEB-028's figures, each over the same cards.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HomeNumbers {
     /// Jobs (requests) with at least one card sent.
@@ -32,9 +32,9 @@ pub struct HomeNumbers {
     pub trades: u32,
 }
 
-/// WEB-028, D-466, D-468: the home page's numbers, or `None` while fewer than `min_jobs` jobs have
-/// had a card sent. Two statements at most, however many jobs exist (D-4098), and
-/// the database counts: one row comes back, with the job IDs only at the threshold (L-2982).
+/// WEB-028: the home page's numbers, or `None` while fewer than `min_jobs` jobs have
+/// had a card sent. Two statements at most, however many jobs exist, and
+/// the database counts: one row comes back, with the job IDs only at the threshold.
 ///
 /// # Errors
 ///

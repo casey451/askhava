@@ -3,8 +3,8 @@
 //!
 //! T038 built the first reply: the consent text first on every path, after the 911 text on a
 //! 911-list match, never asking for a reply and never sent twice for one request (CON-001 to
-//! CON-004, CON-026, CON-027, CON-031), and the `intake` tables later tasks fill (D-492, D-493).
-//! T152 added the one INT-004 911 text's words, quiet-hours kind and 5-minute check (D-436).
+//! CON-004, CON-026, CON-027, CON-031), and the `intake` tables later tasks fill.
+//! T152 added the one INT-004 911 text's words, quiet-hours kind and 5-minute check.
 //! T039 added the 911-list stem matcher on every message, the SAFE hold, the INT-037 question,
 //! "How soon?", the INT-033 night count and the emergency-or-regular choice and release.
 //! T042 added the keyword second opinion, the trade question and its word answers, the INT-010
@@ -18,7 +18,7 @@
 //! T208 added the card approval step: the card shown, EDIT or SEND, the auto-send (`summary_step`).
 //! T240 added the sender of `jobs`' homeowner job texts (JOB-010 to JOB-012, TXT-042, `job_texts`).
 //! T241 added the dispatcher of a reply inside an open request: LIST, then `hear` and
-//! `receive_text` (`replies`, D-999).
+//! `receive_text` (`replies`).
 //! T089 added the rate limits on new requests and the shared limit check (`limits`, SEC-014,
 //! SEC-015, SEC-040).
 //! T330 added the opt-out event's handler: a CANCEL's waiting picks withdrawn and the CON-028

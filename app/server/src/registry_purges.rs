@@ -10,14 +10,14 @@ use sqlx::types::Uuid;
 
 use super::business_contacts;
 
-/// The retention purge (PRIV-007 to PRIV-009, D-491), every handler at `clock`'s now (the worker's
-/// clock, SEC-035, D-2641): `messaging`'s daily body cut (TXT-020, D-1854); `jobs`' daily sweep and
+/// The retention purge (PRIV-007 to PRIV-009), every handler at `clock`'s now (the worker's
+/// clock, SEC-035): `messaging`'s daily body cut (TXT-020); `jobs`' daily sweep and
 /// stage tasks, with `intake`'s sweep of requests that never got a job on the same daily task (the
 /// sweep and the cut queue the next day's run first); on a stage task or `privacy`'s re-check,
 /// `businesses` queues its complaint hold events and `payments` places its dispute holds before
-/// `privacy` decides (a re-check that queued new events waits for them, D-1799); `privacy` applies
+/// `privacy` decides (a re-check that queued new events waits for them); `privacy` applies
 /// the complaint events and hands the contact and text stages to `intake`, `quotes` and, on the
-/// text stage, the feedback words' step ([`feedback_step`], T315). Each purge task's last failed
+/// text stage, the feedback words' step ([`feedback_step`]). Each purge task's last failed
 /// attempt, the daily sweep's and cut's too, raises an alert ([`alert_if_last`]).
 pub(super) fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     register_daily_purges(registry, clock);
@@ -54,9 +54,9 @@ pub(super) fn register_purge_handlers(registry: &mut Registry, clock: &Arc<dyn C
     });
 }
 
-/// PRIV-007 to PRIV-009, TXT-020, D-2641, D-1840: the daily body cut, the daily cut of kept
+/// PRIV-007 to PRIV-009, TXT-020: the daily body cut, the daily cut of kept
 /// problem words and the daily purge sweep (with `intake`'s request sweep, then the business contact
-/// sweep, T415) at `clock`'s now; a run's last failed attempt raises one
+/// sweep) at `clock`'s now; a run's last failed attempt raises one
 /// `privacy.purge_failed` alert, and the next day's run is already queued.
 fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
@@ -91,13 +91,13 @@ fn register_daily_purges(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     });
 }
 
-/// SEC-004, SEC-014, SEC-040, D-2207, D-2306 (T436): `portals`' daily sweep of sessions expired
+/// SEC-004, SEC-014, SEC-040: `portals`' daily sweep of sessions expired
 /// more than a day earlier and `core`'s daily prune of rate-limit windows older than the longest
-/// window plus a day, both scheduled at `clock`'s now with their cutoff at its `real_now()`
-/// (D-5836); each queues the next day's run first, and
-/// `schedule_start` in `worker.rs` seeds both. OPS-046, D-3883 (T531): `messaging`'s daily
-/// deferral check the same way; CON-024, D-3881 (T107): its weekly opt-out rate check. PRIV-010,
-/// D-7658: the daily purge of short-lived rows, `short_lived_purge`.
+/// window plus a day, both scheduled at `clock`'s now with their cutoff at its `real_now()`;
+/// each queues the next day's run first, and
+/// `schedule_start` in `worker.rs` seeds both. OPS-046: `messaging`'s daily
+/// deferral check the same way; CON-024: its weekly opt-out rate check. PRIV-010:
+/// the daily purge of short-lived rows, `short_lived_purge`.
 fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(laftly_calls::api::CLOSE_EXPIRED_KIND, move |pool, task| {
@@ -126,7 +126,7 @@ fn register_daily_sweeps(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     );
 }
 
-/// PRIV-007 to PRIV-009, D-1799, D-2641: `jobs`' stage tasks and `privacy`'s re-check at `clock`'s
+/// PRIV-007 to PRIV-009: `jobs`' stage tasks and `privacy`'s re-check at `clock`'s
 /// now: the complaint and dispute hold steps, then `privacy`'s decision.
 fn register_purge_stages(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     for kind in [
@@ -144,7 +144,7 @@ fn register_purge_stages(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     }
 }
 
-/// PRIV-007 to PRIV-009, D-1799: one stage task or re-check at `now`: `businesses`' complaint hold
+/// PRIV-007 to PRIV-009: one stage task or re-check at `now`: `businesses`' complaint hold
 /// events, `payments`' dispute holds, then `privacy`'s decision.
 async fn stage_step(
     pool: &PgPool,
@@ -157,7 +157,7 @@ async fn stage_step(
     laftly_privacy::api::run_purge_due_after_at(pool.clone(), task.clone(), (queued, now)).await
 }
 
-/// PRIV-007, PRIV-008, D-491, D-1840: one `privacy.purge` task at `now`: `intake`'s rows,
+/// PRIV-007, PRIV-008: one `privacy.purge` task at `now`: `intake`'s rows,
 /// `quotes`' text, `privacy`'s kept problem words and, on the text stage, the feedback words' step.
 async fn purge_step(
     pool: &PgPool,
@@ -173,7 +173,7 @@ async fn purge_step(
     }
 }
 
-/// PRIV-009, D-3264: the held feedback's daily ask-again task runs [`feedback_step`].
+/// PRIV-009: the held feedback's daily ask-again task runs [`feedback_step`].
 fn register_feedback_purge(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     let at = Arc::clone(clock);
     registry.register(laftly_jobs::api::FEEDBACK_PURGE_KIND, move |pool, task| {
@@ -194,9 +194,9 @@ fn register_feedback_purge(registry: &mut Registry, clock: &Arc<dyn Clock>) {
     });
 }
 
-/// PRIV-009, PRIV-007, JOB-017 (T315, D-2205, D-3264): the text stage's feedback step: `privacy`
+/// PRIV-009, PRIV-007, JOB-017: the text stage's feedback step: `privacy`
 /// says whether job `job` is held (an open dispute or complaint), and `jobs` blanks its feedback
-/// words when not, or keeps them and asks again in a day, at `now` (the worker's clock, D-2641).
+/// words when not, or keeps them and asks again in a day, at `now` (the worker's clock).
 async fn feedback_step(
     pool: &PgPool,
     job: Uuid,
@@ -213,7 +213,7 @@ async fn feedback_step(
         .map_err(|_| failed)
 }
 
-/// PRIV-007, OPS-001, D-1799: a purge task that failed on its last attempt is dead-lettered and
+/// PRIV-007, OPS-001: a purge task that failed on its last attempt is dead-lettered and
 /// never queued again (its dedupe key stays), so it also raises one High `privacy.purge_failed`
 /// alert naming the job or request by ID; `outcome` is returned unchanged.
 ///

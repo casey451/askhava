@@ -1,11 +1,11 @@
 //! Giving a connected job its masked number, and the list check before an automated call
-//! (CALL-001, CALL-002, CALL-014, CALL-017, CALL-021, CON-035; D-077, D-160, D-231).
+//! (CALL-001, CALL-002, CALL-014, CALL-017, CALL-021, CON-035).
 //!
 //! [`assign_number`] takes a number only from the [`MaskedPool`] settings hold: the app never buys
 //! one, and the voice adapter dials out only from a [`PoolNumber`] (CALL-017, CALL-021). Under one
 //! advisory lock it prefers a number no other open line of the same homeowner or business uses,
 //! the least used first; with none free it shares the least-crowded one (calls then route by PIN,
-//! CALL-004) and raises the one number-pool alert unless one is open (D-231, D-1680). Each side
+//! CALL-004) and raises the one number-pool alert unless one is open. Each side
 //! is shown only the pool number, never the other's (CALL-002). [`automated_call_gate`] answers
 //! whether an automated call may dial a homeowner: never after an opt-out (CON-035, CALL-014).
 
@@ -22,14 +22,14 @@ use sqlx::{Connection, PgConnection};
 use crate::models::{self, CallsError, NumberLoad};
 use crate::pins::allocate_pin;
 
-/// The `ops.alert` kind raised when a job had to share a number (CALL-017, D-077).
+/// The `ops.alert` kind raised when a job had to share a number (CALL-017).
 pub const POOL_ALERT: &str = "calls.pool_exhausted";
 /// The audit action of a number given to a job (JOB-005).
 pub const ASSIGNED_ACTION: &str = "calls.number_assigned";
-/// The `ops.alert` kind raised when a safety call cannot dial her number (CALL-019, D-1682).
+/// The `ops.alert` kind raised when a safety call cannot dial her number (CALL-019).
 pub const SAFETY_NOT_DIALABLE_ALERT: &str = "calls.safety_call_not_dialable";
 /// The fixed subject of the pool alert a refused line raises: the pool itself, not a line, so
-/// `raise_alert_once` keeps it to one open alert (CALL-017, D-231, D-4052 B23).
+/// `raise_alert_once` keeps it to one open alert (CALL-017).
 const POOL_SUBJECT: (&str, Uuid) = (LINE_KIND, Uuid::nil());
 /// The alert subject kind of a homeowner's vault contact.
 const CONTACT_KIND: &str = "privacy.contact";
@@ -71,8 +71,8 @@ impl Line {
 
     /// True when, at assignment, another open line of the same homeowner or business already used
     /// the number (CALL-017). Stored once and never updated: a line assigned unshared becomes
-    /// shared in fact when a later line takes its number, so PIN routing (CALL-004, T077) must
-    /// derive sharing from the open lines on the number, never from this flag (D-1680).
+    /// shared in fact when a later line takes its number, so PIN routing (CALL-004) must
+    /// derive sharing from the open lines on the number, never from this flag.
     #[must_use]
     pub fn shared(&self) -> bool {
         self.shared
@@ -93,7 +93,7 @@ pub(crate) fn choose(pool: &[PoolNumber], loads: &[NumberLoad]) -> Option<(usize
         .map(|(index, number)| (index, weigh(number).0 > 0))
 }
 
-/// CALL-009, CALL-010, D-6194 V06 (T925): takes the masked-line assignment lock (the transaction
+/// CALL-009, CALL-010: takes the masked-line assignment lock (the transaction
 /// advisory lock [`assign_number`] takes, held to the end of the caller's transaction). A caller
 /// that must check its job is still open takes this first, then the job's row lock, checks, and
 /// calls [`assign_number`] in the same transaction, so no cancel or close commits in between.
@@ -108,9 +108,9 @@ pub async fn hold_line_assignments(tx: &mut PgConnection) -> Result<(), CallsErr
 /// Gives `job` its masked number at `now`, or returns its open line again (safe to call twice).
 /// Writes the line, its audit row and, for a shared number with no pool alert open, one High
 /// `calls.pool_exhausted` alert, in one transaction (a savepoint inside the caller's)
-/// (CALL-001, CALL-002, CALL-017, JOB-005; D-077, D-231). The line's PIN is drawn at random in the
+/// (CALL-001, CALL-002, CALL-017, JOB-005). The line's PIN is drawn at random in the
 /// same transaction, unique among the number's open lines; when [`crate::pins::PIN_DRAWS`] draws
-/// all collide, the pool alert is raised and no line is stored (CALL-003, D-1755).
+/// all collide, the pool alert is raised and no line is stored (CALL-003).
 ///
 /// # Errors
 ///
@@ -170,8 +170,8 @@ pub async fn assign_number(
 
 /// No free PIN on the chosen number: raises the pool alert about [`POOL_SUBJECT`] (no line to
 /// name) unless a pool alert is already open, commits and refuses the line, so a full pool on a
-/// busy evening leaves one open alert until Casey acknowledges it (CALL-003, CALL-017, OPS-004,
-/// D-231, D-1755, D-4052 B23).
+/// busy evening leaves one open alert until the owner
+/// acknowledges it (CALL-003, CALL-017, OPS-004).
 async fn refuse_line(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) -> Result<Line, CallsError> {
     if !models::alert_open(&mut tx).await? {
         raise_alert_once(&mut tx, POOL_ALERT, Severity::High, POOL_SUBJECT)
@@ -190,7 +190,7 @@ fn in_pool(pool: &MaskedPool, stored: &str) -> Option<PoolNumber> {
         .cloned()
 }
 
-/// Raises the number-pool alert about the line `stored` and records it (CALL-017, D-077, D-231).
+/// Raises the number-pool alert about the line `stored` and records it (CALL-017).
 async fn alert_pool(
     tx: &mut PgConnection,
     stored: models::Stored,
@@ -227,17 +227,17 @@ pub enum CallGate {
     OptedOut,
     /// `messaging` would not text the number: not a `+1` number, or its area code is not in the
     /// quiet-hours table (QH-003). No call; a safety call answered this raises
-    /// [`SAFETY_NOT_DIALABLE_ALERT`] (D-1681, D-1682).
+    /// [`SAFETY_NOT_DIALABLE_ALERT`].
     NotDialable,
 }
 
 /// Whether `call` may dial the homeowner with vault contact `contact` at `now`: the one
 /// suppression list is checked first, through `messaging`, whatever the call, except a code call
-/// she just asked for on screen (CON-035, CALL-014, CALL-022; D-1681). The check reuses
+/// she just asked for on screen (CON-035, CALL-014, CALL-022). The check reuses
 /// `messaging`'s text-send window, so the vault audits the phone read as a `Send` read, and a
 /// number `messaging` would not text answers [`CallGate::NotDialable`]; for a safety call that
-/// also raises one High [`SAFETY_NOT_DIALABLE_ALERT`] about the contact, so it is never silent
-/// (D-1682). Call it outside a transaction: the vault refuses a read inside one.
+/// also raises one High [`SAFETY_NOT_DIALABLE_ALERT`] about the contact, so it is never silent.
+/// Call it outside a transaction: the vault refuses a read inside one.
 ///
 /// # Errors
 ///

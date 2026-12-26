@@ -18,7 +18,7 @@ use super::registry_emails::bad_postal;
 use super::registry_texts::homeowner_number;
 use super::{inbound_text, inbound_voice};
 
-/// The Confirm route's settings part from `settings` and `pairs` (T261, D-3813, D-3717): the
+/// The Confirm route's settings part from `settings` and `pairs`: the
 /// publishable key, the launch date and `LAFTLY_ID_SECRET`, all three or `None` in dev and CI;
 /// in the test and live projects a missing one is an error naming its key, so the server does
 /// not start without them.
@@ -56,12 +56,12 @@ pub(super) const VAULT_KEY: &str = "VAULT_KEY";
 /// The vault's blind-index keys (PRIV-002).
 pub(super) const VAULT_INDEX_KEY: &str = "VAULT_INDEX_KEY";
 
-/// The keys of `intake`'s homeowner job-text sender (D-1302, D-1306): the `ID_SECRET` as the
+/// The keys of `intake`'s homeowner job-text sender: the `ID_SECRET` as the
 /// quote-page link key (version 1) and the outbox key, and the vault built from `VAULT_KEY` and
 /// `VAULT_INDEX_KEY` in `pairs` (a blank value counts as unset). With neither vault key it is
 /// `None` in dev and CI (no sender is registered) and an error in the test and live projects;
 /// one key without the other is an error everywhere, never a quiet "no sender". With
-/// `LAFTLY_POSTAL_ADDRESS` set the keys carry the footer line PICK-046's email needs (T446).
+/// `LAFTLY_POSTAL_ADDRESS` set the keys carry the footer line PICK-046's email needs.
 ///
 /// # Errors
 ///
@@ -86,7 +86,7 @@ where
     }))
 }
 
-/// T446 (PICK-046, SEC-028): the footer postal line PICK-046's email needs, a P.O. box or else a
+/// PICK-046, SEC-028: the footer postal line PICK-046's email needs, a P.O. box or else a
 /// private mailbox, as [`email_parts`] reads it; a line that is neither stops the start.
 fn checked_postal(line: &str) -> io::Result<laftly_messaging::api::PostalAddress> {
     use laftly_messaging::api::{MailboxKind, PostalAddress};
@@ -97,18 +97,18 @@ fn checked_postal(line: &str) -> io::Result<laftly_messaging::api::PostalAddress
 
 /// The version of the published homeowner Terms (`core::api::homeowner_terms`, TERMS-016).
 /// `pub(crate)` so `tests/composition.rs` still finds it when
-/// `tests/integration/tests/task_registry.rs` compiles `lib.rs` in place (T327).
+/// `tests/integration/tests/task_registry.rs` compiles `lib.rs` in place.
 pub(crate) fn terms_version() -> String {
     laftly_core::api::homeowner_terms().0.to_owned()
 }
 
-/// The page pick's keys (T246, D-1516), built from `settings` and `pairs` as [`job_text_keys`]
-/// builds the sender's (D-1302): with both vault keys, the Verify client from
+/// The page pick's keys, built from `settings` and `pairs` as [`job_text_keys`]
+/// builds the sender's: with both vault keys, the Verify client from
 /// `adapters::api::twilio_clients`, the vault, a strong `LAFTLY_ID_SECRET` and the compiled-in
 /// homeowner Terms, and the client-IP policy (`LAFTLY_CLIENT_IP_HEADER`, `LAFTLY_PROXIED_HOSTS`)
-/// the per-IP code limits read (SEC-014, SEC-040, D-3144), and the homeowner number and Gate C
+/// the per-IP code limits read (SEC-014, SEC-040), and the homeowner number and Gate C
 /// date ([`homeowner_number`], `LAFTLY_LAUNCH_DATE`) that route the code by email or a tapped
-/// call while homeowner texting is not live (PICK-029, D-5997); with neither, `None` in dev and CI (the page sends nothing and says so) and an
+/// call while homeowner texting is not live (PICK-029); with neither, `None` in dev and CI (the page sends nothing and says so) and an
 /// error in the test and live projects; one key without the other is an error everywhere.
 ///
 /// # Errors
@@ -143,7 +143,7 @@ where
     ))
 }
 
-/// The quote page's update keys (T729, TXT-018, D-5340): the vault from [`vault_from`] and
+/// The quote page's update keys (TXT-018): the vault from [`vault_from`] and
 /// `LAFTLY_ID_SECRET`, checked as the webhooks check it; `None` when either is unset (the update
 /// choice then stores nothing).
 ///
@@ -168,7 +168,7 @@ where
     Ok(Some((vault, secret.map_err(io::Error::other)?)))
 }
 
-/// The vault from `VAULT_KEY` and `VAULT_INDEX_KEY` in `pairs` (D-1302, D-1306): with neither,
+/// The vault from `VAULT_KEY` and `VAULT_INDEX_KEY` in `pairs`: with neither,
 /// `None` in dev and CI and an error in the test and live projects; one without the other is an
 /// error everywhere.
 pub(crate) fn vault_from<I>(settings: &Settings, pairs: I) -> io::Result<Option<Vault>>
@@ -194,7 +194,7 @@ where
 }
 
 /// The index key start check both binaries run once after building their vault and connecting,
-/// before they serve a request or run a task (PRIV-024, CON-035, D-4418, D-4473): `privacy`
+/// before they serve a request or run a task (PRIV-024, CON-035): `privacy`
 /// settles the homeowner-phone index under the configured versions, then `messaging` checks that
 /// no opt-out is held under a version the key set lacks. A failure, or a database that cannot be
 /// read, logs one line naming versions and a count only and refuses the start, so nothing is
@@ -211,7 +211,7 @@ pub async fn check_index_keys(pool: &PgPool, vault: Option<&Vault>) -> io::Resul
         tracing::error!(%error, "start refused: index key versions (D-4418)");
         io::Error::other(error)
     };
-    // The driver's own words can hold the connection's details, so they are dropped (L-1457).
+    // The driver's own words can hold the connection's details, so they are dropped.
     let unreachable = |_| refuse("the database could not be reached (D-4418)".to_owned());
     let mut conn = pool.acquire().await.map_err(unreachable)?;
     laftly_privacy::api::settle_index_versions(&mut conn, vault)
@@ -225,10 +225,10 @@ pub async fn check_index_keys(pool: &PgPool, vault: Option<&Vault>) -> io::Resul
 /// The `ID_SECRET` setting, read here for the webhook routes' outbox keys (SEC-018).
 pub(super) const ID_SECRET: &str = "LAFTLY_ID_SECRET";
 
-/// What Twilio's webhook routes need (T241, SEC-016, D-1216), from `settings` and the same
+/// What Twilio's webhook routes need (SEC-016), from `settings` and the same
 /// `pairs`: with `LAFTLY_PUBLIC_BASE_URL` set, the Twilio auth token ([`TwilioConfig`]), the
 /// `ID_SECRET` (checked as `job_text_keys` checks it, `IdSecret::new`) and both vault keys are
-/// required, a half-set pair naming the missing key (D-1306); unset, `None` in dev and CI (no
+/// required, a half-set pair naming the missing key; unset, `None` in dev and CI (no
 /// routes) and an error in the test and live projects, which Twilio must reach.
 ///
 /// # Errors
@@ -245,7 +245,7 @@ where
     webhooks_with_clock(settings, pool, pairs, Arc::new(SystemClock))
 }
 
-/// [`webhooks`] on `clock` (D-5836): the web binary passes the test-control clock, which the
+/// [`webhooks`] on `clock`: the web binary passes the test-control clock, which the
 /// inbound-text, voice, voice-status and call-status routes share through the one `Arc`; the
 /// release build's clock is the system clock (SEC-035).
 ///
@@ -296,7 +296,7 @@ where
     })))
 }
 
-/// The voice webhook's state (T262, D-1755): with `webhooks`, the masked pool from the Twilio
+/// The voice webhook's state: with `webhooks`, the masked pool from the Twilio
 /// settings in `pairs` and the PIN wait (`LAFTLY_PIN_WAIT_SECONDS`); `None` without `webhooks`.
 ///
 /// # Errors

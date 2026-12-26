@@ -1,11 +1,11 @@
-//! The language a homeowner page or text about a job is shown in (TXT-039, CON-026, PICK-016;
-//! D-4052 item B42).
+//! The language a homeowner page or text about a
+//! job is shown in (TXT-039, CON-026, PICK-016).
 //!
 //! [`job_language`] finds the request that holds the job (the lookup `job_texts` uses: the
 //! `job.<trade>.<property>` answer naming the job, or the request's first job), reads that
 //! request's stored language (`service::request_language`) and the stored "Spanish conversations"
 //! switch (`messaging::api::spanish_switch`), and answers Spanish only when both say so. A job no
-//! request holds is English. `portals`' pick review step reads it; T590's texts will too.
+//! request holds is English. `portals`' pick review step reads it; the texts will too.
 
 use laftly_messaging::api::{Language, spanish_switch};
 use sqlx::PgConnection;
@@ -15,7 +15,7 @@ use crate::models::{self, IntakeError};
 use crate::rules::consent_language;
 use crate::service::request_language;
 
-/// TXT-039, CON-026, PICK-016, D-4052 (B42): the language for job `job`'s homeowner: Spanish only
+/// TXT-039, CON-026, PICK-016: the language for job `job`'s homeowner: Spanish only
 /// when the request holding it is Spanish and Spanish conversations are on; English otherwise,
 /// and English when no request holds the job.
 ///

@@ -1,4 +1,4 @@
-//! The queued closes of masked call lines (CALL-009, CALL-010, JOB-005; D-1694, D-4338).
+//! The queued closes of masked call lines (CALL-009, CALL-010, JOB-005).
 //!
 //! [`run_close_line`] handles `jobs`' `calls.close_line` task, which a cancel, a check-in PROBLEM
 //! or a check-in NO queues with the move (`jobs` and `intake` may not call `calls`): it reads the
@@ -8,7 +8,7 @@
 //! closes nothing, so the task is safe to run twice. [`run_close_expired_at`] is the daily sweep
 //! ([`CLOSE_EXPIRED_KIND`]) that closes every line 30 days old ([`close_expired`]); each run first
 //! queues the next one a day later, keyed by its run day, so a run that fails for good never ends
-//! the chain and a restart's seed never doubles it (as `jobs`' purge sweep, D-2641).
+//! the chain and a restart's seed never doubles it (as `jobs`' purge sweep).
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
@@ -37,10 +37,10 @@ fn reason_of(code: &str) -> Option<CloseReason> {
     }
 }
 
-/// CALL-009, CALL-010, JOB-005, D-4338: the `calls.close_line` handler at `now` (the worker's
+/// CALL-009, CALL-010, JOB-005: the `calls.close_line` handler at `now` (the worker's
 /// clock): closes the payload's job's open line for its reason through [`close_line`] (a cancel
 /// tells the business, never with a strike). A job with no open line closes nothing. With a
-/// `queued_at` (C08, D-6295) it closes only a line assigned by `queued_at` plus five seconds, so a
+/// `queued_at` it closes only a line assigned by `queued_at` plus five seconds, so a
 /// late or retried close never closes a replacement line; with none it keeps the old behaviour.
 ///
 /// # Errors
@@ -97,7 +97,7 @@ pub async fn schedule_close_expired(
     Ok(())
 }
 
-/// CALL-009, D-4338: the [`CLOSE_EXPIRED_KIND`] handler at `now` (the worker's clock): queues the
+/// CALL-009: the [`CLOSE_EXPIRED_KIND`] handler at `now` (the worker's clock): queues the
 /// next day's run first, then closes every line [`close_expired`] finds 30 days old, each with
 /// its audit row.
 ///

@@ -131,7 +131,7 @@ pub(super) async fn stage(
     })
 }
 
-/// INT-044, D-6605: whether `job`'s photo step is open (asked and not done), read from that job's
+/// INT-044: whether `job`'s photo step is open (asked and not done), read from that job's
 /// own markers; the first job's are the legacy unprefixed keys.
 ///
 /// # Errors

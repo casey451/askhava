@@ -1,8 +1,8 @@
 {% extends "site_layout.html" %}
-{#- The ROC complaint page, /help/roc-complaint (T201; WEB-011): it links on to the Arizona
+{#- The ROC complaint page, /help/roc-complaint (WEB-011): it links on to the Arizona
     Registrar of Contractors' complaint form. The complaint text businesses' complaint replies send
     names this path (app/businesses/src/complaints.rs). The ROC facts and its link sit on a paper card,
-    the link with the CSS-drawn external-link mark (`.out`, DESIGN_SPEC section 6; T610, D-4246). -#}
+    the link with the CSS-drawn external-link mark (`.out`, DESIGN_SPEC section 6). -#}
 {% block title %}Complain to the state about a contractor{% endblock %}
 {% block content %}
 {%- let brand = laftly_core::api::brand().display_name() %}

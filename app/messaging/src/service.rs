@@ -1,20 +1,20 @@
-//! The text outbox and the sender directory (TXT-009, TXT-011, D-492; rust brain R11, R13).
+//! The text outbox and the sender directory (TXT-009, TXT-011; rust brain R11, R13).
 //!
 //! [`enqueue`] checks TXT-009, derives the text's idempotency key from the template ID, the
 //! recipient ID and the record IDs it is about, and stores it once with those IDs and its QH-004
 //! exemption (an any-hour template, or [`enqueue_exempt`]'s emergency job or direct reply): a
 //! second enqueue of the same text finds the first row. [`send`] claims a `queued` row in one
 //! short statement (`sending`, `sending_since`), calls the carrier outside any transaction with
-//! the key re-derived from the stored IDs (D-847), then marks it sent and clears its body (D-850).
-//! Twilio does not dedupe by key (D-558). A 21610 refusal blocks the row, other definite
+//! the key re-derived from the stored IDs, then marks it sent and clears its body.
+//! Twilio does not dedupe by key. A 21610 refusal blocks the row, other definite
 //! refusals return it to `queued`, and an unknown outcome leaves it `sending` until
-//! `outbox_sender` moves it, and any row a dead worker left `sending`, to `unknown` (D-2628).
+//! `outbox_sender` moves it, and any row a dead worker left `sending`, to `unknown`.
 //! A homeowner's number is read from the vault at send time for the row's recipient ID, never
-//! supplied by the sender (D-849). Each row records its audience so a homeowner row always
+//! supplied by the sender. Each row records its audience so a homeowner row always
 //! gets a vault read and TXT-009 check. A send refused before the claim leaves
 //! the row queued. [`delivery_status`] reads the row and its SID callbacks (TXT-013).
 //! A homeowner's quote update goes by email instead of, or beside, the text when she chose it
-//! (TXT-018, `update_emails`), routed in the one insert both enqueues share (D-5585).
+//! (TXT-018, `update_emails`), routed in the one insert both enqueues share.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
@@ -81,7 +81,7 @@ impl std::fmt::Debug for NewText<'_> {
 
 impl Relation {
     /// The recipient kind stored on the row: `business` for [`Relation::Business`], else
-    /// `homeowner` (D-849).
+    /// `homeowner`.
     fn kind(self) -> &'static str {
         match self {
             Self::Business => KIND_BUSINESS,
@@ -90,13 +90,13 @@ impl Relation {
     }
 }
 
-/// The stored kind of a row queued for a homeowner's vault contact (D-849).
+/// The stored kind of a row queued for a homeowner's vault contact.
 const KIND_HOMEOWNER: &str = "homeowner";
-/// The stored kind of a row queued for a business main or staff phone (D-849).
+/// The stored kind of a row queued for a business main or staff phone.
 const KIND_BUSINESS: &str = "business";
 
-/// Where a queued text goes, resolved at send time; it must name the kind the row was queued for
-/// (D-849).
+/// Where a queued text goes, resolved at send time;
+/// it must name the kind the row was queued for.
 #[derive(Clone, Copy)]
 pub enum To<'a> {
     /// A homeowner: the row's recipient ID is her vault contact, whose phone is read under
@@ -112,7 +112,7 @@ pub enum To<'a> {
 }
 
 impl To<'_> {
-    /// The recipient kind a row must have been queued for to go to this destination (D-849).
+    /// The recipient kind a row must have been queued for to go to this destination.
     fn kind(self) -> &'static str {
         match self {
             Self::Homeowner { .. } => KIND_HOMEOWNER,
@@ -136,9 +136,9 @@ pub fn may_text(relation: Relation) -> bool {
 
 /// Queues `text` once (TXT-009, TXT-011): refused for a past customer who has not written first;
 /// otherwise stored under its derived key, `secret` being the `ID_SECRET`, with the recipient kind
-/// its `relation` implies (D-849). A template in [`ANY_HOUR_TEMPLATES`] is stored exempt from
+/// its `relation` implies. A template in [`ANY_HOUR_TEMPLATES`] is stored exempt from
 /// quiet hours at any hour (QH-004); every other row waits for the window at send time unless it
-/// came through [`enqueue_exempt`] (D-2628, D-3106). Returns the row ID and whether this call
+/// came through [`enqueue_exempt`]. Returns the row ID and whether this call
 /// created it (`false`: the same text was already queued).
 ///
 /// # Errors
@@ -158,7 +158,7 @@ pub async fn enqueue(
 }
 
 /// The text kinds QH-004 lets go at any hour, by template ID: the two INT-004 911 texts, the STOP,
-/// HELP and START replies and the INT-033 after-hours notice (D-2628). [`enqueue`] stores them
+/// HELP and START replies and the INT-033 after-hours notice. [`enqueue`] stores them
 /// exempt, so no producer passes anything.
 pub const ANY_HOUR_TEMPLATES: [&str; 8] = [
     "emergency_911",
@@ -171,7 +171,7 @@ pub const ANY_HOUR_TEMPLATES: [&str; 8] = [
     "night_count_none",
 ];
 
-/// The QH-004 facts a template ID cannot show (D-2628, D-3106).
+/// The QH-004 facts a template ID cannot show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exemption {
     /// An emergency job's quote, quote-count, question or pick-step text: any hour.
@@ -185,7 +185,7 @@ pub enum Exemption {
 }
 
 /// Queues `text` as [`enqueue`] does, with the QH-004 exemption `exemption` stored on the row, so
-/// the sender lets it go outside the window (QH-004, D-2628). `NewText` is unchanged.
+/// the sender lets it go outside the window (QH-004). `NewText` is unchanged.
 ///
 /// # Errors
 ///
@@ -208,7 +208,7 @@ pub async fn enqueue_exempt(
 /// How long a direct reply may go outside the window after the person's own text (QH-004).
 const REPLY_MINUTES: i64 = 15;
 
-/// TXT-009, TXT-011, TXT-018, D-5585: the shared insert of [`enqueue`] and [`enqueue_exempt`].
+/// TXT-009, TXT-011, TXT-018: the shared insert of [`enqueue`] and [`enqueue_exempt`].
 /// A homeowner's update she chose to get by email is queued as an email first, in the same
 /// transaction (`update_emails::route`); with `Email` only no text row is stored and the email's
 /// ID is returned, `true` only when this call stored it; with `Both` the text is stored too.
@@ -253,12 +253,12 @@ fn text_key(
 /// Sends outbox row `id` from `from` to `to` through `carrier` under the key re-derived from the
 /// row's stored IDs (TXT-011). A homeowner is checked again against TXT-009 before the row is
 /// claimed, and her number read from the vault; `to` must name the recipient kind the row was
-/// queued for (D-849). Only a `queued` row is claimed, so a row already sent, being sent or in an
-/// unknown state is never handed to the carrier again: `None` (D-558, D-2628), and a row held to a
-/// `not_before` still ahead of the database's now is not claimed either: `None` (QH-006, D-6192
-/// TR-11). It does no suppression read and no quiet-hours check: only tests call it (it has no
+/// queued for. Only a `queued` row is claimed, so a row already sent, being sent or in an
+/// unknown state is never handed to the carrier again: `None`, and a row held to a
+/// `not_before` still ahead of the database's now is not claimed either: `None` (QH-006).
+/// It does no suppression read and no quiet-hours check: only tests call it (it has no
 /// vault for the keyed digests); every production send goes through `optout::send_checked`, which
-/// reads the list before and after the claim (CON-013, D-6240). No transaction is open during the
+/// reads the list before and after the claim (CON-013). No transaction is open during the
 /// call (R11).
 ///
 /// # Errors
@@ -288,11 +288,11 @@ pub async fn send(
 pub(crate) type Digests<'a> = &'a [(u16, [u8; 32])];
 
 /// Claim at the caller's time or the database clock. Use the number already read
-/// by the checked sender when available (D-3149). Recheck suppression and worker
-/// time after the claim (CON-013, CON-035, D-5382, D-5388, L-2229).
+/// by the checked sender when available. Recheck suppression and worker
+/// time after the claim (CON-013, CON-035).
 ///
-/// Retain the monotonically increasing attempt number across the carrier call
-/// (D-7417, L-2309). A known refusal releases only that attempt. When the release
+/// Retain the monotonically increasing attempt number across the carrier call.
+/// A known refusal releases only that attempt. When the release
 /// cannot be committed, defer settlement separately from unknown outcomes.
 /// A carrier opt-out returns its attempt so the checked caller can record
 /// suppression before blocking it. Do not release that claim for a retry.
@@ -356,7 +356,7 @@ pub(crate) async fn send_at(
     }
 }
 
-/// CON-013, CON-035, D-5382, D-5388: re-reads the number's listing after claimed row `id` was
+/// CON-013, CON-035: re-reads the number's listing after claimed row `id` was
 /// claimed, with no lock (R11 forbids holding one across the carrier call). A listing that
 /// `rules::may_send_to` refuses at `now` for the claimed template and subjects (any text but the
 /// current listing's confirmation within 5 minutes, the HELP reply included) puts the row back to
@@ -390,7 +390,7 @@ const OPTED_OUT_CODE: i64 = 21610;
 /// is; `Failed` once it ended `blocked`, `failed` or `expired`; `Sent` for an `unknown` row (the
 /// carrier may hold it, and it is never resent); and once sent the furthest status Twilio reported
 /// for its SID (`Sent` if none yet). A callback that arrives late with an earlier status never
-/// moves it back; between two final ones the later wins (D-4052).
+/// moves it back; between two final ones the later wins.
 ///
 /// # Errors
 ///
@@ -418,13 +418,13 @@ pub async fn delivery_status(
         }))
 }
 
-/// The number to text: a homeowner's from the vault for contact `recipient` (PRIV-003, PRIV-004,
-/// D-849), a business phone as the caller gave it. `optout::send_checked` reads the number it
-/// checks against the suppression list here too, so both see the same number (D-1362). A read
+/// The number to text: a homeowner's from the vault for contact `recipient` (PRIV-003, PRIV-004),
+/// a business phone as the caller gave it. `optout::send_checked` reads the number it
+/// checks against the suppression list here too, so both see the same number. A read
 /// that may pass (the vault's database or audit write) is [`OutboxError::Database`], so the
 /// sender holds the row for its retry; any other failed read, or no phone, is
-/// [`OutboxError::Recipient`], which the sender expires (CON-009, CON-013, TXT-021; D-3149,
-/// D-3581).
+/// [`OutboxError::Recipient`], which the
+/// sender expires (CON-009, CON-013, TXT-021).
 pub(crate) async fn recipient_phone(
     db: &mut PgConnection,
     to: To<'_>,
@@ -450,8 +450,8 @@ pub(crate) async fn recipient_phone(
 }
 
 /// Links phone `phone_ref` (`phone` its number) to `business` in the sender directory, replacing
-/// any earlier number of that phone; T220 calls it for every main and staff phone added or changed
-/// (D-492). The phone's earlier rows are replaced whatever business they named, so re-adding a
+/// any earlier number of that phone; T220 calls it for every main and staff phone added or changed.
+/// The phone's earlier rows are replaced whatever business they named, so re-adding a
 /// `phone_ref` under another business moves it there; the caller owns which business a phone
 /// record belongs to. Only blind-index digests are stored, never the number (PRIV-002).
 ///
@@ -470,8 +470,8 @@ pub async fn sender_add(
     tx.commit().await.map_err(|_| OutboxError::Database)
 }
 
-/// Unlinks phone `phone_ref` from the sender directory; T220 calls it when a phone is removed
-/// (D-492). Removing an unknown phone is not an error.
+/// Unlinks phone `phone_ref` from the sender directory; T220 calls it when a phone is removed.
+/// Removing an unknown phone is not an error.
 ///
 /// # Errors
 ///
@@ -481,7 +481,7 @@ pub async fn sender_remove(db: &mut PgConnection, phone_ref: Uuid) -> Result<(),
 }
 
 /// The business an inbound text from `phone` belongs to, if the number is a linked main or staff
-/// phone (D-492).
+/// phone.
 ///
 /// # Errors
 ///
@@ -518,7 +518,7 @@ fn refused_cleanup(error: &OutboxError) -> Cleanup {
     }
 }
 
-/// L-2229, QH-006: no worker can claim a released text before its hold is visible.
+/// QH-006: no worker can claim a released text before its hold is visible.
 async fn apply_window(
     db: &mut PgConnection,
     key: crate::send_cleanup::Key,
@@ -538,7 +538,7 @@ async fn apply_window(
     }
 }
 
-/// D-3149: a failed read has a known outcome. No carrier call happened.
+/// A failed read has a known outcome. No carrier call happened.
 async fn claim_phone(
     db: &mut PgConnection,
     to: To<'_>,

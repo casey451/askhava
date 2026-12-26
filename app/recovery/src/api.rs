@@ -1,4 +1,4 @@
-//! The public face of `laftly-recovery`: everything other crates may call (D-481).
+//! The public face of `laftly-recovery`: everything other crates may call.
 
 pub use crate::backup::{
     EXPORT_KIND, EXPORT_PREFIX, PG_MAJOR, PgTool, pg_tool, register_export, schedule_export,

@@ -1,5 +1,5 @@
 //! Twilio's inbound voice webhook for the masked pool numbers (CALL-002 to CALL-005, CALL-025,
-//! SEC-016, SEC-017, FEE-022; D-1708, D-1755, D-1836, D-2091 to D-2095).
+//! SEC-016, SEC-017, FEE-022).
 //!
 //! [`routes`] adds one POST route, [`VOICE_PATH`], the voice URL of every pool number. A delivery
 //! is taken only when its `X-Twilio-Signature` passed `adapters::api::verify_webhook` over
@@ -13,23 +13,23 @@
 //! PIN prompt, the read-back (A attestation only), the dial or a hang-up. It answers only the
 //! calling leg. No line ID, phone or PIN is logged or put in a URL (PRIV-016): the confirm URL
 //! carries only the try number, and `voice_confirm` connects only the line stored with that try
-//! when it was read back, while still open and still the caller's business's (CALL-005, D-2201).
-//! T390 (CALL-011, D-3079, D-3169): after a turn answered with the dial, `calls::api::link_after_dial`
+//! when it was read back, while still open and still the caller's business's (CALL-005).
+//! CALL-011: after a turn answered with the dial, `calls::api::link_after_dial`
 //! queues the LINK notice and stores one pending link when the caller was an unlinked phone; its
 //! failure is one warn line naming the error variant only and never changes the dial.
-//! T271 (CALL-008, D-3118): each turn runs `voice_turn_reporting` or `voice_confirm_reporting`, so
+//! CALL-008: each turn runs `voice_turn_reporting` or `voice_confirm_reporting`, so
 //! a dial asks for the dialed leg's status callbacks at `LAFTLY_PUBLIC_BASE_URL` plus
 //! `calls::api::DIALED_STATUS_PATH`, which `call_status` serves.
-//! T688 (CALL-020, D-227, D-4361, D-5534): a verified call whose `To` is the Laftly main number,
+//! CALL-020: a verified call whose `To` is the Laftly main number,
 //! read from an optional [`MainNumber`] extension `build_router` layers on this route, gets
 //! `calls::api::greeting_twiml` (English then Spanish, the 911 line, a hang-up): no `Record`,
 //! `Dial` or voicemail verb, nothing stored, no forward. Without the layer every number outside
 //! the pool hangs up, as before.
-//! T932 (D-6377, D-6343): each turn holds its pooled connection in a `TurnConn` guard; only a
+//! Each turn holds its pooled connection in a `TurnConn` guard; only a
 //! turn that returned its reply hands the connection back to the pool, and a dropped turn future
 //! (request timeout, Twilio hang-up) or an error closes it, so the parent CallSid's session lock
 //! `calls` takes never stays on a pooled connection.
-//! D-7659 (CALL-002): the homeowner's own call to her line rings the business. `calls` answers
+//! CALL-002: the homeowner's own call to her line rings the business. `calls` answers
 //! `CallBack` with the line and business; [`call_business`] tries that business's approved phones,
 //! the main one first, opens one number under `BusinessPurpose::CallBack` and dials it. With no
 //! phone to ring she hears one line in English and Spanish and one warn line is logged.
@@ -205,7 +205,7 @@ async fn answer(
     Ok(render(v.wait, turn, reply))
 }
 
-/// A turn's pooled connection (D-6377, SEC-017, CALL-002): only [`TurnConn::finish`], on a turn
+/// A turn's pooled connection (SEC-017, CALL-002): only [`TurnConn::finish`], on a turn
 /// that returned its reply, hands it back to the pool. Dropped any other way (the turn future
 /// dropped on the request timeout or Twilio's hang-up, or an error) it is closed, so no
 /// connection re-enters the pool still holding a parent CallSid lock (`calls` `lock_parent`).
@@ -253,7 +253,7 @@ impl Drop for TurnConn {
 }
 
 /// Runs `turn` of `call` (`pressed`: the confirm key was 1); a dial asks for the dialed leg's
-/// status callbacks at the public base plus `DIALED_STATUS_PATH` (CALL-008, D-3118, D-3526).
+/// status callbacks at the public base plus `DIALED_STATUS_PATH` (CALL-008).
 async fn run_turn(
     db: &mut sqlx::PgConnection,
     v: &VoiceHooks,
@@ -280,7 +280,7 @@ async fn run_turn(
     }
 }
 
-/// CALL-002, D-7659: rings the first of the business's approved phones that has a stored number
+/// CALL-002: rings the first of the business's approved phones that has a stored number
 /// for the homeowner's call; [`VoiceReply::CallBack`] comes back when none has.
 async fn call_business(
     db: &mut sqlx::PgConnection,
@@ -303,7 +303,7 @@ async fn call_business(
     Ok(VoiceReply::CallBack(back))
 }
 
-/// CALL-011, D-3079: the LINK step after a dial; a failure is one log line naming the error variant
+/// CALL-011: the LINK step after a dial; a failure is one log line naming the error variant
 /// only (no number, line or PIN) and the dial still answers.
 async fn after_dial(
     db: &mut sqlx::PgConnection,

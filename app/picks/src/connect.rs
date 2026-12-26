@@ -1,15 +1,15 @@
 //! A confirmed pick's job moves: Awaiting confirm to Payment pending at the Confirm press,
 //! Payment pending to Connected at the settle, and the Payment pending wait's end, which defers
 //! to `payments`' hold (JOB-002, JOB-004, JOB-005, JOB-006, JOB-014, PICK-022, PRIV-005, FEE-018,
-//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-048; T663, D-2930, D-4349).
+//! FEE-020, FEE-021, FEE-038, OPS-024, PICK-048).
 //!
 //! [`confirm_move`] is the press's move (T664 calls it). [`connect_on_settle`] is `settle`'s, in
 //! the settle's transaction before the release's claim, which then sees Connected and queues the
-//! check-ins (D-2930); a job still in Awaiting confirm (an auto-confirmed pick, PICK-048, or one
+//! check-ins; a job still in Awaiting confirm (an auto-confirmed pick, PICK-048, or one
 //! pressed before this change) gets both moves. [`end_pending`] is the one ending of a waiting pick
 //! whose job is in Payment pending: it ends the pick and its PaymentIntent through `payments`' own
-//! pick end (so a success before or after it is refunded once, FEE-021, D-2958), returns the job to
-//! Quotes ready and offers her backup (PICK-047) or sends PICK-046's text. T867 (FEE-052, D-5888):
+//! pick end (so a success before or after it is refunded once, FEE-021), returns the job to
+//! Quotes ready and offers her backup (PICK-047) or sends PICK-046's text. FEE-052:
 //! the early fraud warning's two real unreleased states end here, a waiting pick in Payment
 //! pending through [`end_pending`] with [`PendingEnd::FraudRefunded`] and a `paid` pick on a
 //! Connected job through [`end_connected_fraud`], both ending the pick as `fraud_refunded`.
@@ -17,11 +17,11 @@
 //! [`run_payment_returned`] handles `jobs`' `picks.payment_returned` task (`jobs::payment_wait`):
 //! while `payments::api::payment_held` holds the pick it restarts the wait and leaves the job; a
 //! held success (a `succeeded` attempt or a $0 decision) also queues one [`HELD_SUCCESS_KIND`] task
-//! with T408's held-release payload, which `server` runs through `run_held_release`, so a success
+//! with the held-release payload, which `server` runs through `run_held_release`, so a success
 //! whose webhook never came is still settled and released once (PICK-022); a pick held over 24
 //! hours since its job entered Payment pending raises one High [`HELD_LONG_ALERT`] ever. A pick
 //! nothing holds ends through [`end_pending`] as `payment_failed`. Every pick read here takes the
-//! pick's row lock before the job's (D-3979). `picks` never reads safe mode (D-4726).
+//! pick's row lock before the job's. `picks` never reads safe mode.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -39,20 +39,20 @@ use crate::models::{self, PicksError};
 use crate::pick_ended::{after_end, end_unpaid};
 use crate::status::{PickStatus, awaits_charge, awaits_confirm};
 
-/// The task a held success queues, with T408's held-release payload `{pick, run_at}`; `server`
-/// runs `run_held_release` on it (PICK-022, OPS-024, D-3263, D-4349).
+/// The task a held success queues, with the held-release payload `{pick, run_at}`; `server`
+/// runs `run_held_release` on it (PICK-022, OPS-024).
 pub const HELD_SUCCESS_KIND: &str = "picks.held_success";
 
-/// The High alert raised once per pick held over [`HELD_LONG`] in Payment pending (D-4349).
+/// The High alert raised once per pick held over [`HELD_LONG`] in Payment pending.
 pub const HELD_LONG_ALERT: &str = "picks.payment_held_long";
 
-/// How long a pick may be held in Payment pending before Casey is told (D-4349).
+/// How long a pick may be held in Payment pending before the owner is told.
 pub const HELD_LONG: SignedDuration = SignedDuration::from_hours(24);
 
 const PICK_SUBJECT: &str = "picks.pick";
 const RETURN_FAILED: HandlerError = HandlerError("payment-returned database statement failed");
 
-/// What [`confirm_move`] did (JOB-004, D-4349).
+/// What [`confirm_move`] did (JOB-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfirmMove {
     /// The job moved Awaiting confirm to Payment pending now.
@@ -63,7 +63,7 @@ pub enum ConfirmMove {
     Lost,
 }
 
-/// Why [`end_pending`] ends a waiting pick (FEE-020, PICK-033, D-4349).
+/// Why [`end_pending`] ends a waiting pick (FEE-020, PICK-033).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PendingEnd {
     /// No payment came: the pick ends as `payment_failed`.
@@ -72,15 +72,15 @@ pub enum PendingEnd {
     CantTake,
     /// The business can no longer take it (license, leaving): cancelled with `ineligible`.
     Ineligible,
-    /// The job reached a final status: cancelled with `job_final` (FEE-021, D-4748).
+    /// The job reached a final status: cancelled with `job_final` (FEE-021).
     JobFinal,
     /// An early fraud warning's refund succeeded before any release: the pick ends as
-    /// `fraud_refunded` with no `end_reason` (FEE-052, JOB-014, D-5888).
+    /// `fraud_refunded` with no `end_reason` (FEE-052, JOB-014).
     FraudRefunded,
 }
 
 /// Locks pick `pick` and answers its business only while it waits for Confirm, has not ended and
-/// is `job`'s (JOB-004, D-3979).
+/// is `job`'s (JOB-004).
 async fn lock_waiting_on(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -92,7 +92,7 @@ async fn lock_waiting_on(
         .map(|(_, business)| business))
 }
 
-/// JOB-002, JOB-004, JOB-005, D-4349: the Confirm press's move, under pick `pick`'s row lock, in
+/// JOB-002, JOB-004, JOB-005: the Confirm press's move, under pick `pick`'s row lock, in
 /// the caller's transaction: job `job` moves Awaiting confirm to Payment pending as the pick's
 /// business at `at`, only while the pick waits and is the job's waiting pick (the locked pick is
 /// `awaiting_confirm`, unended and `job`'s, and a job has at most one such pick,
@@ -125,7 +125,7 @@ pub async fn confirm_move(
     }
 }
 
-/// PICK-022, PICK-048, JOB-015, D-2930, D-4349: `settle`'s job moves for waiting pick `pick` of
+/// PICK-022, PICK-048, JOB-015: `settle`'s job moves for waiting pick `pick` of
 /// `job` at `at`, in the settle's transaction: Payment pending to Connected, or from Awaiting
 /// confirm both moves in order. False, moving nothing, for any other status (the clearing is
 /// then `Left`).
@@ -163,16 +163,16 @@ async fn system_move(
     }
 }
 
-/// FEE-020, FEE-021, PICK-046, PICK-047, JOB-014, D-2290, D-2958, D-4349: ends waiting pick
+/// FEE-020, FEE-021, PICK-046, PICK-047, JOB-014: ends waiting pick
 /// `pick` of `job` for `reason` as `by`, in the caller's transaction, under the pick's row lock:
 /// nothing at all unless the pick still waits and has not ended; then the pick ends, its
 /// PaymentIntent ends through `payments`' own pick end (a success stored before it refunded
 /// there, one recorded after it by `record`), and a job in Payment pending returns to Quotes
 /// ready with her backup (PICK-047) or PICK-046's text. An `ineligible` end tells its business "This
-/// job is no longer active." at once (`aftermath::refused_after_confirm`, PICK-026, D-043, D-4361).
+/// job is no longer active." at once (`aftermath::refused_after_confirm`, PICK-026).
 /// A job in a final status only has the pick ended ([`Backup::Done`]). A
 /// [`PendingEnd::FraudRefunded`] end gets its `fraud_refunded` status after the backup step, in the
-/// same transaction (FEE-052, D-5944).
+/// same transaction (FEE-052).
 ///
 /// # Errors
 /// [`PicksError::Database`], [`PicksError::Job`], [`PicksError::MovedOn`] (roll back) or the
@@ -213,7 +213,7 @@ pub async fn end_pending(
     Ok(backup)
 }
 
-/// FEE-052, JOB-014, PICK-047, D-5888: the fraud end of pick `pick` of `business`, `paid` and
+/// FEE-052, JOB-014, PICK-047: the fraud end of pick `pick` of `business`, `paid` and
 /// unreleased, whose job `job` is Connected, at `at`, in the caller's transaction under the pick's
 /// row lock: the job moves Connected to Quotes ready, the pick ends as `fraud_refunded`, its
 /// PaymentIntent ends through `payments`' own pick end (the late-success path sees the refund and
@@ -237,7 +237,7 @@ pub(crate) async fn end_connected_fraud(
     Ok(backup)
 }
 
-/// D-5888: ends pick `pick` while it is `from`, at `at`, as `cancelled` with no `end_reason`, the
+/// Ends pick `pick` while it is `from`, at `at`, as `cancelled` with no `end_reason`, the
 /// end `backup_choice` offers a backup for; [`mark_fraud_refunded`] gives it its real status in
 /// the same transaction, after the backup step, so no other session ever sees the `cancelled`
 /// row. [`PicksError::MovedOn`] when the pick is no longer `from` (roll back).
@@ -264,7 +264,7 @@ async fn end_for_backup(
     Ok(())
 }
 
-/// FEE-052, D-5888: gives pick `pick`, ended by [`end_for_backup`] in this transaction, its status
+/// FEE-052: gives pick `pick`, ended by [`end_for_backup`] in this transaction, its status
 /// `fraud_refunded`; [`PicksError::MovedOn`] (roll back) when it is not that ended row.
 async fn mark_fraud_refunded(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
     let marked = sqlx::query!(
@@ -283,7 +283,7 @@ async fn mark_fraud_refunded(tx: &mut PgConnection, pick: Uuid) -> Result<(), Pi
     Ok(())
 }
 
-/// The `picks.payment_returned` handler (JOB-006, JOB-014, FEE-020, FEE-038, D-4349):
+/// The `picks.payment_returned` handler (JOB-006, JOB-014, FEE-020, FEE-038):
 /// [`payment_returned`] on the task's job at `now`, in one transaction. Safe to run twice.
 ///
 /// # Errors
@@ -298,7 +298,7 @@ pub async fn run_payment_returned(
         .and_then(|j| Uuid::parse_str(j).ok())
         .ok_or(HandlerError("payment-returned task has no job"))?;
     let mut tx = pool.begin().await.map_err(|_| RETURN_FAILED)?;
-    // D-3979: take the pick lock before the job lock even on a redelivery.
+    // Take the pick lock before the job lock even on a redelivery.
     // If it changed while we waited, let the queue retry against fresh state.
     if let Some((pick, _, _)) = models::waiting_pick(&mut tx, job)
         .await
@@ -322,7 +322,7 @@ pub async fn run_payment_returned(
     tx.commit().await.map_err(|_| RETURN_FAILED)
 }
 
-/// JOB-014, FEE-018, FEE-020, FEE-038, PICK-022, D-4349: the Payment pending wait of `job` ran out
+/// JOB-014, FEE-018, FEE-020, FEE-038, PICK-022: the Payment pending wait of `job` ran out
 /// at `now`: a job no longer in Payment pending is left alone (JOB-006); with no waiting pick it
 /// returns to Quotes ready; a held pick restarts the wait ([`held`]); any other pick ends through
 /// [`end_pending`] as `payment_failed`.
@@ -357,7 +357,7 @@ pub async fn payment_returned(
     held(tx, (pick, job), (hold, row.status_at), now).await
 }
 
-/// D-4349: pick `pick` of `job` is held (`hold`) at `now`: the wait restarts from now (a job that
+/// Pick `pick` of `job` is held (`hold`) at `now`: the wait restarts from now (a job that
 /// moved on meanwhile is left alone, JOB-006); a held
 /// success queues one [`HELD_SUCCESS_KIND`] task; a pick held over [`HELD_LONG`] since `since`
 /// (the job's entry into Payment pending) raises its one High [`HELD_LONG_ALERT`] ever.
@@ -388,7 +388,7 @@ async fn held(
     Ok(())
 }
 
-/// D-4349: one High [`HELD_LONG_ALERT`] about pick `pick`, once per pick ever: an `audit_once`
+/// One High [`HELD_LONG_ALERT`] about pick `pick`, once per pick ever: an `audit_once`
 /// mark and the alert in the caller's transaction, so an acknowledged alert is not raised again.
 async fn held_long(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
     let mark = AuditEntry {

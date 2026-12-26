@@ -1,6 +1,6 @@
 //! The production release: `payments`' cleared pick becomes a paid or free pick, a proof and
-//! one release (PICK-022, PICK-023, PRIV-005, BIZ-014, CALL-001; T254, D-1563, D-1564, D-1739,
-//! D-1740).
+//! one release (PICK-022, PICK-023,
+//! PRIV-005, BIZ-014, CALL-001).
 //!
 //! [`PickReleaser`] is the `payments` `ReleaseSink` the Stripe webhook route hands each
 //! [`Releasable`] (`paid_release`), and the same sink takes `no_fee_release`'s for a $0 decision.
@@ -9,32 +9,32 @@
 //! whether this call moved it or an earlier one did, so a restart between the settle's commit
 //! and the release's claim releases on the retry, exactly once (the release row is the once). A
 //! pick that left awaiting confirm (cancelled, expired) is not moved and nothing is released. The
-//! homeowner's contact is the one `intake::api::job_homeowner` names (T246's page pick reads the
+//! homeowner's contact is the one `intake::api::job_homeowner` names (the page pick reads the
 //! same); the proof is minted with [`release_minter`] and `picks::api::release` gets the vault
 //! and the masked pool. `email_chosen` is the homeowner's PICK-018 choice stored with her page
-//! pick, `picks::api::contact_choice` (T266, D-1761): email opens the address she shared, a call
+//! pick, `picks::api::contact_choice`: email opens the address she shared, a call
 //! or a text pick (no stored choice) is a masked call. `Already`, `MovedOn` and
 //! `WaitingForAddress` are success to the route; a database or vault failure is
 //! `ReleaseError::Database`, its 500, so Stripe sends the event again.
 //!
-//! T433 (FEE-021, D-1547): a paid clearing whose pick `picks` left (cancelled, expired) is a late
-//! success: in the settle's transaction `payments::api::late_success` queues its refund and Casey's
-//! alert, once per pick, and nothing is released.
+//! FEE-021: a paid clearing whose pick `picks` left (cancelled, expired) is a late
+//! success: in the settle's transaction `payments::api::late_success` queues its refund and the
+//! owner's alert, once per pick, and nothing is released.
 //!
 //! [`stripe_webhook`] builds the route's `StripeWebhook` from the settings (SEC-036, SEC-039,
 //! SEC-049): the Stripe client, the `whsec_…` signing secret, the configured account and mode,
 //! the SEC-040 client-address policy, the vault and the masked pool.
 //!
-//! T255 (INT-029, D-1563, D-1739, D-3358, D-3431): [`address_in`], the `intake.address_in`
+//! INT-029: [`address_in`], the `intake.address_in`
 //! handler ([`register_address_in`]), re-releases an emergency pick whose release waited for the
 //! address: `picks::api::awaiting_address`, `payments::api::reclear_release` (its only caller)
 //! and `picks::api::settle` in one transaction, then the same mint and release, so the masked
 //! line opens then.
 //!
-//! T408 (OPS-001, OPS-024, D-3144): in safe mode `settle_and_release` holds the pick instead.
-//! T707 (D-4419): in safe mode an `intake.address_in` run releases nothing and queues the next
+//! OPS-001, OPS-024: in safe mode `settle_and_release` holds the pick instead.
+//! In safe mode an `intake.address_in` run releases nothing and queues the next
 //! run 15 minutes later (`address_in_due`); an unreadable safe mode fails closed. Every settle,
-//! held or not, leaves a pick whose job is already final (FEE-017, FEE-021, D-4791).
+//! held or not, leaves a pick whose job is already final (FEE-017, FEE-021).
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr};
@@ -72,7 +72,7 @@ pub const STRIPE_MODE: &str = "LAFTLY_ADAPTER_MODE_STRIPE";
 /// The Stripe API base URL; unset, the stand-in's or Stripe's own by mode (SEC-032).
 pub const STRIPE_BASE_URL: &str = "LAFTLY_STRIPE_BASE_URL";
 /// The High alert raised when a cleared pick's job has no open request naming its homeowner, so
-/// no proof can be minted (PICK-022, D-1739).
+/// no proof can be minted (PICK-022).
 pub const NO_CONTACT_ALERT: &str = "picks.release_no_contact";
 
 const BAD_ADDRESS_IN: &str = "bad intake.address_in payload";
@@ -83,7 +83,7 @@ const STAND_IN_HOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 const STAND_IN_STRIPE: &str = "http://127.0.0.1:4010/stripe";
 const STRIPE_API: &str = "https://api.stripe.com";
 
-/// The production Stripe webhook route's state: the real Stripe client and this sink (D-1480).
+/// The production Stripe webhook route's state: the real Stripe client and this sink.
 pub type StripeHooks = Arc<StripeWebhook<StripePayments, PickReleaser>>;
 
 /// The release sink: the pool, the vault the release reads, the masked pool its line comes from
@@ -107,10 +107,10 @@ impl PickReleaser {
         }
     }
 
-    /// Settles, mints and releases `cleared` (see the module docs; PICK-022, PRIV-005, BIZ-014,
-    /// D-1739): `MovedOn` for a pick that left awaiting confirm (a paid one's late-success refund
-    /// queued, FEE-021), else the release's answer. While safe mode is on (OPS-001, OPS-024,
-    /// D-3144) nothing is settled or released: a pick already released answers `Already`, any
+    /// Settles, mints and releases `cleared` (see the module docs; PICK-022, PRIV-005, BIZ-014):
+    /// `MovedOn` for a pick that left awaiting confirm (a paid one's late-success refund
+    /// queued, FEE-021), else the release's answer. While safe mode is on (OPS-001, OPS-024)
+    /// nothing is settled or released: a pick already released answers `Already`, any
     /// other queues its one held-release task (`release_hold`) and answers `MovedOn`.
     ///
     /// # Errors
@@ -140,7 +140,7 @@ impl PickReleaser {
     }
 
     /// The held-release task's settle and release, after its own safe-mode read (OPS-024,
-    /// FEE-017, FEE-021, PICK-022, D-4419): as [`Self::settle_and_release`] once safe mode is
+    /// FEE-017, FEE-021, PICK-022): as [`Self::settle_and_release`] once safe mode is
     /// off: a pick whose job went final (cancelled) while it was held is not moved, a paid one
     /// gets its one late-success refund and the answer is `MovedOn`.
     pub(crate) async fn release_now(
@@ -151,8 +151,8 @@ impl PickReleaser {
         self.settle_release(cleared, at).await
     }
 
-    /// Settles and releases `cleared` at `at`; on every path (held or not, D-4791) a pick moved
-    /// now for a job already final is rolled back and left (FEE-017, PICK-022, T707), so a later
+    /// Settles and releases `cleared` at `at`; on every path (held or not) a pick moved
+    /// now for a job already final is rolled back and left (FEE-017, PICK-022), so a later
     /// verified event for that pick releases nothing either.
     async fn settle_release(
         &self,
@@ -179,7 +179,7 @@ impl PickReleaser {
     }
 }
 
-/// FEE-017, OPS-024, PICK-022 (T707, D-4792): whether the settled pick's job is already in a
+/// FEE-017, OPS-024, PICK-022: whether the settled pick's job is already in a
 /// final status (cancelled, such as while its release was held or its address deferred) with
 /// the pick not yet released: a pick the settle just moved (`Settled::Moved`), or one already
 /// paid or free (`Settled::Was`) with no `picks.release` row; a `Was` pick already released is
@@ -206,7 +206,7 @@ async fn job_went_final(
     Ok(found.status.is_final())
 }
 
-/// FEE-017, FEE-021, PICK-022 (T707, D-4791, D-4792): leaves a pick whose job went final: the
+/// FEE-017, FEE-021, PICK-022: leaves a pick whose job went final: the
 /// settle's transaction `tx` is rolled back (no move, no re-clear), a paid pick gets its one
 /// late-success refund ([`moved_on_success`]) in a new one, and nothing is released (`MovedOn`).
 async fn leave_final(
@@ -224,10 +224,10 @@ async fn leave_final(
     Ok(Released::MovedOn)
 }
 
-/// FEE-021, D-1547 (T433): a verified paid success for a pick `picks` left (`Settled::Left`) is a
+/// FEE-021: a verified paid success for a pick `picks` left (`Settled::Left`) is a
 /// late success: `payments::api::late_success` with `PickNow::MovedOn`, in the settle's
-/// transaction, queues its refund and raises Casey's alert once per pick; nothing is released. A
-/// pick with no stored charge has nothing to refund.
+/// transaction, queues its refund and raises the owner's alert once per pick; nothing is released.
+/// A pick with no stored charge has nothing to refund.
 async fn moved_on_success(
     conn: &mut PgConnection,
     pick: Uuid,
@@ -241,7 +241,7 @@ async fn moved_on_success(
 
 /// Mints and releases a settled clearing: `MovedOn` for a pick the settle left, else the
 /// release for the job's homeowner contact with her stored contact choice as `email_chosen`
-/// (PICK-018, PICK-022, PICK-042, PRIV-005, D-1739, D-1761); the first release and T255's
+/// (PICK-018, PICK-022, PICK-042, PRIV-005); the first release and T255's
 /// re-release both come here.
 async fn release_settled(
     pool: &PgPool,
@@ -263,8 +263,8 @@ async fn release_settled(
         .map_err(|_| ReleaseError::Database)
 }
 
-/// Whether the homeowner chose email at the page pick (`picks::api::contact_choice`; PICK-018,
-/// D-1761); a text pick is a masked call.
+/// Whether the homeowner chose email at the page pick (`picks::api::contact_choice`; PICK-018);
+/// a text pick is a masked call.
 async fn email_chosen(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
     let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
     let choice = contact_choice(&mut conn, pick)
@@ -273,9 +273,9 @@ async fn email_chosen(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
     Ok(choice.email_chosen())
 }
 
-/// The job's homeowner contact through `intake` (D-1602); with none, one open High
+/// The job's homeowner contact through `intake`; with none, one open High
 /// [`NO_CONTACT_ALERT`] about the pick and `None` (the release is `MovedOn` and nothing
-/// retries it; a person acts on the alert, D-2017).
+/// retries it; a person acts on the alert).
 async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>, ReleaseError> {
     let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
     let found = job_homeowner(&mut conn, job)
@@ -290,7 +290,7 @@ async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>
 }
 
 /// The re-release once an emergency address arrived (INT-029, PICK-022, SEC-030, OPS-001,
-/// OPS-024, D-1563, D-1739, D-3358, D-3384, D-4419): [`address_in_due`] with no due time, so
+/// OPS-024): [`address_in_due`] with no due time, so
 /// safe mode is read first and, while it is on, nothing is released and the next run is queued.
 /// Then, in one transaction, `picks::api::awaiting_address` must find the pick's
 /// `picks.address_wait` row (with none, nothing is re-cleared or released),
@@ -316,7 +316,7 @@ pub async fn address_in(
     address_in_due(pool, keys, pick, (at, None)).await
 }
 
-/// The safe-mode gate of the re-release (OPS-001, OPS-024, D-3263, D-3879, D-4419): `run_at` is
+/// The safe-mode gate of the re-release (OPS-001, OPS-024): `run_at` is
 /// the run's payload due time (`None` for `intake`'s first run). An unreadable `ops.safe_mode`
 /// is `ReleaseError::Database` (fails closed); while it is on, nothing is released, the next
 /// run is queued ([`defer_address_in`]) and the answer is `MovedOn`; else [`rerelease`].
@@ -339,7 +339,7 @@ async fn address_in_due(
 }
 
 /// Queues the next [`ADDRESS_IN_KIND`] run of `pick` [`HOLD_EVERY`] after the run's due time
-/// (`at` when it has none), payload `{"pick", "run_at"}` (OPS-024, D-3263, D-4419). The first
+/// (`at` when it has none), payload `{"pick", "run_at"}` (OPS-024). The first
 /// deferral's key is `intake.address_in.<pick>.held` (`intake`'s own `intake.address_in.<pick>`
 /// is used for all time), every later one `intake.address_in.<pick>.<run_at microseconds>` of
 /// the run it follows, so a rerun of a run queues nothing.
@@ -367,7 +367,7 @@ async fn defer_address_in(
 }
 
 /// The re-release itself, once safe mode is off (see [`address_in`]; INT-029, PICK-022,
-/// SEC-030, D-3384).
+/// SEC-030).
 async fn rerelease(
     pool: &PgPool,
     keys: (&Vault, &MaskedPool),
@@ -397,7 +397,7 @@ async fn rerelease(
 }
 
 /// The pick and the optional due time of an `intake.address_in` payload (`{"pick"}` from
-/// `intake`, `{"pick", "run_at"}` from a deferral; D-4419); a bad `run_at` is a bad payload.
+/// `intake`, `{"pick", "run_at"}` from a deferral); a bad `run_at` is a bad payload.
 fn address_payload(payload: &Value) -> Option<(Uuid, Option<Timestamp>)> {
     let pick = Uuid::parse_str(payload["pick"].as_str()?).ok()?;
     let run_at = match &payload["run_at"] {
@@ -408,7 +408,7 @@ fn address_payload(payload: &Value) -> Option<(Uuid, Option<Timestamp>)> {
 }
 
 /// Registers the [`ADDRESS_IN_KIND`] handler over the vault from `pairs` and `masked` on
-/// `clock` (INT-029, OPS-001, D-1739, D-4419): it reads the payload's pick and due time and runs
+/// `clock` (INT-029, OPS-001): it reads the payload's pick and due time and runs
 /// the safe-mode gate and re-release. Called by `worker_registry` with the Twilio settings;
 /// without both vault keys nothing is registered (dev and CI), as `vault_from` allows.
 ///
@@ -448,7 +448,7 @@ impl ReleaseSink for PickReleaser {
 }
 
 /// The Stripe webhook route's state from `settings` and the same `pairs` (SEC-036, SEC-039,
-/// SEC-040, SEC-049, D-1480): with [`WEBHOOK_SECRET`] set, the Stripe secret key, the Stripe
+/// SEC-040, SEC-049): with [`WEBHOOK_SECRET`] set, the Stripe secret key, the Stripe
 /// account, both vault keys and the Twilio settings (the masked pool) are required; unset, `None`
 /// in dev and CI (no route) and an error in the test and live projects, which Stripe must reach.
 ///
@@ -465,7 +465,7 @@ where
     stripe_webhook_with_clock(settings, pool, pairs, Arc::new(SystemClock))
 }
 
-/// [`stripe_webhook`] on `clock` (D-5836): the web binary passes the test-control clock, so the
+/// [`stripe_webhook`] on `clock`: the web binary passes the test-control clock, so the
 /// Stripe dispatch, Confirm and [`PickReleaser`] settle and release at its business time, while
 /// signature freshness and sessions read its `real_now()`; the release build's clock is the
 /// system clock (SEC-035).
@@ -549,7 +549,7 @@ pub(crate) fn stripe_mode(environment: Environment, raw: Option<&str>) -> io::Re
 }
 
 /// The Stripe API's base URL, checked (SEC-032): the one set, else the stand-in's or Stripe's own
-/// by `mode`. The one place that picks it, for the client here and the card detach (L-0031).
+/// by `mode`. The one place that picks it, for the client here and the card detach.
 pub(crate) fn stripe_base(
     environment: Environment,
     mode: AdapterMode,
@@ -578,7 +578,7 @@ fn stripe_client(
 
 #[cfg(test)]
 mod tests {
-    //! The route's settings (SEC-002, SEC-036, SEC-049, D-1480): when the Stripe webhook is built,
+    //! The route's settings (SEC-002, SEC-036, SEC-049): when the Stripe webhook is built,
     //! and the mode rule. The release itself is `tests/release_recovery.rs`. Fake values only.
 
     use laftly_adapters::api::AdapterMode;
@@ -642,7 +642,7 @@ mod tests {
         assert!(error.contains(STRIPE_MODE), "{error}");
     }
 
-    /// SEC-032 (L-0031): with no base URL set only the stand-in mode picks the stand-in, and only
+    /// SEC-032: with no base URL set only the stand-in mode picks the stand-in, and only
     /// a real mode picks Stripe's API; a set one is used, and refused when remote over http.
     #[test]
     fn the_stripe_base_url_follows_the_mode() {

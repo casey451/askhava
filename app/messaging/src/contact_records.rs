@@ -1,5 +1,5 @@
 //! What `messaging` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, CON-022, CON-035. Decisions: D-7676.
+//! Requirements: PRIV-032, CON-022, CON-035.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

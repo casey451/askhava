@@ -1,16 +1,16 @@
 //! The two emails an opted-out homeowner may get instead of a text (CON-030, CON-009, CON-016,
-//! CON-012, T360, D-2629, D-3094).
+//! CON-012).
 //!
 //! [`queue_optout_confirmation_email`]: while texting is off or suspended an opt-out is recorded
 //! at once and confirmed by email when one is on file, never by a later text (CON-030). It queues
-//! T094's `Notice::OptedOut` (the CON-009 text in her language) through `queue_email`, with the
+//! `Notice::OptedOut` (the CON-009 text in her language) through `queue_email`, with the
 //! opt-out event as its subject, so one event gives one email and a repeat none.
 //!
 //! [`queue_optout_wrote_again`]: a listed homeowner who writes without START (`Outcome::Suppressed`)
 //! is emailed how to text again and that her open requests go on on the quote page and by email
 //! (CON-016, CON-012), at most once per Arizona day (key over template, contact and day); with no
 //! email on file one `ops` audit row `messaging.optout_wrote_again` on the inbox row, IDs only, is
-//! what Casey's weekly digest counts (T204), once per message. That email is not one of
+//! what the owner's weekly digest counts, once per message. That email is not one of
 //! `queue_email`'s notices, so it renders itself in `templates/email_layout.html` here and is
 //! stored through `models::insert_email`, as `checkin_email` does; nothing is in the text registry.
 //! Her email is read under `messaging`'s send grant only to learn whether one exists, outside any
@@ -38,7 +38,7 @@ use crate::templates::{Audience, Language};
 pub const OPTOUT_CONFIRMATION_EMAIL: &str = "optout_confirmation_email";
 /// The CON-016 email's template ID; with the contact and Arizona day it keys it.
 pub const OPTOUT_WROTE_AGAIN_EMAIL: &str = "optout_wrote_again_email";
-/// The audit action on the inbox row when a listed homeowner with no email wrote (CON-016, T204).
+/// The audit action on the inbox row when a listed homeowner with no email wrote (CON-016).
 pub const WROTE_AGAIN_ACTION: &str = "messaging.optout_wrote_again";
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
@@ -82,11 +82,11 @@ pub enum WroteAgain {
     Listed(bool),
 }
 
-/// D-3165: whether homeowner `contact` has an email on file, read under the send grant outside
+/// Whether homeowner `contact` has an email on file, read under the send grant outside
 /// any transaction (the address is dropped at once). A contact that can never be read (no such
 /// contact, a sealed value that will not open) counts as none, so she is listed rather than lost,
-/// as `outbox_sender::homeowner_phone` does (D-3149); only a failure that may pass (the database,
-/// the audit write) is [`EmailError::AddressUnread`], which the caller retries (D-7412).
+/// as `outbox_sender::homeowner_phone` does; only a failure that may pass (the database,
+/// the audit write) is [`EmailError::AddressUnread`], which the caller retries.
 async fn email_on_file(
     db: &mut PgConnection,
     vault: &Vault,
@@ -212,8 +212,8 @@ pub fn render_wrote_again(
 /// setting is on and she chose Spanish; this function does not check the setting. With an email
 /// on file it stores the wrote-again email at most once per Arizona day (key over template,
 /// contact and day; the first message's inbox ID is its subject); with none, or a contact that can
-/// never be read (D-3165), it writes one `ops` audit row [`WROTE_AGAIN_ACTION`] on the inbox row,
-/// once per message, for the weekly digest. No call-back either way (D-226).
+/// never be read, it writes one `ops` audit row [`WROTE_AGAIN_ACTION`] on the inbox row,
+/// once per message, for the weekly digest. No call-back either way.
 ///
 /// # Errors
 /// [`EmailError::AddressUnread`] when the vault read fails in a way that may pass (the caller

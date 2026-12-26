@@ -41,7 +41,7 @@ pub(super) fn number(t: &Text, j: usize) -> Option<Num> {
 }
 
 /// Follows corrections from a claim's end iteratively (a long chain cannot overflow the stack);
-/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038, D-6237).
+/// each target adds its tier to the one choice, so the lowest valid tier wins (INT-038).
 pub(super) fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
     while let Some(k) = correction(t, end) {
         match target(t, k, out) {
@@ -52,7 +52,7 @@ pub(super) fn chain(t: &Text, mut end: usize, out: &mut Vec<AgeStop>) {
 }
 
 /// The start of a correction's target at `end`: an optional comma or period, `but` or `pero`,
-/// then `actually`, `really` or `en realidad` (D-6090; the comma, D-6237; the period, D-6213).
+/// then `actually`, `really` or `en realidad` (the comma; the period).
 fn correction(t: &Text, end: usize) -> Option<usize> {
     let b = end + usize::from(matches!(t.mark(end), Some("," | ".")));
     if !(t.is(b, "but") || t.is(b, "pero")) {
@@ -63,7 +63,7 @@ fn correction(t: &Text, end: usize) -> Option<usize> {
         .find_map(|w| t.phrase(b + 1, w))
 }
 
-/// A digit run at `j` (D-6090): a joined comma or point then digits is a decimal (its whole part
+/// A digit run at `j`: a joined comma or point then digits is a decimal (its whole part
 /// counts) unless the comma has exactly three digits after it; a joined `-` or `/` is a range.
 pub(super) fn digits(t: &Text, j: usize) -> Option<Num> {
     if j > 0 && t.joined(j) && matches!(t.mark(j - 1), Some("#" | "$")) {
@@ -133,7 +133,7 @@ fn skip_ish(t: &Text, k: usize) -> usize {
     m
 }
 
-/// A run of three or more comma-joined numbers is no age (D-6090).
+/// A run of three or more comma-joined numbers is no age.
 fn comma_list(t: &Text, k: usize) -> bool {
     let num = |i| t.kind(i) == Some(Kind::Num);
     t.mark(k) == Some(",") && num(k + 1) && t.mark(k + 2) == Some(",") && num(k + 3)
@@ -157,7 +157,7 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
         return false;
     };
     let larger = second.text.len() <= 3 && second.text.parse::<u32>().is_ok_and(|v| v > val);
-    // L-1595, D-6847: for "12- 15" exclude only a bare interval here.
+    // For "12- 15" exclude only a bare interval here.
     // Let range_tail check that "minutes away" ends the entire message.
     if t.joined(k) {
         return dash && larger && tail_end(t, k + 2);
@@ -169,7 +169,7 @@ fn range(t: &Text, k: usize, val: u32) -> bool {
 /// A correction's target at `k`, after an optional comma and up to two `I'm` hedges: an `under`
 /// or `not` form, a generic minor, a `menor` form, `a` before a number with a full unit, or a
 /// number with a full unit or the unitless boundary (N minus 1 after an N-minus-1 hedge). Adds
-/// its tier and returns its end (INT-038, D-6237, D-6213).
+/// its tier and returns its end (INT-038).
 fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
     let k = k + usize::from(t.mark(k) == Some(","));
     let (h, count, minus1) = t.hedges(k, HEDGES, 2);
@@ -197,7 +197,7 @@ fn target(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
 }
 
 /// An adult number word at `j` ([`ADULT`]), read only by [`claim`] so a correction after it is
-/// followed (D-6237).
+/// followed.
 fn adult(t: &Text, j: usize) -> Option<Num> {
     let w = t.word(j)?;
     let val = ADULT.iter().find(|a| a.0 == w)?.1;
@@ -209,7 +209,7 @@ fn adult(t: &Text, j: usize) -> Option<Num> {
 }
 
 /// `a minor`, `underage` or `under age` at a strict boundary after `I'm`: adds Under18 and
-/// returns the end of the form, where a correction may follow (INT-038, D-6237).
+/// returns the end of the form, where a correction may follow (INT-038).
 pub(super) fn minor(t: &Text, k: usize, out: &mut Vec<AgeStop>) -> Option<usize> {
     let end = ["a minor", "underage", "under age"]
         .iter()
@@ -250,7 +250,7 @@ fn judge(t: &Text, n: &Num, unit: Unit, end: usize, c: Ctx) -> Option<(u32, usiz
     ok.then(|| (n.val.saturating_sub(u32::from(c.minus1)), end))
 }
 
-/// L-1595, INT-038: check explicit intervals before `digits` rejects joined
+/// INT-038: check explicit intervals before `digits` rejects joined
 /// ranges or a mixed separator leaves the first number looking like a bare age.
 /// Only the upper bound can establish a stop or deletion, even with a hedge.
 fn claim_number(t: &Text, j: usize, c: Ctx) -> Option<(Num, Ctx)> {

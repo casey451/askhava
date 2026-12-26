@@ -5,7 +5,7 @@ Laftly's code is written, changed and fixed by AI sessions, so it has to explain
 ## 1. Where a fresh session starts
 
 1. `CLAUDE.md` at the root: the rules and the reading order.
-2. `AGENTS.md` (map); `docs/README.md` once T141 writes it.
+2. `AGENTS.md`: the map.
 3. `docs/architecture.md`: the modules, what each owns, and the dependency rules.
 4. The crate's own `CLAUDE.md` (section 2) for the module it is changing, and the lines of its `NOTES.md` that name the requirement IDs at hand.
 5. The spec file for the requirement (`docs/spec/*.md`), found by its ID.
@@ -25,23 +25,90 @@ Except for the trim above, condensing or restructuring either file (joining entr
 
 ## 3. Every Rust file opens with a module comment
 
-The first lines of every `.rs` file under `app/` and `tests/` are `//!` comments. They say what the file does, why it exists, and the requirement IDs it implements or tests. In a new file, or one a task rewrites, line 1 of the `//!` header is one plain sentence of at most 100 characters with no IDs; IDs go on a `Requirements:` or `Decisions:` line; no task history. Example:
+The first lines of every `.rs` file under `app/` and `tests/` are `//!` comments; `scripts/check_code_docs.py` fails a file without one. Sections 3 and 4 hold for new files and every comment a change touches. Many older comments don't meet them yet; bring those up to standard when you change the code under them. No script checks the style yet.
+
+**The header is at most 12 lines.** Line 1 is one plain sentence of at most 100 characters, with no IDs, saying what the file does. Then comes why it exists and the one thing not to break. The last line is `Requirements:` with the IDs, and nothing else.
+
+Good:
 
 ```rust
-//! Introduction fee by job size.
-//! Requirements: FEE-001, FEE-033, FEE-039, FEE-043.
+//! Works out the introduction fee from the size of the job.
 //!
-//! Turns a quote into its fee tier. Ongoing service counts 4 months of the monthly
-//! price and never pays more than $75. The tier is fixed at the pick; nothing here talks to Stripe.
+//! Every business pays one of three fixed amounts, never a percentage, so the fee can be shown
+//! before anyone agrees to it. Ongoing service counts as 4 months of its monthly price.
+//! Keep this file pure: nothing here may talk to Stripe or the database.
+//! Requirements: FEE-001, FEE-002, FEE-008, REC-002.
 ```
+
+Bad (codes before the point, and a diary of who built it):
+
+```rust
+//! Introduction fee by job size for a chosen quote (FEE-001 to FEE-008, FEE-039,
+//! FEE-043 to FEE-045, REC-001 to REC-006, REC-010, D-009, D-033, D-399, D-403).
+//! T060: [`fee_at_pick`] fixes the fee at the pick from the chosen quote alone.
+```
+
+**What no comment under `app/*/src` (test files aside) or in a page template may hold:**
+
+- a decision, bug or task code (`D-`, `L-` or `T` and a number): write the reason in words;
+- a date, or what the code used to do: git holds the history;
+- the name of the owner, or of an AI tool, model or review robot. People are "the owner", "the homeowner", "the business", and "they". "Claude" stays only where it names the AI service the product itself calls.
+
+**Requirement IDs stay** (`FEE-016`). A file never names fewer different requirement IDs than before: `rg FEE-016` must keep finding the code, and the check in section 5 depends on it. Test files keep their requirement and `TD-` IDs. Migration headers and `NOTES.md` have their own form (sections 6 and 2).
 
 ## 4. Every public item has a doc comment
 
-- The workspace lints deny `missing_docs` and turn on clippy's `missing_errors_doc` and `missing_panics_doc` (T009), so a public item with no `///` comment fails `Ci`.
-- A function that applies a business rule names the requirement IDs in its doc comment, so a search for `FEE-039` finds the code, the test and the spec line.
-- Comments say *why*. Names say *what*. No comment restates the code.
-- A number that comes from the spec (a fee, a timer, a limit) lives in the catalog or settings, never as a bare literal in logic, and its comment names the requirement.
-- Laftly is national-ready (D-1515): new code takes market-specific values (the towns, the licensing and identity sources, the quiet-hours and business-clock time zone, tax treatment, a launch date) from data (`docs/catalog/markets.yaml` and the catalog tables, or settings), never as a literal Lake Havasu City or Arizona value, except where a requirement line names one (for example JOB-007, LIC-011, QH-001, FEE-046), and such a literal's comment names that requirement.
+The workspace lints deny `missing_docs` and turn on clippy's `missing_errors_doc` and `missing_panics_doc`, so a public item with no `///` comment fails `Ci`.
+
+**An item's comment** is one or two plain sentences: what the caller gets, and what would surprise them. A function that applies a business rule ends with the requirement IDs in parentheses.
+
+```rust
+// Good
+/// Handles one reply inside an open request and returns the texts it queued, in order.
+/// Returns none when this person may not be texted right now (INT-037, INT-043, CON-009).
+
+// Bad: ten codes before the first word, then "as the module comment says"
+/// INT-043, INT-049, INT-025, INT-037, INT-016, INT-017, INT-027, CON-009, D-3702, D-4441: one
+/// reply in open request `conversation` that moved on, as the module comment says.
+```
+
+**A comment inside a function** says why. Names say what. No comment restates the code.
+
+```rust
+// Good
+// Not `close_on_drop`: over TLS that waits for the stalled server to say goodbye, up to 5 seconds,
+// and the pool's place is taken meanwhile.
+
+// Bad: opens with a bug number that a reader has nowhere to look up
+// L-3419: AI-only settings wait until a credential enables the client.
+```
+
+**Code that nothing calls yet** starts its comment with "Not connected yet:" and says what is missing. It points to `docs/status.md`, where the feature is listed, and never names a task. Whoever connects it removes the words and the line on that page.
+
+```rust
+// Good
+/// Not connected yet: nothing calls this, so the after-hours tick stays on (see `docs/status.md`).
+/// Suspends a business's after-hours emails when it ignored too many night cards (BIZ-007).
+
+// Bad: reads as if it already happens
+/// BIZ-007, D-362: suspends the tick after [`missed_in_a_row`] and queues the owner's email.
+```
+
+**Several values of one type travel in a named struct, never a tuple.** Two IDs in a tuple can be swapped, and the compiler can't tell. Older functions still take tuples; new ones don't.
+
+```rust
+// Good: the call site says which ID is which
+pub(crate) struct Parties { pub(crate) business: Uuid, pub(crate) job: Uuid }
+pub(crate) async fn announce_end(tx: &mut PgConnection, pick: Uuid, parties: Parties, ...)
+
+// Bad
+pub(crate) async fn announce_end(tx: &mut PgConnection, pick: Uuid, (business, job): (Uuid, Uuid), ...)
+```
+
+**Numbers and places come from data:**
+
+- A number from the spec (a fee, a timer, a limit) lives in the catalog or settings, never as a bare literal in logic, and its comment names the requirement.
+- Laftly is built to open in other places. New code reads market values (the towns, the licensing and identity sources, the time zone for quiet hours and the business clock, tax treatment, a launch date) from data: `docs/catalog/markets.yaml` and the catalog tables, or settings. It never holds a literal Lake Havasu City or Arizona value, except where a requirement line names one (for example JOB-007, LIC-011, QH-001, FEE-046), and that literal's comment names the requirement (D-1515).
 
 ## 5. Every requirement can be traced
 

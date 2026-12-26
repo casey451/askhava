@@ -1,4 +1,4 @@
-//! Leaving Laftly and the optional reason (BIZ-051, BIZ-054; D-446, D-463, D-491; T228).
+//! Leaving Laftly and the optional reason (BIZ-051, BIZ-054).
 //!
 //! [`leave`] moves the business to `removed` (final, BIZ-009) with its audit row, inside the
 //! caller's transaction; `portals::business_left` runs it with the quote withdrawals, the pick
@@ -151,7 +151,7 @@ pub async fn reason_asked(
     Ok(row.is_some())
 }
 
-/// BIZ-054, D-463: stores the answer (or `None`, skipped) once per business; `false` when the
+/// BIZ-054: stores the answer (or `None`, skipped) once per business; `false` when the
 /// business was already asked, which keeps the first answer. Never changes a status, a pause, a
 /// card match or a fee.
 ///
@@ -218,7 +218,7 @@ pub(crate) async fn answers_between(
         .collect())
 }
 
-/// BIZ-054: the pause question is due when the business paused itself (BIZ-010; not Casey or a
+/// BIZ-054: the pause question is due when the business paused itself (BIZ-010; not the owner or a
 /// rule), has been paused for more than `after_days` days (strictly), and was never asked.
 ///
 /// # Errors
@@ -254,7 +254,7 @@ pub async fn leave(
     apply(tx, business, Event::Remove, Actor::Business(business), now).await
 }
 
-/// BIZ-054, L-0701: store an answer or skip only while the business still
+/// BIZ-054: store an answer or skip only while the business still
 /// qualifies. Resume, rule pauses and departure all update the locked row.
 ///
 /// # Errors

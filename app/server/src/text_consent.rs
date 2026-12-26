@@ -1,5 +1,5 @@
-//! The served business text-consent page (CON-019, BIZ-036, TXT-035, SEC-004, SEC-009; T522,
-//! D-3879, D-3881).
+//! The served business text-consent page
+//! (CON-019, BIZ-036, TXT-035, SEC-004, SEC-009).
 //!
 //! [`routes`] serves `GET` and `POST` [`TEXT_CONSENT_ROUTE`] over `portals`' `text_consent_page`
 //! and `record_text_consent`; `build_router` always merges it. Both read `business_principal`
@@ -152,7 +152,7 @@ impl ConsentForm {
     }
 }
 
-/// `POST` [`TEXT_CONSENT_ROUTE`] (CON-019, BIZ-036, TXT-035, D-2707): stores the ticked box for
+/// `POST` [`TEXT_CONSENT_ROUTE`] (CON-019, BIZ-036, TXT-035): stores the ticked box for
 /// one of the member's own phones at the number version shown; an unticked box is a 422 with the
 /// error, a changed number or another phone shows the page again, and texting off stores nothing.
 async fn page_post(

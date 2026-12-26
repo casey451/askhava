@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{#- The business sign-up screens in Spanish (T488; WEB-019, D-180, D-3144, D-3805): the same fields
+{#- The business sign-up screens in Spanish (WEB-019): the same fields
     and steps as business_signup.html, served when the request carries lang=es (the Spanish business
     page's sign-up link adds it, and every form below posts it again in a hidden field). All Spanish
-    here is a draft marked for native-speaker review (D-180). The consent wording stays exactly as
+    here is a draft marked for native-speaker review. The consent wording stays exactly as
     `businesses::api::consent_box` gives it, in English, since that is the text the consent record
     stores (CON-019); a Spanish line above it says so. Trade names stay as the catalog writes them
     (lang="en"). Business statement: "no es contratista" (WORD-002). forms.css comes first in `main`
-    so the native checkboxes keep their edge (A11Y-007, D-3700). T588 (A11Y-012, CON-019, D-4052):
+    so the native checkboxes keep their edge (A11Y-007). A11Y-012, CON-019:
     a refused post keeps the email, text phone and ticked categories; the pest attestation and the
     consent box show ticked only when ticked in that same post, never on a fresh form, from
     anything stored, or when the shown wording changed (CONSENT_AGAIN). -#}

@@ -1,14 +1,14 @@
-//! The site's router and the banner read every site page makes (WEB-001, WEB-007, T101).
+//! The site's router and the banner read every site page makes (WEB-001, WEB-007).
 //!
 //! [`site_routes`] mounts the compiled-in files of [`crate::assets`] at `/static/site/<name>` with
 //! one `nest_service` and no route call of its own (D-3106: the security route scan reads
 //! every route call as a page route); an unlisted name answers 404 and a method other than `GET` or `HEAD` 405 with
 //! `Allow`. Each later site task merges its own page router in `server::build_router`. Every site
 //! page extends `templates/site_layout.html` and sets its `banner_shown` field from
-//! [`banner_shown`] before it renders (WEB-007, D-1843, D-3144), or from [`banner_shown_on`] on
-//! a connection the page already holds (D-4098).
+//! [`banner_shown`] before it renders (WEB-007), or from [`banner_shown_on`] on
+//! a connection the page already holds.
 //!
-//! Caching and compression (T616, WEB-030, D-4252, D-5318): the file service is wrapped, inside
+//! Caching and compression (WEB-030): the file service is wrapped, inside
 //! out, in a `CompressionLayer` that gzips or Brotli-compresses only `text/css` and
 //! `image/svg+xml` (static files only: no page passes through it, so no CSRF token is ever
 //! compressed, the BREACH rule), then in [`revalidate`], which sees the coding that layer chose
@@ -26,8 +26,8 @@ use tower_http::compression::CompressionLayer;
 
 use crate::assets;
 
-/// WEB-001: the site's router: the static files at `/static/site/<name>` (T101), compressed when
-/// they are text and revalidated by `ETag` (WEB-030, D-4252). Site pages added by later tasks
+/// WEB-001: the site's router: the static files at `/static/site/<name>`, compressed when
+/// they are text and revalidated by `ETag` (WEB-030). Site pages added by later tasks
 /// merge their own routers beside it in `server::build_router`.
 pub fn site_routes() -> Router {
     let files = get(asset)
@@ -39,7 +39,7 @@ pub fn site_routes() -> Router {
 /// `GET /static/site/<name>`: a listed file with its MIME type, its cache rule and a strong
 /// `ETag` of the first 16 hex digits of its SHA256, else 404 (WEB-001, SEC-013, WEB-030). The
 /// stylesheet keeps its hour, so the next page's stylesheet comes from the browser's cache and a
-/// page's `autofocus` is not held back by a fetch (A11Y-030, D-3901).
+/// page's `autofocus` is not held back by a fetch (A11Y-030).
 async fn asset(uri: Uri) -> Response {
     let name = uri.path().strip_prefix('/').unwrap_or_default();
     match (assets::find(name), assets::sha256(name)) {
@@ -59,7 +59,7 @@ async fn asset(uri: Uri) -> Response {
     }
 }
 
-/// WEB-030, D-4252: only a successful stylesheet or SVG answer is compressed; fonts, photos and
+/// WEB-030: only a successful stylesheet or SVG answer is compressed; fonts, photos and
 /// PNGs are compressed already.
 fn compressible(status: StatusCode, _: Version, headers: &HeaderMap, _: &Extensions) -> bool {
     let kind = headers
@@ -69,7 +69,7 @@ fn compressible(status: StatusCode, _: Version, headers: &HeaderMap, _: &Extensi
     status == StatusCode::OK && (kind.starts_with("text/css") || kind.starts_with("image/svg+xml"))
 }
 
-/// WEB-030, D-5318: outside the compression, so it sees the chosen `Content-Encoding`: the
+/// WEB-030: outside the compression, so it sees the chosen `Content-Encoding`: the
 /// `ETag` gains `-gzip` or `-br` for a compressed answer, `Vary: Accept-Encoding` is set, and an
 /// `If-None-Match` naming the tag (or `*`) gets a 304 with the `ETag`, `Cache-Control` and `Vary`
 /// and no body. An answer with no `ETag` (a 404, a 405) passes unchanged.
@@ -127,7 +127,7 @@ fn not_modified(full: &HeaderMap) -> Response {
     answer
 }
 
-/// WEB-007, D-1843: whether a site page shows the status banner, read from `ops::api` before the
+/// WEB-007: whether a site page shows the status banner, read from `ops::api` before the
 /// page renders. The banner is hidden by default, so a failed read shows the page without it and
 /// logs one warning with no values (R5).
 pub async fn banner_shown(pool: &PgPool) -> bool {
@@ -137,7 +137,7 @@ pub async fn banner_shown(pool: &PgPool) -> bool {
     }
 }
 
-/// WEB-007, D-1843, D-4098: [`banner_shown`] on a connection the page already holds, so a page
+/// WEB-007: [`banner_shown`] on a connection the page already holds, so a page
 /// that reads more (the home page's numbers) takes one pooled connection, not two. The same
 /// fail-closed rule: a failed read hides the banner and logs one warning with no values (R5).
 pub async fn banner_shown_on(db: &mut PgConnection) -> bool {
@@ -147,7 +147,7 @@ pub async fn banner_shown_on(db: &mut PgConnection) -> bool {
     }
 }
 
-/// WEB-007, AI-018, D-7652: the banner and the AI switch (read in `env`) on one pooled connection,
+/// WEB-007, AI-018: the banner and the AI switch (read in `env`) on one pooled connection,
 /// so a full pool is waited for once. A failed acquire or read hides the banner and counts the AI as
 /// off, each with one warning and no values (R5).
 pub(crate) async fn banner_and_ai(pool: &PgPool, env: Environment) -> (bool, bool) {
@@ -165,7 +165,7 @@ pub(crate) async fn banner_and_ai(pool: &PgPool, env: Environment) -> (bool, boo
     (shown, ai_on)
 }
 
-/// AI-026, D-492, L-2467: whether the request page shows AI-026's line: unless the AI switch, as read
+/// AI-026: whether the request page shows AI-026's line: unless the AI switch, as read
 /// in `env`, is off. A failed acquire or read shows it, since the AI may be on, with one warning and
 /// no values; AI-018's pages count such a read as off ([`banner_and_ai`]).
 pub(crate) async fn ai_line_shown(pool: &PgPool, env: Environment) -> bool {

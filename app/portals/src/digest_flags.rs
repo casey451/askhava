@@ -1,15 +1,15 @@
 //! The weekly digest and the owner-portal flags (OPS-027, OPS-030, OPS-031, OPS-033, OPS-034,
-//! OPS-041, BIZ-054, CON-016; D-219, D-3880, D-3882, T524).
+//! OPS-041, BIZ-054, CON-016).
 //!
 //! [`weekly_digest`] lists every OPS-030 item for a half-open window as counts and job numbers,
 //! read only through other modules' readers; it computes no input itself, and an item with no
-//! reader yet (unreadable business texts) is reported as such, never queried (D-3880).
+//! reader yet (unreadable business texts) is reported as such, never queried.
 //! [`owner_flags`] applies the [`OwnerFlagLimits`] settings to the monthly inputs; a flag changes
 //! nothing. [`owner_digest_view`] is what the owner page shows (T815 serves it at
 //! [`OWNER_DIGEST_ROUTE`]): the digest, the flags, the help requests due in the next 4 days, and
 //! PROBLEM reply words only under an [`OwnerSessionProof`] (PRIV-006). No result holds a
 //! homeowner contact detail or vault ID (PRIV-028). The test-restore action names are passed in,
-//! since `portals` may not call `recovery` (D-4932).
+//! since `portals` may not call `recovery`.
 
 use jiff::{SignedDuration, Span, Timestamp};
 use laftly_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
@@ -24,7 +24,7 @@ use laftly_quotes::api::TradeJobs;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// The owner-portal path of the digest view, the weekly email's one portal link (D-5319).
+/// The owner-portal path of the digest view, the weekly email's one portal link.
 pub const OWNER_DIGEST_ROUTE: &str = "/owner/digest";
 /// OPS-030: one digest covers the week before it.
 pub const DIGEST_WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
@@ -43,7 +43,7 @@ pub enum DigestError {
     Database,
 }
 
-/// One OPS-030 item: its label, its count (`None` when no reader exists yet, D-3880) and its job
+/// One OPS-030 item: its label, its count (`None` when no reader exists yet) and its job
 /// numbers or code-name details (trades, answers, due times); never a contact detail.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DigestLine {
@@ -79,7 +79,7 @@ pub struct CrowdedTrade {
     pub quotes_per_win_tenths: Option<i64>,
 }
 
-/// The owner flags for Casey's monthly review; none acts on anything (OPS-027, OPS-031, OPS-034).
+/// The owner flags for the owner's monthly review; none acts on anything (OPS-027, OPS-031, OPS-034).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OwnerFlags {
     /// OPS-027: crowded trades.
@@ -100,7 +100,7 @@ pub struct ProblemReply {
     pub words: String,
 }
 
-/// What the owner digest page shows (OPS-030, OPS-033, D-5318).
+/// What the owner digest page shows (OPS-030, OPS-033).
 pub struct OwnerDigestView {
     /// The last week's digest.
     pub digest: Digest,
@@ -113,7 +113,7 @@ pub struct OwnerDigestView {
 }
 
 /// The settings the digest and the flags read: the flag numbers and T648's restore audit
-/// actions, passed or failed (D-4932).
+/// actions, passed or failed.
 #[derive(Debug, Clone, Copy)]
 pub struct DigestInputs<'a> {
     /// The flag numbers.
@@ -149,7 +149,7 @@ async fn numbers(conn: &mut PgConnection, jobs: &[Uuid]) -> Result<Vec<String>, 
     Ok(numbers.map(|number| format!("#{number}")).collect())
 }
 
-/// OPS-030, D-3883: automatic activations and pauses (the system actor's status rows), no-shows,
+/// OPS-030: automatic activations and pauses (the system actor's status rows), no-shows,
 /// license-unknown counts and BIZ-054's leaving answers.
 async fn business_lines(
     conn: &mut PgConnection,
@@ -207,7 +207,7 @@ fn answer(by: AskedBy, choice: Option<LeaveReason>) -> String {
     format!("{by}: {choice}")
 }
 
-/// OPS-030, D-219, D-5706: each complaint alert's job number and whether its business replied
+/// OPS-030: each complaint alert's job number and whether its business replied
 /// (`replied` or `no reply`), read through `businesses::api::casey_views`; never the reply's words.
 async fn complaint_refs(
     conn: &mut PgConnection,
@@ -344,7 +344,7 @@ fn due_time(at: Timestamp) -> String {
         .to_string()
 }
 
-/// OPS-013, D-4932: the newest test-restore audit row of the two actions, passed or failed.
+/// OPS-013: the newest test-restore audit row of the two actions, passed or failed.
 async fn restore_line(
     conn: &mut PgConnection,
     [passed, failed]: [&str; 2],
@@ -358,7 +358,7 @@ async fn restore_line(
     Ok(line("Test restore", refs.len(), refs))
 }
 
-/// OPS-030, D-219, D-3880: the digest of `window`, counts and job numbers only.
+/// OPS-030: the digest of `window`, counts and job numbers only.
 ///
 /// # Errors
 ///
@@ -385,7 +385,7 @@ fn month(now: Timestamp, back: u32) -> Result<(Timestamp, Timestamp), DigestErro
     Ok((at(from)?, at(to)?))
 }
 
-/// OPS-027, D-464: whether a trade with `active` businesses and a median of `median_tenths`
+/// OPS-027: whether a trade with `active` businesses and a median of `median_tenths`
 /// quotes per job in a calendar month is crowded.
 #[must_use]
 pub fn is_crowded(active: u32, median_tenths: u32, limits: &OwnerFlagLimits) -> bool {
@@ -393,7 +393,7 @@ pub fn is_crowded(active: u32, median_tenths: u32, limits: &OwnerFlagLimits) -> 
         && median_tenths >= limits.crowded_median_quotes.saturating_mul(10)
 }
 
-/// OPS-031, D-251: whether each of the months (connected jobs, of them NO or OTHER at day 3),
+/// OPS-031: whether each of the months (connected jobs, of them NO or OTHER at day 3),
 /// at least the setting's number of them, is over the share.
 #[must_use]
 pub fn is_no_or_other(months: &[(usize, usize)], limits: &OwnerFlagLimits) -> bool {
@@ -416,7 +416,7 @@ async fn crowded(
     let carded = read(laftly_quotes::api::jobs_carded_in(conn, last).await)?;
     let mut out = Vec::new();
     for active in read(trade_active_counts(conn).await)? {
-        // The month's quotes need only its own jobs (L-3040); a win may be on an earlier one.
+        // The month's quotes need only its own jobs; a win may be on an earlier one.
         let of_trade = |t: &&TradeJobs| t.trade == active.trade;
         let month_and_all = carded
             .iter()
@@ -468,12 +468,12 @@ async fn no_or_other(
     Ok(flagged.map(|(t, _)| t.trade).collect())
 }
 
-/// OPS-027, OPS-031, OPS-034, D-284: the owner flags at `now`; reads only.
+/// OPS-027, OPS-031, OPS-034: the owner flags at `now`; reads only.
 ///
 /// # Errors
 ///
 /// [`DigestError::Database`] when a reader fails, or when the window setting reaches back past
-/// the first time a clock can hold (L-0327).
+/// the first time a clock can hold.
 pub async fn owner_flags(
     conn: &mut PgConnection,
     now: Timestamp,
@@ -516,7 +516,7 @@ async fn problem_replies(
     Ok(replies.collect())
 }
 
-/// OPS-030, OPS-033, D-5318: the owner digest page's view at `now`: the last week's digest, the
+/// OPS-030, OPS-033: the owner digest page's view at `now`: the last week's digest, the
 /// flags, the help requests due in the next 4 days and, only with `proof`, the PROBLEM words.
 ///
 /// # Errors

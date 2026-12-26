@@ -5,7 +5,7 @@
 //! layout never changes a status (LIC-008), while a malformed row is skipped and counted. A list with
 //! no usable row, or with more malformed rows than good ones, is refused whole (a truncated download
 //! must never become the latest list); `service` also refuses a list under half the size of the
-//! previous one (`shrank_too_far`, D-905). ROC license numbers are normalised (upper case, no spaces)
+//! previous one (`shrank_too_far`). ROC license numbers are normalised (upper case, no spaces)
 //! here and at every lookup. Only the columns verification needs are read; any other column (an
 //! address or a phone) is dropped here and never stored (LIC-010).
 
@@ -26,7 +26,7 @@ pub enum ImportError {
     #[error("the list header is not the expected one")]
     BadHeader,
     /// The list has no good row, more malformed rows than good ones, or fewer than half the rows
-    /// the previous list of its source recorded (D-905): it looks truncated or misread, so nothing
+    /// the previous list of its source recorded: it looks truncated or misread, so nothing
     /// is recorded and the previous list stays the latest (LIC-008).
     #[error("the list has too few good rows")]
     TooFewRows,
@@ -190,7 +190,7 @@ fn parse<T>(
 }
 
 /// Whether a list recording `recorded` rows shrank to under half of the previous list's
-/// `previous` recorded rows, so it is refused as a clean truncation (LIC-008, D-905).
+/// `previous` recorded rows, so it is refused as a clean truncation (LIC-008).
 pub(crate) fn shrank_too_far(recorded: u32, previous: Option<u32>) -> bool {
     previous.is_some_and(|before| u64::from(recorded) * 2 < u64::from(before))
 }
@@ -201,7 +201,7 @@ pub(crate) fn split(line: &str) -> Option<Vec<String>> {
     split_fields(line, false)
 }
 
-/// Splits one line like [`split`]; when `strict` (the ROC list, LIC-035, D-6333) a NUL byte,
+/// Splits one line like [`split`]; when `strict` (the ROC list, LIC-035) a NUL byte,
 /// a quote opening mid-field or text after a closing quote makes the row unreadable (`None`),
 /// so a malformed subclass name is never rebuilt into a recognised one.
 fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
@@ -240,7 +240,7 @@ fn split_fields(line: &str, strict: bool) -> Option<Vec<String>> {
 }
 
 /// `text` trimmed; `None` when it is empty, over `max` characters or holds a NUL byte, which
-/// PostgreSQL refuses, so one bad row never fails the whole import (L-0927).
+/// PostgreSQL refuses, so one bad row never fails the whole import.
 fn field(text: &str, max: usize) -> Option<String> {
     let text = text.trim();
     let readable = !text.is_empty() && !text.contains('\0') && text.chars().count() <= max;

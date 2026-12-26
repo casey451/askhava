@@ -13,9 +13,9 @@ use sqlx::types::Uuid;
 use super::picture_media;
 use super::startup_parts::vault_keys;
 
-/// INT-044, SEC-041, PRIV-014 (T675, D-5337, D-5459): the production
+/// INT-044, SEC-041, PRIV-014: the production
 /// `intake::api::PictureSource`: the photo storage, the seal from `VAULT_KEY` (as
-/// `homeowner_portal::PhotoParts::new` builds it), the ID secret, T794's
+/// `homeowner_portal::PhotoParts::new` builds it), the ID secret,
 /// `picture_media::TwilioPictureMedia` and the configured Twilio account SID, from which alone
 /// each media URL is rebuilt.
 struct ServerPictures {
@@ -27,7 +27,7 @@ struct ServerPictures {
 }
 
 impl ServerPictures {
-    /// The Twilio media URL of `tail`, exactly `{message SID}/{media SID}` (D-5459); `None` for
+    /// The Twilio media URL of `tail`, exactly `{message SID}/{media SID}`; `None` for
     /// any other shape.
     fn url(&self, tail: &str) -> Option<String> {
         let (message, media) = tail.split_once('/')?;
@@ -93,7 +93,7 @@ impl laftly_intake::api::PictureSource for ServerPictures {
     }
 }
 
-/// INT-044 (T675, D-5251, D-5337): `intake.picture_text` and T783's `intake.picture_delete` over
+/// INT-044: `intake.picture_text` and T783's `intake.picture_delete` over
 /// [`ServerPictures`]; with no `VAULT_KEY` (dev and CI only) nothing is registered.
 pub(super) fn register_picture_text(
     registry: &mut Registry,

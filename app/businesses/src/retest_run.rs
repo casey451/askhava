@@ -1,4 +1,4 @@
-//! The daily deliverability re-test run (BIZ-042, D-362, D-380, D-462, D-4361): the
+//! The daily deliverability re-test run (BIZ-042): the
 //! `businesses.deliverability_retests` worker task ([`RETEST_KIND`]).
 //!
 //! It runs once a day at [`RETEST_HOUR`] Arizona time, at the worker clock's now. Each run first
@@ -20,7 +20,7 @@ use crate::deliverability_check::{PICK_ALERT_YES_LIFE, queue_pick_retests};
 use crate::emergency_switch::{EMERGENCY_YES_LIFE, queue_emergency_retests};
 use crate::models::BusinessesError;
 
-/// The daily re-test run's task kind (BIZ-042, D-4361).
+/// The daily re-test run's task kind (BIZ-042).
 pub const RETEST_KIND: &str = "businesses.deliverability_retests";
 /// The Arizona hour the daily re-test run is due, so the emails arrive in the daytime.
 pub const RETEST_HOUR: i8 = 9;
@@ -55,7 +55,7 @@ pub async fn schedule_retests(
         .map_err(|_| BusinessesError::Database)
 }
 
-/// The [`RETEST_KIND`] handler (BIZ-042, D-362, D-380, JOB-006): queues tomorrow's run first,
+/// The [`RETEST_KIND`] handler (BIZ-042, JOB-006): queues tomorrow's run first,
 /// then one re-test email per person and Yes older than its 90-day life, sample pick and
 /// emergency alert. Safe to run twice: a re-tested Yes is cleared with its email.
 ///

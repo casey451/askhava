@@ -1,7 +1,7 @@
-//! Adding a sign-in method after a recovery-code sign-in (SEC-005, SEC-006, SEC-007, SEC-043,
-//! D-7680), for an owner who lost every method.
+//! Adding a sign-in method after a recovery-code sign-in (SEC-005, SEC-006, SEC-007, SEC-043),
+//! for an owner who lost every method.
 //!
-//! Such a session's factor stays stale, so every `OwnerAction` stays refused (D-1917). It may do
+//! Such a session's factor stays stale, so every `OwnerAction` stays refused. It may do
 //! one thing: within [`RECOVERY_WINDOW`] of the sign-in, register one new method by also spending
 //! a second paper code. That method starts to work only after [`RECOVERY_ADD_WAIT`], and until then
 //! it counts for nothing, so whoever holds the password and two stolen codes still waits a day
@@ -9,7 +9,7 @@
 //! remove it. A second try replaces the waiting method and spends more codes.
 //!
 //! New paper codes come only from the `server new-recovery-codes` command ([`owner_by_password`],
-//! [`replace_recovery_codes`], D-7686), never from a route.
+//! [`replace_recovery_codes`]), never from a route.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -156,7 +156,7 @@ pub(crate) async fn method_waiting(
     db(waiting)
 }
 
-/// The High alert of new paper codes; its audit action has the same name (D-7686).
+/// The High alert of new paper codes; its audit action has the same name.
 pub const OWNER_CODES_REPLACED: &str = "portals.owner_recovery_codes_replaced";
 /// The command as a security event's route, which holds no space.
 const COMMAND: &str = "new-recovery-codes";
@@ -193,8 +193,8 @@ pub async fn owner_by_password(
 
 /// Replaces every paper code of `owner`, used or not, with new ones, ends every owner session and
 /// leaves an audit row and a High alert, all in the caller's transaction, which it commits only once
-/// the codes were shown (SEC-007, L-1493). Runs as the migration role: the app role can insert no
-/// code (D-1917).
+/// the codes were shown (SEC-007). Runs as the migration role: the app role can insert no
+/// code.
 ///
 /// # Errors
 ///

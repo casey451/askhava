@@ -2,7 +2,7 @@
 //! lookup behind one trait (SEC-032).
 //!
 //! Every call only reads, so they take no idempotency key (`fetch_`, `lookup_`
-//! prefixes, D-596); the throttle on live lookups is `licensing`'s. The base
+//! prefixes); the throttle on live lookups is `licensing`'s. The base
 //! URL is a setting: `file://` reads the fixture lists from a directory (the
 //! Phase 1 stand-in), `http(s)` reads the public lists (verification only).
 
@@ -29,7 +29,7 @@ pub trait LicenseSource {
     ) -> impl Future<Output = Result<Vec<u8>, AdapterError>> + Send;
 }
 
-/// Reading one business's own public record at sign-up (read-only, D-2954).
+/// Reading one business's own public record at sign-up (read-only).
 ///
 /// A second trait so that [`LicenseSource`] and its test fakes stay as they
 /// are; the caller is `licensing::api::read_own_record` (BIZ-002, BIZ-016).
@@ -104,7 +104,7 @@ impl LicenseRecords for LicenseLists {
     }
 }
 
-/// No license source configured (`LAFTLY_LICENSE_BASE_URL` absent in `ci` or `dev`, D-2954):
+/// No license source configured (`LAFTLY_LICENSE_BASE_URL` absent in `ci` or `dev`):
 /// every record read fails with [`AdapterError::BadConfig`], which `licensing` reads as
 /// unreadable, so nothing ever counts as found.
 impl<T: LicenseRecords + Sync> LicenseRecords for Option<T> {

@@ -1,4 +1,4 @@
-//! The photo asks of a request (INT-044, PRIV-015, PRIV-025, CARD-013; D-432, D-491).
+//! The photo asks of a request (INT-044, PRIV-015, PRIV-025, CARD-013).
 //!
 //! After the trade questions the request gets one [`PHOTO_ASK_TEMPLATE`] text: "A photo or two
 //! helps businesses quote. No photo is fine too.", the job type's photo asks (the set's `photos`,
@@ -11,14 +11,14 @@
 //! ([`photo_answer`], [`left_off_note`]). A request with no photo goes on the same way.
 //! [`photo_text`] also sends the design texts of `design.rs` (INT-045, INT-046).
 //!
-//! Her portal page's buttons (T674, D-4360, D-5082): [`press_photo`] takes "Send this photo" and
+//! Her portal page's buttons: [`press_photo`] takes "Send this photo" and
 //! "Take it off" about the job's newest photo with no [`PHOTO_OK`] row. A confirmation is one
 //! `intake.intake_answer` row (`photo_ok`, the photo's ID in its 32-digit form as the choice); a
 //! photo with no such row never goes on the card (INT-044, CARD-013). A removal is
 //! `privacy::api::delete_photo`, of her own job's photo only. Both, and an upload, are refused
 //! once her card was shown ([`card_went_out`]): a shown card keeps its photo IDs.
 //! [`press_photo`] checks and writes in one transaction under `models::lock_homeowner`, and
-//! [`confirmed_photos`] names only photos stored on the job asked about (D-5084).
+//! [`confirmed_photos`] names only photos stored on the job asked about.
 
 use jiff::Timestamp;
 use laftly_catalog::api::photo_asks;
@@ -126,11 +126,11 @@ pub async fn photo_text(
         .map(Some)
 }
 
-/// The step marker of a picture text (T675, D-4360, D-5251): one row per homeowner text with
+/// The step marker of a picture text: one row per homeowner text with
 /// media, its choice the text's inbox ID in its 32-digit form, written by the inbound route. At
 /// steps 9 and 10 such a text never moves the order on; the picture task's photo step does.
 pub const PHOTO_PENDING: &str = "photo_pending";
-/// Her upload page's path, from T674's route text (`portals::api::PHOTO_UPLOAD_ROUTE`; `intake`
+/// Her upload page's path, from the route text (`portals::api::PHOTO_UPLOAD_ROUTE`; `intake`
 /// may not depend on `portals`), with `{job}` the job number (INT-044).
 pub const UPLOAD_PATH: &str = "/h/requests/{job}/photos";
 
@@ -281,7 +281,7 @@ async fn ask_marked(
 
 /// INT-043 to INT-045, INT-027: asks what the stage needs next: the photo ask (step 9), the
 /// look-pictures or describe-the-look question (step 10, design categories only; no concept
-/// image, D-5251), else step 11 (`order::ask_last_question`, once per request).
+/// image), else step 11 (`order::ask_last_question`, once per request).
 async fn advance(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -342,10 +342,10 @@ async fn is_picture_text(
         .contains(&code))
 }
 
-/// INT-043 to INT-045, INT-027, CARD-013 (T675, D-4360): steps 9 and 10 once the trade questions
+/// INT-043 to INT-045, INT-027, CARD-013: steps 9 and 10 once the trade questions
 /// are done, called by the order walker; `hear` when her text answers the open question. A picture
 /// text never moves them on (the picture task's [`picture_step`] does). Her reply to a shown photo
-/// is YES (a [`PHOTO_OK`] row, as T674's "Send this photo"), REMOVE or QUITAR
+/// is YES (a [`PHOTO_OK`] row, as the "Send this photo"), REMOVE or QUITAR
 /// (`privacy::api::delete_photo`), or anything else (left off, INT-044); the next photo not yet
 /// shown is shown, else "no" or any other text ends the stage. Step 10's look described is kept
 /// as her words (`order::keep_words`, PRIV-008) unless she replies SKIP or OMITIR.
@@ -455,7 +455,7 @@ pub(crate) async fn answer_shown(
     }
 }
 
-/// INT-044, PRIV-025 (T675, D-4360): the picture task's photo step for `request`, with what
+/// INT-044, PRIV-025: the picture task's photo step for `request`, with what
 /// became of each of its media (`steps`, from [`after_photo`]). Only while step 9's photos or
 /// step 10's look pictures are open; before step 9 a stored photo waits for it. With a photo
 /// shown and waiting, nothing; else the first photo not yet shown is shown, else the one re-ask
@@ -520,7 +520,7 @@ pub(crate) async fn reasked(
         .is_some())
 }
 
-/// INT-044 (T675, D-4360, D-5251): marks homeowner `contact`'s text `inbox` a picture text of her
+/// INT-044: marks homeowner `contact`'s text `inbox` a picture text of her
 /// open request (one [`PHOTO_PENDING`] row, its choice the inbox ID's 32-digit form, at `at`), in
 /// the inbound route's transaction, so the order never moves on at steps 9 and 10 for its body.
 /// The route calls it before `receive_raw_reply` and again after it (for a request the text

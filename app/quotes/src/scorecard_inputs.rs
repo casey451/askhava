@@ -1,5 +1,5 @@
 //! The pilot scorecard's quote inputs and PICK-052's returned-note record (OPS-039, OPS-047,
-//! PICK-040, PICK-052; D-458, D-468, D-3753, D-3844, D-3877, D-3882, D-3883, D-3920, D-3921),
+//! PICK-040, PICK-052),
 //! read-only apart from [`record_note_returned`].
 //!
 //! The trade of a job is the `category` of its first sent card (`quotes.shown_card`), and
@@ -19,7 +19,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models::QuotesError;
 use crate::notes::NoteProblem;
 
-/// The audit action of a note sent back to its business (PICK-052, D-3844).
+/// The audit action of a note sent back to its business (PICK-052).
 pub const NOTE_RETURNED_ACTION: &str = "quotes.note_returned";
 
 /// The subject kind of a returned note's row.
@@ -38,7 +38,7 @@ fn problem_code(problem: NoteProblem) -> &'static str {
     }
 }
 
-/// PICK-052, OPS-039, PRIV-028, D-3844: records that `business`'s note on `job` went back for
+/// PICK-052, OPS-039, PRIV-028: records that `business`'s note on `job` went back for
 /// `problem`: one [`NOTE_RETURNED_ACTION`] audit row in its own transaction, the business the
 /// actor, the job (`jobs.job`) the subject and the reason's code name the field; never the note.
 ///
@@ -62,7 +62,7 @@ pub async fn record_note_returned(
     tx.commit().await.map_err(|_| DB)
 }
 
-/// OPS-039, PICK-052, D-3844: notes returned to businesses on `jobs` in the window, from the
+/// OPS-039, PICK-052: notes returned to businesses on `jobs` in the window, from the
 /// audit log through `ops::api::audit_count`; `None` with none.
 ///
 /// # Errors
@@ -90,7 +90,7 @@ pub struct TradeJobs {
     pub jobs: Vec<Uuid>,
 }
 
-/// OPS-039, D-3877, D-3920: every job whose first card was sent before `to`, per trade (the
+/// OPS-039: every job whose first card was sent before `to`, per trade (the
 /// first sent card's category), by trade name; the total is their union.
 ///
 /// # Errors
@@ -119,7 +119,7 @@ pub async fn jobs_by_trade(
         .collect())
 }
 
-/// OPS-039, D-3921, L-3040: the jobs whose card was sent at or after `from` and before `to`, per
+/// OPS-039: the jobs whose card was sent at or after `from` and before `to`, per
 /// trade, by trade name: the list for the request-level readers, so what they read is bounded by the
 /// window, not by every job ever carded. A job has one sent card at most
 /// (`quotes.shown_card_one_sent_idx`), so that card is its first and its trade is the one
@@ -160,11 +160,11 @@ pub struct RequestQuotes {
     pub median_first_quote: Option<SignedDuration>,
     /// The 75th-percentile time to the first quote.
     pub p75_first_quote: Option<SignedDuration>,
-    /// Requests with a photo on a sent card (D-3883).
+    /// Requests with a photo on a sent card.
     pub with_photo: i64,
 }
 
-/// OPS-039, D-458, D-468, D-3883, D-3921: the [`RequestQuotes`] of `jobs` whose first card was sent
+/// OPS-039: the [`RequestQuotes`] of `jobs` whose first card was sent
 /// in the window, counting only quotes received before `to`; `None` with no request.
 ///
 /// # Errors
@@ -207,7 +207,7 @@ pub async fn request_quotes(
     }))
 }
 
-/// OPS-039, D-468, D-3921: the IDs of `jobs` whose first card was sent in the window and that
+/// OPS-039: the IDs of `jobs` whose first card was sent in the window and that
 /// have `min` or more quotes received before `to`, for `picks::api::picked_requests`.
 ///
 /// # Errors
@@ -234,7 +234,7 @@ pub async fn requests_with_quotes(
     .map_err(|_| DB)
 }
 
-/// OPS-047, D-468: each business's quotes on `jobs` received in the window, by business ID, for
+/// OPS-047: each business's quotes on `jobs` received in the window, by business ID, for
 /// the caller to divide by its picks and wins; `None` with none.
 ///
 /// # Errors
@@ -260,7 +260,7 @@ pub async fn quotes_per_business(
     Ok((!counts.is_empty()).then_some(counts))
 }
 
-/// OPS-039, D-468: active businesses: those that quoted on `jobs` in the 30 days before `to`;
+/// OPS-039: active businesses: those that quoted on `jobs` in the 30 days before `to`;
 /// `None` with none.
 ///
 /// # Errors

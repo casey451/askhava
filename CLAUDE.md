@@ -1,13 +1,15 @@
-# CLAUDE.md — Laftly session rules
+# CLAUDE.md: Laftly session rules
 
-One line per rule; read the cited line, don't guess.
+**Asked for a change, with no `T###` task? Follow `CONTRIBUTING.md`.** It is the whole path: branch `claude/<short-name>`, and what you can skip. Every section here binds you too, except those marked **build runner only**: they are for the program that builds Laftly task by task, its workers and reviewers.
+
+One line per rule; read the cited line, don't guess. "The owner" is the person who owns Laftly; older files use the owner's name.
 
 ## Read first
 
-1. Every session: this file, then your role's line below. Map, commands and glossary: `AGENTS.md`. Changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md`: what to build; beats every other source (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:7`).
+1. Every session: this file, then your role's line below; an ordinary change goes to `CONTRIBUTING.md` instead. Map, commands and glossary: `AGENTS.md`. Changes file `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md`: what to build; beats every other source (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:7`).
 2. Runner: `BUILD_BRIEF.md` (how to build): §2 and §7 at the start of every runner cycle (`BUILD_BRIEF.md:238`); the rest by section.
 3. Worker: your `kit/prompts/T###.md` and only the files it lists (`BUILD_BRIEF.md:245`); it pastes the rules, so skip the brief, state and the other files here.
-4. Plan-change, overseer, cold start: `docs/decisions-current.md` (decisions in force; grep `docs/decisions.md` for the rest), `docs/constitution.md` (every guardrail, gate and decision, sourced), `docs/sources.md` (authority, sources fingerprint, superseded rules, conflicts), `docs/governance.md` section 1 only (who changes what; checks, red `main` and progress by section) (D-479), `docs/ai-operating-manual.md` (start routine and rules per session kind).
+4. Plan-change, overseer, cold start: `docs/decisions-current.md` (decisions through D-4081: search it, and `docs/decisions.md` for the rest), `docs/constitution.md` (every guardrail, gate and decision, sourced), `docs/sources.md` (authority, sources fingerprint, superseded rules, conflicts), `docs/governance.md` section 1 only (who changes what; checks, red `main` and progress by section) (D-479), `docs/ai-operating-manual.md` (start routine and rules per session kind).
 5. Reviewer and audit: the diff and the spec files named, or your prompt.
 
 ## Order of authority
@@ -17,31 +19,35 @@ One line per rule; read the cited line, don't guess.
 
 ## Rules that can't bend (BUILD_BRIEF.md §2)
 
-1. No sign-ups, purchases, outreach, publishing, live messages or charges, production deploys without Casey's explicit go; never create accounts or accept terms for him (`BUILD_BRIEF.md:61`).
+1. No sign-ups, purchases, outreach, publishing, live messages or charges, production deploys without the owner's explicit go; never create accounts or accept terms for the owner (`BUILD_BRIEF.md:61`).
 2. Never paste, print, log, commit or store secrets (chat, code, this file, plain env vars) (`BUILD_BRIEF.md:62`; `sources/02_build_plan/Build_Plan.md:165`). A key that lands in chat or a log is replaced at once (`sources/02_build_plan/Build_Plan.md:176`); Claude never holds a hosting key (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:305`).
 3. No homeowner names, phones, addresses or photos in an AI tool that keeps data; **fake data only** in code, tests, fixtures, logs, screenshots (`BUILD_BRIEF.md:66`; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:263`).
 4. Claim tested only when a tool run in this repo shows it (`BUILD_BRIEF.md:57`).
 5. No live Railway project, keys or phone numbers before Gate C (`BUILD_BRIEF.md:68`).
 6. Never weaken a test to pass; a wrong test changes only by a spec change logged in `docs/decisions.md` (`BUILD_BRIEF.md:69`).
-7. Protected paths (`.github/`, `.claude/`, `runner/`, `stand_ins/`, `sources/`, `kit/layers.json`, `kit/allowed_crates.txt`, tests you don't own): only a `harness` task with Opus review (`BUILD_BRIEF.md:70`).
-8. The locked blueprint (this file too; `docs/governance.md` section 1) is fingerprinted in `kit/plan.lock`: changing it needs a lock rewrite and a `docs/decisions.md` entry or `Ci` and `Governance` fail; a task branch changes only the locked file it owns (D-479). Plan wrong: say so in your report, never edit it to pass.
+7. Protected paths, the `protected_paths` list at the top of `kit/tasks.json`: only a `harness` task or a plan change, with an independent Opus review (`BUILD_BRIEF.md:70`). A numbered task also never changes tests it doesn't own. `sources/` never changes (`docs/governance.md` section 1).
+8. The locked blueprint (this file too; `docs/governance.md` section 1) is fingerprinted in `kit/plan.lock`: changing it needs a lock rewrite and a `docs/decisions.md` entry or `Ci` and `Governance` fail. Only the owner can ask for that (a plan change, `docs/ai-operating-manual.md` section 7); a task branch changes only the locked file it owns (D-479). Plan wrong: say so in your report, never edit it to pass.
 
-## Working rules
+## Working rules, every change
+
+- Small PRs (`BUILD_BRIEF.md:485`). Never push to `main`, force-push or rebase-and-force-push (`BUILD_BRIEF.md:303`).
+- Never edit the `claude/kit-state` branch; only the runner writes state (`BUILD_BRIEF.md:223`). The one command that writes there for you is `python3 -m runner --reserve-decision`, which reserves a decision number.
+- Red `main`: the only task is "fix main"; revert, don't patch over (`BUILD_BRIEF.md:240`, `BUILD_BRIEF.md:490`).
+
+## Working rules, build runner only
 
 - Only on `claude/task/T###-<slug>` from latest `main`; on a retry, switch to the branch the runner prepared, never recreate, reset or rebase it (`BUILD_BRIEF.md:246`).
-- Touch only your task's files; small PRs (`BUILD_BRIEF.md:485`). Never touch `claude/kit-state`; only the runner writes state (`BUILD_BRIEF.md:223`).
-- Never push to `main`, force-push or rebase-and-force-push (`BUILD_BRIEF.md:224`, `BUILD_BRIEF.md:303`).
+- Touch only your task's files (`BUILD_BRIEF.md:485`).
 - Only the runner marks done, on `Ci`, `Twin`, `Ally` green on the merged commit (`BUILD_BRIEF.md:261-263`).
-- Red `main`: the only task is "fix main"; revert, don't patch over (`BUILD_BRIEF.md:240`, `BUILD_BRIEF.md:490`).
 - Usage limit: wait for the reset; never pay per use (`BUILD_BRIEF.md:509`).
-- Casey answers only in `owner` issues via `inbox/`; to ask him, the runner writes `outbox/` (`BUILD_BRIEF.md:228-232`).
+- The owner answers only in `owner` issues via `inbox/`; to ask, the runner writes `outbox/` (`BUILD_BRIEF.md:228-232`). Both folders are on `claude/kit-state`.
 
 ## Quality (BUILD_BRIEF.md §12)
 
 - Stack fixed (`BUILD_BRIEF.md:101`): Rust (Axum, Askama, SQLx), PostgreSQL 16, a Cargo workspace, one crate per module, committed `Cargo.lock`; TypeScript only for small browser extras, Python only for tooling, stand-ins, twin (D-453). New library: `docs/decisions.md` entry (purpose, license, cargo-audit) and cargo-deny pass (`BUILD_BRIEF.md:122`).
 - Functions under 50 lines; clippy warnings denied; `cargo fmt --check` clean; `unsafe_code` forbidden; `#[allow(...)]` only with a reason (`BUILD_BRIEF.md:486-487`); no commented-out code, TODOs or unused code on `main` (`BUILD_BRIEF.md:488`).
-- Update `docs/architecture.md` and `docs/decisions.md` in the same PR (`BUILD_BRIEF.md:489`).
-- Document for the next session per `docs/code-docs.md` (crate `CLAUDE.md`, `//!`, `///`, requirement IDs on rule code); `scripts/check_code_docs.py` fails a gap (D-473).
+- Update `docs/architecture.md` and `docs/decisions.md` in the same PR as the change they describe (`BUILD_BRIEF.md:489`; which changes need an entry: `CONTRIBUTING.md`, "Decisions").
+- Document for the next session per `docs/code-docs.md` (crate `CLAUDE.md`, `//!`, `///`, requirement IDs on rule code; no task, bug or decision codes in code comments); `scripts/check_code_docs.py` fails a gap (D-473).
 - Coverage never drops; money, privacy, licensing code at least 95% branch (`BUILD_BRIEF.md:481`).
 - This file stays under 200 lines (`BUILD_BRIEF.md:491`).
 
@@ -53,6 +59,6 @@ One line per rule; read the cited line, don't guess.
 - Wording: "introduction fee by job size," never "commission"; never "vetted," "best" or rankings; "Laftly is not a contractor and does not perform, bid on or supervise work" (`BUILD_BRIEF.md:453-455`).
 - WCAG 2.2 AA, any axe-core violation fails `Ally` (`BUILD_BRIEF.md:424`). OWASP ASVS L2; gitleaks and the PII scanner fail the build on any hit (`BUILD_BRIEF.md:298`).
 
-## When Claude stops and asks Casey (BUILD_BRIEF.md §16)
+## When the build stops and asks the owner, build runner only (BUILD_BRIEF.md §16)
 
-Only at (`BUILD_BRIEF.md:546-552`): a hands-on task only a human can do; the account checkpoint; real texts to Casey's own phone in Phase 2; the laftly.com page go (Stage 0.5); Gate C and the first live charge; the war-games go (T243, D-1473). Gate B is Casey's own click-through after "Finished". All else Claude decides and logs in `docs/decisions.md` and `docs/for-casey-review.md` (`BUILD_BRIEF.md:542`).
+An ordinary change stops sooner: a new or changed rule, a locked file or a protected path needs the owner's word first (`CONTRIBUTING.md`). The build stops only at (`BUILD_BRIEF.md:546-552`): a hands-on task only a human can do; the account checkpoint; real texts to the owner's own phone in Phase 2; the laftly.com page go (Stage 0.5); Gate C and the first live charge; the war-games go (T243, D-1473). Gate B is the owner's own click-through after "Finished". All else Claude decides and logs in `docs/decisions.md` and `docs/for-casey-review.md` (`BUILD_BRIEF.md:542`).

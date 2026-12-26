@@ -3,15 +3,15 @@
 //! Sends one rendered text; consent, quiet hours, the suppression list and the
 //! template choice are `messaging`'s work before it calls here. The derived key
 //! rides in `X-Laftly-Message-Key`, a stand-in-only marker Twilio ignores
-//! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`,
-//! D-2764). With a status URL set ([`TwilioSms::with_status_callback`]) every
+//! (OPS-017; recovery matches Twilio's list by `To`, `From` and `DateSent`).
+//! With a status URL set ([`TwilioSms::with_status_callback`]) every
 //! create carries `StatusCallback`, the only way Twilio posts a message's
-//! delivery status (TXT-013, TXT-014, CARD-019, SEC-016, D-2761). [`SmsBodyDelete`] redacts a text's body at Twilio for
-//! the day-31 purge (PRIV-027, TXT-020, D-1841). [`SmsBodyRead`] reads an
+//! delivery status (TXT-013, TXT-014, CARD-019, SEC-016). [`SmsBodyDelete`] redacts a text's body at Twilio for
+//! the day-31 purge (PRIV-027, TXT-020). [`SmsBodyRead`] reads an
 //! inbound text's body back from Twilio's copy for the bounded retry of a text
-//! a module error stopped, which never stores it (TXT-012, TXT-020, D-801,
-//! D-2307). [`SmsMediaDelete`] deletes a picture text's media at Twilio once its photo is stored
-//! (INT-044, D-5251).
+//! a module error stopped, which never stores it (TXT-012, TXT-020).
+//! [`SmsMediaDelete`] deletes a picture text's media at Twilio once its photo is stored
+//! (INT-044).
 
 use std::future::Future;
 use std::time::Duration;
@@ -42,9 +42,9 @@ pub trait SmsAdapter {
     ) -> impl Future<Output = Result<SentText, AdapterError>> + Send;
 }
 
-/// Removing a text's body at Twilio, sent or received (PRIV-027, TXT-020,
-/// D-1803, D-1841). A separate trait so no existing [`SmsAdapter`] fake
-/// changes (D-1753). Twilio documents body redaction as updating the Message
+/// Removing a text's body at Twilio, sent or received (PRIV-027, TXT-020).
+/// A separate trait so no existing [`SmsAdapter`] fake
+/// changes. Twilio documents body redaction as updating the Message
 /// with an empty `Body`; it keeps the message record (numbers, status, dates)
 /// and removes the text, and a repeat answers the same way, so a retried
 /// purge is safe (SEC-018).
@@ -65,17 +65,17 @@ struct RedactedText {
     body: String,
 }
 
-/// The one HTTP texting client; stand-in, sandbox or live by its base URL (D-453).
+/// The one HTTP texting client; stand-in, sandbox or live by its base URL.
 #[derive(Debug, Clone)]
 pub struct TwilioSms {
     pub(crate) http: TwilioHttp,
-    /// The `StatusCallback` URL each create carries; `None` sends none (D-2761).
+    /// The `StatusCallback` URL each create carries; `None` sends none.
     pub(crate) status_callback: Option<String>,
 }
 
 impl TwilioSms {
     /// The same client with every create asking Twilio to post the message's status to `url`
-    /// (TXT-013, TXT-014, CARD-019, D-2761). The composition passes `LAFTLY_PUBLIC_BASE_URL`
+    /// (TXT-013, TXT-014, CARD-019). The composition passes `LAFTLY_PUBLIC_BASE_URL`
     /// plus the status route's path, exactly the URL that route rebuilds to check Twilio's
     /// signature (SEC-016); without a public base URL it is never called and no callback is
     /// asked for.
@@ -85,7 +85,7 @@ impl TwilioSms {
         self
     }
 
-    /// INT-044, SEC-041 (T915): a picture's bytes from the stand-in. `None` unless the client is
+    /// INT-044, SEC-041: a picture's bytes from the stand-in. `None` unless the client is
     /// in stand-in mode, so sandbox and live keep the guarded `fetch_twilio_media`; in stand-in
     /// mode always `Some`: a refusal when the gate is shut (`AddressRefused`) or `url` is not
     /// exactly this account's canonical media URL (`BadUrl`), with nothing sent, else the bytes
@@ -105,7 +105,7 @@ impl TwilioSms {
     }
 }
 
-/// SEC-041 (T915): the SIDs of exactly
+/// SEC-041: the SIDs of exactly
 /// `https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages/{MM|SM}/Media/{ME}`, each
 /// SID its prefix and 32 hex digits; any other host, port, credentials, path, query or fragment is
 /// `None`. Stricter than [`media_sids`], which only finds a delete's target.
@@ -122,7 +122,7 @@ fn canonical_media_sids(url: &str, account_sid: &str) -> Option<(String, String)
 
 impl SmsAdapter for TwilioSms {
     /// POST `Messages.json` with `To`, `From`, `Body` and, when set, `StatusCallback`
-    /// (TXT-013, D-2761); the derived key rides as the sent-log marker (SEC-018).
+    /// (TXT-013); the derived key rides as the sent-log marker (SEC-018).
     async fn send_text(
         &self,
         idempotency: &IdempotencyKey,
@@ -164,7 +164,7 @@ impl SmsBodyDelete for TwilioSms {
 }
 
 /// Deleting a picture text's media at Twilio once its photo is stored (INT-044, PRIV-014,
-/// SEC-018, SEC-032, D-5251). A separate trait so no existing [`SmsAdapter`] fake changes. The
+/// SEC-018, SEC-032). A separate trait so no existing [`SmsAdapter`] fake changes. The
 /// DELETE always goes to the configured account root, never to the host a media URL names, so
 /// the credentials reach only Twilio (or its stand-in); 204 and 404 (already gone) are `Ok`.
 pub trait SmsMediaDelete {
@@ -221,7 +221,7 @@ impl SmsMediaDelete for TwilioSms {
 
 /// The message and media SIDs of an `http(s)` media URL whose path ends in
 /// `/2010-04-01/Accounts/{account_sid}/Messages/{message}/Media/{media}` with no query or
-/// fragment; `None` for any other shape or account (SEC-032, D-5251). A path prefix before it
+/// fragment; `None` for any other shape or account (SEC-032). A path prefix before it
 /// (the stand-in's `/twilio`) is allowed: the URL's host and prefix are never contacted.
 fn media_sids(url: &str, account_sid: &str) -> Option<(String, String)> {
     let url = reqwest::Url::parse(url).ok()?;
@@ -245,8 +245,8 @@ fn media_sids(url: &str, account_sid: &str) -> Option<(String, String)> {
     }
 }
 
-/// One message as Twilio still holds it (TXT-012, D-2307): its `From`, its `To` and its body. The
-/// body is a [`SecretString`] and `Debug` prints neither number nor body (PRIV-016, D-801).
+/// One message as Twilio still holds it (TXT-012): its `From`, its `To` and its body. The
+/// body is a [`SecretString`] and `Debug` prints neither number nor body (PRIV-016).
 pub struct ReadMessage {
     /// The sender's number, as Twilio stored it.
     pub from: String,
@@ -262,7 +262,7 @@ impl std::fmt::Debug for ReadMessage {
     }
 }
 
-/// What [`SmsBodyRead::fetch_message_body`] answers (TXT-020, D-2307).
+/// What [`SmsBodyRead::fetch_message_body`] answers (TXT-020).
 #[derive(Debug)]
 pub enum MessageBody {
     /// Twilio still holds the body.
@@ -271,8 +271,8 @@ pub enum MessageBody {
     Gone,
 }
 
-/// Reading an inbound text's body back from Twilio's copy (TXT-012, TXT-020, D-801, D-2307). A
-/// read only (`fetch_`, D-596), so it takes no idempotency key.
+/// Reading an inbound text's body back from Twilio's copy (TXT-012, TXT-020). A
+/// read only (`fetch_`), so it takes no idempotency key.
 pub trait SmsBodyRead {
     /// GET `Messages/{sid}.json` (`SM…` or `MM…`): the body with its numbers, or
     /// [`MessageBody::Gone`] when the body is empty (redacted) or Twilio answers 404 with code
@@ -283,8 +283,8 @@ pub trait SmsBodyRead {
     ) -> impl Future<Output = Result<MessageBody, AdapterError>> + Send;
 
     /// The same GET, keeping only the message's `From` (the body is never parsed into a value, so
-    /// another person's text never becomes one, D-3173); `None` for a 404 with code 20404. For
-    /// the retry's "did she write again" check (D-2307).
+    /// another person's text never becomes one); `None` for a 404 with code 20404. For
+    /// the retry's "did she write again" check.
     fn fetch_message_from(
         &self,
         sid: &str,
@@ -299,7 +299,7 @@ struct MessageResource {
     body: Option<String>,
 }
 
-/// The Message resource's `From` only: no `body` field, so the body is skipped unparsed (D-3173).
+/// The Message resource's `From` only: no `body` field, so the body is skipped unparsed.
 #[derive(serde::Deserialize)]
 struct MessageSender {
     from: Option<String>,
@@ -311,13 +311,13 @@ struct ErrorCode {
     code: Option<i64>,
 }
 
-/// L-0963: one Message JSON resource, including metadata and escaped text.
+/// One Message JSON resource, including metadata and escaped text.
 /// Allow 64 KiB for the envelope even with a fully escaped 1,600-character SMS.
 const MESSAGE_BYTES: usize = 64 * 1024;
 
-/// The Twilio Messages reader (D-2307): its own client with the shared client's limits (15-second
+/// The Twilio Messages reader: its own client with the shared client's limits (15-second
 /// timeout, no redirects, no environment proxy, SEC-032) and Basic auth from [`TwilioConfig`];
-/// stand-in, sandbox or live by the config's base URL (D-453).
+/// stand-in, sandbox or live by the config's base URL.
 #[derive(Clone)]
 pub struct TwilioMessageReader {
     client: reqwest::Client,
@@ -360,14 +360,14 @@ impl TwilioMessageReader {
 }
 
 impl SmsBodyRead for TwilioMessageReader {
-    /// TXT-020, D-2307, SEC-032: the SID is checked before it reaches the path; the answer's body
+    /// TXT-020, SEC-032: the SID is checked before it reaches the path; the answer's body
     /// goes only into [`ReadMessage::body`].
     async fn fetch_message_body(&self, sid: &str) -> Result<MessageBody, AdapterError> {
         let (status, bytes) = self.get_message(sid).await?;
         read_answer(status, &bytes)
     }
 
-    /// D-2307, D-3173: the `From` alone; a 404 with 20404 is `None`, any other error `Vendor`.
+    /// The `From` alone; a 404 with 20404 is `None`, any other error `Vendor`.
     async fn fetch_message_from(&self, sid: &str) -> Result<Option<String>, AdapterError> {
         let (status, bytes) = self.get_message(sid).await?;
         if let Some(gone) = error_answer(status, &bytes) {
@@ -453,7 +453,7 @@ fn error_answer(status: u16, bytes: &[u8]) -> Option<Result<(), AdapterError>> {
 }
 
 /// Sorts Twilio's answer to the read: 404 with 20404 is `Gone`, any other error status is
-/// `Vendor`, an empty body is `Gone` (also a photo-only MMS, which has no words to retry, D-3173),
+/// `Vendor`, an empty body is `Gone` (also a photo-only MMS, which has no words to retry),
 /// and a resource without its numbers is `Decode`.
 fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
     if let Some(gone) = error_answer(status, bytes) {
@@ -474,7 +474,7 @@ fn read_answer(status: u16, bytes: &[u8]) -> Result<MessageBody, AdapterError> {
     }
 }
 
-/// INT-044, SEC-041 (T915): the stand-in media read against a recording local Twilio, so each
+/// INT-044, SEC-041: the stand-in media read against a recording local Twilio, so each
 /// test sees every request that left, or that none did. Fake SIDs only.
 #[cfg(test)]
 mod tests {
@@ -513,7 +513,7 @@ mod tests {
                 started.elapsed() < Duration::from_secs(2),
                 "teardown waited for the hang delay"
             );
-            // Its own listener, not its port: another test may have been given that port (D-7607).
+            // Its own listener, not its port: another test may have been given that port.
             assert!(
                 self.listener.upgrade().is_none(),
                 "listener still open after teardown"
@@ -820,7 +820,7 @@ mod tests {
         );
     }
 
-    /// TXT-020, D-3173: both readers reject the first extra byte. The
+    /// TXT-020: both readers reject the first extra byte. The
     /// sender-only read cannot ignore excess bytes after a usable sender.
     #[tokio::test]
     async fn message_reads_are_bounded_with_or_without_content_length() {

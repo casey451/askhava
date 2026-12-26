@@ -1,5 +1,5 @@
 //! Sends her own browser on from a quote-page link that her address correction replaced.
-//! Requirements: SEC-037, SEC-042, TXT-018. Decisions: D-7605.
+//! Requirements: SEC-037, SEC-042, TXT-018.
 //!
 //! Correcting an address her links went to replaces them (`intake::api::replace_quote_links`), and
 //! the page she is on has the dead one in its URL. [`follow_moved`] wraps the quote page's and the
@@ -29,12 +29,12 @@ pub(crate) struct MovedLinks {
     pub(crate) secret: Option<Arc<IdSecret>>,
 }
 
-/// The browser a page's forms came from: the SHA256 of its CSRF token (SEC-042, D-2661).
+/// The browser a page's forms came from: the SHA256 of its CSRF token (SEC-042).
 pub(crate) fn browser(csrf: &str) -> Browser {
     Sha256::digest(csrf.as_bytes()).into()
 }
 
-/// D-7605: turns the 404 of a replaced link into a redirect to the live one, for the browser it
+/// Turns the 404 of a replaced link into a redirect to the live one, for the browser it
 /// was replaced in only. Any other answer passes through, and costs no read.
 pub(crate) async fn follow_moved(
     State(links): State<MovedLinks>,
@@ -61,7 +61,7 @@ fn dead_token(path: &str) -> Option<LinkToken> {
 }
 
 /// The live link made for the browser of `jar`. A failed read is not "no link": it is logged and
-/// answered as the quote page answers one of its own, so she can try again (D-7412).
+/// answered as the quote page answers one of its own, so she can try again.
 async fn live_link(
     links: &MovedLinks,
     old: Option<LinkToken>,

@@ -7,7 +7,7 @@
 //! stores the model ID, instruction version and request ID (AI-024), a key or spend alert once a
 //! day (AI-023) and the text-free reading (AI-013). Every other ending is [`AiOff::CallEnded`].
 //! The app's entry is `budget::read_scoped` (AI-028, AI-029); [`read_intake`] on a held
-//! connection is for tests, admitted under the daily cap only (AI-021, D-7244).
+//! connection is for tests, admitted under the daily cap only (AI-021).
 
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
@@ -108,7 +108,7 @@ impl CallEnd {
             Self::Refusal => "refusal",
             Self::MaxTokens => "max_tokens",
             Self::OtherStop => "other_stop",
-            // AI-005, D-7611: a fault, or the answer that no category fits.
+            // AI-005: a fault, or the answer that no category fits.
             Self::Discarded(why) => why.code(),
         }
     }
@@ -236,7 +236,7 @@ pub(crate) fn reading_from_reply(
 }
 
 /// Reads one scrubbed request on a held connection, for tests only: no AI-028 budget and no
-/// scope, the AI-021 admission still applies (AI-005, AI-010, AI-021, AI-023, AI-024, D-7244).
+/// scope, the AI-021 admission still applies (AI-005, AI-010, AI-021, AI-023, AI-024).
 /// The app reads through [`crate::budget::read_scoped`], which holds no connection over the call.
 ///
 /// # Errors
@@ -336,7 +336,7 @@ pub(crate) async fn record(
 
 /// Stores the reading's confidences and flags in `ai.reading`, which has no text column, and
 /// queues its trade, job type, flags and language for the off-database stream in the same
-/// transaction (AI-013, PRIV-029, D-734, D-842).
+/// transaction (AI-013, PRIV-029).
 async fn write_reading(
     db: &mut PgConnection,
     subject: Uuid,
@@ -380,7 +380,7 @@ async fn write_reading(
 
 /// A catalog trade code or job-type name as a code name: lower-case letters and digits, every
 /// other run of characters one `_` ("evaporative (swamp) cooler repair" becomes
-/// `evaporative_swamp_cooler_repair`) (AI-013, D-842).
+/// `evaporative_swamp_cooler_repair`) (AI-013).
 pub(crate) fn code_of(value: &str) -> String {
     let lower = value.to_lowercase();
     let words: Vec<&str> = lower
@@ -390,9 +390,9 @@ pub(crate) fn code_of(value: &str) -> String {
     words.join("_")
 }
 
-/// `value` as a `&'static str`, which the stream's field list takes (D-734). Only codes of
-/// catalog-checked trades and job types reach it, so the set it keeps is bounded by the catalog
-/// (D-842).
+/// `value` as a `&'static str`, which the stream's field list takes. Only codes of
+/// catalog-checked trades and job types reach it,
+/// so the set it keeps is bounded by the catalog.
 fn interned(value: String) -> &'static str {
     static SEEN: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
     let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);

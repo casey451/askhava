@@ -1,9 +1,9 @@
-//! Secure email action links for every former text keyword (T148; BIZ-038, SEC-025, SEC-026,
-//! BIZ-028, BIZ-032, BIZ-033, CALL-011, A11Y-023, D-309, D-333).
+//! Secure email action links for every former text keyword (BIZ-038, SEC-025, SEC-026,
+//! BIZ-028, BIZ-032, BIZ-033, CALL-011, A11Y-023).
 //!
 //! An action link is single-purpose, signed, bound to one person and one object, used once and
 //! expiring (SEC-025). Its token is 256 OS-random bits; only the SHA256 of
-//! `action:<kind>:<object>:<token>` is stored, in `portals.login_link` beside sign-in links (D-1955),
+//! `action:<kind>:<object>:<token>` is stored, in `portals.login_link` beside sign-in links,
 //! so a token for one kind or object never opens another, a token is never a sign-in link, and
 //! removing a member voids their action links with their sign-in links (`run_member_removed`,
 //! SEC-024). The row's `created_at` is set [`LINK_LIFE`] back so action links never count toward
@@ -12,21 +12,21 @@
 //! re-reads the member's roles in the caller's transaction. Quote and Hold act through the link
 //! alone, Confirm through the link and a Verify code, every other action through a signed-in
 //! session ([`UseBy`]). The token never reaches a log: the minted link is a [`SecretString`].
-//! T199 (SEC-027): [`fresh_code_needed`] says when a Confirm press needs a fresh code (no
+//! SEC-027: [`fresh_code_needed`] says when a Confirm press needs a fresh code (no
 //! session, or "This inbox is shared" on); Quote and Hold never do.
-//! T399 (D-3744): [`ActionGrant::issued_at`] gives the minting time back (`created_at` plus
+//! [`ActionGrant::issued_at`] gives the minting time back (`created_at` plus
 //! [`LINK_LIFE`]), so the Approve route can refuse a link older than the phone's number.
-//! T457 (SEC-004, SEC-027, D-3675, D-3889): [`confirm_link_code_page`] is the Confirm link's code
+//! SEC-004, SEC-027: [`confirm_link_code_page`] is the Confirm link's code
 //! step (`confirm_link_code.html`), and [`confirm_link_session`] signs the link's own person in on
 //! that device once their code was right, in the transaction that uses the link.
-//! T714 (SEC-004, PICK-033, D-4425): [`mint_text_confirm_link`] makes the Confirm link sent by
+//! SEC-004, PICK-033: [`mint_text_confirm_link`] makes the Confirm link sent by
 //! text, stored under `action-text:confirm:<object>:<token>` (a prefix no path can produce), so
 //! its grant is [`ActionGrant::text_started`] and [`confirm_link_session`] gives it
 //! [`TEXT_CONFIRM_SESSION_LIFE`]. Every reader first refuses a token that is not 64 lower-case
 //! hex characters, before anything is read or hashed.
-//! T814 (SEC-026, D-5316): [`used_action_link`] names a used link's person, business and object
-//! within its window while its member still has the role and its business has not left
-//! (D-5758), reading only; [`action_done_page`] is
+//! SEC-026: [`used_action_link`] names a used link's person, business and object
+//! within its window while its member still has the role and its business has not left,
+//! reading only; [`action_done_page`] is
 //! the "already used" page (`action_done.html`) a repeated press of most kinds shows.
 
 use askama::Template;
@@ -49,14 +49,14 @@ use crate::confirm_pay::CodeStep;
 use crate::models;
 use crate::session::{PortalsError, Realm, current_session, start_session};
 
-/// SEC-004, PICK-033, D-4425: a session started from a Confirm link sent by text lasts 30
+/// SEC-004, PICK-033: a session started from a Confirm link sent by text lasts 30
 /// minutes, not [`BUSINESS_SESSION_LIFE`].
 pub const TEXT_CONFIRM_SESSION_LIFE: SignedDuration = SignedDuration::from_mins(30);
 
-/// The route every action link opens; `GET` shows the page, `POST` acts (not served yet, D-1955).
+/// The route every action link opens; `GET` shows the page, `POST` acts (not served yet).
 pub const ACTION_ROUTE: &str = "/b/a/{kind}/{object}/{token}";
 
-/// BIZ-038, D-333: the line every email with action links carries.
+/// BIZ-038: the line every email with action links carries.
 pub const OPEN_IN_BROWSER_LINE: &str =
     "If a link asks you to sign in, open it in your phone's browser (tap ⋯, then Open in browser).";
 
@@ -212,14 +212,14 @@ impl ActionGrant {
         self.business
     }
 
-    /// BIZ-033, D-3081, D-3744: when the link was minted (its stored `created_at` plus
+    /// BIZ-033: when the link was minted (its stored `created_at` plus
     /// [`LINK_LIFE`], undoing the backdating that keeps it out of the sign-in link limits).
     #[must_use]
     pub const fn issued_at(&self) -> Timestamp {
         self.issued_at
     }
 
-    /// SEC-004, PICK-033, D-4425: whether the link was minted by [`mint_text_confirm_link`] (true
+    /// SEC-004, PICK-033: whether the link was minted by [`mint_text_confirm_link`] (true
     /// only when the token matched the text binding).
     #[must_use]
     pub const fn text_started(&self) -> bool {
@@ -251,7 +251,7 @@ pub enum ActionLinkError {
     Store(#[from] PortalsError),
 }
 
-/// PICK-043, D-1956: a Hold needs the pick's current facts and `hold_allowed` to pass with
+/// PICK-043: a Hold needs the pick's current facts and `hold_allowed` to pass with
 /// `roles`; every other action passes.
 fn hold_ok(kind: ActionKind, hold: Option<HoldAsk>, roles: Roles) -> Result<(), ActionLinkError> {
     if kind != ActionKind::Hold {
@@ -261,7 +261,7 @@ fn hold_ok(kind: ActionKind, hold: Option<HoldAsk>, roles: Roles) -> Result<(), 
     hold_allowed(HoldAsk { by: roles, ..ask }).map_err(|_| ActionLinkError::NoHold)
 }
 
-/// How a link was sent, which picks its stored binding's prefix (D-4425).
+/// How a link was sent, which picks its stored binding's prefix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Sent {
     /// By email: `action:<kind>:<object>:<token>`.
@@ -278,7 +278,7 @@ fn binding(kind: ActionKind, object: Uuid, token: &str, sent: Sent) -> String {
     format!("{prefix}:{}:{object}:{token}", kind.slug())
 }
 
-/// SEC-004, D-4425: the bindings a `kind` token may match, the email one first; only Confirm
+/// SEC-004: the bindings a `kind` token may match, the email one first; only Confirm
 /// has a text one.
 const fn sends(kind: ActionKind) -> &'static [Sent] {
     match kind {
@@ -316,7 +316,7 @@ pub async fn mint_action_link(
     mint(db, target, hold, span, Sent::Email).await
 }
 
-/// SEC-004, PICK-033, D-4425: makes the Confirm link sent by text for `target`, working until
+/// SEC-004, PICK-033: makes the Confirm link sent by text for `target`, working until
 /// `ends`, at the same `https://<domain>/b/a/confirm/<object>/<token>` as an emailed one, with
 /// [`mint_action_link`]'s member, role and time checks, stored under the text binding so its
 /// grant is [`ActionGrant::text_started`].
@@ -393,7 +393,7 @@ pub async fn open_action_link(
 
 /// SEC-026, OPS-037: the business of the unused, unexpired `kind` link `token` for `object` at
 /// `now`; reads only, like [`open_action_link`]. The quote form checks with it that the notice it
-/// stamps is that business's own (D-2412).
+/// stamps is that business's own.
 ///
 /// # Errors
 ///
@@ -462,9 +462,9 @@ async fn unused_target(
     Err(ActionLinkError::Ended)
 }
 
-/// SEC-026, SEC-025, D-5316: the person, business and object of the `kind` link `token` for
+/// SEC-026, SEC-025: the person, business and object of the `kind` link `token` for
 /// `object` when it was already used and is still within its original window at `now`, its
-/// member is still on the team, their business has not left (BIZ-051, D-5758) and their current
+/// member is still on the team, their business has not left (BIZ-051) and their current
 /// roles still allow `kind` (as [`use_action_link`] checks). It reads only and changes nothing; the server asks it on a bare
 /// connection after a refused use rolled back, to answer a repeated press with its result.
 ///
@@ -510,7 +510,7 @@ pub async fn used_action_link(
     Err(ActionLinkError::Ended)
 }
 
-/// BIZ-051, BIZ-009, SEC-026, D-5758: whether `business` left (status `removed`, the one status
+/// BIZ-051, BIZ-009, SEC-026: whether `business` left (status `removed`, the one status
 /// the BIZ-009 rules refuse a leave from). Leaving sets `used_at` on
 /// every unused link of the business (`business_left::end_sessions`) without pressing it, so
 /// [`used_action_link`] treats a left business's links as cancelled, never "already used".
@@ -527,7 +527,7 @@ struct ActionDone<'a> {
     portal: &'a str,
 }
 
-/// SEC-026, BIZ-038, D-5316: the page a used link's second press shows for every kind but Quote
+/// SEC-026, BIZ-038: the page a used link's second press shows for every kind but Quote
 /// and Confirm: "This link was already used" and a link to the business portal home, with nothing
 /// of the job, the amount or the person.
 ///
@@ -544,7 +544,7 @@ pub fn action_done_page() -> Result<String, askama::Error> {
 /// SEC-025, SEC-026, PICK-043: uses the `kind` link `token` for `object` at `now` (the page's
 /// button): for a Hold, `hold` (the pick's facts read now, in this transaction) must still pass
 /// `hold_allowed` before the link is touched, so a pick held, made an emergency or Away-delayed
-/// since the email never gets a second hold and the link stays unused (D-1956); then one guarded
+/// since the email never gets a second hold and the link stays unused; then one guarded
 /// update, so of two presses only one gets the grant, then the member's current roles are
 /// checked. Run it in the transaction that performs the action and roll back on any error, so a
 /// refused or failed action leaves the link unused (a Quote link is used up only by the
@@ -585,7 +585,7 @@ pub async fn use_action_link(
     }
 }
 
-/// SEC-026, D-4425: uses the row of the first binding `token` matches, each a single guarded
+/// SEC-026: uses the row of the first binding `token` matches, each a single guarded
 /// update, so a token is used at most once; which binding it was says how the link was sent.
 async fn use_row(
     db: &mut PgConnection,
@@ -602,22 +602,22 @@ async fn use_row(
     Err(ActionLinkError::Ended)
 }
 
-/// SEC-004, SEC-027, BIZ-038, D-333: whether pressing `kind`'s button needs a fresh Verify code
+/// SEC-004, SEC-027, BIZ-038: whether pressing `kind`'s button needs a fresh Verify code
 /// to the person's own phone. Confirm needs one without a live session, and always while the
 /// person's notice inbox is marked shared (`business_portal::inbox_shared`); Quote and Hold keep
 /// working by the link alone whatever the switch says, and the session actions never need one.
-/// The Confirm page applies it (T232).
+/// The Confirm page applies it.
 #[must_use]
 pub const fn fresh_code_needed(kind: ActionKind, signed_in: bool, inbox_shared: bool) -> bool {
     matches!(kind, ActionKind::Confirm) && (!signed_in || inbox_shared)
 }
 
-/// SEC-004, BIZ-038, D-3675: signs the person a used Confirm link was emailed to in on this
+/// SEC-004, BIZ-038: signs the person a used Confirm link was emailed to in on this
 /// device, as `business_auth::start` does: a fresh business session in `jar`, of
-/// [`TEXT_CONFIRM_SESSION_LIFE`] for a text-started grant (PICK-033, D-4425) and
+/// [`TEXT_CONFIRM_SESSION_LIFE`] for a text-started grant (PICK-033) and
 /// [`BUSINESS_SESSION_LIFE`] otherwise, then its `portals.business_session` row. A live session
 /// `jar` already holds for the grant's own person (signed in, inbox marked shared) is kept as
-/// it is, never shortened or lengthened, and `jar` comes back unchanged (D-5630). Call it only
+/// it is, never shortened or lengthened, and `jar` comes back unchanged. Call it only
 /// after that person's Verify code was right, in the transaction that used the link, so a
 /// failure leaves the link unused and nobody signed in.
 ///

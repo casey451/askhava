@@ -1,5 +1,5 @@
-//! "Not a fit for us" on the business job page (T479; PICK-057, OPS-039, A11Y-007, A11Y-009,
-//! D-3753, D-3883).
+//! "Not a fit for us" on the business job page
+//! (PICK-057, OPS-039, A11Y-007, A11Y-009).
 //!
 //! Every job card page offers the business one tap per reason: not my trade, not my town, too big
 //! or too small, and other ([`NotAFitChoice`], shown by `business_actions::job_details_page_choice`
@@ -19,7 +19,7 @@ use laftly_quotes::api::job_trade;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-/// PICK-057, D-3883: the answer's `POST` route; `{object}` is the job's ID and `{token}` the
+/// PICK-057: the answer's `POST` route; `{object}` is the job's ID and `{token}` the
 /// card's Quote link token. T306 serves it.
 pub const NOT_A_FIT_ROUTE: &str = "/b/not-a-fit/{object}/{token}";
 

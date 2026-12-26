@@ -1,5 +1,5 @@
 //! The start check that no `VAULT_INDEX_KEY` version is retired while an opt-out is held under it
-//! (PRIV-024, CON-013, CON-035, D-4418).
+//! (PRIV-024, CON-013, CON-035).
 //!
 //! `record` lists a number on `messaging.suppression` under every index key version configured at
 //! that moment, and nothing re-keys a listing to a newer version. A number that opted out while
@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use thiserror::Error;
 
 /// Why [`check_suppression_versions`] refused the start; it names version numbers only, never a
-/// digest or a number (PRIV-016, D-4418).
+/// digest or a number (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum SuppressionVersionsError {
     /// Opt-outs are held under these index key versions, ascending, and `VAULT_INDEX_KEY` lacks
@@ -30,8 +30,8 @@ pub enum SuppressionVersionsError {
 }
 
 /// Fails with every index key version a `messaging.suppression` row is held under that `vault`
-/// does not configure; passes on an empty list with any key set (PRIV-024, CON-013, CON-035,
-/// D-4418). Static SQL over `messaging`'s own table; reads no digest out.
+/// does not configure; passes on an empty list with any key set (PRIV-024, CON-013, CON-035).
+/// Static SQL over `messaging`'s own table; reads no digest out.
 ///
 /// # Errors
 ///

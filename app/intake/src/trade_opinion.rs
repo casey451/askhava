@@ -1,14 +1,14 @@
 //! The second opinion on a keyword trade at step 5, and the numbered trade question.
-//! Requirements: INT-013, INT-015, INT-012, INT-040, INT-021, INT-032, AI-011, AI-028, AI-029.
-//! Decisions: D-7602, D-7609, D-7614, D-103, D-104, D-105, D-7596.
+//! Requirements: INT-013, INT-015, INT-012, INT-040,
+//! INT-021, INT-032, AI-011, AI-028, AI-029.
 //!
 //! `order_dispatch::trade_check` calls [`gate`] first, before any job type question, coverage
 //! line, card or release. Once per request it hands her kept words, scrubbed and then with any
-//! ZIP cut (`order::without_zip`, D-7601), to the AI turn (`ai_turn::hand_off`). When the AI reads
+//! ZIP cut (`order::without_zip`), to the AI turn (`ai_turn::hand_off`). When the AI reads
 //! another trade than the request's first, `gate` asks `trade_question`: the AI's trade first, then
 //! the keyword trades, at most three, asked at most twice, with INT-015's fallback; one she refused
-//! by name gives way to the first option she did not (D-7609). A trade the AI is only fairly sure of
-//! (0.5 to under 0.8) comes last, with no job type, and only she can choose it (D-7614).
+//! by name gives way to the first option she did not. A trade the AI is only fairly sure of
+//! (0.5 to under 0.8) comes last, with no job type, and only she can choose it.
 //! No reading, or the same trade, goes on as before.
 //!
 //! The state is `intake.intake_answer` rows holding catalog codes only, never her words:
@@ -48,15 +48,15 @@ const FALLBACK: &str = "fallback";
 const OPTION: &str = "trade_option";
 /// The trade INT-015's fallback applies.
 const FALLBACK_TRADE: &str = "trade_fallback";
-/// An option a reply that chose none refused (D-7609).
+/// An option a reply that chose none refused.
 const REFUSED: &str = "trade_refused";
 /// The job type the AI was sure of, folded as `order_dispatch::write_pairs` folds a label.
 const AI_JOB: &str = "trade_ai_job";
-/// The AI's trade when it was only fairly sure of it (D-7614).
+/// The AI's trade when it was only fairly sure of it.
 const UNSURE: &str = "trade_ai_unsure";
 /// The trade of a reading that came back during a 911 hold, or [`NONE`].
 const HELD: &str = "trade_held";
-/// The one trade her words named before a re-trade to another (D-7609).
+/// The one trade her words named before a re-trade to another.
 const WAS: &str = "trade_was";
 
 /// What step 5 does after the second opinion.
@@ -92,7 +92,7 @@ async fn opinion(tx: &mut PgConnection, conversation: Uuid) -> Result<Opinion, I
     .map_err(|_| IntakeError::Database)
 }
 
-/// AI-029, D-7602: whether step 5 of `conversation` at `place` still waits for the AI turn's
+/// AI-029: whether step 5 of `conversation` at `place` still waits for the AI turn's
 /// reading: her trade is unread, or its second opinion was neither taken nor asked. A request
 /// already past it (asked "Which fits best?" or its job type before this rule) waits for none.
 pub(crate) async fn awaits_reading(
@@ -112,7 +112,7 @@ pub(crate) async fn awaits_reading(
         && !waits(tx, conversation, trade).await?)
 }
 
-/// INT-013, INT-040, INT-021, AI-011, AI-028, AI-029, D-7602: the second opinion on the first
+/// INT-013, INT-040, INT-021, AI-011, AI-028, AI-029: the second opinion on the first
 /// trade of `place`, as the module comment says; none when [`none_needed`].
 pub(crate) async fn gate<S: Seam>(
     tx: &mut PgConnection,
@@ -159,7 +159,7 @@ enum Look {
     Now(Option<AiPick>),
 }
 
-/// AI-028, AI-029, INT-021, INT-005, D-7602: the one reading of her description: this turn's, one a
+/// AI-028, AI-029, INT-021, INT-005: the one reading of her description: this turn's, one a
 /// 911 hold kept ([`hold_pick`]), one still out, or, when none was made yet, one handed off now.
 /// A hand-off past its backstop is not made again: the step goes on with none (AI off).
 async fn look<S: Seam>(
@@ -200,7 +200,7 @@ async fn look<S: Seam>(
     Ok(if handed { Look::Later } else { Look::Now(None) })
 }
 
-/// D-7602: whether no opinion is taken: an ALSO already opened the second trade's job, step 5 was
+/// Whether no opinion is taken: an ALSO already opened the second trade's job, step 5 was
 /// past its first question before this rule, or she already chose an emergency.
 async fn none_needed(
     tx: &mut PgConnection,
@@ -215,7 +215,7 @@ async fn none_needed(
             .is_some())
 }
 
-/// INT-005, D-7288, D-7602: keeps the reading of a turn a 911 hold stopped, codes only and once
+/// INT-005: keeps the reading of a turn a 911 hold stopped, codes only and once
 /// (`none` for no sure trade), so SAFE goes on with it and makes no second call (AI-028).
 pub(crate) async fn hold_pick(
     tx: &mut PgConnection,
@@ -240,7 +240,7 @@ pub(crate) async fn hold_pick(
     }
 }
 
-/// D-7614: the AI's trade, when its reading was only fairly sure of it.
+/// The AI's trade, when its reading was only fairly sure of it.
 async fn unsure_trade(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -248,7 +248,7 @@ async fn unsure_trade(
     models::latest_answer(tx, conversation, UNSURE).await
 }
 
-/// D-7614: stores that the AI was only fairly sure of the trade, or else the job type it was sure of,
+/// Stores that the AI was only fairly sure of the trade, or else the job type it was sure of,
 /// folded, if any.
 async fn keep_sureness(
     tx: &mut PgConnection,
@@ -266,7 +266,7 @@ async fn keep_sureness(
     models::insert_plain(tx, conversation, (AI_JOB, &code), at).await
 }
 
-/// INT-016, D-7602: records that her trade answer (or the AI's reading with none) named the
+/// INT-016: records that her trade answer (or the AI's reading with none) named the
 /// trade, so no second opinion follows.
 pub(crate) async fn named(
     tx: &mut PgConnection,
@@ -290,7 +290,7 @@ pub(crate) async fn again<S: Seam>(
     send(tx, sink, request, settings).await.map(Some)
 }
 
-/// D-7596, INT-040: the AI read the keyword trade too: its job type joins the stored pairs when her
+/// INT-040: the AI read the keyword trade too: its job type joins the stored pairs when her
 /// words named none of that trade.
 async fn agree(
     tx: &mut PgConnection,
@@ -305,7 +305,7 @@ async fn agree(
     replace_reading(tx, conversation, (&place.trades, &pairs), at).await
 }
 
-/// INT-013, D-103, D-104, D-7614: stores the question's options, fallback and how sure the AI was,
+/// INT-013: stores the question's options, fallback and how sure the AI was,
 /// codes only, so every asking and reading uses the same ones.
 async fn store_question(
     tx: &mut PgConnection,
@@ -341,7 +341,7 @@ async fn codes(
     .map_err(|_| IntakeError::Database)
 }
 
-/// The stored question (D-103).
+/// The stored question.
 async fn stored_question(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -376,9 +376,9 @@ async fn send<S: Seam>(
     send_options(tx, sink, request, (TRADE_QUESTION, &names), settings).await
 }
 
-/// INT-015, INT-012, D-103, D-7602: her reply to the question asked `asked` times: an option moves
+/// INT-015, INT-012: her reply to the question asked `asked` times: an option moves
 /// the job to it, an unusable one asks once more, a second one or "Not sure" applies the fallback,
-/// but never a trade she refused in either reply while another is left (D-7609).
+/// but never a trade she refused in either reply while another is left.
 /// A picture or an empty reply that names no option is no answer and does not count.
 async fn answer<S: Seam>(
     tx: &mut PgConnection,
@@ -406,7 +406,7 @@ async fn answer<S: Seam>(
         TradeStep::Chosen(trade) => (CHOSEN, trade),
         TradeStep::Fallback(_) => {
             let refused = codes(tx, conversation, REFUSED).await?;
-            // A trade her own words named too is hers to fall back to (D-7614).
+            // A trade her own words named too is hers to fall back to.
             let unsure = unsure_trade(tx, conversation).await?;
             let never = unsure.filter(|trade| !place.trades.contains(trade));
             (
@@ -421,7 +421,7 @@ async fn answer<S: Seam>(
         .map(Gate::Go)
 }
 
-/// INT-013, INT-015, INT-032, D-105, D-7602: makes `trade` the request's first trade and returns
+/// INT-013, INT-015, INT-032: makes `trade` the request's first trade and returns
 /// the place re-read. The same job goes on, its link row renamed. Nothing changes when it is first
 /// already, or when it has its own job (an ALSO sent while the question was open confirmed both).
 async fn retrade(
@@ -448,7 +448,7 @@ async fn retrade(
     if let Some(job) = old.job {
         rename_link(tx, conversation, (job, trade)).await?;
     }
-    // Of two trades she named, the one left may be a job of its own (INT-010, D-7609).
+    // Of two trades she named, the one left may be a job of its own (INT-010).
     if old.trades.len() == 1 {
         models::insert_plain(tx, conversation, (WAS, was), at).await?;
     }
@@ -457,7 +457,7 @@ async fn retrade(
         .ok_or(IntakeError::UnknownRequest)
 }
 
-/// INT-010, D-7609: the trade the keyword rules read before a re-trade gave the request's job
+/// INT-010: the trade the keyword rules read before a re-trade gave the request's job
 /// `trade`; `None` when `trade` is not the request's first, was never moved, or her words had named
 /// two trades. Her later words about the same work still read as that one trade.
 pub(crate) async fn was_read_as(
@@ -472,7 +472,7 @@ pub(crate) async fn was_read_as(
     models::latest_answer(tx, conversation, WAS).await
 }
 
-/// D-7602, INT-032, D-105: the request's trades with `trade` first. A second keyword trade she did
+/// INT-032: the request's trades with `trade` first. A second keyword trade she did
 /// not choose stays, so ALSO still starts it as `two_jobs` told her. The first goes, except that it
 /// changes places with a chosen second one, unless it named a job type `behind_license`: a trade
 /// that stays keeps its pairs to itself (`order_dispatch::legacy_rows`), and that one must stay a
@@ -485,7 +485,7 @@ fn moved(old: &[String], trade: &str, behind_license: bool) -> Vec<String> {
     trades
 }
 
-/// D-105: whether the stored pair sits behind a license, so it stays a candidate.
+/// Whether the stored pair sits behind a license, so it stays a candidate.
 fn licensed(trade: &str, label: &str) -> bool {
     matches!(
         pair_kind(trade, label),
@@ -493,7 +493,7 @@ fn licensed(trade: &str, label: &str) -> bool {
     )
 }
 
-/// D-7596: adds the AI's job type of `trade` unless `pairs` already name one of it; whether it did.
+/// Adds the AI's job type of `trade` unless `pairs` already name one of it; whether it did.
 fn add_ai_job(pairs: &mut Vec<Pair>, trade: &str, job_type: Option<&str>) -> bool {
     let Some(job_type) = job_type.filter(|_| !pairs.iter().any(|(t, _)| t == trade)) else {
         return false;
@@ -502,7 +502,7 @@ fn add_ai_job(pairs: &mut Vec<Pair>, trade: &str, job_type: Option<&str>) -> boo
     true
 }
 
-/// D-4602: every stored pair of the request, whichever of its trades reads it back.
+/// Every stored pair of the request, whichever of its trades reads it back.
 async fn every_pair(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -519,7 +519,7 @@ async fn every_pair(
     Ok(all)
 }
 
-/// D-4602, D-7602: replaces the request's `trade_reading` rows and its pair set, whole, since the
+/// Replaces the request's `trade_reading` rows and its pair set, whole, since the
 /// readers take only the newest set. Runs before step 5's first question, so no `job_set` exists.
 async fn replace_reading(
     tx: &mut PgConnection,
@@ -555,7 +555,7 @@ async fn insert_in_order(
     Ok(())
 }
 
-/// D-7602: `job`'s link row (`job.<trade>.<part>`) names `trade`; its part, job and time stay.
+/// `job`'s link row (`job.<trade>.<part>`) names `trade`; its part, job and time stay.
 async fn rename_link(
     tx: &mut PgConnection,
     conversation: Uuid,
@@ -577,7 +577,7 @@ async fn rename_link(
 
 #[cfg(test)]
 mod tests {
-    //! The pure parts of a re-trade (TD-INT-22; INT-013, INT-032, D-105, D-7596, D-7602).
+    //! The pure parts of a re-trade (TD-INT-22; INT-013, INT-032).
     use super::*;
     use crate::matching::keyword_reading;
 

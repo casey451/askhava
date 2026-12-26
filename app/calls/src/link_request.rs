@@ -1,7 +1,7 @@
-//! The pending link a blocked call leaves once it connected a line (CALL-011, CALL-003; D-078,
-//! D-311, D-1696, D-2247, D-3079, D-3167 to D-3169).
+//! The pending link a blocked call leaves once
+//! it connected a line (CALL-011, CALL-003).
 //!
-//! A "blocked" call is one from an unlinked phone, made to enter the PIN (D-078). Its business is
+//! A "blocked" call is one from an unlinked phone, made to enter the PIN. Its business is
 //! known only once the PIN connects a line, so [`link_after_dial`] runs only after the voice route
 //! answered a turn with the dial: for a [`Party::Unlinked`] caller whose CallSid has a stored call
 //! start (`models::call_start`, written by the dial), it calls [`request_link`] for that line and,
@@ -10,7 +10,7 @@
 //! with the caller's keyed `sender-dir` digests in `calls.link_request_digest` (as
 //! `messaging.sender_directory` stores a linked phone). Never the number, its last 4 digits or the
 //! PIN (PRIV-002). A homeowner, a linked business phone, a call that connected no line and a
-//! repeat on the same line (`request_link`'s once-per-line rule) store nothing. T391's
+//! repeat on the same line (`request_link`'s once-per-line rule) store nothing.
 //! `link_reply` reads the pending link while `expires_at` is still in the future.
 
 use jiff::{SignedDuration, Timestamp};
@@ -24,14 +24,14 @@ use crate::lifecycle::request_link;
 use crate::models::{self, CallsError};
 use crate::routing::{Party, party_of};
 
-/// How long a pending link stays live after its request: 24 hours (D-3079, D-3168).
+/// How long a pending link stays live after its request: 24 hours.
 pub const LINK_REQUEST_LIFE: SignedDuration = SignedDuration::from_hours(24);
 
 /// After a voice turn answered with the dial for call `call_sid` from `caller` at `now`: when the
 /// caller is unlinked and the call's stored start names a line, queues that line's LINK notice
 /// ([`request_link`]) and, in the same transaction, when it was queued now, stores one pending
 /// link holding only the line, its business, the times and the caller's `sender-dir` digests
-/// (CALL-011, CALL-003, PRIV-002, D-1696, D-3079). Returns whether a pending link was stored.
+/// (CALL-011, CALL-003, PRIV-002). Returns whether a pending link was stored.
 /// Call it outside a transaction; a failure rolls back both the notice and the pending link.
 ///
 /// # Errors
@@ -102,7 +102,7 @@ async fn store_pending(
 
 /// Counts the live pending links whose blocked phone has no digest under `active`, the newest index
 /// version: a `LINK` reply to one is matched only while the older index key is still held
-/// (PRIV-024, L-1560, D-7664).
+/// (PRIV-024).
 ///
 /// # Errors
 ///

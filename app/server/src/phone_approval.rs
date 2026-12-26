@@ -1,5 +1,5 @@
 //! The served owner's waiting-phones page (IC-95; BIZ-033, BIZ-038, SEC-038, SEC-004, SEC-009,
-//! SEC-034, SEC-042, SEC-048; T397, D-3081, D-3744, D-3889, D-4726).
+//! SEC-034, SEC-042, SEC-048).
 //!
 //! [`routes`] serves `GET` [`PHONES_ROUTE`] and the two `POST`s [`APPROVE_PHONE_ROUTE`] and
 //! [`REJECT_PHONE_ROUTE`] over `portals`' `phone_approval_page` and `businesses`' `waiting_phones`,
@@ -10,12 +10,12 @@
 //! with `SensitiveChange::ApprovePhone` on its own connection before the change's transaction (no
 //! fresh code: a 303 to the step-up page and back to the list). The line and the `number_set_at`
 //! the owner was shown travel in the form body; a number a member changed since is the page again
-//! with the new digits and the changed-number line, nothing changed (D-3081).
+//! with the new digits and the changed-number line, nothing changed.
 //!
 //! The member's sign-in address is opened from the vault by the member's `mailbox_id` with
 //! `privacy::api::read_business_mailbox` under `BusinessPurpose::PhoneApproval` on a bare
-//! connection (D-1848, D-3262): the vault is `main`'s own (`RouterParts::with_vault`), else the
-//! Twilio webhooks', as `owner_portal` takes it (D-4726). Without either, or for a removed member
+//! connection: the vault is `main`'s own (`RouterParts::with_vault`), else the
+//! Twilio webhooks', as `owner_portal` takes it. Without either, or for a removed member
 //! (not in `members`) or an address the vault no longer holds, the page shows one
 //! fixed line in its place. No address, number or token is logged (PRIV-016, R15).
 
@@ -87,7 +87,7 @@ impl FromRef<Phones> for WebSecurity {
 struct ClientIp(IpAddr);
 
 /// The page and its two forms over `pool`, reading addresses from `vault`, else the webhooks'
-/// vault, else none (BIZ-033, D-4726).
+/// vault, else none (BIZ-033).
 pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>, webhooks: Option<&Arc<Webhooks>>) -> Router {
     let vault = match (vault, webhooks) {
         (Some(vault), _) => PhoneVault::Own(vault),
@@ -159,9 +159,9 @@ async fn denied(state: &Phones, (ip, route): (IpAddr, &str), who: &BusinessPrinc
     not_found()
 }
 
-/// BIZ-033, D-3744, D-3889: the sign-in address of each current member of `business` who set one of
+/// BIZ-033: the sign-in address of each current member of `business` who set one of
 /// the `waiting` numbers, by member. Each is read once under `PhoneApproval` however many phones
-/// they set, all on the bare connection `db` (L-1535, D-7660); none with no vault, and a removed
+/// they set, all on the bare connection `db`; none with no vault, and a removed
 /// member or one whose address the vault no longer holds is absent.
 async fn addresses(
     (db, vault): (&mut PgConnection, Option<&Vault>),
@@ -280,7 +280,7 @@ async fn reject(
     pressed(&state, (ip, &jar), &form, Press::Reject).await
 }
 
-/// BIZ-033, SEC-004, SEC-038, SEC-048, D-3889: after the cross-site and CSRF checks, the
+/// BIZ-033, SEC-004, SEC-038, SEC-048: after the cross-site and CSRF checks, the
 /// principal, then the owner check, then a step-up in the last 5 minutes, then the change.
 async fn pressed(
     state: &Phones,

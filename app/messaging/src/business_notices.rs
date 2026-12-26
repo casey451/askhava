@@ -1,6 +1,6 @@
 //! Business notices by the business's chosen channels (BIZ-019, BIZ-036, BIZ-037, CARD-020,
-//! TXT-014, TXT-035 to TXT-037, QH-005, PRIV-027, PICK-024; D-303, D-306 to D-308, D-491 to D-493,
-//! D-1715, D-1760, D-1761; PICK-037, PICK-050, BIZ-043, D-6494, D-6517, D-6520).
+//! TXT-014, TXT-035 to TXT-037, QH-005, PRIV-027, PICK-024;
+//! PICK-037, PICK-050, BIZ-043).
 //!
 //! `messaging` never calls `businesses`. The enqueuing module (`quotes` for cards, `picks` for
 //! pick, release and money notices, `businesses` for account notices) resolves the people through
@@ -16,15 +16,15 @@
 //! Arizona time by queueing itself again at 8 a.m. (QH-005), except an EMERGENCY job card: a
 //! payload with `emergency: true` carries its own `subject` and `first_line` (CARD-021) and is
 //! sent when it is due, since `quotes::queue_emergency_card` already chose who gets it at night
-//! (QH-004, BIZ-037) and queued the rest for 8 a.m. (T313, D-2203), and except an EMERGENCY pick
+//! (QH-004, BIZ-037) and queued the rest for 8 a.m., and except an EMERGENCY pick
 //! notice whose `night_to` lists the people switched on at a business ticked after-hours: it goes
-//! at once by email to exactly those people, with no text and nothing to the others (PICK-044,
-//! D-2011 (4)). An EMERGENCY pick made by day whose notice runs just after 8 p.m. goes at once too,
-//! by email to everyone, until its `at_once_until` (PICK-044, D-7599). In the window `{time}` is set at the
-//! send (D-1828): a card's `quote_hours` from now, a pick's "Accept by" from the composition's
+//! at once by email to exactly those people, with no text and nothing to the others (PICK-044).
+//! An EMERGENCY pick made by day whose notice runs just after 8 p.m. goes at once too,
+//! by email to everyone, until its `at_once_until` (PICK-044). In the window `{time}` is set at the
+//! send: a card's `quote_hours` from now, a pick's "Accept by" from the composition's
 //! [`SendChecks::accept_by`], a null time by the notice's `_untimed` variant. Each text candidate is
-//! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now, D-1715,
-//! D-1760) and the business line's open sender (TXT-035); a refused phone, or a closed line, sends
+//! checked through [`SendChecks::may_text`] (`businesses::api::may_text`, read now)
+//! and the business line's open sender (TXT-035); a refused phone, or a closed line, sends
 //! that person the email instead (BIZ-019). A pick notice's email (`pick_notice`,
 //! `pick_notice_emergency`, their reminders too) opens with PICK-037's fee sentence
 //! (`pick_notice_email`, or `pick_notice_email_free` when no fee is due) under PICK-037's subject
@@ -32,15 +32,15 @@
 //! [`SendChecks::pick_email`] (the composition binds the mailbox to its member and mints the link
 //! through `portals`, which `messaging` cannot call); no link means no email to that mailbox, and
 //! the link is never logged. The text keeps its template. A `{link}` is a per-recipient signed sign-in link
-//! ([`sign_in_link`], D-1761); a notice with `{link}` and no job number fails, never falling back
+//! ([`sign_in_link`]); a notice with `{link}` and no job number fails, never falling back
 //! to the shared portal address. [`card_notices_accepted`] is what `quotes`' sent count reads
 //! (CARD-019, TD-TXT-22). [`run_business_notice`] is the worker's handler: it loads the stored
-//! [`Lines`] (T279) and runs [`business_notice`] in one transaction at the worker clock's now.
+//! [`Lines`] and runs [`business_notice`] in one transaction at the worker clock's now.
 //!
-//! Not here yet (D-1826): TXT-045's List-Unsubscribe and List-Unsubscribe-Post headers on card
+//! Not here yet: TXT-045's List-Unsubscribe and List-Unsubscribe-Post headers on card
 //! emails (the email outbox stores no headers), the portal copy of each notice, Spanish business
 //! emails (BIZ-018), and the send of a stored business text (no business phone number is
-//! configured anywhere yet, D-492, so the handler's business line has no sender and every text
+//! configured anywhere yet, so the handler's business line has no sender and every text
 //! candidate gets the email).
 
 use std::future::Future;
@@ -67,29 +67,29 @@ use crate::models::{self, EmailError};
 use crate::service::{NewText, Relation, enqueue};
 use crate::templates::{Audience, Language, Registry};
 
-/// The `core.task` kind of every business notice (D-491).
+/// The `core.task` kind of every business notice.
 pub const BUSINESS_NOTICE_KIND: &str = "messaging.business_notice";
 /// The job card's template (CARD-020): its words are the text and the email's first line.
 pub const JOB_CARD_TEMPLATE: &str = "job_card_notice";
-/// The business sign-in page every signed `{link}` opens, on the brand's domain (PICK-024, D-1761,
-/// D-1932).
+/// The business sign-in page every signed `{link}`
+/// opens, on the brand's domain (PICK-024).
 pub const SIGN_IN_URL: OnDomain = OnDomain("/b/sign-in");
-/// How long a signed sign-in link lasts (D-1761).
+/// How long a signed sign-in link lasts.
 pub const LINK_LIFE: SignedDuration = SignedDuration::from_hours(7 * 24);
 const PORTAL: OnDomain = OnDomain("/b");
 const ARIZONA: &str = "America/Phoenix";
-/// The pick notices whose "Accept by" is set when they are sent (PICK-019, D-1503, D-1828).
+/// The pick notices whose "Accept by" is set when they are sent (PICK-019).
 const PICK_TEMPLATES: [&str; 2] = ["pick_notice", EMERGENCY_PICK_TEMPLATE];
 /// The one template whose `night_to` is read (QH-004).
 const EMERGENCY_PICK_TEMPLATE: &str = "pick_notice_emergency";
 /// The suffix of a notice's variant without `{time}`, used when its time is null: the card-fix
-/// window stopped by the charging pause (FEE-020, FEE-038, D-1828).
+/// window stopped by the charging pause (FEE-020, FEE-038).
 const UNTIMED: &str = "_untimed";
 
-/// The pick email's own words: PICK-037's fee sentence, and its "tap Confirm" variant (D-478).
+/// The pick email's own words: PICK-037's fee sentence, and its "tap Confirm" variant.
 const PICK_EMAIL: [&str; 2] = ["pick_notice_email", "pick_notice_email_free"];
 
-/// PICK-037, D-6494: which pick email the composition is asked for: the pick, its business, the
+/// PICK-037: which pick email the composition is asked for: the pick, its business, the
 /// mailbox the email goes to and the link's life, from the send (`now`) to the "Accept by" end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PickEmailAsk {
@@ -119,13 +119,13 @@ pub struct PickEmail {
 }
 
 /// The send-time checks the composition supplies, since `messaging` cannot call `businesses` or
-/// `picks` (D-1715, D-1760, D-1828).
+/// `picks`.
 pub trait SendChecks: Send + Sync {
     /// CON-019: `businesses::api::may_text` for `phone`, a linked phone of `business`, now.
     ///
     /// # Errors
     /// [`EmailError::Database`] when the consent could not be read: never a refusal, so nothing
-    /// is sent, the notice task fails for the queue to retry and a queued text is held (D-7412).
+    /// is sent, the notice task fails for the queue to retry and a queued text is held.
     fn may_text(
         &self,
         conn: &mut PgConnection,
@@ -133,14 +133,14 @@ pub trait SendChecks: Send + Sync {
         phone: Uuid,
     ) -> impl Future<Output = Result<bool, EmailError>> + Send;
 
-    /// PICK-019, PICK-044, D-1503, D-7403: the "Accept by" of pick `pick` when its notice is sent
+    /// PICK-019, PICK-044: the "Accept by" of pick `pick` when its notice is sent
     /// at `now`: `picks::api::notice_sent` (which starts the Confirm window there), or `now` plus
     /// 60 minutes for an emergency job; `Ok(None)` when the pick moved on, and then nothing is
     /// sent.
     ///
     /// # Errors
     /// [`EmailError::Database`] when the pick could not be read or its window not started: the
-    /// notice task fails and the queue tries it again, never dropped as moved on (L-1477).
+    /// notice task fails and the queue tries it again, never dropped as moved on.
     fn accept_by(
         &self,
         conn: &mut PgConnection,
@@ -148,14 +148,14 @@ pub trait SendChecks: Send + Sync {
         now: Timestamp,
     ) -> impl Future<Output = Result<Option<Timestamp>, EmailError>> + Send;
 
-    /// PICK-037, PICK-021, BIZ-043, D-6494: the pick email for `ask.mailbox`: a Confirm link for
+    /// PICK-037, PICK-021, BIZ-043: the pick email for `ask.mailbox`: a Confirm link for
     /// that pick, that business and the mailbox's own member, working from `ask.now` to
     /// `ask.ends`, with the card's facts and the fixed fee. `Ok(None)` (the default) sends no
     /// email.
     ///
     /// # Errors
     /// [`EmailError::Database`] when a read the email needs failed: the notice task fails for the
-    /// queue to retry, never stored as "no email for this mailbox" (D-7412).
+    /// queue to retry, never stored as "no email for this mailbox".
     fn pick_email(
         &self,
         conn: &mut PgConnection,
@@ -194,7 +194,7 @@ impl NoticeSender {
         })
     }
 
-    /// TXT-035, D-3882: the sender with the configured business sending `number`, the only
+    /// TXT-035: the sender with the configured business sending `number`, the only
     /// number a business text goes from; with none (the default) every notice goes by email.
     #[must_use]
     pub fn with_business_number(mut self, number: Option<SendingNumber>) -> Self {
@@ -211,7 +211,7 @@ pub enum NoticeOutcome {
         /// 8 a.m. Arizona time, when every channel goes together.
         until: Timestamp,
     },
-    /// Nothing sent: the pick this notice asks to accept moved on before the send (D-1503).
+    /// Nothing sent: the pick this notice asks to accept moved on before the send.
     Dropped,
     /// Sent now: `emails` email rows and `texts` text rows were stored.
     Sent {
@@ -222,7 +222,7 @@ pub enum NoticeOutcome {
     },
 }
 
-/// PICK-024, SEC-025, D-1761: the signed sign-in link of `person` for job `job`, valid until
+/// PICK-024, SEC-025: the signed sign-in link of `person` for job `job`, valid until
 /// `expires`: `core`'s Action token over the person, salted with the job number and the expiry
 /// (8 big-endian bytes each), the three values beside it in the URL. One person, one link; `None`
 /// only if the salt could not be built, and then no link is sent.
@@ -281,13 +281,13 @@ struct Parsed {
     /// QH-004, BIZ-037: who an EMERGENCY pick notice is emailed to at night; empty (a missing or
     /// any other template's list too) holds it to 8 a.m.
     night_to: Vec<Uuid>,
-    /// PICK-044, D-7599: the second until which an EMERGENCY pick made by day goes at once whatever
+    /// PICK-044: the second until which an EMERGENCY pick made by day goes at once whatever
     /// the hour; none on any other notice.
     at_once_until: Option<i64>,
 }
 
 impl Parsed {
-    /// PICK-044, QH-004, D-7599: whether this notice still goes at once at `now`, past 8 p.m.; it
+    /// PICK-044, QH-004: whether this notice still goes at once at `now`, past 8 p.m.; it
     /// then goes to everyone by email only. False changes nothing.
     fn goes_at_once(&mut self, now: Timestamp) -> bool {
         let goes = self.at_once_until.is_some_and(|t| now.as_second() <= t);
@@ -310,7 +310,7 @@ impl Parsed {
 }
 
 fn ids(v: &Value) -> Option<Vec<Uuid>> {
-    // Only a missing list is empty; one of another shape would lose everyone in it (L-2080).
+    // Only a missing list is empty; one of another shape would lose everyone in it.
     let list = if v.is_null() { &[][..] } else { v.as_array()? };
     list.iter()
         .map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
@@ -348,7 +348,7 @@ fn values(v: &Value) -> Vec<(String, String)> {
     .collect()
 }
 
-/// D-7599: a notice's `at_once_until` second: `Some(None)` when it has none or is not an EMERGENCY
+/// A notice's `at_once_until` second: `Some(None)` when it has none or is not an EMERGENCY
 /// pick's, `None` (a malformed notice) for anything but a whole second.
 #[expect(
     clippy::option_option,
@@ -435,7 +435,7 @@ struct NoticeView<'a> {
     postal: &'a str,
 }
 
-/// The words of `id` for `person`, `{link}` filled with their own signed link (D-1761); a
+/// The words of `id` for `person`, `{link}` filled with their own signed link; a
 /// template that needs a value the notice lacks, `{link}` included, is an error.
 fn words(n: &Parsed, id: &str, link: Option<&str>) -> Result<String, EmailError> {
     let mut pairs: Vec<(&str, &str)> = n
@@ -450,7 +450,7 @@ fn words(n: &Parsed, id: &str, link: Option<&str>) -> Result<String, EmailError>
 }
 
 /// CARD-020: "<short_name>: New <category> job in <town>. Quote by <time>." from the card's
-/// values; the short name is the brand's (WORD-008, D-1932).
+/// values; the short name is the brand's (WORD-008).
 fn card_subject(n: &Parsed) -> String {
     let value = |key: &str| {
         let found = n.values.iter().find(|(k, _)| k == key);
@@ -554,7 +554,7 @@ fn pick_subject(n: &Parsed) -> Result<String, EmailError> {
     Ok(subject.to_owned())
 }
 
-/// PICK-037, PICK-050, PICK-021, D-478, D-6520: the pick email: an emergency reminder's first
+/// PICK-037, PICK-050, PICK-021: the pick email: an emergency reminder's first
 /// line, then the body opening with PICK-037's fee sentence ("tap Confirm and pay $<fee>", or
 /// "tap Confirm" alone when no fee is due) and the "Can't take it" line, under PICK-037's subject,
 /// with the recipient's own Confirm link in the link slot.
@@ -585,9 +585,9 @@ fn render_pick(
     )
 }
 
-/// PICK-037, D-6494: the pick email for `person` (a mailbox), or none: no "Accept by", or no link
+/// PICK-037: the pick email for `person` (a mailbox), or none: no "Accept by", or no link
 /// from the composition (which mints none for an end not after `now`), sends that mailbox no
-/// email; a failed read there is the composition's error and fails the task (D-7412).
+/// email; a failed read there is the composition's error and fails the task.
 async fn pick_rendered(
     db: &mut PgConnection,
     (sender, checks): (&NoticeSender, &impl SendChecks),
@@ -611,7 +611,7 @@ async fn pick_rendered(
     }
 }
 
-/// D-1761: `person`'s signed link, or none without a job number; a template with `{link}` then
+/// `person`'s signed link, or none without a job number; a template with `{link}` then
 /// fails rather than send the shared, unsigned portal address.
 fn link_for(sender: &NoticeSender, n: &Parsed, person: Uuid, now: Timestamp) -> Option<String> {
     n.job
@@ -645,7 +645,7 @@ async fn store_email(
 }
 
 /// Stores the texts the gate and the line allow and returns the people who get email instead; a
-/// gate that could not be read fails the notice (D-7412), never sends the person email instead.
+/// gate that could not be read fails the notice, never sends the person email instead.
 async fn store_texts(
     db: &mut PgConnection,
     (sender, gate, lines): (&NoticeSender, &impl SendChecks, &Lines),
@@ -676,10 +676,10 @@ async fn store_texts(
     Ok((sent, fallback))
 }
 
-/// D-1828: fills `{time}` at the send. A card's `quote_hours` count from `now` (CARD-020: the
+/// Fills `{time}` at the send. A card's `quote_hours` count from `now` (CARD-020: the
 /// 24-hour window starts when the notice goes, so a night card held to 8 a.m. says 8 a.m. the next
 /// day); a pick notice's "Accept by" is `checks.accept_by` (false: the pick moved on, send
-/// nothing; its error fails the task, D-7403); a notice whose time is null uses its [`UNTIMED`]
+/// nothing; its error fails the task); a notice whose time is null uses its [`UNTIMED`]
 /// variant. A given time is kept.
 async fn set_time(
     db: &mut PgConnection,
@@ -724,7 +724,7 @@ fn untimed(n: &mut Parsed) -> Result<(), EmailError> {
 /// The [`BUSINESS_NOTICE_KIND`] notice at `now` (see the module docs): held as a whole at night
 /// unless it is an EMERGENCY card (CARD-021, QH-004, QH-005, BIZ-037) or an EMERGENCY pick notice
 /// with people to email at night, which goes to them alone, or one just made by day, which goes to
-/// everyone by email (PICK-044, D-7599), otherwise every text and
+/// everyone by email (PICK-044), otherwise every text and
 /// email stored; safe to run twice (JOB-006, SEC-018).
 ///
 /// # Errors
@@ -762,7 +762,7 @@ pub async fn business_notice(
 }
 
 /// What the worker's [`BUSINESS_NOTICE_KIND`] handler holds: the sender, the composition's
-/// [`SendChecks`] and the worker's clock (D-1826 (1), D-2203).
+/// [`SendChecks`] and the worker's clock.
 pub struct NoticeWorker<C> {
     /// The keys and the footer's checked postal line.
     pub sender: NoticeSender,
@@ -772,8 +772,8 @@ pub struct NoticeWorker<C> {
     pub clock: Arc<dyn Clock>,
 }
 
-/// BIZ-019, CARD-020, CARD-021, QH-005, TXT-035 (T313, D-2203): the [`BUSINESS_NOTICE_KIND`]
-/// handler: the stored [`Lines`] (`load_lines`, with the sender's business number, D-3882) and
+/// BIZ-019, CARD-020, CARD-021, QH-005, TXT-035: the [`BUSINESS_NOTICE_KIND`]
+/// handler: the stored [`Lines`] (`load_lines`, with the sender's business number) and
 /// [`business_notice`] at the clock's now, in one transaction; a retry stores nothing twice.
 ///
 /// # Errors
@@ -801,7 +801,7 @@ pub async fn run_business_notice<C: SendChecks>(
 
 /// CARD-019, TD-TXT-22: how many of `businesses` had their card notice for `job` accepted by the
 /// email provider (sent, and not every such email hard-bounced) or by the texting provider, in
-/// one statement however many there are (L-2925).
+/// one statement however many there are.
 ///
 /// # Errors
 /// [`EmailError::Database`].
@@ -830,7 +830,7 @@ pub async fn card_notices_accepted(
 
 #[cfg(test)]
 mod token_tests {
-    //! TD-WEB-11 (WEB-027, D-3878): a notice email with its link, layout included, holds only
+    //! TD-WEB-11 (WEB-027): a notice email with its link, layout included, holds only
     //! section 2's colours and no text under 16 px. Fake keys, IDs and link only.
 
     use laftly_core::api::IdSecret;
@@ -879,7 +879,7 @@ mod token_tests {
 
 #[cfg(test)]
 mod night_tests {
-    //! QH-004, BIZ-037, D-7591: who an emergency pick notice is narrowed to at night. Fake IDs.
+    //! QH-004, BIZ-037: who an emergency pick notice is narrowed to at night. Fake IDs.
 
     use jiff::Timestamp;
     use serde_json::{Value, json};
@@ -923,7 +923,7 @@ mod night_tests {
             assert_eq!((n.to.len(), n.texts.len()), (2, 1), "{template}");
         }
     }
-    /// D-7599: a day pick's notice goes until its last second, then is held; `to` stays whole and no
+    /// A day pick's notice goes until its last second, then is held; `to` stays whole and no
     /// text goes.
     #[test]
     fn a_day_pick_goes_at_once_until_its_time_with_no_text() {
@@ -957,7 +957,7 @@ mod night_tests {
 
 #[cfg(test)]
 mod list_tests {
-    //! L-2080: a recipient list of the wrong shape fails the notice, never empties it.
+    //! A recipient list of the wrong shape fails the notice, never empties it.
 
     use serde_json::json;
     use sqlx::types::Uuid;

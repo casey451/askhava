@@ -1,6 +1,6 @@
 //! Read-only questions about the task queue that other modules ask before they decide (JOB-006).
 //!
-//! The retention purge (PRIV-007, D-1839) must count a hold that is still on its way: a
+//! The retention purge (PRIV-007) must count a hold that is still on its way: a
 //! hold-producing task that has not finished (pending, running, or failed for good) means the
 //! hold it would place may not be in `privacy.retention_hold` yet, so the purge keeps the contact.
 //! [`unfinished`] answers that from `core.task` alone, by kind and dedupe-key prefix.
@@ -11,11 +11,11 @@ use sqlx::types::JsonValue;
 
 use crate::tasks::{Claimed, NewTask, TaskError};
 
-/// PRIV-007, D-1839: true while any `core.task` of `kind` whose dedupe key starts with
+/// PRIV-007: true while any `core.task` of `kind` whose dedupe key starts with
 /// `key_prefix` has not finished: still due, running, or dead-lettered after its last attempt
 /// (`done_at` unset). The prefix is compared as plain text, so `%` and `_` match only themselves.
 /// The two byte-order bounds (the prefix, and the prefix with Unicode's last character) say the same
-/// again in the form `task_unfinished_idx` can search under a plan kept for any prefix (L-2658).
+/// again in the form `task_unfinished_idx` can search under a plan kept for any prefix.
 ///
 /// # Errors
 /// [`TaskError::Db`] when the read fails.
@@ -36,7 +36,7 @@ pub async fn unfinished(
     .map_err(|_| TaskError::Db)
 }
 
-/// PRIV-027, L-2239: those of `ids` with no `core.task` under the dedupe key `<kind>:<id>`, in one
+/// PRIV-027: those of `ids` with no `core.task` under the dedupe key `<kind>:<id>`, in one
 /// statement. A done or dead-lettered task counts, since its key is never queued again.
 ///
 /// # Errors
@@ -57,7 +57,7 @@ pub async fn without_task(
     .map_err(|_| TaskError::Db)
 }
 
-/// JOB-006, D-7666: [`enqueue`](crate::tasks::enqueue) for many tasks in one statement, in their
+/// JOB-006: [`enqueue`](crate::tasks::enqueue) for many tasks in one statement, in their
 /// order: all are stored or, on an error, none; one whose dedupe key exists is passed over. Returns
 /// how many were new. The caller hands over a bounded number at a time.
 ///

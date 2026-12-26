@@ -21,16 +21,16 @@
 //! `holder`.
 //!
 //! T389 added the wrong-license report that pauses a pest business and the replacement number
-//! that clears it (LIC-047, D-3055) in `pest_report`.
+//! that clears it (LIC-047) in `pest_report`.
 //!
 //! T385 added the sign-up read of a business's own record, its name check and the numbers it is
 //! read under (BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048) in `own_record`.
 //!
 //! T372 added the class changes between recorded ROC lists that `businesses`' daily re-apply
-//! reads (BIZ-050, LIC-043, D-2705) in `class_changes`.
+//! reads (BIZ-050, LIC-043) in `class_changes`.
 //!
 //! T371 added the worker's daily ROC and city list run, with the failing-list alerts and the
-//! throttled lookups (LIC-006 to LIC-008, LIC-010, LIC-039, CARD-015, D-2704) in `daily_lists`.
+//! throttled lookups (LIC-006 to LIC-008, LIC-010, LIC-039, CARD-015) in `daily_lists`.
 //!
 //! Other crates reach it only through [`api`].
 

@@ -1,8 +1,8 @@
 //! The High alert of an email the provider refused, raised once even when its first try is lost.
-//! Requirements: SEC-018, OPS-038, PRIV-016 (D-4327, D-7494, Hermes L-2117).
+//! Requirements: SEC-018, OPS-038, PRIV-016.
 //!
 //! A refused row is dropped, and that is committed, before its alert is tried, so a failed alert
-//! never puts the email back in the queue (D-7494). The drop records `refusal = 'alert_due'`
+//! never puts the email back in the queue. The drop records `refusal = 'alert_due'`
 //! (`models::drop_email`, migration 0272); [`raise_refusal`] raises the alert and marks the row
 //! `alerted` in one transaction, and the email drain calls [`raise_missed`] each run for the rows
 //! whose alert failed or whose process died in between. Nothing here sends an email.
@@ -17,7 +17,7 @@ use crate::models::EmailError;
 /// The most missed alerts one drain run raises; the next run, a minute later, takes the rest.
 const MISSED_PER_RUN: i64 = 20;
 
-/// D-4327: raises refused row `id`'s one [`REFUSED_ALERT`], unless it was raised already. The mark
+/// Raises refused row `id`'s one [`REFUSED_ALERT`], unless it was raised already. The mark
 /// and the alert commit together, so a failed alert stays due and two callers at once raise one.
 pub(super) async fn raise_refusal(db: &mut PgConnection, id: Uuid) -> Result<(), EmailError> {
     let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
@@ -43,7 +43,7 @@ pub(super) async fn raise_refusal(db: &mut PgConnection, id: Uuid) -> Result<(),
     tx.commit().await.map_err(|_| EmailError::Database)
 }
 
-/// L-2117: raises the alert of each refused row that still has none, oldest first. A failure is
+/// Raises the alert of each refused row that still has none, oldest first. A failure is
 /// logged and left for the next run; it stops neither the rows after it nor the drain's own sends.
 pub(crate) async fn raise_missed(db: &mut PgConnection) {
     if raise_due(db).await.is_err() {

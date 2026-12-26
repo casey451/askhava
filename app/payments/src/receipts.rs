@@ -1,5 +1,5 @@
 //! The receipt of each charge: the IDs-only receipt event and the facts the "Why was I charged?"
-//! page reads (FEE-031, FEE-053, D-225, D-491, D-492).
+//! page reads (FEE-031, FEE-053).
 //!
 //! `payments` cannot call `messaging` or `businesses`, so [`queue_receipt`] raises one
 //! [`RECEIPT_KIND`] `core.task` per charged pick, carrying the pick, business and job IDs only, in
@@ -16,7 +16,7 @@ use sqlx::types::Uuid;
 use crate::models::MoneyEventError;
 use crate::rules::Tier;
 
-/// The `core.task` kind of a charge's receipt event (FEE-031, D-492); `picks` handles it.
+/// The `core.task` kind of a charge's receipt event (FEE-031); `picks` handles it.
 pub const RECEIPT_KIND: &str = "payments.receipt";
 
 /// One charge as its receipt and its "Why was I charged?" page show it (FEE-031, FEE-053).
@@ -31,7 +31,7 @@ pub struct ChargeReceipt {
     /// The introduction fee by job size charged, in cents, tax included (FEE-008).
     pub fee_cents: u64,
     /// The tier whose fee was charged (FEE-001), or `None` when the amount is no tier's fee (a
-    /// tier price changed after the charge): the receipt still goes, naming no tier (D-1561).
+    /// tier price changed after the charge): the receipt still goes, naming no tier.
     pub tier: Option<Tier>,
     /// When Stripe took the charge.
     pub charged_at: Timestamp,
@@ -47,7 +47,7 @@ pub fn tier_of_fee(cents: u64) -> Option<Tier> {
         .find(|tier| tier.cents() == cents)
 }
 
-/// FEE-031, D-492: queues the receipt event of pick `pick` at `at` once, in the caller's
+/// FEE-031: queues the receipt event of pick `pick` at `at` once, in the caller's
 /// transaction, when the pick has a charge evidence record (a succeeded charge, FEE-042); the
 /// dedupe key is the pick ID, so a second call queues nothing (JOB-006). Answers whether it queued.
 ///
@@ -75,12 +75,12 @@ pub async fn queue_receipt(
     Ok(queued.is_some())
 }
 
-/// FEE-031, D-225: the charge of pick `pick` for `business`, or `None` when that business was not
+/// FEE-031: the charge of pick `pick` for `business`, or `None` when that business was not
 /// charged for it (a page asked for another business's pick shows nothing).
 ///
 /// # Errors
 /// [`MoneyEventError::Database`]; a stored amount below 0 is [`MoneyEventError::UnknownCharge`]
-/// (the table allows none). An amount that is no tier's fee is a receipt with no tier (D-1561).
+/// (the table allows none). An amount that is no tier's fee is a receipt with no tier.
 pub async fn receipt_for(
     conn: &mut PgConnection,
     pick: Uuid,

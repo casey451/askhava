@@ -1,17 +1,17 @@
-//! The HELP, INFO and AYUDA reply (CON-018, D-131, D-066, D-289, D-290, D-349, D-371).
+//! The HELP, INFO and AYUDA reply (CON-018).
 //!
 //! [`keyword`] says whether a text is only HELP, INFO or AYUDA ("I need help with my sink" is a
 //! request, not a keyword). [`reply_to_help`] queues the one reply for such a text at once, under
 //! the `help_reply` template ID that no quiet-hours check holds back, so it goes within 5 minutes
 //! at any hour. `rules::may_send_to` never lets it through to an opted-out number: Advanced
 //! Opt-Out would refuse it with 21610, so the sender expires it and the person gets help by
-//! the help page and the help email instead (CON-013, D-5280). The body is
+//! the help page and the help email instead (CON-013). The body is
 //! one of four registry texts: normal or owner-away (OPS-026), each with or without the roaming
 //! line for a Canadian number. The reply times come from [`HelpSettings`], never from the text.
 //! When the settings carry no away date, [`reply_to_help`] reads the owner's stored one through
-//! `ops::api::away_until` (T483, OPS-026, D-3890) and writes it with [`away_date`].
+//! `ops::api::away_until` (OPS-026) and writes it with [`away_date`].
 //! START needs no reply code here: the provider's `OptOutType=START` lifts the listing and sends
-//! its own reply (`optout::on_inbound_text`, CON-015, CON-030, D-870).
+//! its own reply (`optout::on_inbound_text`, CON-015, CON-030).
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -31,7 +31,7 @@ use crate::templates::{Language, Registry};
 use secrecy::SecretString;
 
 /// The time zones of Canada in `area_codes.json`: a code listed under one of these is Canadian,
-/// so the roaming line and the quiet-hours table read one source (CON-018, QH-002, D-2630).
+/// so the roaming line and the quiet-hours table read one source (CON-018, QH-002).
 pub(crate) const CANADIAN_ZONES: [&str; 12] = [
     "America/St_Johns",
     "America/Halifax",
@@ -50,7 +50,7 @@ pub(crate) const CANADIAN_ZONES: [&str; 12] = [
 /// The compiled-in zone table, read once; `None` if the file is broken (then no number is Canadian).
 static TABLE: LazyLock<Option<AreaCodes>> = LazyLock::new(|| AreaCodes::embedded().ok());
 
-/// Every area code the zone table lists under a Canadian zone (CON-018, D-2630).
+/// Every area code the zone table lists under a Canadian zone (CON-018).
 #[cfg(test)]
 pub(crate) fn canadian_codes() -> Vec<&'static str> {
     TABLE
@@ -61,7 +61,7 @@ pub(crate) fn canadian_codes() -> Vec<&'static str> {
         .collect()
 }
 
-/// A text that is only a help keyword, with the language of its reply (D-066, D-131).
+/// A text that is only a help keyword, with the language of its reply.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Keyword {
     /// HELP or INFO (English) or AYUDA (Spanish).
@@ -165,7 +165,7 @@ pub fn away_date(date: Date, language: Language) -> String {
     }
 }
 
-/// Whether `text` is only HELP, INFO or AYUDA (CON-018, D-131): case, surrounding spaces and
+/// Whether `text` is only HELP, INFO or AYUDA (CON-018): case, surrounding spaces and
 /// punctuation do not matter; any other word makes it a request ("I need help with my sink").
 #[must_use]
 pub fn keyword(text: &str) -> Option<Keyword> {
@@ -180,7 +180,7 @@ pub fn keyword(text: &str) -> Option<Keyword> {
 }
 
 /// Whether `phone` is a +1 number whose area code the zone table lists under a Canadian zone
-/// (roaming line, CON-018, D-2630).
+/// (roaming line, CON-018).
 fn is_canadian(phone: &str) -> bool {
     let (Some(table), Ok(number)) = (TABLE.as_ref(), normalize_phone(phone)) else {
         return false;
@@ -218,7 +218,7 @@ pub fn help_text(
         .map_err(|_| OutboxError::Template)
 }
 
-/// OPS-026, D-207, D-4493: the stored away date while it still holds on `now`'s day in Arizona
+/// OPS-026: the stored away date while it still holds on `now`'s day in Arizona
 /// (the date itself included). A date before today in Arizona is no longer away, so neither the
 /// HELP reply nor the business home names a reply day that has already gone by.
 #[must_use]
@@ -227,7 +227,7 @@ pub fn still_away(stored: Option<Date>, now: Timestamp) -> Option<Date> {
     stored.filter(|d| *d >= today)
 }
 
-/// CON-018, TXT-035, D-6192 TR-16: who the HELP reply to `msg` goes to: her vault contact, or for
+/// CON-018, TXT-035: who the HELP reply to `msg` goes to: her vault contact, or for
 /// a business phone the line it wrote from, as `optout::on_received_read` recorded it for this
 /// inbox row from the number (`messaging.inbox_contact`), so the reply reaches the phone that
 /// asked and not the business ID the outbox sender would expire; `msg.contact` when no row is
@@ -247,14 +247,14 @@ async fn help_recipient(db: &mut PgConnection, msg: &InboundText<'_>) -> Result<
 }
 
 /// Queues the HELP reply for `msg` if its text is only HELP, INFO or AYUDA, whether or not the
-/// number is on the suppression list (CON-013, CON-018, D-131); returns its outbox row, or `None`
+/// number is on the suppression list (CON-013, CON-018); returns its outbox row, or `None`
 /// for any other text. One reply per inbound message: a repeat of the same message queues no
 /// second one (TXT-011). The row goes out through `optout::send_checked` at any hour; the
 /// caller sends it at once so it is delivered within 5 minutes. When `settings` carry no away
 /// date, the owner's stored "away until" date (`ops::api::away_until`, read on `db`) is used while
-/// [`still_away`] holds on the system clock's today (the caller passes no clock, D-4493), so
-/// the reply says "away until <date>" and the 911 line instead of the reply-time line (OPS-026,
-/// D-207, D-3890).
+/// [`still_away`] holds on the system clock's today (the caller passes no clock), so
+/// the reply says "away until <date>" and the 911
+/// line instead of the reply-time line (OPS-026).
 ///
 /// # Errors
 ///

@@ -1,9 +1,9 @@
 {% extends "business_layout.html" %}
-{#- The business complaints page (T195; BIZ-029, D-200, D-492). Each complaint shows its kind and
+{#- The business complaints page (BIZ-029). Each complaint shows its kind and
     date only: no homeowner name, phone or address, and no job. The reply box is open until 5 days
-    after the complaint; Casey reads the reply with the complaint. A refused reply shows the
+    after the complaint; the owner reads the reply with the complaint. A refused reply shows the
     A11Y-030 error summary, focused, in that refusal's own words; it links to the reply box and
-    repeats by it, with the typed words kept, only while the box shows (D-1916). -#}
+    repeats by it, with the typed words kept, only while the box shows. -#}
 {% block title %}{% if summary.is_some() %}Error: {% endif %}Complaints{% endblock %}
 {% block main %}
 <h1>Complaints</h1>

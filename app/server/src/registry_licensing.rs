@@ -12,9 +12,9 @@ use sqlx::types::Uuid;
 
 use super::registry::twilio_config;
 
-/// Registers `businesses`' daily license-map re-apply (`businesses.license_reapply`, T372,
-/// BIZ-050, D-2705) and daily deliverability re-test run (`businesses.deliverability_retests`,
-/// T686, BIZ-042, D-4361) on the worker clock; `worker.rs`'s `schedule_start` seeds the first and
+/// Registers `businesses`' daily license-map re-apply (`businesses.license_reapply`,
+/// BIZ-050) and daily deliverability re-test run (`businesses.deliverability_retests`,
+/// BIZ-042) on the worker clock; `worker.rs`'s `schedule_start` seeds the first and
 /// its `schedule_checks` the second.
 pub(super) fn register_license_reapply(registry: &mut Registry, clock: Arc<dyn Clock>) {
     let retest_clock = Arc::clone(&clock);
@@ -29,7 +29,7 @@ pub(super) fn register_license_reapply(registry: &mut Registry, clock: Arc<dyn C
 }
 
 /// `businesses`' active ROC businesses with their checked numbers, for the daily list run's
-/// lookups (LIC-039, D-2704; licensing may not call `businesses`).
+/// lookups (LIC-039; licensing may not call `businesses`).
 struct ActiveRoc;
 
 impl laftly_licensing::api::ActiveLicenses for ActiveRoc {
@@ -45,12 +45,12 @@ impl laftly_licensing::api::ActiveLicenses for ActiveRoc {
     }
 }
 
-/// Registers `licensing`'s daily ROC and city list run (`licensing.daily_lists`, T371, D-2704,
+/// Registers `licensing`'s daily ROC and city list run (`licensing.daily_lists`,
 /// LIC-007, LIC-039) on the worker clock over `LAFTLY_LICENSE_BASE_URL` with the
 /// `DailyListSettings` in `pairs`; `worker.rs`'s `schedule_start` seeds it. Without the base URL
-/// a run does nothing and queues no next run in dev and CI; in test and live it is a start error
-/// (D-2954). With the same settings and clock it registers `businesses`' unknown-license run
-/// (`businesses.license_standing`, T655, LIC-008, D-4310), which reads the database only and so
+/// a run does nothing and queues no next run in dev and CI; in test and live it is a start error.
+/// With the same settings and clock it registers `businesses`' unknown-license run
+/// (`businesses.license_standing`, LIC-008), which reads the database only and so
 /// runs with or without the base URL; `schedule_start` seeds it too.
 pub(super) fn register_daily_lists(
     registry: &mut Registry,
@@ -104,7 +104,7 @@ pub(super) fn register_daily_lists(
 }
 
 /// Registers `businesses`' daily record resume run (`businesses.record_resume`) and its
-/// per-sign-up lookup (`businesses.record_resume_one`, T690, BIZ-026, D-4361) on the worker clock
+/// per-sign-up lookup (`businesses.record_resume_one`, BIZ-026) on the worker clock
 /// with the `DailyListSettings` and `LAFTLY_BIZ_RESUME_BATCH` in `pairs`; the lookup uses
 /// `LAFTLY_LICENSE_BASE_URL`, the Twilio Verify client and the ID secret, and without the base
 /// URL or Twilio (dev and CI) does nothing. `worker.rs`'s `schedule_licenses` seeds the run.

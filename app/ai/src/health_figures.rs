@@ -1,9 +1,9 @@
-//! The AI figures of the owner health page (OPS-008; T475, D-3753).
+//! The AI figures of the owner health page (OPS-008).
 //!
 //! [`ai_figures`] counts, for a window `[from, to)`, the AI calls made and the calls that ended
 //! in an error, from `ai.call_stat` (`migrations/0040_ai_adapter.sql`), in one query. A call is
 //! any row but a daily-cap refusal (no request went out); an error is any outcome but `ok`,
-//! `daily_cap` and `no_trade` (the AI answered that no category fits, D-7611), the rule
+//! `daily_cap` and `no_trade` (the AI answered that no category fits), the rule
 //! `weekly_counts` uses. Counts only, never a subject or a request ID (PRIV-005).
 
 use jiff::Timestamp;
@@ -17,7 +17,7 @@ use crate::models::AiError;
 pub struct AiFigures {
     /// Calls made in the window (daily-cap refusals excluded).
     pub calls: i64,
-    /// Of those, the calls that ended in an error (any outcome but `ok` and `no_trade`, D-7611).
+    /// Of those, the calls that ended in an error (any outcome but `ok` and `no_trade`).
     pub errors: i64,
 }
 

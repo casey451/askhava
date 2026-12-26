@@ -1,16 +1,16 @@
-//! Casey's "Count as a complaint" on a check-in PROBLEM report, and the reports he counts from
-//! (JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, PRIV-006; D-4423).
+//! The owner's "Count as a complaint" on a check-in PROBLEM report, and the reports he counts from
+//! (JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, PRIV-006).
 //!
 //! [`count_problem_as_complaint`] reads the PROBLEM alert (`ops::api::alert_subject`), its job and
 //! kept words (`privacy::api::problem_words`, owner session only), the business of the job's latest
 //! settled pick picked by the time the alert was raised (`ops::api::alert_raised_at`,
 //! `picks::api::settled_pick`, so a no-show pick still names its business and a later re-pick
-//! never takes the report, D-7421) and runs
+//! never takes the report) and runs
 //! `businesses::api::count_problem`, which records at most one complaint per job. [`problem_reports`]
 //! lists the PROBLEM alerts raised in the last 30 days with job number, kept words, safety mark and
 //! whether its business is counted for the job; no homeowner contact field (PRIV-006). Neither sends a text.
 //!
-//! T712 (D-4423, D-3890): [`owner_problem_reports_page`] renders `owner_problem_reports.html` from
+//! [`owner_problem_reports_page`] renders `owner_problem_reports.html` from
 //! those rows: each uncounted one has a form posting the CSRF token, the alert ID and a kind
 //! picked from [`PROBLEM_KIND_CHOICES`] (none preselected, no `required`, A11Y-030) to
 //! [`OWNER_PROBLEM_COMPLAINT_ROUTE`]; a counted one says so and has no form. A refusal shows the
@@ -33,14 +33,14 @@ use sqlx::types::Uuid;
 /// The alert subject a PROBLEM alert names: the inbound text row.
 const INBOX: &str = "messaging.inbox";
 
-/// JOB-016, D-4423: the owner's list of PROBLEM reports (`GET`); a fixed path (D-3890).
+/// JOB-016: the owner's list of PROBLEM reports (`GET`); a fixed path.
 pub const OWNER_PROBLEM_REPORTS_ROUTE: &str = "/owner/problem-reports";
 
-/// JOB-016, SEC-006, D-3890: the "Count as a complaint" press (`POST`); the alert ID and kind
+/// JOB-016, SEC-006: the "Count as a complaint" press (`POST`); the alert ID and kind
 /// travel in the form body.
 pub const OWNER_PROBLEM_COMPLAINT_ROUTE: &str = "/owner/problem-complaint";
 
-/// JOB-016, D-4423: each complaint kind's stored value (`businesses::api::PROBLEM_KINDS`) and the
+/// JOB-016: each complaint kind's stored value (`businesses::api::PROBLEM_KINDS`) and the
 /// label the page shows, in the page's order.
 pub const PROBLEM_KIND_CHOICES: [(&str, &str); 5] = [
     ("no_show", "No-show"),
@@ -79,10 +79,10 @@ impl From<ComplaintError> for CountRefused {
     }
 }
 
-/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, D-4423, D-7421: Casey (`owner`, on `proof`)
+/// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005: the owner (`owner`, on `proof`)
 /// counts the PROBLEM report of alert `alert` as one complaint of `kind` at `now`, against the
 /// business of the job's latest settled pick picked by the time the alert was raised, so a later
-/// re-pick of the job never takes the report (L-0445). A second count of the same report, or of
+/// re-pick of the job never takes the report. A second count of the same report, or of
 /// another report about that business on the job, answers [`Counted::Already`].
 ///
 /// # Errors
@@ -126,8 +126,8 @@ fn problem_inbox(a: &AlertSubject) -> Option<Uuid> {
     a.subject_id.filter(|_| problem && inbox)
 }
 
-/// One PROBLEM report as Casey's owner portal lists it: no homeowner contact (PRIV-006). `Debug`
-/// leaves the words out (PRIV-016).
+/// One PROBLEM report as the owner's owner portal lists it: no homeowner contact (PRIV-006).
+/// `Debug` leaves the words out (PRIV-016).
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProblemReport {
     /// The PROBLEM alert, the ID "Count as a complaint" takes.
@@ -140,8 +140,8 @@ pub struct ProblemReport {
     pub words: String,
     /// True for a `jobs.problem_report_safety` alert (OPS-005).
     pub safety: bool,
-    /// True when the business the report is about already has a complaint for the job (JOB-016,
-    /// D-7421).
+    /// True when the business the report is about
+    /// already has a complaint for the job (JOB-016).
     pub counted: bool,
 }
 
@@ -156,7 +156,7 @@ impl fmt::Debug for ProblemReport {
     }
 }
 
-/// JOB-016, PRIV-006, TXT-020, D-4423: every PROBLEM alert raised in the 30 days before `now`,
+/// JOB-016, PRIV-006, TXT-020: every PROBLEM alert raised in the 30 days before `now`,
 /// newest first, with its job number, kept words, safety mark and whether it is counted. An
 /// alert resolved inside the window but raised before it is left out, and so is one whose words
 /// are no longer kept. Reads only.
@@ -191,11 +191,11 @@ pub async fn problem_reports(
         .collect())
 }
 
-/// What the listed reports are about, each kind read once for all of them (L-0443, D-7660).
+/// What the listed reports are about, each kind read once for all of them.
 struct Abouts {
     /// Each job's number.
     numbers: HashMap<Uuid, i64>,
-    /// The business a press on each listed report would count it against (D-7421), in list
+    /// The business a press on each listed report would count it against, in list
     /// order; `None` for a job with no settled pick by then.
     businesses: Vec<Option<Uuid>>,
     /// Each job with a business that has a complaint for it.
@@ -293,7 +293,7 @@ fn refusal_line(why: CountRefused) -> &'static str {
     }
 }
 
-/// JOB-016, SEC-006, PRIV-006, A11Y-011, A11Y-012, A11Y-030, D-4423: the problem reports page for
+/// JOB-016, SEC-006, PRIV-006, A11Y-011, A11Y-012, A11Y-030: the problem reports page for
 /// `reports` (newest first, as [`problem_reports`] lists them) with `refused`'s summary, linked to
 /// the refused row's first choice when that row is listed. No homeowner contact is shown.
 ///

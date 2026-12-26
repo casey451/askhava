@@ -1,7 +1,7 @@
-//! The subjects of one audit action's rows in a window (OPS-039, D-3844, D-3882): a read-only
+//! The subjects of one audit action's rows in a window (OPS-039): a read-only
 //! reader for modules that may not query `ops.audit_log` themselves. Each row gives its subject
-//! kind, subject ID, field code name, if any, and time only (record IDs and code names, PRIV-028;
-//! D-4037), oldest first.
+//! kind, subject ID, field code name, if any, and time only (record IDs and code names, PRIV-028),
+//! oldest first.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -17,13 +17,13 @@ pub struct AuditSubject {
     pub subject_kind: String,
     /// The record's ID.
     pub subject_id: Uuid,
-    /// The row's field code name, if any, such as `day3_no` (never a value, PRIV-028; D-4037).
+    /// The row's field code name, if any, such as `day3_no` (never a value, PRIV-028).
     pub field: Option<String>,
     /// When the row was written (its transaction's start).
     pub at: Timestamp,
 }
 
-/// OPS-039, D-3844, D-3882: the subject of every `action` row written at or after `from` and
+/// OPS-039: the subject of every `action` row written at or after `from` and
 /// before `to`, oldest first (ties by row ID).
 ///
 /// # Errors
@@ -56,8 +56,8 @@ pub async fn audit_subjects(
         .collect())
 }
 
-/// OPS-039, D-3844: how many `action` rows about the `kind` records `ids` were written at or after
-/// `from` and before `to`, counted by the database, so no row is read (L-3037).
+/// OPS-039: how many `action` rows about the `kind` records `ids` were written at or after
+/// `from` and before `to`, counted by the database, so no row is read.
 ///
 /// # Errors
 ///

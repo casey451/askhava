@@ -1,5 +1,5 @@
 //! The owner's "Sign-in methods" page: listing, adding and removing passkeys and authenticator apps
-//! (SEC-005, SEC-006, SEC-007, SEC-043, SEC-048, D-098, D-1917; Hermes L-0437).
+//! (SEC-005, SEC-006, SEC-007, SEC-043, SEC-048).
 //!
 //! Recovery codes work only while [`MIN_OWNER_FACTORS`] methods are registered (SEC-007), so the
 //! page says so below that number, and [`remove_owner_factor`] never goes below it. Every change
@@ -43,7 +43,7 @@ pub const OWNER_FACTOR_ADDED: &str = "portals.owner_factor_added";
 /// The High alert of a method removed; its audit action has the same name.
 pub const OWNER_FACTOR_REMOVED: &str = "portals.owner_factor_removed";
 /// The High alert of a method added after a recovery-code sign-in; its audit action has the same
-/// name (D-7680).
+/// name.
 pub const OWNER_FACTOR_RECOVERED: &str = laftly_ops::api::OWNER_RECOVERY_ALERT;
 const FACTOR_SUBJECT: &str = "portals.owner_factor";
 
@@ -54,7 +54,7 @@ pub(crate) enum FactorChange {
     Added,
     /// One was removed.
     Removed,
-    /// One was registered by a recovery session and waits a day (D-7680).
+    /// One was registered by a recovery session and waits a day.
     Recovered,
 }
 
@@ -75,9 +75,9 @@ pub enum FactorNote {
     Added,
     /// A method was removed.
     Removed,
-    /// A recovery session registered a method that starts to work in a day (D-7680).
+    /// A recovery session registered a method that starts to work in a day.
     Waiting,
-    /// The second paper code was wrong or already used (D-7680).
+    /// The second paper code was wrong or already used.
     WrongRecoveryCode,
     /// The code did not match the new key, or the key was too old or already used.
     WrongCode,
@@ -147,7 +147,7 @@ struct FactorRow {
     id: Uuid,
     passkey: bool,
     added: String,
-    /// When it starts to work, while that is ahead (D-7680).
+    /// When it starts to work, while that is ahead.
     waits_until: Option<String>,
 }
 
@@ -212,7 +212,7 @@ pub(crate) async fn factor_changed(
 
 /// Makes a key for another authenticator app and keeps it, sealed, for 5 minutes and one use. It
 /// is no sign-in method until [`confirm_owner_totp`] sees a code from it, so a press alone never
-/// brings the recovery codes to life (SEC-007, L-0437).
+/// brings the recovery codes to life (SEC-007).
 ///
 /// # Errors
 ///
@@ -273,7 +273,7 @@ pub(crate) fn made_totp(state: Option<serde_json::Value>) -> Option<MadeTotp> {
 }
 
 /// Removes method `factor`, never below [`MIN_OWNER_FACTORS`]: a lost one is replaced first. One
-/// that does not work yet counts for nothing, so it can always go (D-7680). The
+/// that does not work yet counts for nothing, so it can always go. The
 /// owner's row is locked over the count, so two removes at once cannot both pass it.
 ///
 /// # Errors
@@ -343,7 +343,7 @@ pub async fn owner_security_page(
 }
 
 /// The page that shows `new`'s key, once, and takes the first code from it, with a second paper code
-/// too for a `recovery` session (D-7680).
+/// too for a `recovery` session.
 ///
 /// # Errors
 ///

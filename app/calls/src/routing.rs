@@ -1,29 +1,29 @@
 //! PIN routing on a masked line and the paid-business read-back (CALL-003, CALL-004, CALL-005,
-//! CALL-025; D-026, D-480, D-1684 to D-1686).
+//! CALL-025).
 //!
 //! [`route_with`] is the pure rule for one turn of an incoming call to a pool number. A caller
 //! whose linked business, or whose own vault number, holds exactly one open line on that number is
 //! connected; anyone else, and a caller with two or more lines on it, must enter that job's 4-digit
 //! PIN, and a wrong PIN never connects (CALL-003, CALL-004). Since T262 a stored line's PIN is its
 //! `calls.number_pool.pin`, drawn at random when the line was assigned (`crate::pins`), and
-//! [`answer_call`] routes only on it, never on the line ID; the ID-derived `job_pin` is gone
-//! (D-1755, D-2091, D-2247). At most 3 tries per call and 6 per calling number per pool number per
+//! [`answer_call`] routes only on it, never on the line ID; the ID-derived `job_pin` is gone.
+//! At most 3 tries per call and 6 per calling number per pool number per
 //! day: the third wrong try, or the sixth of the day, hangs up and raises one High [`PIN_ALERT`],
 //! and a number that used its 6 is refused before the prompt (CALL-025). The day's count is stored
-//! by `crate::pins::voice_turn` and passed in here (`CallTurn::tries_today`, D-1685, D-1755). After
+//! by `crate::pins::voice_turn` and passed in here (`CallTurn::tries_today`). After
 //! the second wrong try, a phone linked to the business holding a line on the number hears that
 //! line's first name and street, but only on an A-attested call, and is connected only when it
-//! confirms (CALL-005, D-026); lines open only at the release of a paid or $0 pick, so that
-//! business is the paid one (D-1686). [`answer_call`] reads the caller, the lines and, for a
-//! read-back, the vault. T932 (D-6295, D-6343): `route_rule` is the same rule with a
+//! confirms (CALL-005); lines open only at the release of a paid or $0 pick, so that
+//! business is the paid one. [`answer_call`] reads the caller, the lines and, for a
+//! read-back, the vault. `route_rule` is the same rule with a
 //! PIN-required flag for a call already asked for a PIN (no single-own-line shortcut; missing
 //! digits are a counted wrong try with no read-back); [`route_with`] is it with the flag off.
 //!
-//! T080 (CALL-013, CALL-023, D-485, D-1704): every PIN prompt is spoken words in a `Gather` that
+//! CALL-013, CALL-023: every PIN prompt is spoken words in a `Gather` that
 //! waits [`PinWait`] (the `LAFTLY_PIN_WAIT_SECONDS` setting, at least and by default 10 seconds)
 //! and is said once more before the call ends ([`pin_prompt_twiml`], [`pin_heard`]), so a 711 relay
 //! operator can enter the digits; a relay call is routed like any other. The prompt and the
-//! read-back answer the calling side's own webhook, never the dialed leg (D-385).
+//! read-back answer the calling side's own webhook, never the dialed leg.
 
 use laftly_businesses::api::phone_standing;
 use laftly_core::api::SettingsError;
@@ -125,7 +125,7 @@ pub struct CallTurn {
     pub attestation: Attestation,
     /// Wrong tries already made on this call.
     pub tries_call: u8,
-    /// Tries already made today from this number on this pool number (D-1685).
+    /// Tries already made today from this number on this pool number.
     pub tries_today: u8,
     /// The PIN entered this turn, if any.
     pub entered: Option<JobPin>,
@@ -159,9 +159,9 @@ fn own_lines(party: Party, lines: &[RoutedLine]) -> Vec<RoutedLine> {
 }
 
 /// The pure routing rule for one turn, `lines` in assignment order, each line's PIN from `pin_of`
-/// (`None`: the line has no PIN, so no PIN reaches it) (CALL-003, CALL-004, CALL-005, CALL-025,
-/// D-026). [`answer_call`] and `pins::voice_turn` pass each line's stored `calls.number_pool.pin`;
-/// there is no ID-derived PIN (D-2091, D-2247). See the module docs.
+/// (`None`: the line has no PIN, so no PIN reaches it) (CALL-003, CALL-004, CALL-005, CALL-025).
+/// [`answer_call`] and `pins::voice_turn` pass each line's stored `calls.number_pool.pin`;
+/// there is no ID-derived PIN. See the module docs.
 #[must_use]
 pub fn route_with(
     party: Party,
@@ -173,7 +173,7 @@ pub fn route_with(
 }
 
 /// [`route_with`] for a turn that may already have been asked for a PIN (CALL-003, CALL-004,
-/// CALL-005, CALL-025; D-6295, D-6343). `required` is true for a signed Try callback (`try_no >=
+/// CALL-005, CALL-025). `required` is true for a signed Try callback (`try_no >=
 /// 1`): the call was asked for a PIN, so the single-own-line shortcut never applies, only the line
 /// whose PIN matches connects, and missing digits are a counted wrong try that never reads back.
 pub(crate) fn route_rule(
@@ -281,7 +281,7 @@ pub enum PinHeard {
     Ended,
 }
 
-/// CALL-013, D-485: digits are taken when they start within the wait of the first prompt or of its
+/// CALL-013: digits are taken when they start within the wait of the first prompt or of its
 /// one repeat (`first` and `second` are the seconds after each prompt when a digit came, if one
 /// did); no digits after the repeat ends the call.
 #[must_use]
@@ -294,10 +294,10 @@ pub fn pin_heard(wait: PinWait, first: Option<u32>, second: Option<u32>) -> PinH
     }
 }
 
-/// CALL-013, CALL-023, D-385: the PIN prompt's TwiML, the reply to the calling side's own webhook
+/// CALL-013, CALL-023: the PIN prompt's TwiML, the reply to the calling side's own webhook
 /// only, so nothing plays to the other party: the spoken prompt inside a `Gather` that waits
 /// `wait` seconds for 4 digits, the same prompt once more, then [`PIN_GOODBYE`] and a hang-up.
-/// `action` is the app's own path that receives the digits, XML-escaped (D-4052). No `Play`, so no tone-only prompt.
+/// `action` is the app's own path that receives the digits, XML-escaped. No `Play`, so no tone-only prompt.
 #[must_use]
 pub fn pin_prompt_twiml(wait: PinWait, action: &str) -> String {
     let action = xml_escape(action);
@@ -315,7 +315,7 @@ pub fn pin_prompt_twiml(wait: PinWait, action: &str) -> String {
 /// Said after the CALL-005 read-back: the caller confirms with 1.
 pub const READBACK_CONFIRM: &str = "If this is the job you are calling about, press 1.";
 
-/// CALL-005, CALL-023, D-026: the read-back's TwiML, the reply to the calling side's own webhook
+/// CALL-005, CALL-023: the read-back's TwiML, the reply to the calling side's own webhook
 /// only: her first name and street, then [`READBACK_CONFIRM`] in a `Gather` for one digit posted
 /// to `action`, then a hang-up. Both values and `action` are XML-escaped. `None` when either is missing. The
 /// result holds her first name and street: answer it, never log it (PRIV-016).
@@ -338,7 +338,7 @@ pub fn hangup_twiml() -> String {
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>".to_owned()
 }
 
-/// Escape markup and replace forbidden XML 1.0 characters with U+FFFD (D-4052 B19, D-7538).
+/// Escape markup and replace forbidden XML 1.0 characters with U+FFFD.
 pub(crate) fn xml_escape(text: &str) -> String {
     text.chars()
         .map(|c| match c {
@@ -390,7 +390,7 @@ pub async fn answer_call(
     answer_for(db, vault, (party, call.pool_number), turn, true).await
 }
 
-/// One turn for a known `party` on `number`, routed on the stored PINs (D-1755); the hang-up alert
+/// One turn for a known `party` on `number`, routed on the stored PINs; the hang-up alert
 /// only when `alert` (a repeated callback raises none, SEC-017).
 pub(crate) async fn answer_for(
     db: &mut PgConnection,
@@ -439,7 +439,7 @@ pub(crate) async fn pin_alert(
 /// The caller's party: a linked business phone first, then a vault homeowner, else unlinked.
 /// A directory hit whose staff phone row waits for the owner's approval is [`Party::Unlinked`]
 /// through [`gate`], so it hears the PIN prompt and never connects as the business; a directory
-/// line with no staff phone row keeps the business (CALL-012, BIZ-033, D-1695, D-3081, D-3263).
+/// line with no staff phone row keeps the business (CALL-012, BIZ-033).
 pub(crate) async fn party_of(
     db: &mut PgConnection,
     vault: &Vault,
@@ -459,7 +459,7 @@ pub(crate) async fn party_of(
 }
 
 /// `business`'s party for its directory phone `line`, gated by the phone's standing: one fact,
-/// `approved_at`, decides, since the owner's links are stored approved (CALL-012, BIZ-033, D-3081).
+/// `approved_at`, decides, since the owner's links are stored approved (CALL-012, BIZ-033).
 async fn business_party(
     db: &mut PgConnection,
     business: Uuid,
@@ -482,7 +482,7 @@ async fn business_party(
 }
 
 /// Line `line` when it is open on `number`: one row, however many lines the number carries
-/// (CALL-002, L-2401).
+/// (CALL-002).
 pub(crate) async fn open_line_on(
     db: &mut PgConnection,
     number: &str,
@@ -505,7 +505,7 @@ pub(crate) async fn open_line_on(
 }
 
 /// The open lines on `number`, in assignment order, each with its stored PIN (`None` for a line
-/// assigned before T262's migration, which no PIN reaches).
+/// assigned before the migration, which no PIN reaches).
 pub(crate) async fn lines_on(
     db: &mut PgConnection,
     number: &str,

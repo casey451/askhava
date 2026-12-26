@@ -1,4 +1,4 @@
-//! The daily job timer backstop (T366, D-2640; JOB-003, JOB-006, OPS-004, PRIV-007).
+//! The daily job timer backstop (JOB-003, JOB-006, OPS-004, PRIV-007).
 //!
 //! A job timer (`jobs.timeout`) that fails on every attempt is dead-lettered by `core`, and its
 //! dedupe key (`jobs.timeout.<job>.<version>.<timer>`) stays on the dead row, so it can never be
@@ -10,15 +10,15 @@
 //!   [`TIMER_REVIVED`] audit row of IDs, in one transaction;
 //! - missing (a waiting status with no timer row): queues it again, with the same audit row;
 //! - dead after [`MOST_REVIVALS`] revivals (it died 3 times): raises one High
-//!   [`TIMER_DEAD_ALERT`] about the job, unless one is open, and leaves it for Casey;
+//!   [`TIMER_DEAD_ALERT`] about the job, unless one is open, and leaves it for the owner;
 //! - waiting, running or done: nothing, except on a Payment pending job (below).
 //!
 //! A Payment pending job's wait ends in a [`crate::payment_wait::PAYMENT_RETURNED_KIND`] task its timer queued
-//! (`payment_wait`, JOB-014, D-4349). When the job's own timer is alive (waiting, running or done)
+//! (`payment_wait`, JOB-014). When the job's own timer is alive (waiting, running or done)
 //! the backstop also looks at that task's key (job, version, timer version, `payment_wait.rs`'s
 //! format): dead, it is revived under the same [`MOST_REVIVALS`] cap, audit row and alert, so the
 //! job leaves Payment pending and reaches its PRIV-007 purge; missing (the normal state before the
-//! timer fires) or alive, nothing (T778, D-5081 F32).
+//! timer fires) or alive, nothing (D-5081 F32).
 //!
 //! A final job is never looked at, so its old timers stay dead. At most [`BATCH`] timers are
 //! revived or re-queued per run; the rest wait for the next day. A revived timer re-checks the job
@@ -41,7 +41,7 @@ use crate::status::JobStatus;
 pub const BACKSTOP_KIND: &str = "jobs.timer_backstop";
 /// The audit action of one revived or re-queued timer; its subject is the job (OPS-004).
 pub const TIMER_REVIVED: &str = "jobs.timer_revived";
-/// The High alert raised for a job whose timer died a third time; Casey decides (OPS-004).
+/// The High alert raised for a job whose timer died a third time; the owner decides (OPS-004).
 pub const TIMER_DEAD_ALERT: &str = "jobs.timer_dead";
 /// How many times one timer is revived; it is left dead and alerted when it dies again.
 pub const MOST_REVIVALS: i64 = 2;
@@ -51,7 +51,7 @@ pub const BATCH: usize = 50;
 const SUBJECT: &str = "jobs.job";
 /// How often the backstop runs.
 const DAY: SignedDuration = SignedDuration::from_hours(24);
-/// The handler's failure sentence (D-491).
+/// The handler's failure sentence.
 const FAILED: HandlerError = HandlerError("the job timer backstop database call failed");
 
 /// What one backstop run did.
@@ -75,7 +75,7 @@ pub async fn schedule_backstop(db: &mut PgConnection, now: Timestamp) -> Result<
     enqueue(db, &task).await.map(|_| ())
 }
 
-/// The [`BACKSTOP_KIND`] handler (JOB-003, JOB-006, D-2640): queues tomorrow's run, then
+/// The [`BACKSTOP_KIND`] handler (JOB-003, JOB-006): queues tomorrow's run, then
 /// [`revive_timers`] at `now`.
 ///
 /// # Errors
@@ -89,7 +89,7 @@ pub async fn run_backstop(pool: &PgPool, now: Timestamp) -> Result<(), HandlerEr
     Ok(())
 }
 
-/// JOB-003, JOB-006, OPS-004, PRIV-007 (D-2640): revives the dead or missing current timer of
+/// JOB-003, JOB-006, OPS-004, PRIV-007: revives the dead or missing current timer of
 /// each non-final job, at most [`BATCH`], and alerts on each that died after its last revival.
 ///
 /// # Errors
@@ -124,7 +124,7 @@ pub async fn revive_timers(db: &mut PgConnection, now: Timestamp) -> Result<Back
 
 /// One job's current timer, and a Payment pending job's wait task when its timer is alive:
 /// `Some(true)` revived or re-queued, `Some(false)` left dead and alerted, `None` nothing to do
-/// (JOB-006, JOB-014, OPS-004, PRIV-007, D-5081).
+/// (JOB-006, JOB-014, OPS-004, PRIV-007).
 async fn check_timer(
     db: &mut PgConnection,
     id: Uuid,
@@ -163,7 +163,7 @@ async fn check_timer(
 }
 
 /// OPS-004: raises one High [`TIMER_DEAD_ALERT`] about job `id` unless one is open, commits and
-/// answers `Some(false)`: the task stays dead for Casey.
+/// answers `Some(false)`: the task stays dead for the owner.
 async fn left_dead(
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     id: Uuid,

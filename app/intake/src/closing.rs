@@ -1,19 +1,19 @@
-//! Closing a job at the homeowner's word (JOB-018 to JOB-023, D-005, D-1200 to D-1203).
+//! Closing a job at the homeowner's word (JOB-018 to JOB-023).
 //!
 //! [`answer_close`] reads one homeowner text with [`close_reading`]: "CLOSE 1042" (or CERRAR)
 //! closes that job, "CLOSE ALL" every open job; a cancel-intent message closes the only open job
 //! and says so, or, with several open jobs, asks "Close which?" with each number and an ALL
 //! option and closes nothing until answered (a lone open number or ALL then answers it; any other
 //! lone number is left to the normal intake; any other reply that closes nothing drops the
-//! question, so it never answers days later, D-5161; nor does one asked 24 hours or more before,
-//! D-5400, D-5585); a message that only mentions cancelling gets the
+//! question, so it never answers days later; nor does one asked 24 hours or more before);
+//! a message that only mentions cancelling gets the
 //! JOB-023 how-to-close line, naming the open number it holds, and closes nothing. An
-//! opt-out (bare "cancel" included) changes no job (D-005): `messaging` already answered it.
+//! opt-out (bare "cancel" included) changes no job: `messaging` already answered it.
 //! [`close_from_page`] is the quote page's close button. A close moves the job to Cancelled from
 //! any status before Done (JOB-018), with its audit row, and closes the request once every job is
 //! final. [`answer_close_for_page`] locks the homeowner, then the request, and runs the session
-//! check, so a refused session keeps nothing (D-6086, D-6091). `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
-//! the reply's transaction, so its `begin` is a savepoint (D-4051, D-4064).
+//! check, so a refused session keeps nothing. `replies::reply_in` calls [`answer_close`] for a clear text in an open request, inside
+//! the reply's transaction, so its `begin` is a savepoint.
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
@@ -64,7 +64,7 @@ pub enum Closing {
 /// One open job of a request: ID and number. Read the status again under lock to cancel.
 type Open = (Uuid, i64);
 
-/// Answers one homeowner text about closing (JOB-018 to JOB-023, D-005, D-1200, D-1201), in one
+/// Answers one homeowner text about closing (JOB-018 to JOB-023), in one
 /// transaction under the homeowner lock. Returns what it did and the text it queued, if any.
 ///
 /// # Errors
@@ -79,7 +79,7 @@ pub async fn answer_close(
     answer_close_with(db, (&ToOutbox(secret), None), msg).await
 }
 
-/// [`answer_close`] for a web chat request (TXT-034, CON-005, D-5848): the same closes, marks and
+/// [`answer_close`] for a web chat request (TXT-034, CON-005): the same closes, marks and
 /// transaction, but the reply is returned for the page of chat session `session` and nothing is
 /// queued.
 ///
@@ -87,7 +87,7 @@ pub async fn answer_close(
 ///
 /// As [`answer_close`] (without the outbox); [`IntakeError::UnknownRequest`] when the sender has
 /// no open request, or it is closed or not session `session`'s web request (checked by
-/// [`page_check`] before any mark or cancel, D-6086, D-6091), which keeps nothing.
+/// [`page_check`] before any mark or cancel), which keeps nothing.
 pub async fn answer_close_for_page(
     db: &mut PgConnection,
     session: Uuid,
@@ -142,8 +142,8 @@ async fn answer_close_with<S: Sink>(
     Ok((closing, text))
 }
 
-/// TXT-034, CON-005, CON-021 (D-6086, D-6091): the page path's check, run in `tx` before any
-/// mark or cancel. With the homeowner already locked (D-7533), lock the request and
+/// TXT-034, CON-005, CON-021: the page path's check, run in `tx` before any
+/// mark or cancel. With the homeowner already locked, lock the request and
 /// refuse a closed or missing one before calling `page_reply`'s
 /// web-request check for chat session `session` (called, not copied); every refusal is
 /// [`IntakeError::UnknownRequest`]. The request is the sender's own (`open_conversation`).
@@ -164,7 +164,7 @@ async fn page_check(
     .map(|_| ())
 }
 
-/// Whether "Close which?" still waits at `now` (JOB-021, D-5400, D-5585, D-5657): the latest
+/// Whether "Close which?" still waits at `now` (JOB-021): the latest
 /// `close_which` mark is `asked` and less than 24 hours old. One asked 24 hours or more before
 /// (inclusive) is no waiting question: the reply is read as if none was asked, and nothing is
 /// written for the old mark.
@@ -181,7 +181,7 @@ async fn still_waiting(
     Ok(asked_at.is_some_and(|t| now.duration_since(t) < SignedDuration::from_hours(24)))
 }
 
-/// The `close_which` mark this reply writes, if any (JOB-021, D-1203, D-4777, D-5161): `asked`
+/// The `close_which` mark this reply writes, if any (JOB-021): `asked`
 /// when "Close which?" goes; while it waits (`asked`, from [`still_waiting`]), `answered` on a
 /// close, and `dropped` on a reply that closes nothing and is not a lone number, so a later lone
 /// number or ALL is no longer read as its answer. A lone number that is not open (a ZIP) leaves
@@ -195,7 +195,7 @@ fn which_mark(closing: &Closing, asked: bool, words: &str) -> Option<&'static st
     }
 }
 
-/// Whether `words` is one number alone, the lone-number arm of `rules::close_target` (D-5161).
+/// Whether `words` is one number alone, the lone-number arm of `rules::close_target`.
 fn lone_number(words: &str) -> bool {
     let folded = fold(words);
     let tokens: Vec<&str> = folded.split(' ').filter(|t| !t.is_empty()).collect();
@@ -205,7 +205,7 @@ fn lone_number(words: &str) -> bool {
     }
 }
 
-/// The rule (JOB-019 to JOB-023, D-1201, D-1203): a number not open gets the how-to line with
+/// The rule (JOB-019 to JOB-023): a number not open gets the how-to line with
 /// one open job and "Close which?" with several; intent closes the only job or asks which; a
 /// mention names the open number it holds ("cancel 1042"), else the newest.
 fn decide(reading: CloseReading, numbers: &[i64], named: Option<i64>) -> Closing {
@@ -262,9 +262,9 @@ async fn cancel_selected(
     })
 }
 
-/// JOB-018, L-1635: lock the selected job before deciding which transition to make.
+/// JOB-018: lock the selected job before deciding which transition to make.
 /// A competing timer may have advanced it to another cancellable status or ended it.
-/// Only an applied cancellation closes the masked line (CALL-009, CALL-010, D-4338).
+/// Only an applied cancellation closes the masked line (CALL-009, CALL-010).
 async fn cancel(
     db: &mut PgConnection,
     job: Uuid,
@@ -303,7 +303,7 @@ async fn close_when_final(
 }
 
 /// Queues the text for `closing` in the request's language (JOB-021 to JOB-023). Keys: one
-/// confirmation per job; the others per inbound text. The outbox path is guarded (CON-021, D-5848).
+/// confirmation per job; the others per inbound text. The outbox path is guarded (CON-021).
 async fn say<S: Sink>(
     db: &mut PgConnection,
     sink: &S,

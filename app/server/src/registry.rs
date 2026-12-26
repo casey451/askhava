@@ -1,7 +1,7 @@
 //! The worker's task registry: every `core.task` handler, registered once by kind.
 //!
 //! [`worker_registry`] is the production worker's whole registry; [`register_handlers`] is the part
-//! that needs no vendor. The groups are in the `registry_*` files (D-481, D-2285).
+//! that needs no vendor. The groups are in the `registry_*` files.
 //! Requirements: SEC-029.
 
 use std::io;
@@ -38,10 +38,10 @@ use super::{
 };
 
 /// `intake`'s no-reply reminder and close (INT-019), a business's "Ask about a charge" help request
-/// (OPS-036, T151) and the emergency address asked again on `picks.address_needed` (INT-029,
-/// T255), the first and last with the `ID_SECRET` as outbox key, all three on the worker clock
-/// (D-4310); and the High call-back alert of a refused INT-004 text raised again (TXT-023, T873,
-/// D-6101).
+/// (OPS-036) and the emergency address asked again on `picks.address_needed` (INT-029),
+/// the first and last with the `ID_SECRET` as outbox key, all three on the worker clock;
+/// and the High call-back alert of a refused
+/// INT-004 text raised again (TXT-023).
 fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
     registry.register(laftly_intake::api::NO_REPLY_KIND, move |pool, task| {
@@ -62,8 +62,8 @@ fn register_intake_asks(registry: &mut Registry, id_secret: &SecretString, clock
 }
 
 /// `intake`'s card timers: the text card's approval auto-send and its next-job continuation
-/// (INT-041, T718) and the page card's timer, started only by a render (INT-041, T860), both on
-/// the worker clock (D-4310).
+/// (INT-041) and the page card's timer, started only by a render (INT-041), both on
+/// the worker clock.
 fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock: &Arc<dyn Clock>) {
     let (secret, at) = (id_secret.clone(), Arc::clone(clock));
     registry.register(laftly_intake::api::CARD_TIMER_KIND, move |pool, task| {
@@ -76,23 +76,23 @@ fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock
     );
 }
 
-/// Every module's `core.task` handlers, one `register` call per kind (D-481, D-491). The worker
+/// Every module's `core.task` handlers, one `register` call per kind. The worker
 /// runs what it returns; tests hold it in a `OnceLock`. A kind with no handler is failed with
 /// `NO_HANDLER` and dead-lettered after its attempts (JOB-006). `stream` is the off-database
-/// stream writer and its nightly check (OPS-011, PRIV-029, D-734); `jobs` runs the job status
+/// stream writer and its nightly check (OPS-011, PRIV-029); `jobs` runs the job status
 /// timers (JOB-003, JOB-006); `quotes` the every-window-ended check (TXT-042, JOB-025); `intake` the
 /// no-reply reminder and close (INT-019), the card approval auto-send (INT-041), the emergency
-/// address asked again on `picks.address_needed` (INT-029, T255); `picks` the FEE-020
-/// card-fix notice on `payments`' event (D-492) and the ended pick's next quote on
-/// `payments.pick_ended` (FEE-018, FEE-041, PICK-046, T328, on the stream's clock), and with `confirm` (read once from
-/// `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) the pick notice (PICK-037, D-1503) and the Confirm
+/// address asked again on `picks.address_needed` (INT-029); `picks` the FEE-020
+/// card-fix notice on `payments`' event and the ended pick's next quote on
+/// `payments.pick_ended` (FEE-018, FEE-041, PICK-046, on the stream's clock), and with `confirm` (read once from
+/// `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) the pick notice (PICK-037) and the Confirm
 /// window's end (PICK-019); `intake` the accepted-quote email after a Confirm, still with no sender
 /// although the footer postal setting now exists, so it sends nothing until a follow-up builds
-/// one (PICK-042, D-3077, D-3098 (2)); `ops` the safe-mode check (OPS-001, T487); `payments` the pause watch that stops and resumes
-/// the payment timers with the charging pause (FEE-038, D-1427); and, with
+/// one (PICK-042); `ops` the safe-mode check (OPS-001); `payments` the pause watch that stops and resumes
+/// the payment timers with the charging pause (FEE-038); and, with
 /// `texts` ([`job_text_keys`]), the homeowner job texts `jobs` and `picks` queue (JOB-010 to
-/// JOB-012, TXT-042, PICK-046, D-1030 (A)) on the stream's clock. It takes the release mint first, through [`release_minter`], so a second
-/// minter stops the start rather than a payment (SEC-030, D-488).
+/// JOB-012, TXT-042, PICK-046) on the stream's clock. It takes the release mint first, through [`release_minter`], so a second
+/// minter stops the start rather than a payment (SEC-030).
 #[must_use]
 pub fn register_handlers<S>(
     stream: Arc<offdb_stream::OffDbStream<S>>,
@@ -153,7 +153,7 @@ where
     registry
 }
 
-/// `quotes`' late cards on `businesses.became_eligible` (CARD-018, CARD-020, T677, D-4360) on
+/// `quotes`' late cards on `businesses.became_eligible` (CARD-018, CARD-020) on
 /// the worker's clock.
 fn register_late_cards(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(
@@ -165,8 +165,8 @@ fn register_late_cards(registry: &mut Registry, clock: Arc<dyn Clock>) {
     );
 }
 
-/// `intake`'s homeowner job texts (`jobs.homeowner_text`, D-1030 (A)) and quote-count update
-/// texts (`quotes.count_update`, TXT-017, T583) on the worker's clock.
+/// `intake`'s homeowner job texts (`jobs.homeowner_text`) and quote-count update
+/// texts (`quotes.count_update`, TXT-017) on the worker's clock.
 fn register_job_texts(registry: &mut Registry, keys: &Arc<JobTextKeys>, clock: &Arc<dyn Clock>) {
     let (text_keys, text_clock) = (Arc::clone(keys), Arc::clone(clock));
     registry.register(laftly_jobs::api::TEXT_KIND, move |pool, task| {
@@ -180,9 +180,9 @@ fn register_job_texts(registry: &mut Registry, keys: &Arc<JobTextKeys>, clock: &
     });
 }
 
-/// Registers `picks.held_success` (`picks::api::HELD_SUCCESS_KIND`, T408's held-release payload)
-/// to T408's `run_held_release`, so a held success the Payment pending wait found is re-fetched,
-/// checked and released once (PICK-022, OPS-024, T663, D-4349); with no Stripe settings a run is a
+/// Registers `picks.held_success` (`picks::api::HELD_SUCCESS_KIND`, the held-release payload)
+/// to `run_held_release`, so a held success the Payment pending wait found is re-fetched,
+/// checked and released once (PICK-022, OPS-024); with no Stripe settings a run is a
 /// handler error, as the held release's is.
 fn register_held_success(registry: &mut Registry, hooks: Option<release_sink::StripeHooks>) {
     registry.register(laftly_picks::api::HELD_SUCCESS_KIND, move |pool, task| {
@@ -197,11 +197,11 @@ fn register_held_success(registry: &mut Registry, hooks: Option<release_sink::St
 }
 
 /// `picks`' notices to the business: the pick notice with the worker's Confirm window and its end
-/// (PICK-019, PICK-037, T063), the window's end and its lapse on the worker clock (PICK-046,
-/// PICK-047, T491, D-3882), the Confirm reminders' run (PICK-037, PICK-044, T682, D-4361), the
-/// Payment pending wait's end on the worker clock (JOB-014, T663,
-/// D-4349), "This job is no longer active." on a final move (PICK-026, T681, D-4361) and the
-/// withdrawn-pick notice (PICK-032, CON-029, T330).
+/// (PICK-019, PICK-037), the window's end and its lapse on the worker clock (PICK-046,
+/// PICK-047), the Confirm reminders' run (PICK-037, PICK-044), the
+/// Payment pending wait's end on the worker clock (JOB-014),
+/// "This job is no longer active." on a final move (PICK-026) and the
+/// withdrawn-pick notice (PICK-032, CON-029).
 fn register_pick_notices(
     registry: &mut Registry,
     confirm: laftly_picks::api::ConfirmSettings,
@@ -242,7 +242,7 @@ fn register_pick_notices(
 }
 
 /// Registers `jobs`' hourly request count (`jobs.request_counts`) on the worker clock: it reports
-/// each trade's requests this month to `ops` for the coverage alert (OPS-006, T105, D-3844).
+/// each trade's requests this month to `ops` for the coverage alert (OPS-006).
 fn register_request_counts(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(laftly_jobs::api::REQUEST_COUNTS_KIND, move |pool, _task| {
         let now = clock.now();
@@ -251,7 +251,7 @@ fn register_request_counts(registry: &mut Registry, clock: Arc<dyn Clock>) {
 }
 
 /// Registers `ops`' safe-mode check (`ops.safe_mode_check`) on the worker clock: each minute it
-/// turns safe mode on or off from the pushed High alerts (OPS-001, OPS-023, T487, D-3878).
+/// turns safe mode on or off from the pushed High alerts (OPS-001, OPS-023).
 fn register_safe_mode(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(laftly_ops::api::SAFE_MODE_KIND, move |pool, _task| {
         let now = clock.now();
@@ -260,7 +260,7 @@ fn register_safe_mode(registry: &mut Registry, clock: Arc<dyn Clock>) {
 }
 
 /// Registers `jobs`' daily timer backstop (`jobs.timer_backstop`) on the worker clock: it revives
-/// a non-final job's dead or missing timer (JOB-003, JOB-006, OPS-004, PRIV-007, T366, D-2640).
+/// a non-final job's dead or missing timer (JOB-003, JOB-006, OPS-004, PRIV-007).
 fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
     registry.register(laftly_jobs::api::BACKSTOP_KIND, move |pool, _task| {
         let now = clock.now();
@@ -268,29 +268,29 @@ fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
     });
 }
 
-/// The production worker's whole registry (T327, D-2285): [`register_handlers`], then what only
-/// the worker adds: `privacy`'s sealed photo delete over the stream's store (PRIV-009, T276),
-/// `messaging`'s paused-emergency follow-up on the call list (TXT-023, T279), with the footer
+/// The production worker's whole registry: [`register_handlers`], then what only
+/// the worker adds: `privacy`'s sealed photo delete over the stream's store (PRIV-009),
+/// `messaging`'s paused-emergency follow-up on the call list (TXT-023), with the footer
 /// postal setting (required in test and live) `messaging`'s business notices and charge receipts
-/// ([`register_notice_senders`], T313), the hourly
+/// ([`register_notice_senders`]), the hourly
 /// dead-letter check ([`no_handler_alert`], OPS-004), `jobs`' daily timer backstop
-/// ([`register_timer_backstop`], T366), `businesses`' daily license-map re-apply and
-/// deliverability re-test run ([`register_license_reapply`], T372, T686), `licensing`'s daily ROC and city list run
-/// ([`register_daily_lists`], T371), `businesses`' record resume ([`register_record_resume`], T690) and, with the Twilio settings in `pairs`
-/// (required in test and live, D-1688), `messaging`'s day-31 body delete (PRIV-027), `picks`'
-/// masked-line retry (CALL-001), the safety voice call ([`register_safety_call`], T330, D-3134)
+/// ([`register_timer_backstop`]), `businesses`' daily license-map re-apply and
+/// deliverability re-test run ([`register_license_reapply`]), `licensing`'s daily ROC and city list run
+/// ([`register_daily_lists`]), `businesses`' record resume ([`register_record_resume`]) and, with the Twilio settings in `pairs`
+/// (required in test and live), `messaging`'s day-31 body delete (PRIV-027), `picks`'
+/// masked-line retry (CALL-001), the safety voice call ([`register_safety_call`])
 /// and, with the vault keys too, `messaging`'s outbox sender
-/// (`messaging.send_due`, [`outbox_sender`], T356, D-2628); with both vault keys, `intake`'s card
-/// sender ([`register_card_sender`], T251); `intake`'s opt-out event
-/// ([`register_opted_out_live`], T330); and `messaging`'s opt-out follow-up emails
-/// ([`register_optout_followup`], T357); and the seven Stripe `payments` jobs over the same Stripe
-/// client ([`payment_jobs`], T433). `worker.rs` runs it and `tests/integration/tests/task_registry.rs`
+/// (`messaging.send_due`, [`outbox_sender`]); with both vault keys, `intake`'s card
+/// sender ([`register_card_sender`]); `intake`'s opt-out event
+/// ([`register_opted_out_live`]); and `messaging`'s opt-out follow-up emails
+/// ([`register_optout_followup`]); and the seven Stripe `payments` jobs over the same Stripe
+/// client ([`payment_jobs`]). `worker.rs` runs it and `tests/integration/tests/task_registry.rs`
 /// checks every queued kind against it (TD-OPS-36).
 ///
 /// # Errors
 ///
 /// A missing or bad Twilio or postal-address setting or a missing `LAFTLY_DB_VOLUME_BYTES`
-/// (`watch_checks`, T525) in test or live, a postal address that is not
+/// (`watch_checks`) in test or live, a postal address that is not
 /// a P.O. box or private mailbox, or a Twilio client that cannot be built, named, never its value.
 pub fn worker_registry<I>(
     settings: &Settings,
@@ -352,8 +352,8 @@ where
 }
 
 /// The handlers that need the Twilio settings: the inbound retry, the safety call, the two owner
-/// calls (T484), `intake`'s picture texts over the photo storage `photos` (T675,
-/// [`register_picture_text`]), the outbox
+/// calls, `intake`'s picture texts over the photo storage `photos`
+/// ([`register_picture_text`]), the outbox
 /// sender (with both vault keys), the body deletes and the masked-line handlers. With no Twilio
 /// settings (dev and CI only) none is registered.
 fn register_twilio_handlers(
@@ -408,7 +408,7 @@ fn register_twilio_handlers(
     Ok(())
 }
 
-/// The Twilio settings the masked-line retry (its pool, CALL-001, CALL-017, D-1688) and the day-31
+/// The Twilio settings the masked-line retry (its pool, CALL-001, CALL-017) and the day-31
 /// body delete (PRIV-027) use; without them `None` in dev and CI (no handler, so those tasks wait)
 /// and an error in the test and live projects.
 pub(super) fn twilio_config<I>(settings: &Settings, pairs: I) -> io::Result<Option<TwilioConfig>>
@@ -424,9 +424,9 @@ where
     }
 }
 
-/// The 5-minute health check ([`health_watch`], T624, D-4280) with its `/healthz` limits from
+/// The 5-minute health check ([`health_watch`]) with its `/healthz` limits from
 /// `pairs`, the hourly dead-letter check ([`no_handler_alert`]) and the 5-minute
-/// Stripe-or-webhook-errors check ([`vendor_alerts`], T518, D-3877); all raise only in test and
+/// Stripe-or-webhook-errors check ([`vendor_alerts`]); all raise only in test and
 /// live (OPS-004).
 ///
 /// # Errors

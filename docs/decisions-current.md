@@ -1,6 +1,6 @@
-# Decisions in force
+# Decisions through D-4081: search it, don't read it whole
 
-Through D-4081. Reader layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava, and entries before D-7603 write `askhava` and `ASKHAVA_*` where the code now says `laftly` and `LAFTLY_*`. Decisions after D-4081 are not here yet: grep `docs/decisions.md` from D-4082.
+Through D-4081. Later decisions are not here: search `docs/decisions.md` for them. The main rules in force are in `docs/constitution.md`. This page is a short layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava, and entries before D-7603 write `askhava` and `ASKHAVA_*` where the code now says `laftly` and `LAFTLY_*`.
 
 ## Product and scope
 

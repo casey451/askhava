@@ -1,32 +1,32 @@
 //! The nightly reconcile and the ledger-only money view and statements (FEE-029, FEE-030,
-//! FEE-032, FEE-051, D-153, D-1552 to D-1555).
+//! FEE-032, FEE-051).
 //!
 //! [`reconcile`] reads Stripe's succeeded charges of the last [`LOOKBACK`] through
 //! [`ReconcileStripe`] and, charge by charge, appends what [`plan_charge`] decides in one short
 //! transaction: a missing `charge` entry (auto-match to the pick its PaymentIntent or metadata
 //! names), the balance transaction's `processing-fee` and a refund Stripe already made. A charge on
 //! a closed job, a second kept charge for a pick and a charge naming no pick are refunded after
-//! the commit (R11): a charge with T066's evidence record through `request_refund` (its refund
+//! the commit (R11): a charge with the evidence record through `request_refund` (its refund
 //! row, row lock, hourly retry and alert), any other keyed by the charge and the night, so a rerun
 //! the same night refunds once and a refused refund is a new try the next night, with
-//! [`REFUND_FAILED_ALERT`] (D-1555). Each unknown charge is written once to
+//! [`REFUND_FAILED_ALERT`]. Each unknown charge is written once to
 //! `payments.reconcile_charge` with one [`UNKNOWN_CHARGE_ALERT`]; a charge whose writes fail is
 //! skipped with [`CHARGE_FAILED_ALERT`] and the run goes on. Last it compares gross charges,
 //! refunds and disputes in the ledger with Stripe's to the cent and raises [`MISMATCH_ALERT`] when
 //! they differ or Stripe listed a malformed charge. [`money_view`] and [`business_statement`]
 //! read only `payments.ledger_entry`.
 //!
-//! T258 (D-1753, D-2067): the reconcile's own refund reads Stripe's answer through
+//! The reconcile's own refund reads Stripe's answer through
 //! `RefundStripe` (every `ReconcileStripe` is one): only `succeeded` appends the `refund` entry and
 //! counts as refunded; `pending` or `requires_action` appends nothing (the next night's list shows
 //! it once Stripe finishes); `failed` or `canceled` is a failure with the alert. A
 //! `refund-reversal` entry counts against the refunds in the match and in `ledger_facts`.
 //!
-//! T353 (D-2625, D-3134): a dispute the ledger shows won (a `dispute-reversal` row, written by the
+//! A dispute the ledger shows won (a `dispute-reversal` row, written by the
 //! `charge.dispute.closed` webhook) is left out of both sides of the match, so only disputes not
 //! won are compared; the readers fold a `dispute-reversal` as a negative dispute.
 //!
-//! T288 (D-1872): a charge a run reads but cannot settle (its writes failed, its refund was refused
+//! A charge a run reads but cannot settle (its writes failed, its refund was refused
 //! or is still pending, or its ledger charge and refund differ from Stripe's) is stored in
 //! `payments.reconcile_open` with the facts read, coded by [`OpenWhy`]. Every run then retries
 //! each unsettled row that was not in its list, whatever its age: it reads the charge's current
@@ -36,9 +36,9 @@
 //! is never retried; a row open [`OPEN_ALERT_AFTER`] after `first_seen` raises one High
 //! [`OPEN_CHARGE_ALERT`] naming only its row, marked `alerted_at` in the same transaction. A
 //! retry raises no [`CHARGE_FAILED_ALERT`] or [`REFUND_FAILED_ALERT`] of its own, so a stuck row
-//! alerts at most for the nights it is listed plus that one alert (D-2364).
+//! alerts at most for the nights it is listed plus that one alert.
 //!
-//! T334 (D-2304, D-2303): each run reads every charge created since the earlier of now less
+//! Each run reads every charge created since the earlier of now less
 //! [`LOOKBACK`] and the start of the last finished run (`payments.reconcile_checkpoint`) less
 //! [`CATCH_UP_MARGIN`], with no cap, so a reconcile outage of any length skips no charge; a gap of
 //! over [`GAP_ALERT_AFTER`] raises one information-only High [`RECONCILE_GAP_ALERT`]. The read goes
@@ -46,11 +46,11 @@
 //! is handled (every charge in its own short transaction) and its FEE-030 totals folded before the
 //! next page is read, and the match is compared once at the end. A listed charge with an unsettled
 //! `payments.reconcile_open` row first seen before now less [`LOOKBACK`] is left to the retry,
-//! which reads it through `fetch_charge` under the same keys (D-3064). The checkpoint moves only
-//! when a run finishes. The reconcile's own refund is booked by T333's
+//! which reads it through `fetch_charge` under the same keys. The checkpoint moves only
+//! when a run finishes. The reconcile's own refund is booked by
 //! [`Refund::amount_against`](crate::refund_stripe::Refund::amount_against): another `usd` amount at
 //! Stripe's amount with one High `payments.refund_amount_mismatch`, another currency at the charge
-//! with one High `payments.refund_amount_unconfirmed` (D-3065).
+//! with one High `payments.refund_amount_unconfirmed`.
 
 use std::collections::HashSet;
 use std::future::Future;
@@ -89,31 +89,31 @@ pub const RECONCILE_ACTION: &str = "payments.reconcile";
 pub const UNKNOWN_CHARGE_ALERT: &str = "payments.unknown_charge";
 /// Raised when the ledger and Stripe differ by a cent or Stripe listed a malformed charge (FEE-030).
 pub const MISMATCH_ALERT: &str = "payments.ledger_mismatch";
-/// Raised once per run for each charge whose writes failed; the run goes on (D-1555).
+/// Raised once per run for each charge whose writes failed; the run goes on.
 pub const CHARGE_FAILED_ALERT: &str = "payments.reconcile_charge_failed";
 /// How far back each run reads: inside Stripe's 30-day event list, past its 3-day retries.
 pub const LOOKBACK: SignedDuration = SignedDuration::from_hours(7 * 24);
 /// The gap between nightly runs.
 pub const RECONCILE_EVERY: SignedDuration = SignedDuration::from_hours(24);
 /// Raised once per `payments.reconcile_open` row still unsettled [`OPEN_ALERT_AFTER`] after it
-/// was first seen; its subject is the row (OPS-004's ledger difference, OPS-029, D-1872).
+/// was first seen; its subject is the row (OPS-004's ledger difference, OPS-029).
 pub const OPEN_CHARGE_ALERT: &str = "payments.reconcile_open";
-/// How long a stored charge may stay unsettled before its one alert (D-1872).
+/// How long a stored charge may stay unsettled before its one alert.
 pub const OPEN_ALERT_AFTER: SignedDuration = SignedDuration::from_hours(7 * 24);
 /// Raised once per run, as information only, when the last finished run started more than
-/// [`GAP_ALERT_AFTER`] ago; the run still reads every charge back to it (FEE-029, D-2304).
+/// [`GAP_ALERT_AFTER`] ago; the run still reads every charge back to it (FEE-029).
 pub const RECONCILE_GAP_ALERT: &str = "payments.reconcile_gap";
-/// The gap since the last finished run past which [`RECONCILE_GAP_ALERT`] is raised (D-2304).
+/// The gap since the last finished run past which [`RECONCILE_GAP_ALERT`] is raised.
 pub const GAP_ALERT_AFTER: SignedDuration = SignedDuration::from_hours(2 * 24);
 /// How far before the last finished run's start a run reads, when that is earlier than now less
-/// [`LOOKBACK`] (D-2304).
+/// [`LOOKBACK`].
 pub const CATCH_UP_MARGIN: SignedDuration = SignedDuration::from_hours(24);
-/// The most charges one page holds: Stripe's list limit (D-2304).
+/// The most charges one page holds: Stripe's list limit.
 pub const PAGE_SIZE: usize = 100;
 /// The subject kind of an alert about one pick.
 const PICK_SUBJECT: &str = "payments.pick_intent";
 
-/// One page of Stripe's charge list and the cursor of the next, `None` after the last (D-2304).
+/// One page of Stripe's charge list and the cursor of the next, `None` after the last.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChargePage {
     /// The page's charges.
@@ -122,7 +122,7 @@ pub struct ChargePage {
     pub next: Option<String>,
 }
 
-/// The Stripe reads the reconcile needs; T132's client implements it (FEE-029, FEE-051).
+/// The Stripe reads the reconcile needs; the client implements it (FEE-029, FEE-051).
 pub trait ReconcileStripe: PaymentsAdapter {
     /// Succeeded charges created at or after `since`, from Stripe's event list, each with its
     /// balance transaction's processing fee, refunded amount and dispute.
@@ -132,9 +132,9 @@ pub trait ReconcileStripe: PaymentsAdapter {
     ) -> impl Future<Output = Result<Vec<StripeCharge>, AdapterError>> + Send;
 
     /// One charge as Stripe holds it now, by its `ch_…` ID, or `None` when Stripe has no such
-    /// charge; the retry of a stored charge reads its refund and dispute state here (D-1872).
+    /// charge; the retry of a stored charge reads its refund and dispute state here.
     /// The provided body searches [`list_charges`](Self::list_charges) from the start of time,
-    /// which suits a fake; T132's client overrides it with Stripe's retrieve-a-charge call.
+    /// which suits a fake; the client overrides it with Stripe's retrieve-a-charge call.
     fn fetch_charge(
         &self,
         id: &str,
@@ -144,10 +144,10 @@ pub trait ReconcileStripe: PaymentsAdapter {
         async move { Ok(all.await?.into_iter().find(|c| c.id == id)) }
     }
 
-    /// FEE-029, D-2304, D-3055: one page of the charges created at or after `since`: at most
+    /// FEE-029: one page of the charges created at or after `since`: at most
     /// `limit` (1 to [`PAGE_SIZE`]) charges after the cursor `after`, with the next page's cursor.
     /// The provided body orders [`list_charges`](Self::list_charges) by charge ID: the cursor is
-    /// the last ID of the previous page and a page holds the charges with a greater ID. T335's
+    /// the last ID of the previous page and a page holds the charges with a greater ID. The
     /// client overrides it with Stripe's paged `GET /v1/charges`, its own order and cursor.
     fn list_charges_page(
         &self,
@@ -170,7 +170,7 @@ pub trait ReconcileStripe: PaymentsAdapter {
 }
 
 /// Why a charge the reconcile read is still open, stored as `payments.reconcile_open.last_code`
-/// (FEE-029, D-1872).
+/// (FEE-029).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenWhy {
     /// A database write for the charge failed (for example a reused ledger key).
@@ -228,10 +228,10 @@ pub struct ReconcileReport {
     /// Charges whose database writes failed (for example a reused ledger key), each alerted with
     /// [`CHARGE_FAILED_ALERT`] and left out of the match.
     pub failed: usize,
-    /// Stored unsettled charges from earlier runs, not in this run's list, that it retried
-    /// (D-1872).
+    /// Stored unsettled charges from earlier runs,
+    /// not in this run's list, that it retried.
     pub retried: usize,
-    /// `payments.reconcile_open` rows still unsettled when the run ended (D-1872).
+    /// `payments.reconcile_open` rows still unsettled when the run ended.
     pub open: usize,
     /// Stripe's totals over the charges that name a known pick.
     pub stripe: MoneyTotals,
@@ -240,14 +240,14 @@ pub struct ReconcileReport {
 }
 
 impl ReconcileReport {
-    /// FEE-030, D-5255: the totals for charges naming known picks agree to the cent,
+    /// FEE-030: the totals for charges naming known picks agree to the cent,
     /// every listed charge was well formed and no charge write failed.
     #[must_use]
     pub fn matched(&self) -> bool {
         self.cents_matched() && self.failed == 0
     }
 
-    /// D-5255: failed writes have their own alerts and are excluded from both totals.
+    /// Failed writes have their own alerts and are excluded from both totals.
     fn cents_matched(&self) -> bool {
         self.stripe == self.ledger && self.malformed == 0
     }
@@ -274,10 +274,10 @@ async fn alert(
         .map_err(|_| MoneyEventError::Database)
 }
 
-/// FEE-029, FEE-030, FEE-051, D-1872: one reconcile run (see the module comment). A malformed
+/// FEE-029, FEE-030, FEE-051: one reconcile run (see the module comment). A malformed
 /// charge is counted and raises [`MISMATCH_ALERT`]; a charge whose writes fail raises
-/// [`CHARGE_FAILED_ALERT`] and the run goes on to the next (D-1555); a charge left unsettled is
-/// stored and every stored one retried. T334 (D-2304): it reads from [`read_from`]'s time, page by
+/// [`CHARGE_FAILED_ALERT`] and the run goes on to the next; a charge left unsettled is
+/// stored and every stored one retried. It reads from [`read_from`]'s time, page by
 /// page, folds each page's FEE-030 totals before the next read, compares them once at the end and
 /// only then moves the checkpoint to `now`.
 ///
@@ -317,7 +317,7 @@ async fn complete(
     if !report.cents_matched() {
         alert(conn, MISMATCH_ALERT, None).await?;
     } else {
-        // OPS-023, D-3877, D-5255: only a cents match clears the open ledger alerts.
+        // OPS-023: only a cents match clears the open ledger alerts.
         laftly_ops::api::acknowledge_cleared(conn, MISMATCH_ALERT, now)
             .await
             .map_err(|_| MoneyEventError::Database)?;
@@ -325,7 +325,7 @@ async fn complete(
     finish(conn, now).await
 }
 
-/// FEE-029, D-2304: the time this run reads from: the earlier of `now` less [`LOOKBACK`] and the
+/// FEE-029: the time this run reads from: the earlier of `now` less [`LOOKBACK`] and the
 /// last finished run's start less [`CATCH_UP_MARGIN`], with no cap. A gap since that start of over
 /// [`GAP_ALERT_AFTER`] raises one High [`RECONCILE_GAP_ALERT`], as information only.
 async fn read_from(pool: &PgPool, now: Timestamp) -> Result<Timestamp, MoneyEventError> {
@@ -344,7 +344,7 @@ async fn read_from(pool: &PgPool, now: Timestamp) -> Result<Timestamp, MoneyEven
     Ok(window.min(last - CATCH_UP_MARGIN))
 }
 
-/// D-2304: a finished run moves the checkpoint to its start, never backwards.
+/// A finished run moves the checkpoint to its start, never backwards.
 async fn finish(conn: &mut PgConnection, now: Timestamp) -> Result<(), MoneyEventError> {
     db(sqlx::query!(
         "INSERT INTO payments.reconcile_checkpoint (id, run_started_at) VALUES (true, $1)
@@ -357,7 +357,7 @@ async fn finish(conn: &mut PgConnection, now: Timestamp) -> Result<(), MoneyEven
     Ok(())
 }
 
-/// FEE-029, FEE-030, D-2304, D-3064: handles one page (at most [`PAGE_SIZE`] charges, each in its
+/// FEE-029, FEE-030: handles one page (at most [`PAGE_SIZE`] charges, each in its
 /// own short transaction) and folds its totals into `report`. A charge whose unsettled
 /// `payments.reconcile_open` row was first seen before `now` less [`LOOKBACK`] is only in the
 /// catch-up range; it is left out of the page and not counted in `seen`, and the retry settles it.
@@ -381,7 +381,7 @@ async fn one_page(
     add_totals(pool, &known, report).await
 }
 
-/// D-3064: the IDs among `charges` with an unsettled `payments.reconcile_open` row first seen
+/// The IDs among `charges` with an unsettled `payments.reconcile_open` row first seen
 /// before `now` less [`LOOKBACK`].
 async fn carried_over(
     pool: &PgPool,
@@ -399,7 +399,7 @@ async fn carried_over(
     .await)
 }
 
-/// FEE-030, FEE-051, D-2304: adds Stripe's and the ledger's totals over `known` to the run's.
+/// FEE-030, FEE-051: adds Stripe's and the ledger's totals over `known` to the run's.
 async fn add_totals(
     pool: &PgPool,
     known: &[StripeCharge],
@@ -421,9 +421,9 @@ async fn add_totals(
 }
 
 /// Runs [`one_charge`] and says why the charge is still open, if it is: a failed write is counted,
-/// alerted with [`CHARGE_FAILED_ALERT`] and open as [`OpenWhy::WriteFailed`] (D-1555, D-1872). A
-/// `retry` of a stored row raises no per-charge alert: [`OPEN_CHARGE_ALERT`] is its one alert
-/// (D-2364). A charge on a known pick joins `known` for the FEE-030 match.
+/// alerted with [`CHARGE_FAILED_ALERT`] and open as [`OpenWhy::WriteFailed`]. A
+/// `retry` of a stored row raises no per-charge alert: [`OPEN_CHARGE_ALERT`] is its one alert.
+/// A charge on a known pick joins `known` for the FEE-030 match.
 async fn settle(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -450,7 +450,7 @@ async fn settle(
 /// Plans and appends one charge, then sends its refund after the commit. When the charge names a
 /// known pick, returns it as Stripe now holds it (refunded if this run refunded it), for the
 /// FEE-030 match, with why it is still open, if it is: a refund not taken, else its own ledger
-/// charge and refund differing from Stripe's (D-1872).
+/// charge and refund differing from Stripe's.
 async fn one_charge(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -497,14 +497,14 @@ async fn one_charge(
 }
 
 /// The ledger's gross charge and refund for one charge equal Stripe's; disputes are the webhook's
-/// (`record_dispute`) and stay in the run-wide FEE-030 match only (D-1872).
+/// (`record_dispute`) and stay in the run-wide FEE-030 match only.
 async fn ledger_agrees(pool: &PgPool, held: &StripeCharge) -> Result<bool, MoneyEventError> {
     let (ledger, _) = ledger_totals(pool, std::slice::from_ref(held)).await?;
     let stripe = MoneyTotals::of_stripe([held])?;
     Ok(ledger.charged == stripe.charged && ledger.refunded == stripe.refunded)
 }
 
-/// The pick the charge's PaymentIntent belongs to, else the one its metadata names (D-153).
+/// The pick the charge's PaymentIntent belongs to, else the one its metadata names.
 async fn pick_facts(
     conn: &mut PgConnection,
     charge: &StripeCharge,
@@ -529,7 +529,7 @@ async fn pick_facts(
 }
 
 /// Whether the ledger already holds this charge's `charge` entry and a `refund` of its intent
-/// not reversed since (D-1753).
+/// not reversed since.
 async fn ledger_facts(
     conn: &mut PgConnection,
     charge: &StripeCharge,
@@ -554,7 +554,7 @@ async fn ledger_facts(
 /// The ledger key and Stripe ID of a planned line. A charge or refund on the pick's own intent
 /// uses the per-pick key the success path ([`charge_key`]) or T066's refund uses, so neither can
 /// double it, and a second paid pick of the same business on the same job keeps its own
-/// (FEE-028, FEE-030, D-2623).
+/// (FEE-028, FEE-030).
 fn key_and_id(charge: &StripeCharge, facts: PickFacts, kind: EntryKind) -> (String, String) {
     match (kind, facts.own_intent) {
         (EntryKind::Charge, true) => (charge_key(facts.pick), charge.id.clone()),
@@ -618,15 +618,15 @@ async fn first_seen(
     Ok(done.rows_affected() == 1)
 }
 
-/// FEE-029, FEE-026, D-153, D-1555: refunds the charge in full once. A charge on the pick's own
-/// intent goes through T066's `request_refund` (its refund row under the pick's lock, so T064's
-/// late-success refund and this one are one refund, with T066's try keys, hourly retry and alert)
-/// when T066 has the pick's evidence record; otherwise [`own_refund`] sends it. T066's
+/// FEE-029, FEE-026: refunds the charge in full once. A charge on the pick's own
+/// intent goes through `request_refund` (its refund row under the pick's lock, so the
+/// late-success refund and this one are one refund, with the try keys, hourly retry and alert)
+/// when T066 has the pick's evidence record; otherwise [`own_refund`] sends it.
 /// `Unchanged` (a try in flight) is [`OpenWhy::RefundPending`], as is a `Failed` answer whose
-/// refund row Stripe holds `pending` ([`refund_state`] `InFlight`, D-2364), and `Blocked`
-/// (disputed) owes nothing more (D-1872). T066's `Refunded` is held at the amount T066 booked (its
-/// latest refund entry via [`last_refund`], Stripe's own `usd` amount since T333), not the charge
-/// (D-3067).
+/// refund row Stripe holds `pending` ([`refund_state`] `InFlight`), and `Blocked`
+/// (disputed) owes nothing more. `Refunded` is held at the amount T066 booked (its
+/// latest refund entry via [`last_refund`], Stripe's
+/// own `usd` amount since T333), not the charge.
 async fn refund(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -657,8 +657,8 @@ async fn refund(
     own_refund(pool, stripe, id_secret, attempt, (pick, why), report).await
 }
 
-/// D-2364: T066 answers `Failed` both for a refused refund and for one Stripe holds `pending`
-/// (D-2067); the pick's refund row tells them apart.
+/// T066 answers `Failed` both for a refused refund and for one Stripe holds `pending`;
+/// the pick's refund row tells them apart.
 async fn failed_why(pool: &PgPool, pick: Uuid) -> Result<Sent, MoneyEventError> {
     let state = refund_state(&mut *db(pool.acquire().await)?, pick).await?;
     Ok(Sent::Open(if state == PickRefundState::InFlight {
@@ -673,9 +673,9 @@ async fn failed_why(pool: &PgPool, pick: Uuid) -> Result<Sent, MoneyEventError> 
 /// refund (which Stripe would replay for the same key) is a new try the next night; a refund made
 /// on a lost answer shows as refunded in the next list and is not sent again. A failure raises
 /// [`REFUND_FAILED_ALERT`], except on a `retry` of a stored row, whose one alert is
-/// [`OPEN_CHARGE_ALERT`] (D-2364); the ledger `refund` entry follows Stripe's `succeeded` only, and a
-/// `pending` answer appends nothing and counts neither way (D-1555, D-1753). A `succeeded` refund
-/// is booked by [`own_booked`] (T334, D-2303, D-3065).
+/// [`OPEN_CHARGE_ALERT`]; the ledger `refund` entry follows Stripe's `succeeded` only, and a
+/// `pending` answer appends nothing and counts neither way. A `succeeded` refund
+/// is booked by [`own_booked`].
 async fn own_refund(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -717,8 +717,8 @@ async fn own_refund(
     Ok(Sent::Refunded(cents))
 }
 
-/// FEE-026, FEE-028, D-2303, D-3065: the cents the reconcile books for its own succeeded refund
-/// and the alert it raises, by T333's [`Refund::amount_against`]: another `usd` amount at Stripe's
+/// FEE-026, FEE-028: the cents the reconcile books for its own succeeded refund
+/// and the alert it raises, by [`Refund::amount_against`]: another `usd` amount at Stripe's
 /// amount with [`REFUND_MISMATCH_ALERT`]; another currency at the charge, never the foreign
 /// figure, with [`REFUND_UNCONFIRMED_ALERT`]; the charge with none when full or not reported (the
 /// next night's list or retry compares the ledger's refund with Stripe's refunded amount).
@@ -730,7 +730,7 @@ fn own_booked(refund: &Refund, charged: i64) -> (i64, Option<&'static str>) {
     }
 }
 
-/// D-2303, D-3065: one High refund-amount alert: on a known pick only while none is open for it
+/// One High refund-amount alert: on a known pick only while none is open for it
 /// (as T333's), else with no subject.
 async fn flag_refund(
     conn: &mut PgConnection,
@@ -750,7 +750,7 @@ async fn flag_refund(
 /// The worker also checks the time budget between charges.
 const RETRY_PAGE: i64 = 8;
 
-/// A bounded page of stored charges not yet tried on this pass (D-1872, D-3064).
+/// A bounded page of stored charges not yet tried on this pass.
 /// The original start time stays fixed across continuations. A committed attempt
 /// sets last_tried to this time, even when the charge remains unsettled.
 async fn open_rows(pool: &PgPool, now: Timestamp) -> Result<Vec<StripeCharge>, MoneyEventError> {
@@ -779,7 +779,7 @@ async fn open_rows(pool: &PgPool, now: Timestamp) -> Result<Vec<StripeCharge>, M
         .collect())
 }
 
-/// FEE-029, D-1872, D-3064: reuse stored facts with the current refund and dispute.
+/// FEE-029: reuse stored facts with the current refund and dispute.
 /// A missing or unreadable charge remains open for a later night. The caller records
 /// the result with the page's running totals, after all Stripe calls have returned.
 async fn retry_charge(
@@ -807,7 +807,7 @@ async fn retry_charge(
     settle(pool, stripe, id_secret, (&fresh, now, true), report, known).await
 }
 
-/// D-1872: stores a charge left open (a new row, or the next try of its row, reopened if it had
+/// Stores a charge left open (a new row, or the next try of its row, reopened if it had
 /// settled), or marks its unsettled row settled. A settled charge with no row writes nothing.
 async fn record(
     conn: &mut PgConnection,
@@ -850,7 +850,7 @@ async fn record(
     Ok(())
 }
 
-/// D-1872, OPS-004, OPS-029: mark and alert one page in the caller's transaction.
+/// OPS-004, OPS-029: mark and alert one page in the caller's transaction.
 /// Wait for competing writers so a rolled-back row cannot be skipped at completion.
 /// A full page asks for another pass using the original run's cutoff.
 async fn alert_open(conn: &mut PgConnection, now: Timestamp) -> Result<bool, MoneyEventError> {
@@ -884,7 +884,7 @@ async fn alert_open(conn: &mut PgConnection, now: Timestamp) -> Result<bool, Mon
 /// The ledger's gross charges, refunds and disputes over the given charges' IDs (FEE-030), and
 /// the listed disputes already won: those with a `dispute-reversal` row, whose `dispute` and
 /// reversal are both left out, as [`without_won`] leaves them out of Stripe's side, so only
-/// disputes not won are compared, with no Stripe read (FEE-029, FEE-050, D-2625, D-3134).
+/// disputes not won are compared, with no Stripe read (FEE-029, FEE-050).
 async fn ledger_totals(
     pool: &PgPool,
     charges: &[StripeCharge],
@@ -919,7 +919,7 @@ async fn ledger_totals(
 }
 
 /// The charge as Stripe's side of the FEE-030 match counts it: without its dispute when the
-/// ledger shows that dispute won (D-2625).
+/// ledger shows that dispute won.
 fn without_won(charge: &StripeCharge, won: &HashSet<String>) -> StripeCharge {
     let mut charge = charge.clone();
     charge.dispute = charge.dispute.filter(|(d, _)| !won.contains(d));
@@ -927,8 +927,8 @@ fn without_won(charge: &StripeCharge, won: &HashSet<String>) -> StripeCharge {
 }
 
 /// A stored entry as the money view folds it: its kind and cents, a `refund-reversal` as a
-/// negative refund (FEE-028, FEE-030, D-1753, D-2068) and a `dispute-reversal` as a negative
-/// dispute (D-2625); `None` for an unknown code.
+/// negative refund (FEE-028, FEE-030) and a `dispute-reversal` as a negative
+/// dispute; `None` for an unknown code.
 fn fold(code: &str, cents: i64) -> Option<(EntryKind, i64)> {
     if code == REFUND_REVERSAL_CODE {
         return Some((EntryKind::Refund, -cents));
@@ -943,10 +943,10 @@ fn fold(code: &str, cents: i64) -> Option<(EntryKind, i64)> {
 }
 
 /// The [`RECONCILE_KIND`] handler: queues the next night's task first, then runs, so a failed run
-/// (a Stripe outage) never ends the nightly chain (D-1555; JOB-006: the dedupe key names the next
+/// (a Stripe outage) never ends the nightly chain (JOB-006: the dedupe key names the next
 /// run's day, so a rerun or a task retry queues it once). A continuation instead resumes the
 /// original run's open charges from its stored step, without scheduling another night.
-/// Stale steps are harmless after the page and its successor commit (L-0715).
+/// Stale steps are harmless after the page and its successor commit.
 ///
 /// # Errors
 /// A fixed sentence when the queueing or the run fails; the task's own retries rerun it.
@@ -976,7 +976,7 @@ pub struct StatementLine {
     pub kind: EntryKind,
     /// The job, if the entry has one.
     pub job: Option<Uuid>,
-    /// Whole cents; a `refund-reversal` is a `Refund` line with negative cents (D-2068).
+    /// Whole cents; a `refund-reversal` is a `Refund` line with negative cents.
     pub amount_cents: i64,
     /// When it was recorded.
     pub recorded_at: Timestamp,
@@ -1063,7 +1063,7 @@ async fn listed(
             .list_charges_page(since, cursors.last().map(String::as_str), PAGE_SIZE)
             .await
             .map_err(|_| MoneyEventError::Stripe)?;
-        // Any cursor seen before, not only the last, would read the same pages for ever (L-0709).
+        // Any cursor seen before, not only the last, would read the same pages for ever.
         if page
             .next
             .as_ref()

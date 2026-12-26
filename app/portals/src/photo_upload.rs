@@ -1,5 +1,5 @@
-//! The homeowner's photo upload page on her portal (INT-044, PRIV-015, A11Y-027, PRIV-025; D-432,
-//! D-490, D-491).
+//! The homeowner's photo upload page on her
+//! portal (INT-044, PRIV-015, A11Y-027, PRIV-025).
 //!
 //! [`photo_upload_page`] renders `templates/photo_upload.html`: INT-044's "No photo is fine too"
 //! words, the job type's photo asks, PRIV-015's line and one native file input with a visible
@@ -8,7 +8,7 @@
 //! re-encoded on the server) and passes what happened to [`upload_screen`]: a stored photo shows
 //! as it will appear on the card with "Send this photo" and "Take it off" (INT-044, CARD-013);
 //! the preview's form carries that photo's ID as `photo_id`, so her answer names the photo she
-//! saw and never another (D-6246);
+//! saw and never another;
 //! a file that did not decode or is too small, a HEIC file or one over the limits shows the form
 //! again with an "Error: " title and a focused summary (A11Y-030). The route is T306's: a `GET`
 //! and a multipart `POST` with `MAX_PHOTO_BYTES` as its body limit, `refuse_cross_site`, the CSRF
@@ -42,7 +42,7 @@ pub enum UploadScreen {
 }
 
 /// INT-044, PRIV-025, CARD-013: the screen after an upload; `link` makes the preview of a stored
-/// photo (from `privacy::api::issue_link` and `photo_path`), which keeps the photo's ID (D-6246).
+/// photo (from `privacy::api::issue_link` and `photo_path`), which keeps the photo's ID.
 #[must_use]
 pub fn upload_screen(taken: PhotoTaken, link: impl FnOnce() -> String) -> UploadScreen {
     match taken {

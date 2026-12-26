@@ -1,38 +1,38 @@
-//! The site's static files, compiled into the binary (WEB-001, SEC-013, T101, D-3106).
+//! The site's static files, compiled into the binary (WEB-001, SEC-013).
 //!
 //! The runtime image keeps only the built `.js` files (`Dockerfile`), so the stylesheet, and the
 //! fonts and photos T166 and T216 add, live here as a fixed list of name, MIME type and bytes
 //! (`include_bytes!`). A new file is one more [`Asset`] line in [`ASSETS`]; nothing is read from
 //! disk at run time and no name outside the list is ever served.
 //!
-//! The fonts (T166, WEB-027, D-3331) are Gelasio 400 and 500 and DM Sans 400, 500 and 700, copied
+//! The fonts (WEB-027) are Gelasio 400 and 500 and DM Sans 400, 500 and 700, copied
 //! from `docs/design/fonts/` (SIL Open Font License; the license texts sit beside the originals
 //! there) and served at `/static/site/fonts/<name>` as `font/woff2`, so no page loads a font host.
-//! T613 (D-4246, D-4807) adds Gelasio 500 italic for the one italic accent a page, the latin
+//! T613 adds Gelasio 500 italic for the one italic accent a page, the latin
 //! subset of `@fontsource/gelasio@5.3.0` copied unchanged (the same OFL family and license text);
 //! a test pins its served bytes to `docs/design/fonts/gelasio-latin-500-italic.woff2`.
-//! T617 (D-4252, D-4863) adds DM Sans from one weight-axis variable file,
+//! T617 adds DM Sans from one weight-axis variable file,
 //! `fonts/dm-sans-latin-wght-normal.woff2` from `@fontsource-variable/dm-sans@5.3.0` copied
 //! unchanged (36,932 bytes against 42,728 for the three static files; license text
 //! `docs/design/fonts/OFL-DM-Sans-variable.txt`); the stylesheet's DM Sans faces all name it, and
 //! the three static DM Sans files stay listed and served, unused by the stylesheet, because the
 //! design-token suite requests each one. A test pins its served bytes to the `docs/design/fonts/` copy.
 //!
-//! The photos and the mark (T216, WEB-027, D-3331, D-4252) are the home hero, served through
+//! The photos and the mark (WEB-027) are the home hero, served through
 //! `<picture>` as the phone strip `photos/hero-kitchen-phone.webp` and the tablet and desktop
-//! `photos/hero-kitchen.webp` (no AVIF yet, D-4630), each 100 KB or less with no metadata, and the brand mark
+//! `photos/hero-kitchen.webp` (no AVIF yet), each 100 KB or less with no metadata, and the brand mark
 //! `brand/mark.svg` (no `<title>`, no script), copied from `docs/design/`. They are concept
 //! placeholders: licensed photos replace them at the same names and sizes before launch.
 //!
-//! The two head images (T615, WEB-027, D-4252) are `brand/touch-icon.png`, the mark on `canvas` at
+//! The two head images (WEB-027) are `brand/touch-icon.png`, the mark on `canvas` at
 //! 180 by 180, and `brand/share.png`, the 1200 by 630 share image (the mark, the wordmark and the
 //! WEB-004 tagline on `canvas` in Gelasio and DM Sans, no photo), each rendered once from a local
 //! page with Playwright and kept with no chunk but `IHDR`, `IDAT` and `IEND`, so no metadata.
 //!
-//! Caching (T616, WEB-030, D-4252): [`sha256`] hashes each listed file once, and the route's
+//! Caching (WEB-030): [`sha256`] hashes each listed file once, and the route's
 //! strong `ETag` is its first 16 hex digits; [`Asset::cache_control`] gives the fonts a year as
 //! `immutable` (a font's bytes are pinned by hash under its name in `tests/asset_cache.rs`, so
-//! changed bytes need a new name), the stylesheet its one hour (D-3901) and the rest `no-cache`.
+//! changed bytes need a new name), the stylesheet its one hour and the rest `no-cache`.
 
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -40,13 +40,13 @@ use std::sync::LazyLock;
 use sha2::{Digest, Sha256};
 
 /// WEB-030: the fonts' cache: a year, never revalidated, safe only because each font's name is
-/// pinned to its bytes (D-4252).
+/// pinned to its bytes.
 const FONT_CACHE: &str = "public, max-age=31536000, immutable";
 
-/// WEB-030, A11Y-030, D-3901: the stylesheet's one-hour cache, never `no-cache`.
+/// WEB-030, A11Y-030: the stylesheet's one-hour cache, never `no-cache`.
 const STYLESHEET_CACHE: &str = "public, max-age=3600";
 
-/// WEB-030, D-4252: the photos, the mark and the icons may change under the same name, so every
+/// WEB-030: the photos, the mark and the icons may change under the same name, so every
 /// use revalidates (a 304 when unchanged).
 const REVALIDATE: &str = "no-cache";
 
@@ -146,7 +146,7 @@ static DIGESTS: LazyLock<Vec<String>> = LazyLock::new(|| {
 });
 
 impl Asset {
-    /// WEB-030, D-4252, D-3901: the `Cache-Control` the file is served with: a year and
+    /// WEB-030: the `Cache-Control` the file is served with: a year and
     /// `immutable` for a font, an hour for the stylesheet, `no-cache` for the rest.
     pub(crate) fn cache_control(&self) -> &'static str {
         if self.name.starts_with("fonts/") {
@@ -164,14 +164,14 @@ pub(crate) fn find(name: &str) -> Option<&'static Asset> {
     ASSETS.iter().find(|asset| asset.name == name)
 }
 
-/// WEB-030, D-4252: the SHA256 of the listed file called `name` as 64 lowercase hex digits, or
+/// WEB-030: the SHA256 of the listed file called `name` as 64 lowercase hex digits, or
 /// `None` for an unlisted name.
 pub(crate) fn sha256(name: &str) -> Option<&'static str> {
     let at = ASSETS.iter().position(|asset| asset.name == name)?;
     DIGESTS.get(at).map(String::as_str)
 }
 
-/// WEB-030, D-4252: every listed name in [`ASSETS`] order, so a test can hold the `fonts/`
+/// WEB-030: every listed name in [`ASSETS`] order, so a test can hold the `fonts/`
 /// names (each served a year as `immutable`) to the pinned set; test builds only.
 #[cfg(test)]
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
@@ -183,7 +183,7 @@ mod tests {
     use super::find;
 
     /// The four font files `site.css` names in its `@font-face` rules: Gelasio and the one
-    /// variable DM Sans file (T617, D-4863).
+    /// variable DM Sans file.
     const FONTS: [&str; 4] = [
         "gelasio-latin-400-normal.woff2",
         "gelasio-latin-500-normal.woff2",
@@ -191,7 +191,7 @@ mod tests {
         "dm-sans-latin-wght-normal.woff2",
     ];
 
-    /// The three static DM Sans files, listed and served but unused by the stylesheet (D-4863).
+    /// The three static DM Sans files, listed and served but unused by the stylesheet.
     const STATIC_DM_SANS: [&str; 3] = [
         "dm-sans-latin-400-normal.woff2",
         "dm-sans-latin-500-normal.woff2",
@@ -200,7 +200,7 @@ mod tests {
 
     /// WEB-027: each font is listed as WOFF2 under `fonts/` and holds WOFF2 bytes; the stylesheet
     /// names the Gelasio files and the variable DM Sans file with a relative URL, so they load
-    /// from the site, never a font host, and names no static DM Sans file (D-4252, D-4863).
+    /// from the site, never a font host, and names no static DM Sans file.
     #[test]
     fn every_font_is_listed_as_woff2_and_named_by_the_stylesheet() {
         let css = std::str::from_utf8(find("site.css").expect("listed").bytes).expect("utf-8");
@@ -214,7 +214,7 @@ mod tests {
         assert!(!css.contains("http"), "the stylesheet names no other host");
     }
 
-    /// WEB-027, WEB-030, D-4252: the served variable DM Sans font is the reviewed file in
+    /// WEB-027, WEB-030: the served variable DM Sans font is the reviewed file in
     /// `docs/design/fonts/`, byte for byte, exactly the 36,932 bytes D-4853 records, and no
     /// larger than the three static files together.
     #[test]
@@ -233,7 +233,7 @@ mod tests {
         assert!(served.bytes.len() <= statics);
     }
 
-    /// WEB-027, D-4246: the served italic accent font is the reviewed file in `docs/design/fonts/`,
+    /// WEB-027: the served italic accent font is the reviewed file in `docs/design/fonts/`,
     /// byte for byte.
     #[test]
     fn the_italic_font_is_the_reviewed_file() {
@@ -253,7 +253,7 @@ mod tests {
         assert!(text.contains("--evergreen: #245849"));
     }
 
-    /// WEB-027, D-4252: each hero crop is listed with its image type, holds that format's bytes,
+    /// WEB-027: each hero crop is listed with its image type, holds that format's bytes,
     /// is 100 KB or less and carries no Exif, XMP or other metadata chunk.
     #[test]
     fn every_photo_is_listed_small_and_without_metadata() {
@@ -302,7 +302,7 @@ mod tests {
         [b"RIFF".as_slice(), &size(body.len()), &body].concat()
     }
 
-    /// WEB-027, L-2451: a made-up one-pixel WebP is plain; the same picture with an `EXIF` chunk
+    /// WEB-027: a made-up one-pixel WebP is plain; the same picture with an `EXIF` chunk
     /// (a made-up TIFF block with a GPS table, no text in it), an `XMP ` or an `ICCP` chunk, or with
     /// bytes after its end, is not.
     #[test]
@@ -324,7 +324,7 @@ mod tests {
         }
     }
 
-    /// WEB-027, D-3890: the mark is listed as SVG, is evergreen, and has no script, title or
+    /// WEB-027: the mark is listed as SVG, is evergreen, and has no script, title or
     /// metadata.
     #[test]
     fn the_mark_is_a_plain_evergreen_svg() {
@@ -348,7 +348,7 @@ mod tests {
             && ![" on", "href"].iter().any(|gone| flat.contains(gone))
     }
 
-    /// WEB-027, L-2452: a made-up mark is plain; with an event attribute after a line break or a
+    /// WEB-027: a made-up mark is plain; with an event attribute after a line break or a
     /// tab, a link, a style block or any other element, it is not.
     #[test]
     fn an_svg_that_can_run_a_script_is_refused() {
@@ -371,7 +371,7 @@ mod tests {
         }
     }
 
-    /// WEB-027, D-4252: the touch icon (180 by 180) and the share image (1200 by 630) are listed
+    /// WEB-027: the touch icon (180 by 180) and the share image (1200 by 630) are listed
     /// as PNG, hold PNG bytes of that size and carry no chunk but `IHDR`, `IDAT` and `IEND`.
     #[test]
     fn the_head_images_are_plain_pngs_of_their_size() {

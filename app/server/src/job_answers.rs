@@ -2,7 +2,7 @@
 //! the Quote link's page (`action_links`) and the card's job page (`job_page_route`), T746.
 //!
 //! `quotes` may not call `intake` (`kit/layers.json`), so the composition root reads them here,
-//! through the same mapper the Confirm page uses (`portals::api::bank_answer_pairs`): T745's
+//! through the same mapper the Confirm page uses (`portals::api::bank_answer_pairs`):
 //! `intake::api::job_answers` codes, worded from the job's own category set in the question bank
 //! (`catalog::api`, D-6117 F3). The contact questions are never included (PRIV-001).
 

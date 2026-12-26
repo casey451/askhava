@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{#- Business sign-in (T084; SEC-004, SEC-026, A11Y-030, A11Y-031; D-1724 to D-1726). Six screens:
+{#- Business sign-in (SEC-004, SEC-026, A11Y-030, A11Y-031). Six screens:
     "form" asks for the sign-in email (a failed submit puts "Error: " in the title, a focused
-    summary first in main, before the h1 (T657, D-4326), with a link to the field, and keeps the value); "sent" says the same thing
+    summary first in main, before the h1, with a link to the field, and keeps the value); "sent" says the same thing
     whether or not the address is on file; "open" is the emailed link's page, whose one button
     signs in (opening the link changes nothing); "limited" is that page after a press past a
-    code-send limit, with Confirm's line in place of "Press the button" (D-7640); "ended" is a used, expired or unknown link;
+    code-send limit, with Confirm's line in place of "Press the button"; "ended" is a used, expired or unknown link;
     "done" is a finished sign-in, with one more line linking to the capability step for an owner
-    whose business has no saved capability yet (T464, BIZ-049, D-3676). Forms post with novalidate and never disable their button. -#}
+    whose business has no saved capability yet (BIZ-049). Forms post with novalidate and never disable their button. -#}
 {% block title %}{% if failed %}Error: {% endif %}{% if screen == "sent" %}Check your email{% else if screen == "ended" %}This sign-in link has stopped working{% else if screen == "done" %}You're signed in{% else %}Sign in to your business account{% endif %}{% endblock %}
 {% block main %}
 {% if screen == "sent" %}<h1 id="signin-sent" tabindex="-1" autofocus>Check your email</h1>

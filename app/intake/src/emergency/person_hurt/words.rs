@@ -1,5 +1,5 @@
 //! The word lists that tell a person or pet hurt or trapped now from ordinary job talk.
-//! Requirements: INT-002. Decisions: D-7690.
+//! Requirements: INT-002.
 //!
 //! Every word is folded: lower case, no accents, no apostrophes ("she's" is "shes", "my son's" is
 //! "my sons"). English and Spanish stand together, since one message may mix them.
@@ -515,7 +515,7 @@ pub(super) const HEAVY: &[&str] = &[
     "coche", "camioneta", "troca", "arbol", "puerta", "porton", "pared", "techo", "barda",
 ];
 
-/// Every list, for the test that no street name is written into the matcher (D-2202).
+/// Every list, for the test that no street name is written into the matcher.
 #[cfg(test)]
 #[rustfmt::skip]
 pub(crate) const ALL: &[&[&str]] = &[

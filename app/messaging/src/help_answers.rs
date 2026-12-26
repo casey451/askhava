@@ -1,5 +1,5 @@
-//! The plain-word auto-answers to a homeowner's next message after HELP (CON-034, CON-018, T482,
-//! D-3753, D-3844, D-3882, D-4344).
+//! The plain-word auto-answers to a homeowner's
+//! next message after HELP (CON-034, CON-018).
 //!
 //! [`help_question`] reads a message by plain word match, never by AI, against the fixed list of
 //! common questions: where the quotes are, how to close a request, whether it costs anything and
@@ -23,21 +23,21 @@ use sqlx::types::Uuid;
 use crate::models::OutboxError;
 use crate::templates::Language;
 
-/// The code-built "where are my quotes" answer's `template_id` (CON-034, D-3882).
+/// The code-built "where are my quotes" answer's `template_id` (CON-034).
 pub const QUOTES_ANSWER: &str = "quotes_answer";
-/// The code-built WORD-009 "is this a person" answer's `template_id` (CON-034, D-3882).
+/// The code-built WORD-009 "is this a person" answer's `template_id` (CON-034).
 pub const PERSON_ANSWER: &str = "person_answer";
 /// The registry's "how do I close" answer (CON-034).
 pub const CLOSE_ANSWER: &str = "close_howto";
-/// The registry's "does this cost anything" answer (CON-034, D-3844).
+/// The registry's "does this cost anything" answer (CON-034).
 pub const COST_ANSWER: &str = "cost_answer";
-/// Every auto-answer's `template_id`, read by [`answered_within`] (D-3882 (3)).
+/// Every auto-answer's `template_id`, read by [`answered_within`].
 pub const ANSWER_TEMPLATES: [&str; 4] = [QUOTES_ANSWER, CLOSE_ANSWER, COST_ANSWER, PERSON_ANSWER];
-/// The audit action of one auto-answer, the weekly digest's line (CON-034, D-3882 (2)).
+/// The audit action of one auto-answer, the weekly digest's line (CON-034).
 pub const AUTO_ANSWERED_ACTION: &str = "help.auto_answered";
 /// A message after an auto-answer within this long opens a help request (CON-034, OPS-036).
 pub const ANSWER_WINDOW: SignedDuration = SignedDuration::from_hours(24);
-/// A message longer than this many words is never a plain-word question (D-4344).
+/// A message longer than this many words is never a plain-word question.
 pub const MAX_WORDS: usize = 7;
 
 /// One of CON-034's common questions.
@@ -54,7 +54,7 @@ pub enum HelpQuestion {
 }
 
 impl HelpQuestion {
-    /// The `template_id` its answer is queued under (D-3882).
+    /// The `template_id` its answer is queued under.
     #[must_use]
     pub const fn template_id(self) -> &'static str {
         match self {
@@ -124,7 +124,7 @@ fn fold(words: &str) -> String {
     format!(" {joined} ")
 }
 
-/// CON-034, WORD-009, D-4344: the one common question a message of at most [`MAX_WORDS`] words
+/// CON-034, WORD-009: the one common question a message of at most [`MAX_WORDS`] words
 /// asks, by plain word match (never AI); `None` for a longer message, one naming no question or
 /// one naming two (each goes to a help request).
 #[must_use]
@@ -232,7 +232,7 @@ const fn status_words(standing: JobStanding, language: Language) -> &'static str
     }
 }
 
-/// CON-034, D-3882: the "where are my quotes" answer for job `number` standing at `standing`:
+/// CON-034: the "where are my quotes" answer for job `number` standing at `standing`:
 /// the status, the LIST line and her quote-page `link`, ending with the fix line.
 #[must_use]
 pub fn quotes_answer(number: i64, standing: JobStanding, link: &str, language: Language) -> String {
@@ -251,7 +251,7 @@ pub fn quotes_answer(number: i64, standing: JobStanding, link: &str, language: L
     }
 }
 
-/// CON-034, WORD-009, D-3882: the "is this a person" answer, never a claim to be a person.
+/// CON-034, WORD-009: the "is this a person" answer, never a claim to be a person.
 #[must_use]
 pub fn person_answer(language: Language) -> String {
     let ((b, name), fix) = (names(language), fix_line(language));
@@ -263,7 +263,7 @@ pub fn person_answer(language: Language) -> String {
     }
 }
 
-/// CON-034, D-3882 (3): whether an auto-answer was queued to `contact` within [`ANSWER_WINDOW`]
+/// CON-034: whether an auto-answer was queued to `contact` within [`ANSWER_WINDOW`]
 /// before `at`, read from `messaging.outbox` by [`ANSWER_TEMPLATES`].
 ///
 /// # Errors

@@ -1,30 +1,30 @@
 //! Stripe customers, the card authorization and saved cards: the checked types (FEE-009, FEE-014,
-//! FEE-015, FEE-036, FEE-048, D-073, D-365).
+//! FEE-015, FEE-036, FEE-048).
 //!
 //! A Stripe customer is always a business's ([`BusinessId`]); no type here can name a homeowner,
 //! so nothing in `payments` can make a homeowner a Stripe customer or charge one (FEE-009). A
 //! saved card is a [`SavedCard`]: the PaymentMethod ID, brand and last four only, never card data,
-//! which Stripe Elements keeps on Stripe's side (FEE-014); any method type but `card` is refused
-//! (D-073). [`AUTHORIZATION_TEXT`] is the FEE-015 wording, stored with [`AUTHORIZATION_VERSION`]
+//! which Stripe Elements keeps on Stripe's side (FEE-014); any method type but `card` is refused.
+//! [`AUTHORIZATION_TEXT`] is the FEE-015 wording, stored with [`AUTHORIZATION_VERSION`]
 //! and the acceptance time, and [`SetupIntentRequest`] is the one way a card is saved on a $0
 //! Confirm page: `usage=off_session`, cards only (FEE-048).
 //!
-//! T061 (FEE-010, FEE-011, D-151, D-152, D-195): [`EntityKey`] is a free-first-win entity key
+//! FEE-010, FEE-011: [`EntityKey`] is a free-first-win entity key
 //! stored only as a keyed digest, [`JoinDates`] the dates the 90-day window is judged by, and
 //! [`FreeWinError`] why a free-win step failed.
 //!
-//! T062 (FEE-016, FEE-017, FEE-047, D-1425): [`Press`] is one "Confirm and pay" press with the
+//! FEE-016, FEE-017, FEE-047: [`Press`] is one "Confirm and pay" press with the
 //! caller's [`PickNow`] check, [`ChargeOutcome`] what it came to, [`ChargeError`] why it could not
 //! finish, and [`intent_label`] and [`attempt_label`] the labels the Stripe keys derive from.
 //!
-//! T066 (FEE-026, FEE-027, FEE-042, PRIV-027, D-1542 to D-1544): [`RefundTrigger`] is why a pick
+//! FEE-026, FEE-027, FEE-042, PRIV-027: [`RefundTrigger`] is why a pick
 //! is refunded, [`RefundStep`] what a request or retry does next, [`RefundOutcome`] and
 //! [`RefundError`] what it came to; [`DisputeOpened`] is a Stripe dispute as the webhook reports
 //! it, [`EvidencePack`] the IDs-and-timestamps evidence built from a charge's FEE-042 record, and
 //! [`DisputeView`] one dispute as the owner portal and the weekly digest list it, and
-//! [`OwnerSubmission`] what Casey's press on one pick's dispute came to (D-4506).
+//! [`OwnerSubmission`] what the owner's press on one pick's dispute came to.
 //!
-//! T067 (FEE-029, FEE-030, FEE-051, D-1552): [`StripeCharge`] is one charge from Stripe's list,
+//! FEE-029, FEE-030, FEE-051: [`StripeCharge`] is one charge from Stripe's list,
 //! [`plan_charge`] decides from it and its [`PickFacts`] what the nightly reconcile appends and
 //! whether it refunds ([`RefundWhy`]), and [`MoneyView`] and [`MoneyTotals`] are the owner money
 //! view and the FEE-030 match, built only from ledger entries.
@@ -39,7 +39,7 @@ use crate::disputes::DISPUTE_FEE_CENTS;
 use crate::ledger::{EntryKind, LedgerError};
 use crate::refund_rules::RefundReason;
 
-/// The FEE-015 card authorization, exactly as `docs/spec/fees.md` words it (D-195, D-196, D-365).
+/// The FEE-015 card authorization, exactly as `docs/spec/fees.md` words it.
 /// A change of wording is a new [`AUTHORIZATION_VERSION`], accepted again before the next charge
 /// (FEE-007).
 pub const AUTHORIZATION_TEXT: &str = "I authorize Laftly LLC to save this card with Stripe for \
@@ -50,17 +50,17 @@ at $75. First win free if I join in the first 90 days or within 90 days after my
 Refunds per the Terms. I can remove this card at any time.";
 
 /// The version of [`AUTHORIZATION_TEXT`] stored with each acceptance (FEE-015, FEE-007). Version 2
-/// names the renamed legal entity (D-3347, D-3425); through the `required_version` floor a Confirm
+/// names the renamed legal entity; through the `required_version` floor a Confirm
 /// needs an acceptance of version 2 or more, so every business accepts it again before its next
 /// charge.
 pub const AUTHORIZATION_VERSION: i32 = 2;
 
 /// Why a customer or card step was refused or could not finish. No variant carries a card
-/// detail, a vendor message or a database message (R5, D-698).
+/// detail, a vendor message or a database message (R5).
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum CardError {
-    /// The payment method is not a card: bank debits and every other type are refused (FEE-014,
-    /// D-073).
+    /// The payment method is not a card: bank debits
+    /// and every other type are refused (FEE-014).
     #[error("only cards are accepted")]
     CardsOnly,
     /// A Stripe ID, brand or last four is not of the expected form.
@@ -105,7 +105,7 @@ impl CustomerId {
 }
 
 /// A card saved through Stripe Elements: IDs, brand and last four only (FEE-014). Only
-/// [`SavedCard::new`] makes one, so a bank debit never reaches the database (D-073, R2).
+/// [`SavedCard::new`] makes one, so a bank debit never reaches the database (R2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedCard {
     payment_method: String,
@@ -115,7 +115,7 @@ pub struct SavedCard {
 
 impl SavedCard {
     /// Checks a PaymentMethod Stripe reported (`setup_intent.succeeded` or the Confirm page):
-    /// `method_type` must be `card` (FEE-014, D-073), the ID `pm_…`, the brand lower-case and
+    /// `method_type` must be `card` (FEE-014), the ID `pm_…`, the brand lower-case and
     /// the last four four digits.
     ///
     /// # Errors
@@ -175,7 +175,7 @@ impl SetupIntentRequest {
     }
 
     /// The Stripe form fields: `usage=off_session`, because FEE-015 covers the optional PICK-048
-    /// auto-confirm charge (FEE-048, D-490), and `card` as the only method type (FEE-014, D-073).
+    /// auto-confirm charge (FEE-048), and `card` as the only method type (FEE-014).
     #[must_use]
     pub fn form(&self) -> [(&'static str, &str); 3] {
         [
@@ -202,7 +202,7 @@ fn vendor_id(id: &str, prefix: &str) -> Result<String, CardError> {
     }
 }
 
-/// The five free-first-win entity keys (FEE-011, D-019, D-151): a business may have several of
+/// The five free-first-win entity keys (FEE-011): a business may have several of
 /// each, and a free first win is allowed once across every business sharing any one of them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntityKind {
@@ -212,9 +212,9 @@ pub enum EntityKind {
     CityEntity,
     /// The Stripe card fingerprint of a saved card.
     CardFingerprint,
-    /// The identity-code contact on the record (its phone or email, D-151).
+    /// The identity-code contact on the record (its phone or email).
     IdentityContact,
-    /// The owner name on the city list (D-151).
+    /// The owner name on the city list.
     OwnerName,
 }
 
@@ -280,14 +280,14 @@ impl EntityKey {
     }
 }
 
-/// The dates FEE-010 judges a business by: when its sign-up form was submitted (D-152), the
-/// launch date (Gate C, a setting, D-019) and when each category it signed up for was switched on
-/// (D-195). The caller reads them from `businesses` and `catalog`, which `payments` cannot read.
+/// The dates FEE-010 judges a business by: when its sign-up form was submitted, the
+/// launch date (Gate C, a setting) and when each category it signed up for was switched on.
+/// The caller reads them from `businesses` and `catalog`, which `payments` cannot read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JoinDates {
-    /// When the business's sign-up form was submitted (FEE-010, D-152).
+    /// When the business's sign-up form was submitted (FEE-010).
     pub joined: Timestamp,
-    /// Launch: the date of Gate C (D-019).
+    /// Launch: the date of Gate C.
     pub launch: Timestamp,
     /// When each category the business signed up for was switched on; none while waitlisted.
     pub trades_opened: Vec<Timestamp>,
@@ -312,7 +312,7 @@ pub enum FreeWinError {
 }
 
 /// What the caller read about the pick and its job just before the press: payable only while
-/// the job is still waiting for payment and the pick is still the current one (FEE-017, D-491).
+/// the job is still waiting for payment and the pick is still the current one (FEE-017).
 /// `payments` cannot read `picks` or `jobs`, so the Confirm page passes it; `payments` checks its
 /// own record of the pick as well.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -335,7 +335,7 @@ pub struct Press<'a> {
     /// The pick's job.
     pub job: Uuid,
     /// The fee fixed at the pick, in cents (FEE-005); above 0, a $0 pick never charges. It must
-    /// equal the stored `payments.pick_fee` amount, or the press is `FeeMismatch` (D-1871).
+    /// equal the stored `payments.pick_fee` amount, or the press is `FeeMismatch`.
     pub amount_cents: u32,
     /// The card chosen in Stripe Elements, `pm_…`.
     pub payment_method: &'a str,
@@ -347,11 +347,11 @@ pub struct Press<'a> {
     pub now: PickNow,
 }
 
-/// What a press came to; the Confirm page (T224) shows each.
+/// What a press came to; the Confirm page shows each.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChargeOutcome {
     /// Stripe says the PaymentIntent `pi_…` succeeded; the release waits on the verified event
-    /// (PICK-022, T189).
+    /// (PICK-022).
     Succeeded(String),
     /// Stripe has not decided; the page waits, and the app asks Stripe at 30 minutes (FEE-019).
     Pending,
@@ -373,7 +373,7 @@ pub enum ChargeOutcome {
 }
 
 /// Why a charge step could not finish. No variant carries a card detail, a vendor message or a
-/// database message (R5, D-698).
+/// database message (R5).
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ChargeError {
     /// The amount is 0 or a Stripe ID has the wrong form.
@@ -384,7 +384,7 @@ pub enum ChargeError {
     NoCustomer,
     /// The press does not match the fee fixed at the pick: no fee stored, another business or
     /// job, a $0 fee or another amount, before Stripe is called; or the pick's PaymentIntent is of
-    /// another amount (FEE-005, FEE-016, FEE-047, D-1871, D-7671).
+    /// another amount (FEE-005, FEE-016, FEE-047).
     #[error("the press does not match the fee fixed at the pick")]
     FeeMismatch,
     /// The PaymentIntent could not be created or read; nothing was charged.
@@ -409,7 +409,7 @@ pub fn attempt_label(pick: Uuid, try_no: i32) -> String {
 
 /// The account statement-descriptor prefix set once in the Stripe dashboard: the brand file's
 /// `statement_prefix`, the one place it is written, so it must match the account's setting
-/// (FEE-049, D-490, D-1932).
+/// (FEE-049).
 #[must_use]
 pub fn statement_prefix() -> &'static str {
     brand().statement_prefix()
@@ -419,7 +419,7 @@ pub const DESCRIPTOR_MAX: usize = 22;
 
 /// What a pick's PaymentIntent says on the receipt and the card statement: the description "<brand>
 /// introduction service, job <n>" and the suffix "JOB <n>" after [`statement_prefix`]
-/// (FEE-049, TD-FEE-38, D-491). The adapter form that sends them is T132's (D-1476).
+/// (FEE-049, TD-FEE-38). The adapter form that sends them is T132's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IntentText {
     number: i64,
@@ -439,7 +439,7 @@ impl IntentText {
         Ok(text)
     }
 
-    /// "<brand> introduction service, job <n>", the brand's display name first (D-491, D-1932).
+    /// "<brand> introduction service, job <n>", the brand's display name first.
     #[must_use]
     pub fn description(&self) -> String {
         let name = brand().display_name();
@@ -459,7 +459,7 @@ impl IntentText {
     }
 }
 
-/// Why a pick's charge is refunded (FEE-022 to FEE-025 through T065's rules, FEE-052's early fraud
+/// Why a pick's charge is refunded (FEE-022 to FEE-025 through the rules, FEE-052's early fraud
 /// warning); stored as [`RefundTrigger::code`] in `payments.refund.trigger`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundTrigger {
@@ -467,10 +467,10 @@ pub enum RefundTrigger {
     Rule(RefundReason),
     /// FEE-052: an early fraud warning on a charge whose details were not yet released.
     FraudWarning,
-    /// FEE-021: a payment that succeeded after its job or pick moved on (T332, D-2290).
+    /// FEE-021: a payment that succeeded after its job or pick moved on.
     LateSuccess,
-    /// FEE-026, SEC-006: the owner refunded the charge through the owner portal's review step
-    /// (T205; T529, D-3883).
+    /// FEE-026, SEC-006: the owner refunded the
+    /// charge through the owner portal's review step.
     Owner,
 }
 
@@ -498,7 +498,7 @@ impl RefundTrigger {
         }
     }
 
-    /// Reads a stored code back (FEE-021, FEE-026, D-2290); `None` for a code no trigger has.
+    /// Reads a stored code back (FEE-021, FEE-026); `None` for a code no trigger has.
     #[must_use]
     pub fn from_code(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|t| t.code() == code)
@@ -512,7 +512,7 @@ pub enum RefundStep {
     Send(i32),
     /// Nothing: refunded already, a try still in flight, or a retry overtaken by a later try.
     Nothing,
-    /// Record the block; `true` when it is new, so Casey is alerted once.
+    /// Record the block; `true` when it is new, so the owner is alerted once.
     Block(bool),
 }
 
@@ -523,16 +523,16 @@ pub enum RefundOutcome {
     Refunded(String),
     /// Nothing was sent: the pick was refunded already, or a try is still in flight.
     Unchanged,
-    /// The charge is disputed: no refund, Casey is alerted (FEE-026).
+    /// The charge is disputed: no refund, the owner is alerted (FEE-026).
     Blocked,
     /// Not refunded (yet): Stripe refused, failed, canceled or could not be reached (an alert is
     /// raised and the hourly retry is queued), or holds the refund `pending` (the 30-minute check
-    /// asks again, D-1753, D-2067). No "refunded" notice goes out on it.
+    /// asks again). No "refunded" notice goes out on it.
     Failed,
 }
 
 /// Why a refund or dispute step could not finish. No variant carries a vendor or database message
-/// (R5, D-698).
+/// (R5).
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum MoneyEventError {
     /// The pick has no charge evidence record: nothing was charged, so nothing is refunded.
@@ -542,8 +542,8 @@ pub enum MoneyEventError {
     #[error("the dispute does not match a charge")]
     UnknownCharge,
     /// A dispute names the PaymentIntent of this pick, which has no FEE-042 evidence row yet:
-    /// nothing is recorded, the webhook alerts once and answers 500 so Stripe resends (D-2289,
-    /// D-7410).
+    /// nothing is recorded, the webhook alerts
+    /// once and answers 500 so Stripe resends.
     #[error("the disputed charge is not recorded yet")]
     NoEvidence(Uuid),
     /// Stripe refused the evidence or could not be reached; the task is run again.
@@ -572,7 +572,7 @@ pub struct DisputeOpened<'a> {
 }
 
 /// The evidence sent to Stripe for a dispute, built only from the charge's FEE-042 record and its
-/// refund: IDs and timestamps, never a contact field or help-message text (PRIV-027, D-365).
+/// refund: IDs and timestamps, never a contact field or help-message text (PRIV-027).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EvidencePack {
     pub(crate) customer: String,
@@ -635,12 +635,12 @@ pub struct DisputeView {
     pub auto_submit: bool,
     /// When the evidence went in, if it has.
     pub submitted_at: Option<Timestamp>,
-    /// The countering fee at stake if Casey counters (FEE-050): `DISPUTE_FEE_CENTS`.
+    /// The countering fee at stake if the owner counters (FEE-050): `DISPUTE_FEE_CENTS`.
     pub fee_at_stake_cents: i64,
 }
 
-/// What Casey's "I submitted this dispute's evidence in Stripe myself" on one pick came to
-/// (`record_pick_owner_submission`; FEE-050, D-229, SEC-006, D-4506).
+/// What the owner's "I submitted this dispute's evidence in Stripe myself" on one pick came to
+/// (`record_pick_owner_submission`; FEE-050, SEC-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnerSubmission {
     /// Marked in by `owner` with its one countering-fee entry.
@@ -706,13 +706,13 @@ pub struct PickFacts {
     pub business: Uuid,
     /// Its job.
     pub job: Uuid,
-    /// The charge is on the pick's one PaymentIntent (else it is a second charge, D-153).
+    /// The charge is on the pick's one PaymentIntent (else it is a second charge).
     pub own_intent: bool,
     /// `payments` ended the pick, so its job is closed to charging.
     pub ended: bool,
 }
 
-/// Why the reconcile refunds a charge (FEE-029, D-153); the code is stored in
+/// Why the reconcile refunds a charge (FEE-029); the code is stored in
 /// `payments.reconcile_charge.refund_reason`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefundWhy {
@@ -748,7 +748,7 @@ pub struct ChargePlan {
     pub unknown: bool,
 }
 
-/// FEE-029, FEE-026, FEE-051, D-153: auto-matches or auto-refunds one Stripe charge. A charge on a
+/// FEE-029, FEE-026, FEE-051: auto-matches or auto-refunds one Stripe charge. A charge on a
 /// known pick gets its missing `charge` entry, its processing fee and any refund Stripe already
 /// made; it is refunded when the job is closed or it is a second charge, and never when it is
 /// disputed or already refunded. A charge naming no pick is refunded and never enters the ledger.
@@ -844,20 +844,20 @@ impl MoneyTotals {
 }
 
 /// The owner money view and a statement's totals, in cents, folded from ledger entries only
-/// (FEE-030, FEE-046, FEE-051). A `dispute` entry holds the amount plus `DISPUTE_FEE_CENTS`
-/// (T066), so its fee is split out to `dispute_fees` with the countering fees; a won dispute's
+/// (FEE-030, FEE-046, FEE-051). A `dispute` entry holds the amount plus `DISPUTE_FEE_CENTS`,
+/// so its fee is split out to `dispute_fees` with the countering fees; a won dispute's
 /// `dispute-reversal` comes in as a negative `Dispute` and takes back only the amount, never the
-/// fee (D-2625).
+/// fee.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MoneyView {
     /// Introduction fees charged.
     pub charges: i64,
     /// Refunds, less refunds Stripe later failed or canceled (a reversal folds in as a negative
-    /// refund, D-1753, D-2068).
+    /// refund).
     pub refunds: i64,
     /// Credits given.
     pub credits: i64,
-    /// Disputed amounts, without fees, less the amounts of disputes won (D-2625).
+    /// Disputed amounts, without fees, less the amounts of disputes won.
     pub disputes: i64,
     /// Stripe dispute fees and countering fees, less countering fees returned.
     pub dispute_fees: i64,
@@ -944,7 +944,7 @@ impl MoneyView {
 mod tests {
     use super::RefundTrigger;
 
-    /// TD-FEE-14 (FEE-026; T529, D-3883): the owner's trigger is stored as `owner` and reads back.
+    /// TD-FEE-14 (FEE-026): the owner's trigger is stored as `owner` and reads back.
     #[test]
     fn td_fee_14_owner_trigger_round_trips() {
         assert_eq!(RefundTrigger::Owner.code(), "owner");

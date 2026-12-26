@@ -1,4 +1,4 @@
-//! The handler on `intake.opted_out_live_job` (CON-028, CON-029; D-129, D-372, D-2288; T330).
+//! The handler on `intake.opted_out_live_job` (CON-028, CON-029).
 //!
 //! `service::on_opt_out` queues the event when a homeowner with a live job opts out (payload
 //! `conversation`, `jobs`, `paused`, `inbox`). [`run_opted_out_live`] then, for a sole-word CANCEL
@@ -90,7 +90,7 @@ fn parse(p: &Value) -> Option<Event> {
     })
 }
 
-/// CON-028, CON-029, D-129, D-2288: the `intake.opted_out_live_job` handler. A CANCEL's waiting
+/// CON-028, CON-029: the `intake.opted_out_live_job` handler. A CANCEL's waiting
 /// picks are withdrawn first (each business told by `picks`), then the "still open" email goes
 /// by email only; `sender` is `None` until the footer postal setting and both vault keys exist,
 /// when no email is stored. Safe to run twice.

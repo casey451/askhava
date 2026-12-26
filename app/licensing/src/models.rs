@@ -133,7 +133,7 @@ pub enum PestRecordCategory {
 impl PestRecordCategory {
     /// The record category a pest job type needs; general pest service and scorpions need none
     /// (`record_category_needed` in the license map, LIC-012). The termite report for a sale or
-    /// loan needs the wood-destroying organism category like termites (LIC-015, D-5216).
+    /// loan needs the wood-destroying organism category like termites (LIC-015).
     #[must_use]
     pub fn needed_for(job_type: &str) -> Option<Self> {
         match job_type {
@@ -145,7 +145,7 @@ impl PestRecordCategory {
 }
 
 /// What a pest business stated at sign-up: the ticked box, its license number and the record
-/// categories it ticked (LIC-047). Self-reported and never checked by Laftly (D-417).
+/// categories it ticked (LIC-047). Self-reported and never checked by Laftly.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PestAttestation {
     number: String,
@@ -220,12 +220,12 @@ impl PestAttestation {
     }
 }
 
-/// Whether a no-license business matched the city business-license list (LIC-011, D-177).
+/// Whether a no-license business matched the city business-license list (LIC-011).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CityListStanding {
     /// A daily list showed a name match.
     Matched,
-    /// No list has matched yet: the business waits and is never active (D-177).
+    /// No list has matched yet: the business waits and is never active.
     #[default]
     Pending,
 }
@@ -247,7 +247,7 @@ pub struct CityRecord {
 /// What the rules know about one business's licenses (LIC-011 to LIC-016).
 #[derive(Debug, Clone, Default)]
 pub struct Holder {
-    /// Whether its ROC classes cover this job type as the license map says (T153's class map).
+    /// Whether its ROC classes cover this job type as the license map says (the class map).
     pub roc_covers: bool,
     /// The non-pest agency licenses on its record (inspector, alarm, septage hauler).
     pub agencies: BTreeSet<Agency>,
@@ -289,7 +289,7 @@ pub enum Eligibility {
 /// Why a business may not receive a card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoCardReason {
-    /// A no-license business not yet matched on the city list (LIC-011, D-177).
+    /// A no-license business not yet matched on the city list (LIC-011).
     CityListPending,
     /// The category's agency license is not on its record or attested.
     AgencyMissing(Agency),

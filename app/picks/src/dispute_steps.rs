@@ -1,15 +1,15 @@
-//! T314: the `picks.dispute_opened` handler that judges FEE-050's auto-submit condition for a bank
-//! dispute and marks it through T191's `dispute_auto_submit` (FEE-027, FEE-050; D-229, D-2204,
-//! D-3118).
+//! The `picks.dispute_opened` handler that judges FEE-050's auto-submit condition for a bank
+//! dispute and marks it through
+//! `dispute_auto_submit` (FEE-027, FEE-050).
 //!
 //! `payments::api::record_dispute` queues two runs in the dispute's transaction: one at once and
 //! one at the due date less `SUBMIT_BEFORE`, so a call attempt or release recorded after the
 //! dispute opened still marks it before the submit task runs. A run gathers the pick's release row
 //! (`picks.release`), the call log of the line opened for that release (`calls::api::job_line`,
-//! `call_log`, each call read through T270's `call_record`; a business call is an attempt, D-3510) and the stored 3-D Secure result: with
-//! a Stripe client it first records it through T405's `payments::api::record_three_ds_pool` before
+//! `call_log`, each call read through `call_record`; a business call is an attempt) and the stored 3-D Secure result: with
+//! a Stripe client it first records it through `payments::api::record_three_ds_pool` before
 //! it takes its own connection, so no transaction and no pooled connection is held across the
-//! Stripe read (rust brain R11, D-4052), then reads `three_ds_authenticated` (no row reads `false`).
+//! Stripe read (rust brain R11), then reads `three_ds_authenticated` (no row reads `false`).
 //! The mark and its submit task commit in one transaction; a dispute already marked or submitted
 //! is unchanged, so a retried or repeated run marks nothing twice (JOB-006). Payloads hold IDs only.
 
@@ -26,7 +26,7 @@ use crate::unreachable_steps::StepParts;
 const FAILED: HandlerError = HandlerError("the dispute check failed");
 const MALFORMED: HandlerError = HandlerError("the dispute check payload is malformed");
 
-/// FEE-050, D-3510: whether `pick` was released, and how many business call attempts the line
+/// FEE-050: whether `pick` was released, and how many business call attempts the line
 /// opened for that release logged (each read through [`call_record`], as FEE-022 counts them);
 /// `(false, 0)` before a release.
 async fn release_and_calls(
@@ -55,11 +55,11 @@ async fn release_and_calls(
     ))
 }
 
-/// The `picks.dispute_opened` handler (FEE-027, FEE-050, D-2204, D-3118): for the payload's
+/// The `picks.dispute_opened` handler (FEE-027, FEE-050): for the payload's
 /// dispute (`dp_…`) and pick, records the payment's 3-D Secure result when `parts` holds a Stripe
 /// client (none in dev and CI: only what is stored is read), reads the release, the call attempts
 /// and the stored result, and marks the dispute for auto-submit when they meet FEE-050; every
-/// other dispute waits for Casey. Safe to run twice.
+/// other dispute waits for the owner. Safe to run twice.
 ///
 /// # Errors
 /// A fixed sentence for a malformed payload, or a failed Stripe read or database step (retried).

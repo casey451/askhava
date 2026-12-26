@@ -14,7 +14,7 @@ pub(crate) const HEDGES: &[(&str, bool)] = &[
     ("turnin", true), ("going to be", true), ("going to turn", true), ("gonna be", true),
     ("bout to be", true), ("about to be", true), ("about to turn", true), ("casi", true),
 ];
-/// Hedges before or after `tengo` (D-6102), folded; `casi` is N minus 1.
+/// Hedges before or after `tengo`, folded; `casi` is N minus 1.
 #[rustfmt::skip]
 pub(super) const TENGO_HEDGES: &[(&str, bool)] = &[
     ("solo", false), ("apenas", false), ("solamente", false), ("nomas", false), ("como", false),
@@ -26,7 +26,7 @@ pub(super) const CUMPLIR: &[(&str, bool)] = &[
     ("cumpli", true), ("acabo de cumplir", true), ("voy a cumplir", false),
     ("estoy por cumplir", false), ("casi cumplo", false), ("cumplo", false), ("cumplire", false),
 ];
-/// Words that may follow a bare `I'm N` and still mean the sender's own age (D-6062, D-6102).
+/// Words that may follow a bare `I'm N` and still mean the sender's own age.
 #[rustfmt::skip]
 pub(super) const AFTER_AGE: &[&str] = &[
     "and", "but", "so", "my", "our", "the", "a", "we", "can", "need", "have", "please", "pls",
@@ -35,7 +35,7 @@ pub(super) const AFTER_AGE: &[&str] = &[
     "n", "do", "does", "u", "you", "if", "tbh", "idk", "lol", "cuz", "bc", "because", "ok", "tho",
     "im", "is", "thanks", "thx", "home", "soon", "ayer", "hoy", "ahora", "porfa",
 ];
-/// Units that make a number no age (D-6062, D-6090, D-6102), folded.
+/// Units that make a number no age, folded.
 #[rustfmt::skip]
 pub(super) const NON_AGE: &[&str] = &[
     "minutes", "minute", "mins", "min", "hours", "hour", "hrs", "hr", "seconds", "second", "secs",
@@ -44,19 +44,19 @@ pub(super) const NON_AGE: &[&str] = &[
     "lbs", "lb", "dollars", "bucks", "$", "minutos", "horas", "dias", "semanas", "meses", "millas",
     "cuadras", "yardas", "pies", "pulgadas", "libras", "dolares", "%", "percent", "por ciento",
 ];
-/// Exact "now" phrases that are a boundary before a clause end (D-6186).
+/// Exact "now" phrases that are a boundary before a clause end.
 pub(super) const NOW: &[&str] = &["right now", "at the moment"];
-/// Months after `in` or `en`: a birthday-calendar boundary after a future or `I turned` lead
-/// (D-6186), folded.
+/// Months after `in` or `en`: a birthday-calendar boundary after a future or `I turned` lead,
+/// folded.
 #[rustfmt::skip]
 pub(super) const MONTHS: &[&str] = &[
     "january", "february", "march", "april", "may", "june", "july", "august", "september",
     "october", "november", "december", "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre",
 ];
-/// The most separator lexemes (a colon or emoji pieces) one bridge crosses (D-6186).
+/// The most separator lexemes (a colon or emoji pieces) one bridge crosses.
 pub(super) const MAX_SEPS: usize = 3;
-/// Marks that are a non-age unit only right after the digits (D-6102).
+/// Marks that are a non-age unit only right after the digits.
 pub(super) const PRIMES: &[&str] = &["'", "\"", "′", "″"];
 /// Age units, folded, read longest first: (full, Spanish, bare for the exclusions).
 #[rustfmt::skip]
@@ -86,7 +86,7 @@ pub(super) const NUMBERS: &[(&str, u32)] = &[
 ];
 /// Child nouns of the `soy [un|una] <noun> de N` lead, folded.
 pub(super) const CHILD_NOUNS: &[&str] = &["nino", "nina", "chico", "chica", "muchacho", "muchacha"];
-/// Words right after a bare `años` that make it a duration (D-6087, D-6102); `en` and `asi`
+/// Words right after a bare `años` that make it a duration; `en` and `asi`
 /// are read apart.
 #[rustfmt::skip]
 pub(super) const DIRECT: &[&str] = &[
@@ -101,7 +101,7 @@ pub(super) const CLITICS: &[&str] = &[
 ];
 
 /// Adult number words read only as a first claim before a correction ("I'm nineteen but actually
-/// 12", D-6237; the tens, D-6213), folded; they give no tier themselves.
+/// 12"; the tens), folded; they give no tier themselves.
 #[rustfmt::skip]
 pub(super) const ADULT: &[(&str, u32)] = &[
     ("nineteen", 19), ("diecinueve", 19), ("diesinueve", 19), ("twenty", 20), ("veinte", 20),
@@ -110,21 +110,21 @@ pub(super) const ADULT: &[(&str, u32)] = &[
     ("eighty", 80), ("ochenta", 80), ("ninety", 90), ("noventa", 90),
 ];
 
-/// The roles a joined possessive (`-year-old's`, `yo's`) may name before the end (D-6237), folded.
+/// The roles a joined possessive (`-year-old's`, `yo's`) may name before the end, folded.
 #[rustfmt::skip]
 pub(super) const ROLES: &[&str] = &[
     "parent", "mom", "mother", "dad", "father", "guardian", "teacher", "coach", "babysitter",
     "nanny", "aunt", "uncle", "grandma", "grandpa",
 ];
-/// The comparisons a closed tail reads after an English bare year unit (D-6237), folded; never
+/// The comparisons a closed tail reads after an English bare year unit, folded; never
 /// after `años`, where `tengo 12 años, mayor que mi hermano` is a child's own age.
 pub(super) const COMPARE: &[&str] = &["older than", "younger than"];
-/// The words that may come before a compared person (D-6237), folded.
+/// The words that may come before a compared person, folded.
 #[rustfmt::skip]
 pub(super) const DETERMINERS: &[&str] = &[
     "my", "his", "her", "our", "their", "the", "mi", "mis", "su", "sus", "el", "la",
 ];
-/// The people a comparison tail may name before the end (D-6237), folded.
+/// The people a comparison tail may name before the end, folded.
 #[rustfmt::skip]
 pub(super) const PEOPLE: &[&str] = &[
     "wife", "husband", "brother", "sister", "mom", "mother", "dad", "father", "son", "daughter",
@@ -132,5 +132,5 @@ pub(super) const PEOPLE: &[&str] = &[
     "esposa", "esposo", "hermano", "hermana", "mama", "papa", "hijo", "hija", "primo", "prima",
     "amigo", "amiga", "vecino", "vecina", "novio", "novia", "jefe", "jefa",
 ];
-/// The marks a range tail starts with, any spacing (D-6149, D-6237).
+/// The marks a range tail starts with, any spacing.
 pub(super) const DASHES: &[&str] = &["-", "–", "—", "~", "/"];

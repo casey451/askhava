@@ -1,4 +1,4 @@
-//! A link as a browser and the guarded fetch read it (BIZ-052, D-3037, Hermes L-2813): parsed by
+//! A link as a browser and the guarded fetch read it (BIZ-052): parsed by
 //! the HTTP client's WHATWG parser, so dot segments, `%2e` and backslashes are resolved and the
 //! host is folded before any check looks at it.
 

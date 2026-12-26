@@ -1,5 +1,5 @@
-//! The released job's page in the business portal (T085; PICK-024, BIZ-013, BIZ-035, PRIV-020;
-//! TD-PICK-39, D-286, D-491, D-1739).
+//! The released job's page in the business portal (PICK-024, BIZ-013, BIZ-035, PRIV-020;
+//! TD-PICK-39).
 //!
 //! [`job_release_page`] asks `picks::api::released_view` on every load, with the
 //! `BusinessSessionProof` the signed-in principal makes, and keeps nothing: a refusal is `None`
@@ -9,7 +9,7 @@
 //! email. Email first; calls may not be heard." and gives the email. Her phone is never on the
 //! page (PICK-023). The call log (BIZ-035) is the composition's [`CallAttempt`] list: time,
 //! inside the 8 a.m. to 8 p.m. window or not, answered or not, and the missed-call text's state,
-//! with no number. The route [`JOB_RELEASE_ROUTE`] is served with the business portal (D-1728).
+//! with no number. The route [`JOB_RELEASE_ROUTE`] is served with the business portal.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -25,10 +25,10 @@ use crate::business_auth::BusinessPrincipal;
 pub const JOB_RELEASE_ROUTE: &str = "/b/picks/{pick}";
 /// PICK-024's tip, which ends the details line.
 pub const TIP_LINE: &str = "Tip: on your first call, ask which number to text.";
-/// TD-PICK-39, D-295: the contact line of an email-contact release.
+/// TD-PICK-39: the contact line of an email-contact release.
 pub const EMAIL_CHOSEN_LINE: &str = "Homeowner chose email. Email first; calls may not be heard.";
 
-/// What happened to the missed-call text after an unanswered call (FEE-022, D-286).
+/// What happened to the missed-call text after an unanswered call (FEE-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissedText {
     /// The call was answered, so none was due.
@@ -82,7 +82,7 @@ pub(crate) struct Shown<'a> {
 }
 
 /// The released view's answer as plain text, so the page's mapping is tested without a session
-/// proof (D-1739): the view's fields are exposed here and dropped once the page is rendered.
+/// proof: the view's fields are exposed here and dropped once the page is rendered.
 pub(crate) enum Answer {
     /// Every refusal: a bare 404.
     NotFound,
@@ -110,7 +110,7 @@ fn present(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|t| !t.trim().is_empty())
 }
 
-/// PICK-024, BIZ-013, D-1739: the page for `answer`; `None` for a refusal. A missing first name
+/// PICK-024, BIZ-013: the page for `answer`; `None` for a refusal. A missing first name
 /// reads [`NO_NAME`]; a missing or blank address or email is left out.
 pub(crate) fn page_for(
     facts: JobFacts<'_>,
@@ -128,7 +128,7 @@ pub(crate) fn page_for(
     render(facts, shown).map(Some)
 }
 
-/// BIZ-013 (L-0599): the `mailto:` link to `address`, with every byte but a letter, a digit and
+/// BIZ-013: the `mailto:` link to `address`, with every byte but a letter, a digit and
 /// `@ . - _ ~ +` percent-encoded (RFC 6068), so nothing typed in an address can add a recipient, a
 /// subject or a body, or cut the address short.
 pub(crate) fn mailto(address: &str) -> String {
@@ -197,7 +197,7 @@ pub enum JobReleaseError {
     Render,
 }
 
-/// PICK-022 to PICK-024, BIZ-013, BIZ-035, D-1739: the page for `facts.pick`, read now through
+/// PICK-022 to PICK-024, BIZ-013, BIZ-035: the page for `facts.pick`, read now through
 /// `released_view` with `principal`'s session proof; `None` when the view refuses (a bare 404).
 ///
 /// # Errors
@@ -250,7 +250,7 @@ mod tests {
         assert!(gone.contains("We removed") && !gone.contains(TIP_LINE));
     }
 
-    /// L-0599 (BIZ-013): an address with URI marks in its name links to itself alone; the words
+    /// BIZ-013: an address with URI marks in its name links to itself alone; the words
     /// she typed are shown as they are, and a plain address keeps its plain link.
     #[test]
     fn l0599_the_email_link_holds_one_address_and_nothing_else() {
@@ -314,7 +314,7 @@ mod tests {
         Answer::Shown([name.map(str::to_owned), address.map(str::to_owned), None])
     }
 
-    /// D-1739: a refusal is no page (the route's bare 404); the purge's answer is the removed
+    /// A refusal is no page (the route's bare 404); the purge's answer is the removed
     /// line with no tip; a shown release prints its details.
     #[test]
     fn d_1739_the_view_answer_maps_to_the_page() {

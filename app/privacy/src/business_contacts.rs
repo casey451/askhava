@@ -1,4 +1,4 @@
-//! Business members' sign-in addresses and texting phones, sealed apart from the homeowner vault (SEC-004, BIZ-037, BIZ-040, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024, PRIV-026, SEC-047; D-3262).
+//! Business members' sign-in addresses and texting phones, sealed apart from the homeowner vault (SEC-004, BIZ-037, BIZ-040, PRIV-002, PRIV-003, PRIV-004, PRIV-016, PRIV-024, PRIV-026, SEC-047).
 //!
 //! A business member's contacts are not homeowner contact fields (PRIV-001), so they stay out of
 //! the homeowner record, `Field`, `Reader` and `GRANTS`: `privacy.business_mailbox` seals one
@@ -8,8 +8,8 @@
 //! `businesses.staff_phone` line. Values are sealed only through the vault's closed
 //! `BusinessTable` wrappers (PRIV-002). Plaintext leaves only through [`read_business_mailbox`] and
 //! [`read_staff_phone`], read by the `server` composition alone on a bare connection, each read
-//! audited and counted under `vault_read.server.<purpose>` for the SEC-047 rate check (PRIV-003,
-//! D-752). No value is logged, put in an error or shown by `Debug` (PRIV-016). [`forget_unused`]
+//! audited and counted under `vault_read.server.<purpose>` for the SEC-047 rate check (PRIV-003).
+//! No value is logged, put in an error or shown by `Debug` (PRIV-016). [`forget_unused`]
 //! is the sweep's step and [`rotate_business_batch`] runs in the rotation drill beside
 //! `rotate_batch` (PRIV-024).
 
@@ -27,7 +27,7 @@ use crate::vault::{
     BusinessTable, UNREGISTERED_ALERT, Vault, count_read, db_err, ensure_bare, own_grant,
 };
 
-/// The longest sign-in address stored, in octets, as RFC 5321's path limit counts them (L-0802).
+/// The longest sign-in address stored, in octets, as RFC 5321's path limit counts them.
 pub const MAX_ADDRESS_LEN: usize = 254;
 
 /// Why a business-contact call failed. No variant carries a value or the database's message
@@ -48,7 +48,7 @@ pub enum BusinessContactError {
     /// raised (SEC-004, SEC-047).
     #[error("this purpose may not read a phone")]
     PhoneRefused,
-    /// The caller's connection is inside a transaction; nothing was read or audited (D-752).
+    /// The caller's connection is inside a transaction; nothing was read or audited.
     #[error("a business contact read must not run inside the caller's transaction")]
     InTransaction,
     /// A value failed to seal or open, or the vault holds no key (PRIV-002).
@@ -86,19 +86,19 @@ fn db_fail(error: sqlx::Error) -> BusinessContactError {
 /// task that sends business notices adds its own purpose here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BusinessPurpose {
-    /// The sign-in link email (T280): the address.
+    /// The sign-in link email: the address.
     SignInLink,
     /// The person's own new-device code (SEC-004): the address and the phone.
     SignInCode,
-    /// The account mailer (D-3186): the address only.
+    /// The account mailer: the address only.
     AccountEmail,
-    /// The owner's phone approval page (T397) and email (D-7657): the member's address.
+    /// The owner's phone approval page and email: the member's address.
     PhoneApproval,
-    /// The business notice and card emails (T470, D-3750): the address only.
+    /// The business notice and card emails: the address only.
     Notice,
-    /// A queued business text's send (T573, D-4913; BIZ-037): the linked phone only.
+    /// A queued business text's send (BIZ-037): the linked phone only.
     BusinessText,
-    /// A homeowner's call back over her masked line (CALL-002, D-7659): the linked phone only.
+    /// A homeowner's call back over her masked line (CALL-002): the linked phone only.
     CallBack,
 }
 
@@ -129,8 +129,8 @@ impl BusinessPurpose {
     }
 
     /// Whether this purpose may open a texting phone: only the person's own code (SEC-004), a
-    /// queued business text's send (BIZ-037, D-4913) and a homeowner's masked call back (CALL-002,
-    /// D-7659).
+    /// queued business text's send (BIZ-037) and
+    /// a homeowner's masked call back (CALL-002).
     #[must_use]
     pub const fn opens_phone(self) -> bool {
         matches!(self, Self::SignInCode | Self::BusinessText | Self::CallBack)
@@ -141,7 +141,7 @@ impl BusinessPurpose {
 /// `<`, one `>` closing the value, a non-empty address between), else the value as typed, trimmed
 /// and lower-cased; refused without exactly one `@` and text on both its sides, over
 /// [`MAX_ADDRESS_LEN`] octets, or holding a control character, whitespace, `,`, `;`, `<` or `>`,
-/// which could make a provider's `to` read as two recipients (SEC-025, D-4327, D-4822, L-0802).
+/// which could make a provider's `to` read as two recipients (SEC-025).
 pub(crate) fn bare_address(address: &str) -> Result<String, BusinessContactError> {
     let bare = strip_name(address.trim()).trim().to_lowercase();
     let refused =
@@ -155,8 +155,8 @@ pub(crate) fn bare_address(address: &str) -> Result<String, BusinessContactError
     Ok(bare)
 }
 
-/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged (D-4822); a `>` in the
-/// name makes it no such form (L-0803).
+/// The address inside a well-formed `Name <addr>` form, or `typed` unchanged; a `>` in the
+/// name makes it no such form.
 fn strip_name(typed: &str) -> &str {
     let Some((name, rest)) = typed.split_once('<') else {
         return typed;
@@ -374,7 +374,7 @@ async fn audit_open(
 }
 
 /// Opens row `id` of `table` for `purpose` on a bare connection, its audit row and count
-/// committed before the plaintext is returned (PRIV-003, D-752).
+/// committed before the plaintext is returned (PRIV-003).
 async fn open_one(
     db: &mut PgConnection,
     vault: &Vault,
@@ -391,7 +391,7 @@ async fn open_one(
 
 /// Opens the sign-in address of `mailbox` for `purpose`, for the `server` composition alone: one
 /// `vault_read.server.<purpose>` audit row and one read count, committed first; refused inside a
-/// transaction with nothing read or audited (SEC-004, BIZ-037, PRIV-003, PRIV-004, SEC-047, D-752).
+/// transaction with nothing read or audited (SEC-004, BIZ-037, PRIV-003, PRIV-004, SEC-047).
 ///
 /// # Errors
 ///
@@ -438,7 +438,7 @@ pub async fn read_staff_phone(
 
 /// Deletes every mailbox not in `mailboxes` last touched before `before` (its digests with it) and
 /// every staff phone not in `lines` last set before `before`; returns how many rows went. What is
-/// already gone is a no-op, so the step is safe to repeat (PRIV-002, D-3262).
+/// already gone is a no-op, so the step is safe to repeat (PRIV-002).
 ///
 /// # Errors
 ///
@@ -474,7 +474,7 @@ pub async fn forget_unused(
 /// one; each move is its own transaction and audits its read as `privacy`'s rotation. A mailbox
 /// whose address another mailbox already holds under the active index key is skipped, unmoved and
 /// still findable by its old digest, and the rest carry on. Returns how many it moved: run it
-/// beside `rotate_batch` until it returns 0 (PRIV-024, D-3517).
+/// beside `rotate_batch` until it returns 0 (PRIV-024).
 ///
 /// # Errors
 ///
@@ -505,8 +505,8 @@ pub async fn rotate_business_batch(
     Ok(moved)
 }
 
-/// Mailboxes still on an older key, after `after` when this batch already tried some (PRIV-024,
-/// L-0808).
+/// Mailboxes still on an older key, after `after`
+/// when this batch already tried some (PRIV-024).
 async fn mailbox_page(
     db: &mut PgConnection,
     vault: &Vault,
@@ -529,8 +529,8 @@ async fn mailbox_page(
 
 /// Moves up to `limit` mailboxes left under an older key, skipping each one whose move finds its
 /// address held by another mailbox; returns how many it moved and how many it skipped (PRIV-024).
-/// Each page starts after the last ID this batch already tried, so a skip is not read again
-/// (L-0808).
+/// Each page starts after the last ID this batch
+/// already tried, so a skip is not read again.
 async fn rotate_mailboxes(
     db: &mut PgConnection,
     vault: &Vault,
@@ -564,7 +564,7 @@ async fn rotate_mailboxes(
 /// Opens, audits and re-seals row `id` of `table` under the active key in one transaction, a
 /// mailbox's digests rebuilt under the active index key in a savepoint: on `DuplicateAddress`
 /// only the move rolls back, and the read's audit row and count still commit (PRIV-003, PRIV-024,
-/// SEC-047, D-3518).
+/// SEC-047).
 async fn reseal(
     db: &mut PgConnection,
     vault: &Vault,
@@ -644,7 +644,7 @@ async fn reindex(
     .ok_or(BusinessContactError::DuplicateAddress)
 }
 
-/// SEC-024, L-0027: in the transaction that first queues a change notice, refresh
+/// SEC-024: in the transaction that first queues a change notice, refresh
 /// only its previous mailbox. A concurrent sweep rechecks the freshness predicate
 /// after the update commits. No address is opened or copied.
 ///
@@ -738,7 +738,7 @@ mod tests {
         vault(&seal, &format!("{},{}", key(2, 0x42), key(1, 0x41)))
     }
 
-    /// One mailbox left on v1 that shares `address` with a v2 mailbox, as mid-deploy (D-3517).
+    /// One mailbox left on v1 that shares `address` with a v2 mailbox, as mid-deploy.
     async fn duplicate_pair(db: &mut PgConnection, address: &str) -> (Uuid, Uuid) {
         let old = mailbox_for(db, &v1(), address).await.expect("mint v1");
         sqlx::query!(
@@ -783,7 +783,7 @@ mod tests {
             .expect("backend pid")
     }
 
-    /// Records one mailbox-rotation candidate page for this connection (L-0808).
+    /// Records one mailbox-rotation candidate page for this connection.
     pub(super) async fn note_mailbox_page(db: &mut PgConnection, rows: usize) {
         let pid = backend_pid(db).await;
         let mut pages = PAGE_ROWS.lock().expect("page rows");
@@ -821,8 +821,8 @@ mod tests {
         assert_eq!(found, both, "skipped duplicate stays findable");
     }
 
-    /// L-0808: several pages of duplicate and movable mailboxes keep bounded candidate reads,
-    /// the duplicate skip and `DuplicateAddress` report, and the move counts (PRIV-024, D-3517).
+    /// Several pages of duplicate and movable mailboxes keep bounded candidate reads,
+    /// the duplicate skip and `DuplicateAddress` report, and the move counts (PRIV-024).
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l0808_rotation_pages_do_not_reread_skipped_mailboxes(pool: PgPool) {
         let mut db = pool.acquire().await.expect("connection");

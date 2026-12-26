@@ -1,8 +1,8 @@
-//! The stored owner-portal "safety voice call" switch and Casey's recorded TCPA attorney approval
-//! (CALL-019, CALL-022, CON-031, TXT-024; D-275, D-384, D-3134, T407).
+//! The stored owner-portal "safety voice call" switch and the owner's recorded TCPA attorney
+//! approval (CALL-019, CALL-022, CON-031, TXT-024).
 //!
 //! `calls.safety_switch` is append-only: each change is a new row and the newest is in force; no
-//! row reads off, the launch state (D-384). [`safety_switch`] gives the stored [`SafetySwitch`]:
+//! row reads off, the launch state. [`safety_switch`] gives the stored [`SafetySwitch`]:
 //! an "on" row is read back through [`SafetySwitch::turn_on`] with its approval and
 //! [`SAFETY_CONDITIONS`], so a switch never reads on unless both still hold. The worker's
 //! `calls.safety_call` handler and the inbound text route read it on every run and message.
@@ -26,7 +26,7 @@ use crate::voice::{Approval, Conditions, SafetySwitch};
 /// The audit action of a stored switch change (from and to are `off` and `on`).
 pub const SAFETY_SWITCH_ACTION: &str = "calls.safety_switch_changed";
 
-/// The CALL-022 items as built and tested on `main` (D-384, D-3134, D-4721). Each is true only
+/// The CALL-022 items as built and tested on `main`. Each is true only
 /// because a test covers it:
 /// - `narrowed_trigger`: `tests/integration/tests/voice_calls.rs`
 ///   `td_call_09_only_danger_words_trigger_the_safety_call`.
@@ -77,9 +77,9 @@ pub enum SwitchChange {
     Changed,
     /// The switch was already in that state; nothing was stored.
     Unchanged,
-    /// No approval with a reference was given; nothing was stored (CALL-019, D-275).
+    /// No approval with a reference was given; nothing was stored (CALL-019).
     NoApproval,
-    /// A CALL-022 item is false; nothing was stored (D-384).
+    /// A CALL-022 item is false; nothing was stored.
     Unmet,
 }
 
@@ -102,7 +102,7 @@ async fn latest(conn: &mut PgConnection) -> Result<Option<Approval>, CallsError>
     }
 }
 
-/// CALL-019, CALL-022, D-384: the stored switch; off with no row, after an "off" row, or when
+/// CALL-019, CALL-022: the stored switch; off with no row, after an "off" row, or when
 /// [`SafetySwitch::turn_on`] no longer gives on for the stored approval and [`SAFETY_CONDITIONS`].
 ///
 /// # Errors
@@ -124,7 +124,7 @@ pub async fn safety_approval(conn: &mut PgConnection) -> Result<Option<Approval>
     Ok(if on { latest(conn).await? } else { None })
 }
 
-/// CALL-019, CALL-022, D-275, D-384: turns the switch on for `owner` at `now`, storing the
+/// CALL-019, CALL-022: turns the switch on for `owner` at `now`, storing the
 /// approval, only when its reference is 1 to 200 characters and [`SafetySwitch::turn_on`] gives
 /// on for it and `met`; otherwise stores nothing and says why. Already on: nothing stored.
 ///
@@ -146,7 +146,7 @@ pub async fn turn_safety_switch_on(
     store(conn, owner, Some(approval), now).await
 }
 
-/// CALL-019, D-384: turns the switch off for `owner` at `now`. Already off: nothing stored.
+/// CALL-019: turns the switch off for `owner` at `now`. Already off: nothing stored.
 ///
 /// # Errors
 ///

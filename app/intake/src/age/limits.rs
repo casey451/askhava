@@ -1,6 +1,6 @@
 //! What may follow an age: the boundaries, and the exclusions that drop durations and comparisons.
 //!
-//! A relaxation that stops fewer texts belongs in [`closed_tail`] or [`menor_tail`] (D-6237).
+//! A relaxation that stops fewer texts belongs in [`closed_tail`] or [`menor_tail`].
 //! Requirements: INT-038.
 
 use super::claims::number;
@@ -12,7 +12,7 @@ use super::words::{
 use super::{Ctx, Kind, Need, Text};
 
 /// An exact "now" phrase, or after an N-minus-1 or `I turned` lead `in` or `en` and a month,
-/// at a clause end (the strict boundary) at `k` (INT-038, D-6186).
+/// at a clause end (the strict boundary) at `k` (INT-038).
 pub(super) fn clause_phrase(t: &Text, k: usize, c: Ctx) -> bool {
     let month = (c.minus1 || c.turned)
         && (t.is(k, "in") || t.is(k, "en"))
@@ -23,7 +23,7 @@ pub(super) fn clause_phrase(t: &Text, k: usize, c: Ctx) -> bool {
         .is_some_and(|e| strict(t, e, false))
 }
 
-/// INT-038, D-6149, D-6237: keep a possible quoted age unless an earlier
+/// INT-038: keep a possible quoted age unless an earlier
 /// quotation closed and the message ends in an explicit feet-and-inches form.
 pub(super) fn quoted(t: &Text, k: usize) -> bool {
     let Some(close) = t.mark(k) else {
@@ -48,8 +48,8 @@ pub(super) fn quoted(t: &Text, k: usize) -> bool {
     seen && (open || !height_end(t, k))
 }
 
-/// L-1600: only a direct "I'm 6' 2" style height at the end, with or without
-/// an inch mark. A distance or any following words keep T934's stop (D-6847).
+/// Only a direct "I'm 6' 2" style height at the end, with or without
+/// an inch mark. A distance or any following words keep the stop.
 fn height_end(t: &Text, k: usize) -> bool {
     if t.mark(k) != Some("'") || k < 2 || t.joined(k - 1) {
         return false;
@@ -105,17 +105,17 @@ fn phone_run(t: &Text, k: usize) -> bool {
     digits >= 7
 }
 
-/// `N <time unit> ago` at `k` (D-6102).
+/// `N <time unit> ago` at `k`.
 fn ago(t: &Text, k: usize) -> bool {
     t.longest(k + 1, NON_AGE.iter().copied())
         .is_some_and(|(end, _)| t.is(end, "ago"))
 }
 
-/// The Spanish exclusions after a bare `años` (D-6087, D-6102): one `ya` skipped, a word of the
+/// The Spanish exclusions after a bare `años`: one `ya` skipped, a word of the
 /// direct-follow list right after it, or a gerund, even after a comma.
 pub(super) fn excluded(t: &Text, k: usize, c: Ctx) -> bool {
     // Only future cumplir (not tengo) allows the same terminal birthday month
-    // after año(s) as after a number alone (D-6186, L-1592).
+    // after año(s) as after a number alone.
     if c.need == Need::Any
         && c.minus1
         && matches!(t.word(k.saturating_sub(1)), Some("ano" | "anos"))
@@ -147,7 +147,7 @@ fn en_allowed(t: &Text, k: usize) -> bool {
 }
 
 /// Whether the whole rest of the text after a number at `k` is one closed non-age tail, which
-/// drops the candidate (INT-038, D-6237): a non-age unit ([`unit_tail`]), a range with a non-age
+/// drops the candidate (INT-038): a non-age unit ([`unit_tail`]), a range with a non-age
 /// unit and `away` ([`range_tail`]), or after a year unit a joined possessive role, a comparison
 /// with a person or `de experiencia` ([`year_tail`]). Any other tail keeps main's reading.
 pub(super) fn closed_tail(t: &Text, k: usize) -> bool {
@@ -155,7 +155,7 @@ pub(super) fn closed_tail(t: &Text, k: usize) -> bool {
 }
 
 /// The end of the text at `k`, after trailing `.`, `?` or `!` marks with nothing after them; any
-/// text after a sentence mark keeps main's stop (D-6237, D-6847).
+/// text after a sentence mark keeps main's stop.
 pub(super) fn tail_end(t: &Text, k: usize) -> bool {
     let stop = |m| matches!(t.mark(m), Some("." | "?" | "!"));
     let mut m = k;
@@ -168,7 +168,7 @@ pub(super) fn tail_end(t: &Text, k: usize) -> bool {
 /// An optional comma or opening bracket and separators, a non-age unit (never `mi`), `away` (only
 /// after a plain comma may the unit end the text alone, RULINGS.md section 5), the closing bracket
 /// if one opened, then the end: "I'm 12, minutes away", "I'm 12, minutes", "I'm 10 (minutes
-/// away)", "I am 12 🔑 minutes away" (INT-038, D-6237).
+/// away)", "I am 12 🔑 minutes away" (INT-038).
 fn unit_tail(t: &Text, k: usize) -> bool {
     let paren = t.mark(k) == Some("(");
     let comma = t.mark(k) == Some(",");
@@ -185,7 +185,7 @@ fn unit_tail(t: &Text, k: usize) -> bool {
 }
 
 /// A dash, `~` or `/` (any spacing), a number, a non-age unit and `away` at the end, the second
-/// number larger or smaller: "I'm 10– 15 min away", "I'm 15 - 10 minutes away" (INT-038, D-6237).
+/// number larger or smaller: "I'm 10– 15 min away", "I'm 15 - 10 minutes away" (INT-038).
 fn range_tail(t: &Text, k: usize) -> bool {
     if !t.mark(k).is_some_and(|m| DASHES.contains(&m)) {
         return false;
@@ -199,7 +199,7 @@ fn range_tail(t: &Text, k: usize) -> bool {
 
 /// A year unit at `k`, then a joined possessive role ("I'm 15yo's dad"), after an English bare
 /// unit only a comparison with a person ("I'm 12 years, older than my wife") or `de experiencia` ("tengo 12 años y tres meses
-/// de experiencia"), then the end (INT-038, D-6237).
+/// de experiencia"), then the end (INT-038).
 fn year_tail(t: &Text, k: usize) -> bool {
     let Some((end, n)) = t.longest(k, AGE_UNITS.iter().map(|u| u.0)) else {
         return false;
@@ -212,7 +212,7 @@ fn year_tail(t: &Text, k: usize) -> bool {
 }
 
 /// `'s` (or `’s`) joined after `year old` or `yo` only, then a role of [`ROLES`] and the end;
-/// never `year's` or `yr's` (D-6237, overruling RULINGS.md section 4).
+/// never `year's` or `yr's` (overruling RULINGS.md section 4).
 fn possessive(t: &Text, end: usize, unit: &str) -> bool {
     let apostrophe = matches!(t.mark(end), Some("'" | "’")) && t.joined(end);
     let s = t.is(end + 1, "s") && t.joined(end + 1);
@@ -233,7 +233,7 @@ fn person(t: &Text, k: usize) -> bool {
 }
 
 /// After a Spanish year unit: optional `y|and` M `meses|months`, an optional comma and
-/// separators, then `de experiencia` and the end (INT-038, D-6237).
+/// separators, then `de experiencia` and the end (INT-038).
 fn experiencia(t: &Text, end: usize) -> bool {
     let k = months_join(t, end).unwrap_or(end);
     let k = skip_seps(t, k + usize::from(t.mark(k) == Some(",")));
@@ -253,7 +253,7 @@ fn months_join(t: &Text, k: usize) -> Option<usize> {
 }
 
 /// After `menor`: `que` and a person at the end ("soy un menor que mi hermano"), or `de` N with a
-/// closed tail ("soy un menor de 12 años de experiencia"); either drops the whole form (D-6237).
+/// closed tail ("soy un menor de 12 años de experiencia"); either drops the whole form.
 pub(super) fn menor_tail(t: &Text, k: usize) -> bool {
     let compared = t.is(k, "que") && person(t, k + 1);
     let of_n = t.is(k, "de") && number(t, k + 1).is_some_and(|n| closed_tail(t, n.next));
@@ -279,10 +279,10 @@ pub(crate) fn gerund(w: &str) -> bool {
     false
 }
 
-/// INT-038, L-1604: a gerund-shaped word may instead name a person. Require a
+/// INT-038: a gerund-shaped word may instead name a person. Require a
 /// new clause with a coordinated subject and plural verb ("Fernando y yo
 /// necesitamos"), or an explicit relationship ("Fernando es mi hermano").
-/// A comma alone never overrides a duration (D-6102, AR-23).
+/// A comma alone never overrides a duration (AR-23).
 fn person_after_years(t: &Text, end: usize, g: usize) -> bool {
     let verb = if t.is(g + 3, "no") { g + 4 } else { g + 3 };
     let coordinated = g > end

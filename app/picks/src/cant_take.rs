@@ -1,5 +1,5 @@
-//! "Can't take it" (PICK-050, PICK-046, PICK-047, OPS-034, FEE-005, FEE-016, FEE-017; D-446, D-491,
-//! D-493, D-3024, D-3722; T214, T467).
+//! "Can't take it" (PICK-050, PICK-046,
+//! PICK-047, OPS-034, FEE-005, FEE-016, FEE-017).
 //!
 //! The pick notice carries the link to `/b/picks/{pick}/cant-take` ([`cant_take_link`], from the
 //! pick ID and the brand file's domain only); the page asks for a signed-in owner or "Confirm and
@@ -9,16 +9,16 @@
 //! then moves at once to the homeowner's backup (`backup_choice`, PICK-047); with no backup and
 //! no other pick waiting the job goes back to Quotes ready. After that move her PICK-047 text
 //! event (a moved pick) or, with the job not paused, her PICK-046 one (no backup) is queued here
-//! at the job's new version, as `pick_ended` queues them (D-3722, D-3750). On a job already in
+//! at the job's new version, as `pick_ended` queues them. On a job already in
 //! Payment pending (its business pressed Confirm) it ends the pick through
-//! `connect::end_pending` instead (T669, D-4349): the PaymentIntent ends through `payments`' own
+//! `connect::end_pending` instead: the PaymentIntent ends through `payments`' own
 //! pick end, so a charge in flight that succeeds later is refunded (FEE-021) and nothing is
 //! released, the job returns to Quotes ready and her backup or PICK-046 text follows. In every
-//! other status the pick's PaymentIntent, if it has one, ends the same way (Hermes L-3111), and on
+//! other status the pick's PaymentIntent, if it has one, ends the same way, and on
 //! a job that just reached a final status, its `jobs.final_status` event not yet handled, only the
-//! pick and its intent end: no backup and no text (L-3109).
+//! pick and its intent end: no backup and no text.
 //!
-//! [`end_for_fee_terms`] (T467; D-1871 (3), D-3722) ends a waiting pick the same way with the
+//! [`end_for_fee_terms`] ends a waiting pick the same way with the
 //! reason `fee_terms_changed` when the owner switched the fee mode after the pick: only while the
 //! job is in Awaiting confirm, the stored fee's mode differs from the terms in force and
 //! `payments::api::end_intent_unless_charging` finds no charge that may still succeed.
@@ -39,7 +39,7 @@ use crate::models::{self, PicksError};
 use crate::pick_ended::{pick_business, queue_backup_text};
 use crate::status::{PickStatus, awaits_charge, awaits_confirm};
 
-/// PICK-050, D-3024: the on-domain address of pick `pick`'s "Can't take it" page: the pick ID
+/// PICK-050: the on-domain address of pick `pick`'s "Can't take it" page: the pick ID
 /// only, no token, secret or homeowner detail.
 #[must_use]
 pub fn cant_take_link(pick: Uuid) -> String {
@@ -70,12 +70,12 @@ pub async fn cant_take_job(
     Ok(row)
 }
 
-/// PICK-050, PICK-047, PICK-046, D-446: inside the caller's transaction, ends waiting pick `pick`
+/// PICK-050, PICK-047, PICK-046: inside the caller's transaction, ends waiting pick `pick`
 /// of `job` at once as `cant_take` (no fee, never counted against the business) and moves it to
 /// the backup she named ([`Backup::Moved`], queuing her PICK-047 text event); [`Backup::NoBackup`]
 /// queues her PICK-046 text event (not on a paused job). With no pick waiting after it, the job returns from Awaiting
 /// confirm to Quotes ready. `paused` is the job's homeowner pause (CON-029). A pick no longer
-/// waiting is [`Backup::Done`]. FEE-021, D-4349: on a job in Payment pending the pick ends
+/// waiting is [`Backup::Done`]. FEE-021: on a job in Payment pending the pick ends
 /// through `end_pending` as `cant_take` (its intent ended, a later success refunded, the job back
 /// to Quotes ready), so the business is never charged for it nor given her details. A job in a
 /// final status goes the same way: the pick and its intent end, [`Backup::Done`], no text.
@@ -97,7 +97,7 @@ pub async fn cant_take(
     end_waiting(tx, (pick, job), "cant_take", paused, (actor, at)).await
 }
 
-/// PICK-050, PICK-047, PICK-046, OPS-034, FEE-005, FEE-016, FEE-017, D-1871 (3), D-3722: inside the
+/// PICK-050, PICK-047, PICK-046, OPS-034, FEE-005, FEE-016, FEE-017: inside the
 /// caller's transaction, ends waiting pick `pick` of `job` whose fee terms changed before its
 /// Confirm. It locks the pick row first (always `picks.pick` before `payments.pick_intent`), and
 /// only when the job is in Awaiting confirm and the pick's stored fee has another mode than the
@@ -140,7 +140,7 @@ pub async fn end_for_fee_terms(
     end_waiting(tx, (pick, job), "fee_terms_changed", paused, (actor, at)).await
 }
 
-/// PICK-050, PICK-047, PICK-046, D-3722, D-3750: ends waiting pick `pick` as `cancelled` with
+/// PICK-050, PICK-047, PICK-046: ends waiting pick `pick` as `cancelled` with
 /// `reason`, ends its PaymentIntent if one is still open (FEE-021: a charge in flight that succeeds
 /// later is refunded), moves it to her backup, returns the job to Quotes ready when no pick waits, and only
 /// after that move queues her PICK-047 text (moved) or, with no pause, her PICK-046 text (no

@@ -1,7 +1,7 @@
 //! The Stripe webhook route: the only way a paid pick is released, and the one door through which
 //! Stripe's refund, dispute and early-fraud-warning events reach `payments` (PICK-022, SEC-016,
-//! SEC-017, SEC-039, SEC-049, FEE-026, FEE-027, FEE-052, TD-FEE-25, TD-FEE-43, TD-SEC-31; T224,
-//! D-1479; T259, D-1754, D-2071).
+//! SEC-017, SEC-039, SEC-049, FEE-026, FEE-027,
+//! FEE-052, TD-FEE-25, TD-FEE-43, TD-SEC-31).
 //!
 //! `POST` [`STRIPE_WEBHOOK_PATH`] takes a Stripe event in this order and nothing else sees it
 //! first: the source address, read as SEC-040 takes it (`ClientIpPolicy::client_ip` over the
@@ -13,39 +13,39 @@
 //! A checked event is parsed once into a [`Dispatch`]; an event of the other mode or another
 //! account, with a malformed `evt_…` ID or of a type nothing handles is acknowledged and changes
 //! nothing. An event ID already in `payments.webhook_event` answers 200 and changes nothing
-//! (SEC-017). Then: `payment_intent.succeeded` goes to T189's [`paid_release`] (livemode,
+//! (SEC-017). Then: `payment_intent.succeeded` goes to [`paid_release`] (livemode,
 //! account, the pick's own PaymentIntent, a re-fetch from Stripe) and only a [`Releasable`]
 //! reaches the [`ReleaseSink`], whose holder mints the `ReleaseProof` and releases once;
 //! `refund.updated` and `charge.refund.updated` go by the refund's status, and `refund.failed`
-//! always, to T258's `refund_succeeded`, `refund_failed` or `refund_canceled` (a `succeeded`
+//! always, to `refund_succeeded`, `refund_failed` or `refund_canceled` (a `succeeded`
 //! status is the one Stripe can still leave, P13, so it is first re-read through the adapter and
 //! the state Stripe reports now is applied, a `succeeded` re-read handed on whole so its amount
-//! and currency are checked, D-2303, D-3018); `charge.dispute.created` goes to `record_dispute`;
-//! `charge.dispute.closed` writes one audit row and one High alert per dispute (D-1545) and, only
+//! and currency are checked); `charge.dispute.created` goes to `record_dispute`;
+//! `charge.dispute.closed` writes one audit row and one High alert per dispute and, only
 //! when its `status` is `won`, appends once per dispute a `countering-fee-return` of the recorded
 //! countering fee (if one was recorded) and a `dispute-reversal` of the disputed amount, in the
-//! event's transaction (FEE-050, D-2625); `radar.early_fraud_warning.created` enqueues one [`FRAUD_WARNING_KIND`] task for the
-//! charge's pick, which `picks` (T281) runs through `picks::api::fraud_warning` (D-1845). The two
+//! event's transaction (FEE-050); `radar.early_fraud_warning.created` enqueues one [`FRAUD_WARNING_KIND`] task for the
+//! charge's pick, which `picks` runs through `picks::api::fraud_warning`. The two
 //! last write the event row in the transaction of their effect; the release and the refund and
 //! dispute handlers commit their own transaction (each is idempotent by its own row or key) and
-//! the event row is written right after, so a crash between the two is a resend they absorb
-//! (D-2071). Storage, Stripe access or release sink errors answer 500 so Stripe sends
+//! the event row is written right after, so a crash between the two is a resend they absorb.
+//! Storage, Stripe access or release sink errors answer 500 so Stripe sends
 //! the event again. An event for an unknown object answers 200: a refund no row holds still gets
 //! its event row (its handler changed nothing), a dispute on a charge no pick made writes nothing;
 //! an early fraud warning whose PaymentIntent no pick made commits its event row with one High
-//! [`FRAUD_WARNING_ALERT`] and queues nothing (FEE-052, D-2289). A `charge.dispute.closed` for a
+//! [`FRAUD_WARNING_ALERT`] and queues nothing (FEE-052). A `charge.dispute.closed` for a
 //! dispute not yet recorded answers 500, so Stripe resends it after its `charge.dispute.created`;
 //! an early fraud warning whose pick has a `payments.pick_intent` row but no `charge_evidence` row
 //! yet answers 500 too, and raises one High [`FRAUD_WARNING_ALERT`] for the pick in its own short
-//! transaction unless one is open, so Casey hears of it once however often Stripe resends
-//! (D-2289); a `charge.dispute.created` for such a pick does the same with one High
-//! [`DISPUTE_EARLY_ALERT`] and records nothing until the row exists (D-7410). An event of a
+//! transaction unless one is open, so the owner hears of it once however often Stripe resends;
+//! a `charge.dispute.created` for such a pick does the same with one High
+//! [`DISPUTE_EARLY_ALERT`] and records nothing until the row exists. An event of a
 //! handled type whose object lacks a field the handler needs (a dispute
 //! with no evidence due date, a `payment_intent.succeeded` whose `metadata.pick_id` is missing or
 //! not a UUID) is logged and raises one High [`UNREADABLE_EVENT_ALERT`] in the event row's
-//! transaction, so Casey handles it by hand; nothing is released from untrusted metadata, and the
-//! nightly reconcile still matches the charge by its PaymentIntent (FEE-027, FEE-029, D-2073,
-//! D-2289).
+//! transaction, so the owner handles it by hand; nothing is released from untrusted metadata, and
+//! the nightly reconcile still matches the charge
+//! by its PaymentIntent (FEE-027, FEE-029).
 
 use std::future::Future;
 use std::net::{IpAddr, SocketAddr};
@@ -84,11 +84,11 @@ use crate::release_proof::{
 /// The Stripe webhook's path (SEC-039).
 pub const STRIPE_WEBHOOK_PATH: &str = "/webhooks/stripe";
 
-/// The `picks` task an early fraud warning enqueues, payload `{"pick": …}`, one per pick (FEE-052,
-/// D-1845); `picks` (T281) registers its handler.
+/// The `picks` task an early fraud warning enqueues, payload `{"pick": …}`, one per pick (FEE-052);
+/// `picks` registers its handler.
 pub const FRAUD_WARNING_KIND: &str = "picks.fraud_warning";
 
-/// The audit action and High alert kind of a closed dispute (FEE-027, D-1545).
+/// The audit action and High alert kind of a closed dispute (FEE-027).
 pub const DISPUTE_CLOSED_ACTION: &str = "payments.dispute_closed";
 
 const DISPUTE_SUBJECT: &str = "payments.dispute";
@@ -96,11 +96,11 @@ const DISPUTE_SUBJECT: &str = "payments.dispute";
 /// The subject kind of a pick's alert, as `refunds` and `late` raise it.
 const PICK_SUBJECT: &str = "payments.pick_intent";
 
-/// The High alert kind of a handled Stripe event whose object the route cannot read (FEE-027,
-/// D-2073); one per event ID, no subject (the event names no record `payments` holds).
+/// The High alert kind of a handled Stripe event whose object the route cannot read (FEE-027);
+/// one per event ID, no subject (the event names no record `payments` holds).
 pub const UNREADABLE_EVENT_ALERT: &str = "payments.stripe_event_unreadable";
 
-/// The event types the route acts on besides `payment_intent.succeeded` (D-1754).
+/// The event types the route acts on besides `payment_intent.succeeded`.
 const HANDLED: [&str; 6] = [
     "refund.failed",
     "refund.updated",
@@ -236,7 +236,7 @@ struct Envelope {
     livemode: bool,
     #[serde(default)]
     account: Option<String>,
-    // D-2073: a supported event can still need a High alert when data is
+    // A supported event can still need a High alert when data is
     // absent or malformed. Only a named object field may supply its payload.
     // Accepting a positional sequence here would let an array's first item
     // stand in for that field.
@@ -269,10 +269,10 @@ fn text(object: &Value, pointer: &str) -> Option<String> {
     object.pointer(pointer)?.as_str().map(str::to_owned)
 }
 
-/// What the event type and object ask for (FEE-026, FEE-027, FEE-052, D-1754); a handled type
-/// whose object cannot be read is [`Dispatch::Unreadable`], never dropped (D-2073). A success whose
+/// What the event type and object ask for (FEE-026, FEE-027, FEE-052); a handled type
+/// whose object cannot be read is [`Dispatch::Unreadable`], never dropped. A success whose
 /// `metadata.pick_id` is missing or not a UUID is unreadable too: recorded and alerted, nothing
-/// released from it (SEC-017, PICK-022, D-2289).
+/// released from it (SEC-017, PICK-022).
 fn dispatch_of(kind: &str, object: &Value) -> Option<Dispatch> {
     if kind == SUCCEEDED_EVENT {
         return Some(pick_of(object).map_or(Dispatch::Unreadable, Dispatch::Release));
@@ -367,7 +367,7 @@ fn status(event: &Event, acted: Acted) -> StatusCode {
     StatusCode::OK
 }
 
-/// The High alert kind of a success [`paid_release`] refused for a reason Casey must see: money
+/// The High alert kind of a success [`paid_release`] refused for a reason the owner must see: money
 /// may have moved with no release (SEC-049, D-4763 m3). One kind per reason, so
 /// `raise_alert_once` keeps one open alert per pick and reason.
 fn refused_alert(refused: &ReleaseError) -> Option<&'static str> {
@@ -432,10 +432,10 @@ where
     }
 }
 
-/// FEE-026, D-1753: a refund event by its status; a `succeeded` one is re-read through the adapter
+/// FEE-026: a refund event by its status; a `succeeded` one is re-read through the adapter
 /// first and Stripe's present state applied, so a late `succeeded` never undoes a `failed`. A
 /// refund Stripe does not know, or answers unreadably, is unknown; an unreachable Stripe resends.
-/// D-2303, D-3018: a re-read still `succeeded` goes to `refund_succeeded` as the `Refund` read, so
+/// A re-read still `succeeded` goes to `refund_succeeded` as the `Refund` read, so
 /// its amount and currency are checked (and alerted) as on the request path.
 async fn refund_event<S, R>(
     h: &StripeWebhook<S, R>,
@@ -492,9 +492,9 @@ enum Found {
 }
 
 /// A closed dispute, an early fraud warning or an unreadable event: the event row and its effect
-/// in one transaction; a repeat rolls back and changes nothing (SEC-017, D-1754). A closed dispute
-/// not yet recorded rolls back and is resent (D-2073); so is a fraud warning whose pick has no
-/// evidence row yet, after one alert for the pick in its own transaction (FEE-052, D-2289).
+/// in one transaction; a repeat rolls back and changes nothing (SEC-017). A closed dispute
+/// not yet recorded rolls back and is resent; so is a fraud warning whose pick has no
+/// evidence row yet, after one alert for the pick in its own transaction (FEE-052).
 async fn in_event_tx(pool: &PgPool, event: &Event, now: Timestamp) -> Result<Acted, OpsOrDb> {
     let mut tx = pool.begin().await?;
     if !insert_event(&mut tx, event, now).await? {
@@ -521,7 +521,7 @@ async fn in_event_tx(pool: &PgPool, event: &Event, now: Timestamp) -> Result<Act
     }
 }
 
-/// FEE-052, D-2289: one High [`FRAUD_WARNING_ALERT`] for `pick`, raised in its own short
+/// FEE-052: one High [`FRAUD_WARNING_ALERT`] for `pick`, raised in its own short
 /// transaction only when no unresolved one with the pick as subject is open (checked in that
 /// transaction under `ops`' advisory lock), so Stripe's resends raise nothing new.
 async fn no_evidence_alert(pool: &PgPool, pick: Uuid) -> Result<(), OpsOrDb> {
@@ -531,7 +531,7 @@ async fn no_evidence_alert(pool: &PgPool, pick: Uuid) -> Result<(), OpsOrDb> {
     Ok(())
 }
 
-/// FEE-027, D-2289, D-7410: a dispute on a pick whose evidence row is not stored yet raises one
+/// FEE-027: a dispute on a pick whose evidence row is not stored yet raises one
 /// High [`DISPUTE_EARLY_ALERT`] for the pick (as [`no_evidence_alert`] does for a fraud warning)
 /// and answers 500, so Stripe resends it until the row exists; nothing else is written.
 async fn early_dispute(pool: &PgPool, pick: Uuid) -> Acted {
@@ -602,9 +602,9 @@ async fn seen(pool: &PgPool, id: &str) -> Result<bool, sqlx::Error> {
     .await
 }
 
-/// FEE-027, D-1545: one audit row and one High alert per closed dispute `dp_…`, whatever its
+/// FEE-027: one audit row and one High alert per closed dispute `dp_…`, whatever its
 /// outcome and however many events report it; a `won` one also gets [`dispute_won`]'s entries,
-/// any other status moves no money (D-2625). An unknown dispute is not yet recorded (D-2073).
+/// any other status moves no money. An unknown dispute is not yet recorded.
 async fn dispute_closed(
     conn: &mut PgConnection,
     dispute: &str,
@@ -640,7 +640,7 @@ async fn dispute_closed(
     Ok(Found::Yes)
 }
 
-/// FEE-027, FEE-028, FEE-030, FEE-050, D-2625: a won dispute's money back, on the event's
+/// FEE-027, FEE-028, FEE-030, FEE-050: a won dispute's money back, on the event's
 /// connection: a `countering-fee-return` equal to the recorded countering fee, only when one was
 /// recorded, and a `dispute-reversal` of the disputed amount naming the `dp_…` (Stripe keeps its
 /// $15 dispute fee, so that stays a cost). Each has a key derived from the dispute, so a resend or
@@ -676,7 +676,7 @@ async fn dispute_won(conn: &mut PgConnection, dispute: &str) -> Result<(), OpsOr
     Ok(())
 }
 
-/// FEE-027, D-2073: a handled event the route cannot read is logged and raises one High
+/// FEE-027: a handled event the route cannot read is logged and raises one High
 /// [`UNREADABLE_EVENT_ALERT`] (once per event ID, by the event row in the same transaction).
 async fn unreadable(conn: &mut PgConnection, kind: &str) -> Result<Found, OpsOrDb> {
     tracing::warn!(event_type = %kind, "stripe event lacks a field its handler needs; Casey alerted");
@@ -689,12 +689,12 @@ async fn unreadable(conn: &mut PgConnection, kind: &str) -> Result<Found, OpsOrD
     Ok(Found::Yes)
 }
 
-/// FEE-052, D-1845, D-2289: enqueues one [`FRAUD_WARNING_KIND`] task for the pick charged
+/// FEE-052: enqueues one [`FRAUD_WARNING_KIND`] task for the pick charged
 /// through `intent` (its `charge_evidence` row). A pick holding the PaymentIntent with no evidence
 /// row yet is [`Found::NoEvidence`]; a PaymentIntent no pick holds raises one High
 /// [`FRAUD_WARNING_ALERT`] with no subject and queues nothing. The dedupe key
 /// `picks.fraud_warning.<pick>` stays taken for good (`core.task`'s unique `dedupe_key`), so a
-/// later task on the pick, such as T281's hourly re-run, must use another key (D-2073).
+/// later task on the pick, such as the hourly re-run, must use another key.
 async fn fraud_warning(
     conn: &mut PgConnection,
     intent: &str,
@@ -715,9 +715,9 @@ async fn fraud_warning(
     Ok(Found::Yes)
 }
 
-/// FEE-052, D-2289: a warning with no evidence row: [`Found::NoEvidence`] when a pick holds the
+/// FEE-052: a warning with no evidence row: [`Found::NoEvidence`] when a pick holds the
 /// PaymentIntent, else one High [`FRAUD_WARNING_ALERT`] with no subject in the event row's
-/// transaction (a warning always reaches Casey).
+/// transaction (a warning always reaches the owner).
 async fn unmatched_warning(conn: &mut PgConnection, intent: &str) -> Result<Found, OpsOrDb> {
     let pick = sqlx::query_scalar!(
         "SELECT pick_id FROM payments.pick_intent WHERE stripe_intent_id = $1",
@@ -741,7 +741,7 @@ async fn unmatched_warning(conn: &mut PgConnection, intent: &str) -> Result<Foun
 #[cfg(test)]
 mod tests {
     //! TD-SEC-31 at the route (SEC-039, SEC-049); the database cases of the release are T189's
-    //! `tests/integration/tests/confirm_and_pay.rs`, those of the dispatch T259's
+    //! `tests/integration/tests/confirm_and_pay.rs`, those of the dispatch
     //! `tests/integration/tests/stripe_webhook_dispatch.rs` (TD-FEE-43). Fake data only.
     use std::sync::Mutex;
 
@@ -948,7 +948,7 @@ mod tests {
         );
     }
 
-    /// SEC-017, L-0767: this lazy pool fails at the first read, the event lookup, so it shows only
+    /// SEC-017: this lazy pool fails at the first read, the event lookup, so it shows only
     /// that an unreachable database asks Stripe to resend. The failed pick read itself is
     /// `td_fee_25_a_success_whose_pick_store_is_down_is_resent_not_released` in
     /// `tests/integration/tests/stripe_webhook_dispatch.rs`.
@@ -968,7 +968,7 @@ mod tests {
         assert!(sink.0.lock().expect("lock").is_empty());
     }
 
-    /// D-2289: a success with no readable pick is never acknowledged unread: it goes to the
+    /// A success with no readable pick is never acknowledged unread: it goes to the
     /// database, so with none reachable Stripe is asked to resend; nothing is released. This lazy
     /// pool fails at the first read, so the recording itself is guarded by `td_fee_53` in
     /// `tests/integration/tests/stripe_webhook_dispatch.rs`.

@@ -1,4 +1,4 @@
-// The owner's passkey sign-in and step-up in the browser (T086; SEC-005, SEC-043, D-098, D-1919). Pressing the page's
+// The owner's passkey sign-in and step-up in the browser (SEC-005, SEC-043). Pressing the page's
 // "Use a passkey" button POSTs the form's CSRF token to the button's data-route, which answers
 // {"challenge": "<row ID>", "options": "<webauthn-rs JSON, base64url binary fields>"} (the page's
 // GET stores no challenge). The script puts the row ID in the hidden "challenge" field, asks the

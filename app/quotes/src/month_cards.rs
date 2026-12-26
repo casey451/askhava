@@ -1,5 +1,5 @@
-//! Last month's job cards per business for the monthly missed-cards email (BIZ-044, BIZ-025;
-//! T685, D-331, D-1994).
+//! Last month's job cards per business for the
+//! monthly missed-cards email (BIZ-044, BIZ-025).
 //!
 //! [`last_month_cards`] takes the Arizona calendar month before the one holding `now`
 //! ([`last_month`]) and, for every business that got at least one job card in it, counts the cards
@@ -36,7 +36,7 @@ pub fn last_month(now: Timestamp) -> Result<(Timestamp, Timestamp), QuotesError>
     Ok((at(prior)?, at(this)?))
 }
 
-/// BIZ-044, BIZ-025, D-331: every business with a job card in last month (Arizona time, from
+/// BIZ-044, BIZ-025: every business with a job card in last month (Arizona time, from
 /// `now`), with its cards got, quoted and ended without its quote, by business ID.
 ///
 /// # Errors

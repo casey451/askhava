@@ -1,4 +1,4 @@
-//! The messaging figures of the owner health page (OPS-008, OPS-004, OPS-037; T475, D-3753).
+//! The messaging figures of the owner health page (OPS-008, OPS-004, OPS-037).
 //!
 //! Each reader takes a window `[from, to)` and runs one query; shares are per thousand, rounded
 //! down, and medians are whole seconds, all computed in SQL; an empty window gives `None`, never a
@@ -15,7 +15,7 @@
 //! - [`emails_sent`]: emails sent in the window, for the OPS-004 sending-limit use; the page calls
 //!   it with today's and this month's windows and takes the limits from settings. Only `sent`
 //!   counts; any other status, a later one too, counts as not sent.
-//! - [`notice_timing`]: OPS-037's medians from `messaging.notice_log` (`email_timing`, T198): from
+//! - [`notice_timing`]: OPS-037's medians from `messaging.notice_log` (`email_timing`): from
 //!   send to first opening (card and pick notices), to quote (cards) and to Confirm (picks), and
 //!   the share of cards quoted within a limit (a setting, 6 hours). One business's notices about
 //!   one job of one kind are one card or pick: its first send, first opening and first act.
@@ -211,7 +211,7 @@ pub async fn emails_sent(
 /// OPS-037, OPS-008: the [`NoticeTiming`] of cards and picks first sent in `[from, to)`, with
 /// `quoted_within` as the quote limit (6 hours by default, a setting the caller passes).
 /// Candidate keys are those with a send in the window; every sent row of those keys is then
-/// grouped, and `HAVING min(sent_at)` keeps the first-send check (L-2143).
+/// grouped, and `HAVING min(sent_at)` keeps the first-send check.
 ///
 /// # Errors
 ///
@@ -263,7 +263,7 @@ pub async fn notice_timing(
 
 #[cfg(test)]
 mod tests {
-    //! L-2143, OPS-037: first-send window and later-recipient minima.
+    //! OPS-037: first-send window and later-recipient minima.
 
     use jiff::SignedDuration;
     use sqlx::PgPool;
@@ -314,7 +314,7 @@ mod tests {
         .expect("notice");
     }
 
-    /// L-2143: `notice_timing` selects in-window candidate keys before grouping.
+    /// `notice_timing` selects in-window candidate keys before grouping.
     #[test]
     fn l_2143_notice_timing_sql_selects_candidates_first() {
         let sql = notice_timing_sql();
@@ -323,7 +323,7 @@ mod tests {
         assert!(sql.contains("HAVING min("), "{sql}");
     }
 
-    /// L-2143, OPS-037: a send before the window keeps a later in-window resend out of the medians.
+    /// OPS-037: a send before the window keeps a later in-window resend out of the medians.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l_2143_pre_window_send_excludes_in_window_resend(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");
@@ -363,7 +363,7 @@ mod tests {
         assert_eq!(got.quoted_within_per_mille, Some(1000));
     }
 
-    /// L-2143, OPS-037: later recipients of one card keep the earliest opening and act.
+    /// OPS-037: later recipients of one card keep the earliest opening and act.
     #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
     async fn l_2143_later_recipients_keep_first_open_and_act_minima(pool: PgPool) {
         let mut db = pool.acquire().await.expect("db");

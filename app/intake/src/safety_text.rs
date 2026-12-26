@@ -1,13 +1,13 @@
-//! The one INT-004 911 text (INT-004, D-436).
+//! The one INT-004 911 text (INT-004).
 //!
-//! A 911-list match (INT-002, T039's stem matcher) gets exactly one safety text: the fixed
+//! A 911-list match (INT-002, the stem matcher) gets exactly one safety text: the fixed
 //! `emergency_911` template, in English or Spanish, sent within 5 minutes at any hour. Nothing
 //! here holds a local phone number, a utility, 211 or any other safety, heat or health advice:
-//! the safety-contacts file of D-350 is withdrawn (D-436), so this module loads no file and the
+//! the safety-contacts file of D-350 is withdrawn, so this module loads no file and the
 //! only number a homeowner is ever given is 911. `tests/docs/test_no_phone_numbers_in_templates.py`
 //! fails the build on any other number in a template or page.
 //!
-//! [`crate::rules::plan`] puts the text first (before the consent text, D-008); this module gives
+//! [`crate::rules::plan`] puts the text first (before the consent text); this module gives
 //! its words, its quiet-hours kind and its deadline to the code that queues and sends it.
 
 use jiff::{SignedDuration, Timestamp};
@@ -22,9 +22,9 @@ use crate::rules::{SAFETY_TEMPLATE, fold, language_code, language_from_code, wan
 /// How long after the homeowner's message the INT-004 text may take to go, at any hour (INT-004).
 pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
 
-/// The stored row that keeps the language of a warning shown on the page (`en` or `es`, D-7628).
+/// The stored row that keeps the language of a warning shown on the page (`en` or `es`).
 const SAFETY_LANGUAGE: &str = "safety_language";
-/// Spanish 911-list stems (INT-002, D-7628), folded: a word that starts with one.
+/// Spanish 911-list stems (INT-002), folded: a word that starts with one.
 const HAZARD_ES_STEMS: &[&str] = &[
     "huel", "olor", "fuga", "silb", "sise", "chifl", "incendi", "chisp", "atrapad", "lastim",
     "desmay", "aplast",
@@ -95,8 +95,8 @@ const ENGLISH: &[&str] = &[
     "down", "the", "is", "at",
 ];
 
-/// The language of the INT-004 text only (D-7628): Spanish when the conversation is `stored` as
-/// Spanish, when the message reads as Spanish ([`wanted_language`], D-065), or when it has one
+/// The language of the INT-004 text only: Spanish when the conversation is `stored` as
+/// Spanish, when the message reads as Spanish ([`wanted_language`]), or when it has one
 /// Spanish 911-list word and no English one, since "huele a gas" is too short for D-065's two
 /// words. Street addresses are taken out first, as the 911 list does, so "Smoketree Ave" is not
 /// "smoke". Every other text keeps D-065's rule.
@@ -137,7 +137,7 @@ pub(crate) async fn stored_language(
 }
 
 /// The language the page repeats request `id`'s INT-004 warning in: the shown warning's when it was
-/// kept ([`keep_page_language`]), else the request's (D-7628).
+/// kept ([`keep_page_language`]), else the request's.
 pub(crate) async fn page_warning_language(
     db: &mut PgConnection,
     id: Uuid,
@@ -149,7 +149,7 @@ pub(crate) async fn page_warning_language(
 }
 
 /// The template of the INT-004 text request `id`'s hold still waits on, so the page repeats the words
-/// it showed (D-7690).
+/// it showed.
 pub(crate) async fn waiting_template(
     db: &mut PgConnection,
     id: Uuid,
@@ -168,7 +168,7 @@ fn event_template(event: Option<&models::EmergencyEventRow>) -> &'static str {
 }
 
 /// The template of the INT-004 text that inbound text `inbox` of vault contact `contact` got in her
-/// open request, for the words read to the owner before the bridged call (OPS-028, D-7690); the
+/// open request, for the words read to the owner before the bridged call (OPS-028); the
 /// general one when no request holds it.
 ///
 /// # Errors
@@ -187,7 +187,7 @@ pub async fn safety_template_of(
 }
 
 /// The language of the open request of the homeowner with vault contact `contact`, if she has one,
-/// for the 911 follow-up while her line is paused (INT-004, TXT-023, D-7628).
+/// for the 911 follow-up while her line is paused (INT-004, TXT-023).
 ///
 /// # Errors
 ///
@@ -203,7 +203,7 @@ pub async fn open_request_language(
 }
 
 /// Keeps `language`, which the INT-004 warning is shown in on request `id`'s page now, when the page
-/// would repeat it in another one until SAFE (`web_dispatch::finish`, D-7628).
+/// would repeat it in another one until SAFE (`web_dispatch::finish`).
 pub(crate) async fn keep_page_language(
     db: &mut PgConnection,
     id: Uuid,
@@ -216,9 +216,9 @@ pub(crate) async fn keep_page_language(
     models::insert_plain(db, id, (SAFETY_LANGUAGE, language_code(language)), at).await
 }
 
-/// The INT-004 text in `language`, exactly as its template holds it (INT-004, D-436). The Spanish
+/// The INT-004 text in `language`, exactly as its template holds it (INT-004). The Spanish
 /// template is marked to stay on, so a Spanish-language match gets the Spanish text even while
-/// Spanish conversations are off (TXT-039, D-492).
+/// Spanish conversations are off (TXT-039).
 ///
 /// # Errors
 ///

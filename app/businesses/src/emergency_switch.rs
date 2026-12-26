@@ -1,12 +1,12 @@
 //! The "Emergency emails at any hour" switch, its test emergency email, and the conditions on the
-//! after-hours tick (BIZ-007, BIZ-037, BIZ-042, CARD-021, INT-033; T150, D-346, D-362, D-491).
+//! after-hours tick (BIZ-007, BIZ-037, BIZ-042, CARD-021, INT-033).
 //!
 //! Each person's switch lives in `businesses.emergency_switch` with the last test email and the
 //! last Yes to "Did your phone alert you with Do Not Disturb or Sleep on?". A person *covers* the
 //! business when they can confirm (the owner or "Confirm and billing"), are current, have the
 //! switch on and a Yes younger than the life given (90 days, [`EMERGENCY_YES_LIFE`]).
-//! [`set_after_hours`] ticks after-hours only while someone covers and never ends a suspension
-//! (T369, D-2702); [`after_hours_box`] is who may tick it and what the box shows; [`recheck_after_hours`]
+//! [`set_after_hours`] ticks after-hours only while someone covers and never ends a suspension;
+//! [`after_hours_box`] is who may tick it and what the box shows; [`recheck_after_hours`]
 //! removes the tick and queues the owner's email ([`AFTER_HOURS_OFF_KIND`]) when the last person
 //! who had the switch on turns it off, answers No or is removed; [`queue_emergency_retests`]
 //! clears a Yes at 90 days and queues the re-test, and the business stops counting until a new
@@ -33,7 +33,7 @@ pub const AFTER_HOURS_OFF_KIND: &str = "businesses.after_hours_off";
 pub const OFF_REMOVED: &str = "removed";
 /// [`AFTER_HOURS_OFF_KIND`]'s `reason` when the tick was suspended ([`suspend_after_hours`]).
 pub const OFF_SUSPENDED: &str = "suspended";
-/// How long a Yes after the test emergency email counts (BIZ-042, D-362; a setting's default).
+/// How long a Yes after the test emergency email counts (BIZ-042; a setting's default).
 pub const EMERGENCY_YES_LIFE: SignedDuration = SignedDuration::from_hours(90 * 24);
 /// How long after a night EMERGENCY card a visit to its own link pages still counts (BIZ-007).
 pub const VISIT_WITHIN: SignedDuration = SignedDuration::from_mins(60);
@@ -55,7 +55,7 @@ pub enum SwitchError {
     /// BIZ-042: a Yes without a test emergency email sent first.
     #[error("no test emergency email was sent")]
     NoTest,
-    /// BIZ-007: only the owner or a "Confirm and billing" member ticks after-hours (T369).
+    /// BIZ-007: only the owner or a "Confirm and billing" member ticks after-hours.
     #[error("only the owner or a confirm and billing member may do this")]
     NotAllowed,
 }
@@ -64,7 +64,7 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, SwitchError> {
     r.map_err(|_| SwitchError::Database)
 }
 
-/// BIZ-042, D-362: the test emergency email's subject and body, in English or the Spanish draft.
+/// BIZ-042: the test emergency email's subject and body, in English or the Spanish draft.
 #[must_use]
 pub fn emergency_test_words(spanish: bool) -> [String; 2] {
     if spanish {
@@ -160,7 +160,7 @@ pub async fn covered(
     db(q.fetch_one(conn).await)
 }
 
-/// BIZ-007, D-2008, D-2702: ticks or unticks after-hours emergencies; ticking is refused unless
+/// BIZ-007: ticks or unticks after-hours emergencies; ticking is refused unless
 /// [`covered`]. A "Cards and quotes" member alone never covers. A suspension is never cleared
 /// here, so an untick and re-tick stays suspended until [`record_alert_answer`]'s Yes.
 ///
@@ -187,18 +187,18 @@ pub async fn set_after_hours(
     db(tx.commit().await)
 }
 
-/// BIZ-007, INT-033 (T369): the after-hours box's facts for the owner or a "Confirm and billing"
+/// BIZ-007, INT-033: the after-hours box's facts for the owner or a "Confirm and billing"
 /// member.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AfterHoursTick {
     /// The business is ticked for after-hours emergencies.
     pub ticked: bool,
     /// After-hours is suspended ([`suspend_after_hours`]): out of the night count until a new Yes,
-    /// ticked or not (D-3237).
+    /// ticked or not.
     pub suspended: bool,
 }
 
-/// BIZ-007, INT-033 (T369, D-3239): the after-hours tick and suspension of `by`'s business when
+/// BIZ-007, INT-033: the after-hours tick and suspension of `by`'s business when
 /// `by` is a current owner or "Confirm and billing" member, who alone see and change the box;
 /// `None` for anyone else.
 ///
@@ -278,7 +278,7 @@ pub async fn switch_off_warns(conn: &mut PgConnection, by: Acting) -> Result<boo
 }
 
 /// BIZ-037, BIZ-007: turns `by`'s "Emergency emails at any hour" on or off; off clears the Yes
-/// and the test sent (so turning it back on needs a new test and a new Yes, D-2012) and may
+/// and the test sent (so turning it back on needs a new test and a new Yes) and may
 /// remove the tick ([`recheck_after_hours`]).
 ///
 /// # Errors
@@ -336,10 +336,10 @@ pub async fn send_emergency_test(
     db(tx.commit().await)
 }
 
-/// BIZ-042, D-362: stores the answer to "Did your phone alert you with Do Not Disturb or Sleep
+/// BIZ-042: stores the answer to "Did your phone alert you with Do Not Disturb or Sleep
 /// on?". A Yes needs a test sent since the switch went on; a Yes from the owner or a "Confirm and
-/// billing" person clears only an earlier suspension (D-2012). A No clears the Yes and may
-/// remove the tick. The answer and its effect commit together under the business lock (L-2773).
+/// billing" person clears only an earlier suspension. A No clears the Yes and may
+/// remove the tick. The answer and its effect commit together under the business lock.
 ///
 /// # Errors
 /// [`SwitchError::NoTest`], `UnknownMember` or `Database`.
@@ -379,7 +379,7 @@ pub async fn record_alert_answer(
     db(tx.commit().await)
 }
 
-/// BIZ-042, D-362, D-5008: clear each expired Yes. Only current confirming members
+/// BIZ-042: clear each expired Yes. Only current confirming members
 /// get a re-test and a new sent time. Returns the number queued, safe to run twice.
 ///
 /// # Errors
@@ -423,7 +423,7 @@ pub async fn queue_emergency_retests(
     Ok(due.len())
 }
 
-/// BIZ-007, D-362: suspends the tick after [`missed_in_a_row`] and queues the owner's email with
+/// BIZ-007: suspends the tick after [`missed_in_a_row`] and queues the owner's email with
 /// the re-test link; the business leaves the INT-033 count until a new Yes. True if newly suspended.
 ///
 /// # Errors
@@ -563,7 +563,7 @@ pub async fn night_people(
 
 /// BIZ-007: begins a transaction holding `business`'s row lock, so a tick and a recheck that
 /// removes it run one after the other: the tick's [`covered`] and the recheck's read each see the
-/// other's committed change (Hermes L-2768).
+/// other's committed change.
 async fn locked(
     conn: &mut PgConnection,
     business: Uuid,

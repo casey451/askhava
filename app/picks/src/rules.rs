@@ -1,17 +1,17 @@
 //! The pure pick rules: the pick code's clock, tries and cooldown, the Verify send caps, and the
 //! reading and plan of a "<number> YES" text pick (PICK-013, PICK-014, PICK-015, PICK-016,
-//! PICK-031, PICK-032, PICK-036, PICK-055, CON-029, D-015, D-068, D-147).
+//! PICK-031, PICK-032, PICK-036, PICK-055, CON-029).
 //!
 //! Nothing here reads a clock or a database: the service passes the stored rows and `now`.
 
 use jiff::{SignedDuration, Timestamp};
 use sqlx::types::Uuid;
 
-/// A pick code is good for 10 minutes: valid at 9:59, refused at exactly 10:00 (PICK-013, D-101).
+/// A pick code is good for 10 minutes: valid at 9:59, refused at exactly 10:00 (PICK-013).
 pub const CODE_VALID: SignedDuration = SignedDuration::from_mins(10);
 /// Tries per code before the cooldown (PICK-013).
 pub const CODE_TRIES: i32 = 5;
-/// The cooldown after the fifth wrong try (PICK-013, D-015).
+/// The cooldown after the fifth wrong try (PICK-013).
 pub const COOLDOWN: SignedDuration = SignedDuration::from_mins(15);
 /// Verify sends per destination number per Arizona day (PICK-055).
 pub const SENDS_PER_NUMBER: i64 = 5;
@@ -86,7 +86,7 @@ pub enum CodeState {
     Used,
 }
 
-/// The state of `row` at `now` (PICK-013, D-015, D-101): five tries used start a 15-minute cooldown
+/// The state of `row` at `now` (PICK-013): five tries used start a 15-minute cooldown
 /// from the last try; otherwise the code is open strictly before 10 minutes after it was sent.
 #[must_use]
 pub fn code_state(row: &CodeRow, now: Timestamp) -> CodeState {
@@ -109,7 +109,7 @@ pub fn code_state(row: &CodeRow, now: Timestamp) -> CodeState {
     }
 }
 
-/// The tries a code sent at `now` starts with, given the `latest` one (PICK-013, SEC-055, D-7636):
+/// The tries a code sent at `now` starts with, given the `latest` one (PICK-013, SEC-055):
 /// a live code's wrong tries carry over, so asking again never buys more guesses; a used or ended
 /// code, or none, leaves all five.
 ///
@@ -131,8 +131,8 @@ pub fn tries_carried(latest: Option<&CodeRow>, now: Timestamp) -> Result<i32, Se
 pub enum CodeVia {
     /// A text, the default.
     Text,
-    /// A voice call: only when she taps "Call me with the code instead", never by itself (PICK-013,
-    /// D-366).
+    /// A voice call: only when she taps "Call me with
+    /// the code instead", never by itself (PICK-013).
     CallTapped,
 }
 
@@ -173,11 +173,11 @@ pub struct SendAsk {
     pub via: CodeVia,
     /// Whether the request came from the destination phone's own session.
     pub own_session: bool,
-    /// The hour (0 to 23) at the destination, Arizona time (D-1244).
+    /// The hour (0 to 23) at the destination, Arizona time.
     pub local_hour: i8,
 }
 
-/// Whether a Verify code may go (PICK-055, D-480): the global threshold first, then the job, the
+/// Whether a Verify code may go (PICK-055): the global threshold first, then the job, the
 /// number and the voice caps, then the 9 p.m. to 8 a.m. voice rule. `threshold` is the configured
 /// global daily count; at or above it nothing more goes.
 ///
@@ -213,7 +213,7 @@ pub struct TextPick {
 }
 
 /// Reads "<number> YES", "<number> SÍ" or "<number> SI" in any case, with any words after ("2 yes
-/// please"), or "<request> <number> YES" (PICK-015, D-068, D-290). Anything else is not a pick.
+/// please"), or "<request> <number> YES" (PICK-015). Anything else is not a pick.
 #[must_use]
 pub fn read_text_pick(words: &str) -> Option<TextPick> {
     let lower = words.to_lowercase();
@@ -276,7 +276,7 @@ pub struct JobView {
 /// What a text pick does (PICK-015, PICK-016, PICK-031, PICK-032, PICK-036, CON-029).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Plan {
-    /// More than one job takes a pick: ask which, listing their numbers (D-068).
+    /// More than one job takes a pick: ask which, listing their numbers.
     Which(Vec<i64>),
     /// The job is paused by the homeowner: no pick, no text (CON-029).
     Paused(Uuid),
@@ -294,7 +294,7 @@ pub enum Plan {
     Status,
 }
 
-/// The text-pick rule (PICK-031, PICK-032, PICK-036, PICK-016, CON-029, D-068, D-147): a job takes a
+/// The text-pick rule (PICK-031, PICK-032, PICK-036, PICK-016, CON-029): a job takes a
 /// pick in Quotes ready or Awaiting confirm. A job paused by the homeowner takes no new pick
 /// (CON-029), so "exactly one job" counts only the jobs not paused: with more than one of them (or
 /// a named number that is none of the open jobs) Laftly asks which, listing them; with none open

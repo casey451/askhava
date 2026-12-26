@@ -1,5 +1,5 @@
 //! The owner's approval of a phone a member other than the owner linked or renumbered (BIZ-033,
-//! CALL-012; D-311, D-3081, T396).
+//! CALL-012).
 //!
 //! A phone's standing is `businesses.staff_phone.approved_at IS NOT NULL` alone. `team` stores it
 //! NULL for a member's link or number change and holds the phone's digests out of `messaging`'s
@@ -8,8 +8,8 @@
 //! the row and its held digests deleted, so it never works) a waiting phone of the owner's own
 //! business, naming the `number_set_at` the owner was shown: a number a member set since is
 //! [`TeamError::NumberChanged`] and nothing changes. Each runs in one transaction with one audit
-//! row of IDs only. [`waiting_phones`] lists what the owner may approve (T397's page);
-//! [`phone_standing`] answers whether a phone works (T398). No number is stored here beyond the
+//! row of IDs only. [`waiting_phones`] lists what the owner may approve (the page);
+//! [`phone_standing`] answers whether a phone works. No number is stored here beyond the
 //! last 4 digits `team` keeps, and nothing is logged (PRIV-002).
 
 use jiff::Timestamp;
@@ -28,14 +28,14 @@ pub struct WaitingPhone {
     pub line: Uuid,
     /// The member who set the current number.
     pub set_by: Uuid,
-    /// The current number's last 4 digits (D-078), when known.
+    /// The current number's last 4 digits, when known.
     pub number_end: Option<String>,
     /// When the current number was set; the approval names it back.
     pub number_set_at: Timestamp,
 }
 
 /// Checks `by` is the owner and locks waiting phone `line` of the owner's business whose number
-/// was set at `set_at` (BIZ-033, D-3081).
+/// was set at `set_at` (BIZ-033).
 async fn waiting_line(
     tx: &mut PgConnection,
     by: Acting,
@@ -64,7 +64,7 @@ async fn waiting_line(
 
 /// The owner `by` approves waiting phone `line` whose number was set at `number_set_at`, as the
 /// owner was shown it: `approved_at` is set to `now` and its digests return to the sender directory,
-/// with one `businesses.phone_approved` audit row (BIZ-033, CALL-012, D-3081).
+/// with one `businesses.phone_approved` audit row (BIZ-033, CALL-012).
 ///
 /// # Errors
 ///
@@ -95,7 +95,7 @@ pub async fn approve_phone(
 
 /// The owner `by` declines waiting phone `line` whose number was set at `number_set_at`: the phone
 /// row and its held digests are deleted, so it never works, with one `businesses.phone_rejected`
-/// audit row (BIZ-033, CALL-012, D-3081). The same number linked again is a new waiting phone.
+/// audit row (BIZ-033, CALL-012). The same number linked again is a new waiting phone.
 /// The time is taken so both calls read alike; a decline stores none.
 ///
 /// # Errors
@@ -124,7 +124,7 @@ pub async fn reject_phone(
     db(tx.commit().await)
 }
 
-/// Whether phone `line` works (`approved_at` set), or `None` for no such phone (BIZ-033, D-3081).
+/// Whether phone `line` works (`approved_at` set), or `None` for no such phone (BIZ-033).
 ///
 /// # Errors
 ///

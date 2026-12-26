@@ -1,9 +1,9 @@
-//! Web dispatch after the Verify code (INT-043, INT-022, INT-016, INT-017, TXT-034; D-5848, D-6091).
+//! Web dispatch after the Verify code (INT-043, INT-022, INT-016, INT-017, TXT-034).
 //! [`web_dispatch`] runs a verified page turn through `order_dispatch`'s page sink, from the ZIP
 //! and area check through the remaining intake questions; every reply is a `PageReply`, never an outbox row.
 //! [`replay`] reads the pre-code description on a fresh open, inside the opening transaction:
 //! the 911 list (INT-002) and INT-038 before anything is kept, the vault scrub in a savepoint
-//! (PRIV-008), then the first-message steps; the server never keeps the pre-code words (D-4292).
+//! (PRIV-008), then the first-message steps; the server never keeps the pre-code words.
 use crate::cards_out::{CARDS_OUT_TEMPLATE, CARDS_OUT_WEB_TEMPLATE};
 use crate::emergency::{Check, check};
 use crate::handlers::{PageReply, page_reply};
@@ -166,7 +166,7 @@ async fn lock_verified_page(
     Ok(ids)
 }
 
-/// INT-044, D-6605: the request's active job (`order_dispatch::photo_job_of`: the first job, or
+/// INT-044: the request's active job (`order_dispatch::photo_job_of`: the first job, or
 /// the second once the first job's path is done), only while that job's step 9 is open.
 async fn photo_job(db: &mut PgConnection, request: Uuid) -> Result<Option<Uuid>, IntakeError> {
     let first = models::conversation(db, request)
@@ -185,7 +185,7 @@ async fn photo_job(db: &mut PgConnection, request: Uuid) -> Result<Option<Uuid>,
     Ok(Some(job))
 }
 
-/// PRIV-014, D-6526: a new link for an existing photo, with no token or salt persisted here.
+/// PRIV-014: a new link for an existing photo, with no token or salt persisted here.
 async fn preview(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -209,7 +209,7 @@ async fn preview(
     })
 }
 
-/// INT-043, PRIV-014, D-6458: secret-carrying entry for the verified page; T875 reuses it.
+/// INT-043, PRIV-014: secret-carrying entry for the verified page; T875 reuses it.
 ///
 /// # Errors
 /// Invalid session, consent, or failed intake step. No text fallback.
@@ -276,7 +276,7 @@ fn page_input<'a>(contact: Uuid, input: &ChatIn<'a>) -> TextIn<'a> {
     }
 }
 
-/// INT-044, SEC-019, CON-021, D-6526: check step and exact form binding before any storage or link.
+/// INT-044, SEC-019, CON-021: check step and exact form binding before any storage or link.
 ///
 /// # Errors
 /// Stale or unauthorized form, or failed intake/privacy operation.
@@ -317,7 +317,7 @@ pub async fn web_photo_turn<S: PageUpload>(
     })
 }
 
-/// SEC-019, D-6526: attached sessions have their own consent, but not the originating
+/// SEC-019: attached sessions have their own consent, but not the originating
 /// session's photo capability. Bind to the request's first message and server opening time.
 async fn originating_photo_session(
     db: &mut PgConnection,
@@ -437,7 +437,7 @@ async fn press_photo(
     Ok((replies, None))
 }
 
-/// INT-044, D-6526: replay reissues exactly one link and never calls storage or writes markers.
+/// INT-044: replay reissues exactly one link and never calls storage or writes markers.
 async fn upload_photo<S: PageUpload>(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -488,7 +488,7 @@ async fn mark_uploaded(
 }
 
 /// INT-044: preserve the cleaner's re-ask and HEIC notices without issuing a preview link; a
-/// photo left off re-shows the page photo ask (D-6520 words, no new copy, D-6545).
+/// photo left off re-shows the page photo ask (D-6520 words, no new copy).
 async fn rejected_photo(
     db: &mut PgConnection,
     post: PagePhotoPost,
@@ -769,7 +769,7 @@ async fn current_card_reply(
     Ok(None)
 }
 
-/// INT-041: consume T875's stored outcome; the render transaction owns the subsequent show.
+/// INT-041: consume the stored outcome; the render transaction owns the subsequent show.
 async fn prepare_page_reply(
     tx: &mut PgConnection,
     session: Uuid,
@@ -942,7 +942,7 @@ async fn render_page_notice(
     Ok(rendered.map_err(|_| IntakeError::Template)?.body)
 }
 
-/// Where a posted page message stands before its turn runs (AI-029, INT-043; T1000, D-7308).
+/// Where a posted page message stands before its turn runs (AI-029, INT-043).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageRetry {
     /// Not seen before: the turn runs, its AI step handed off.
@@ -954,7 +954,7 @@ pub enum PageRetry {
     Applied,
 }
 
-/// AI-029, INT-043, JOB-006 (D-7308): where page message `message` of request `conversation`
+/// AI-029, INT-043, JOB-006: where page message `message` of request `conversation`
 /// stands, read under the page lock the caller holds: its `ai_turn` marker's latest choice still
 /// `waiting`, not `taken` ([`PageRetry::Waiting`]), else its applied marker ([`PageRetry::Applied`]), else new.
 ///
@@ -977,7 +977,7 @@ pub async fn page_retry(
     })
 }
 
-/// INT-043, D-6091: a durable marker per applied message, not a stored reply.
+/// INT-043: a durable marker per applied message, not a stored reply.
 fn turn_marker(message: Uuid) -> String {
     format!("page_turn.{}", message.simple())
 }
@@ -1017,7 +1017,7 @@ pub(crate) async fn finish(
     Ok(replies)
 }
 
-/// D-6091: render the current question, never apply the retry (`page_preview`).
+/// Render the current question, never apply the retry (`page_preview`).
 async fn retry_page(
     db: &mut PgConnection,
     session: Uuid,

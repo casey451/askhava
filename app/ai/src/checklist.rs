@@ -1,6 +1,6 @@
 //! The account checklist's AI records: the owner records the AI provider's commercial API terms
 //! and each privacy-policy version, which the AI-008 gate (`switch`) reads (AI-008, AI-018,
-//! SEC-006; D-412, D-492, D-4727, D-5534).
+//! SEC-006).
 //!
 //! Each record is one insert and one IDs-only `Actor::Owner` audit row in one transaction. The
 //! app role may only insert into `ai.provider_terms` and `ai.privacy_policy_version`, so a record
@@ -22,7 +22,7 @@ const TERMS_ACTION: &str = "ai.provider_terms_recorded";
 /// The audit action of a recorded policy version (SEC-006).
 const POLICY_ACTION: &str = "ai.privacy_policy_recorded";
 
-/// The provider's commercial API terms as the owner checked them (AI-008, D-412, D-492). The
+/// The provider's commercial API terms as the owner checked them (AI-008). The
 /// caller has checked each value against `ai.provider_terms`' constraints (an `https://` URL of
 /// at most 300 characters, days 0 to 3,650, cents above 0).
 #[derive(Debug, Clone, PartialEq, Eq)]

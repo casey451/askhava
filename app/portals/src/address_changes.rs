@@ -1,14 +1,14 @@
-//! The notice and backup address changes behind SEC-038's step-up (BIZ-040, BIZ-043, SEC-024;
-//! T542, D-3890, D-3892, D-5081).
+//! The notice and backup address changes behind
+//! SEC-038's step-up (BIZ-040, BIZ-043, SEC-024).
 //!
 //! [`request_address_change`] passes `require_step_up` first (under
 //! `SensitiveChange::NoticeAddress` or `BackupAddress`), then mints the typed address's mailbox
-//! on the server with `privacy::api::mailbox_for` (never a posted ID, D-3262) and asks
+//! on the server with `privacy::api::mailbox_for` (never a posted ID) and asks
 //! `businesses` for the change, which returns the code the composition emails to the new address
 //! only. The old notice address keeps every notice until [`confirm_address_change`] takes that
 //! code; `businesses` then queues the email telling the old address (for a backup, the person's
 //! main address). The code form carries the typed address again and its mailbox is minted again
-//! (the same one, D-3892); a backup's code needs only the member. [`remove_backup_address`] needs
+//! (the same one); a backup's code needs only the member. [`remove_backup_address`] needs
 //! the same step-up. `server::address_changes` serves the page and its forms.
 
 use askama::Template;
@@ -83,7 +83,7 @@ pub enum AddressChangeError {
     /// The typed text is not an email address.
     #[error("not an email address")]
     BadAddress,
-    /// Another current team member signs in with the address (BIZ-040, D-5081).
+    /// Another current team member signs in with the address (BIZ-040).
     #[error("address taken")]
     Taken,
     /// The address already is the person's verified notice address; nothing was sent.
@@ -122,7 +122,7 @@ pub struct AddressCode {
     pub code: SecretString,
 }
 
-/// D-3262: the typed address's mailbox, minted here, never taken from the request.
+/// The typed address's mailbox, minted here, never taken from the request.
 async fn minted(
     db: &mut PgConnection,
     vault: &Vault,
@@ -167,8 +167,8 @@ pub async fn request_address_change(
 }
 
 /// BIZ-040, BIZ-043: takes the code emailed for `member`'s change to `address` (a notice change's
-/// mailbox minted again, D-3892; a backup's newest request); returns whether it was taken. A
-/// wrong or old code, or one for another member's change (SEC-024, L-0183), confirms nothing.
+/// mailbox minted again; a backup's newest request); returns whether it was taken. A
+/// wrong or old code, or one for another member's change (SEC-024), confirms nothing.
 ///
 /// # Errors
 /// [`AddressChangeError::Taken`], `BadAddress` or `Database`.

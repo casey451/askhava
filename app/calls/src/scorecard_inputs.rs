@@ -1,10 +1,10 @@
-//! The pilot scorecard's masked-call input (CALL-024, OPS-039; D-413, D-3753, D-3883; T478).
+//! The pilot scorecard's masked-call input (CALL-024, OPS-039).
 //!
 //! Read-only, counts only. [`calls_answered`] counts the logged calls on masked numbers that
 //! ended in a half-open window (`from` counted, `to` not) and those a person answered
 //! (`answered_by = 'person'`; a machine, nobody or unknown counts as not answered). `calls`
 //! stores no trade, so it takes the job IDs of one trade or of all (from
-//! `jobs::api::jobs_by_trade`) and joins `call_log.line_id` to `number_pool.job_id` (D-3883).
+//! `jobs::api::jobs_by_trade`) and joins `call_log.line_id` to `number_pool.job_id`.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

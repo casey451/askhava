@@ -1,14 +1,14 @@
-//! The masked call's TwiML and its finished-call log (CALL-006, CALL-007, CALL-008, D-1689 to
-//! D-1691).
+//! The masked call's TwiML and its finished-call
+//! log (CALL-006, CALL-007, CALL-008).
 //!
 //! [`dial_twiml`] is the one TwiML that bridges a masked call: it always says `do-not-record` and
 //! holds no recording verb (CALL-006). [`finished_call`] reads the provider's verified status
 //! callback; [`log_finished_call`] appends it to `calls.call_log` once per call SID, so a repeated
 //! callback logs nothing twice (JOB-006); [`call_log`] reads a line's log back for `picks`, each
-//! call with its start. T282 (FEE-022, D-1836, D-2129): [`call_start_confirmed`] joins the dialed
-//! leg's SID to the start T262's voice webhook stored in `calls.call_start` (or stores the start
+//! call with its start. FEE-022: [`call_start_confirmed`] joins the dialed
+//! leg's SID to the start the voice webhook stored in `calls.call_start` (or stores the start
 //! when that write was lost), and [`call_log`] joins each logged call to it by the dialed SID.
-//! T271 (D-3118): [`dial_twiml`] asks for the dialed leg's status callbacks at
+//! [`dial_twiml`] asks for the dialed leg's status callbacks at
 //! [`DIALED_STATUS_PATH`], which `server`'s `call_status` route serves.
 
 use jiff::{SignedDuration, Timestamp};
@@ -22,17 +22,17 @@ use crate::models::CallsError;
 use crate::rules::{AnsweredBy, Caller, answered_by, reached_report_mark};
 
 /// Where Twilio posts the dialed leg's `initiated` and final status callbacks, under the public
-/// base URL (CALL-008, FEE-022, D-1836, D-3118): `server`'s `call_status` route serves it.
+/// base URL (CALL-008, FEE-022): `server`'s `call_status` route serves it.
 pub const DIALED_STATUS_PATH: &str = "/webhooks/twilio/voice/dialed-status";
 
 /// The query a homeowner's own call puts on its status-callback URL, so the route logs the call as
-/// hers (CALL-007, CALL-008, D-7659). Twilio signs the query, so no caller can change it.
+/// hers (CALL-007, CALL-008). Twilio signs the query, so no caller can change it.
 pub const HOMEOWNER_CALL_QUERY: &str = "caller=homeowner";
 
 /// CALL-006, CALL-008: the TwiML that dials `to` from the pool number `caller_id`, never recorded,
-/// with the provider's machine detection so the log can say who answered (D-1690), and the dialed
+/// with the provider's machine detection so the log can say who answered, and the dialed
 /// leg's `initiated` and final status callbacks posted to `status_url` (the public base plus
-/// [`DIALED_STATUS_PATH`], D-3118). No whisper `url` (CALL-023). `None` when `to` is not E.164 or
+/// [`DIALED_STATUS_PATH`]). No whisper `url` (CALL-023). `None` when `to` is not E.164 or
 /// `status_url` is empty or contains a character forbidden by XML 1.0 or requiring escaping.
 /// The result holds a phone number: send it only as the webhook's reply, never log it (PRIV-016).
 #[must_use]
@@ -68,7 +68,7 @@ pub fn dial_twiml(
 }
 
 /// The `calls.number_pool` line `line`'s job and business, open or closed; `None` for an unknown
-/// line (TXT-030, D-1814): the status route finds the pick a logged business call is about.
+/// line (TXT-030): the status route finds the pick a logged business call is about.
 ///
 /// # Errors
 ///
@@ -112,7 +112,7 @@ impl FinishedCall {
     }
 }
 
-/// CALL-008, D-1690: the finished call in a verified status callback's `params`, on `line`, placed
+/// CALL-008: the finished call in a verified status callback's `params`, on `line`, placed
 /// by `caller` (the voice handler knows the party). `params` must be the dialed leg's own final
 /// callback (its SID, status, length and `AnsweredBy`), never the first leg's. `None` unless it
 /// carries a `CA…` SID, a final status and a whole-second `CallDuration` (missing on an unanswered
@@ -191,17 +191,17 @@ pub struct LoggedCall {
     /// Whether it reached the 45-second mark; reports only (CALL-007).
     pub reached_45s: bool,
     /// When it started: the start stored in `calls.call_start` for its dialed SID; `None` when no
-    /// start was recorded for it (a lost callback; FEE-022 then judges its end, D-1836).
+    /// start was recorded for it (a lost callback; FEE-022 then judges its end).
     pub started_at: Option<Timestamp>,
     /// When it ended.
     pub ended_at: Timestamp,
 }
 
-/// FEE-022, CALL-008, D-1836: the dialed leg `dialed` of the call with parent CallSid `parent` on
-/// `line` was initiated at `at`. Records `dialed` on the start T262's voice webhook stored for
+/// FEE-022, CALL-008: the dialed leg `dialed` of the call with parent CallSid `parent` on
+/// `line` was initiated at `at`. Records `dialed` on the start the voice webhook stored for
 /// `parent`, or, when that write was lost, stores the start at `at`. A repeated or late callback
 /// never moves a start, and a start already joined to a dialed SID keeps it. Returns the start as
-/// stored. `line` is needed only to create a lost row (`line_id` is not null, D-2129).
+/// stored. `line` is needed only to create a lost row (`line_id` is not null).
 ///
 /// # Errors
 ///
@@ -231,7 +231,7 @@ pub async fn call_start_confirmed(
 }
 
 /// CALL-008, FEE-022: the line's logged calls, oldest end first, each with the start its dialed
-/// SID joins in `calls.call_start` on the same line (`None` when none was recorded, D-1836).
+/// SID joins in `calls.call_start` on the same line (`None` when none was recorded).
 ///
 /// # Errors
 ///

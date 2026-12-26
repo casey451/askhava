@@ -1,13 +1,13 @@
 {% extends "business_layout.html" %}
-{#- The business portal home (T085; BIZ-025 "Your numbers", CARD-022 open-cards email times).
+{#- The business portal home (BIZ-025 "Your numbers", CARD-022 open-cards email times).
     The numbers come from the composition; the times are the signed-in person's own. No homeowner
-    detail. More than two times shows the A11Y-030 error summary, focused. T199: the homeowner
+    detail. More than two times shows the A11Y-030 error summary, focused. The homeowner
     calls card with the current masked pool numbers (BIZ-046) and the "This inbox is shared"
-    switch (SEC-027), which needs a fresh code and, to turn on, a phone that gets texts. T483: the
+    switch (SEC-027), which needs a fresh code and, to turn on, a phone that gets texts. The
     review and dispute lines with the owner's away date (OPS-026) and the Google and Yelp links
-    form (BIZ-052), whose refusal shows its reason beside the field, focused. T733: the "Service
-    area" link to the base ZIP and radius settings (BIZ-010, BIZ-058). T734: the "Leave" link and
-    the pause question's link, both shown to every member (BIZ-051, BIZ-054, D-5670). -#}
+    form (BIZ-052), whose refusal shows its reason beside the field, focused. The "Service
+    area" link to the base ZIP and radius settings (BIZ-010, BIZ-058). The "Leave" link and
+    the pause question's link, both shown to every member (BIZ-051, BIZ-054). -#}
 {% block title %}{% if too_many || link_error.is_some() %}Error: {% endif %}Your business account{% endblock %}
 {% block main %}
 <link rel="stylesheet" href="/static/portals/forms.css">

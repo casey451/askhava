@@ -1,14 +1,14 @@
 //! A homeowner's wrong-license report pauses a pest business's pest jobs until it sends a license
-//! number the homeowner or Casey can find on the Department's search (T389, D-3055; LIC-047, D-417).
+//! number the homeowner or the owner can find on the Department's search (LIC-047).
 //!
 //! [`report_pest_license_wrong`] sets `paused_at` on the business's `pest_management` row in
 //! `licensing.business_license`, writes one `licensing.pest_license_paused` audit row (field
 //! `paused_at`) and raises one `licensing.pest_license_reported` owner-inbox alert whose subject is
-//! the business ID, so Casey can check; [`replace_pest_number`] stores the found number under
+//! the business ID, so the owner can check; [`replace_pest_number`] stores the found number under
 //! [`PestAttestation::new`]'s rule, clears `paused_at` and writes one
 //! `licensing.pest_number_replaced` audit row (field `license_number`). Each runs in one
 //! transaction (JOB-005, R11); no audit row, alert or error carries the number or a homeowner
-//! detail (D-2742, PRIV-028). `holder_for` reads a paused row as `reported_wrong`, so the rules give
+//! detail (PRIV-028). `holder_for` reads a paused row as `reported_wrong`, so the rules give
 //! `NoCard(PestPaused)` for every pest job type until the replacement.
 
 use jiff::Timestamp;
@@ -20,7 +20,7 @@ use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use crate::holder::HolderError;
 use crate::models::PestAttestation;
 
-/// The owner-inbox alert a wrong-license report raises; its subject is the business (D-3055).
+/// The owner-inbox alert a wrong-license report raises; its subject is the business.
 pub const PEST_LICENSE_REPORTED_ALERT: &str = "licensing.pest_license_reported";
 
 /// What a wrong-license report did (LIC-047).
@@ -45,7 +45,7 @@ pub enum PestReplacement {
     NoPestLicense,
 }
 
-/// LIC-047, D-3055: a homeowner reported `business`'s pest license wrong; pauses its pest jobs from
+/// LIC-047: a homeowner reported `business`'s pest license wrong; pauses its pest jobs from
 /// `at` with one audit row and one owner-inbox alert, in one transaction. The actor is
 /// `Actor::System`: no homeowner detail is recorded.
 ///
@@ -85,7 +85,7 @@ pub async fn report_pest_license_wrong(
     Ok(PestReport::Paused)
 }
 
-/// LIC-047, D-3055: once the homeowner or Casey found `number` on the Department's search, stores
+/// LIC-047: once the homeowner or the owner found `number` on the Department's search, stores
 /// it on `business`'s paused pest row (its record categories kept) and clears the pause, with one
 /// audit row naming the field, never the number, in one transaction; `recorded_at` becomes `at`,
 /// when the current number was recorded.
@@ -146,7 +146,7 @@ async fn pest_row(
     Ok(row.map(|r| (r.id, r.paused)))
 }
 
-/// One audit row on the pest row, the changed field by name only (D-2742, PRIV-028).
+/// One audit row on the pest row, the changed field by name only (PRIV-028).
 async fn log(
     tx: &mut Transaction<'_, Postgres>,
     action: &'static str,

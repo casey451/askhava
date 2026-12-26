@@ -18,22 +18,22 @@ use super::super::{
 use super::{BusinessParts, Hooks, RouterParts, SiteParts};
 
 impl RouterParts {
-    /// Adds the served business sign-in pages (T280, D-3055); without it none are served.
+    /// Adds the served business sign-in pages; without it none are served.
     #[must_use]
     pub fn with_sign_in(mut self, signin: business_signin::ServedSignIn) -> Self {
         self.business.signin = Some(signin);
         self
     }
 
-    /// Adds the served business sign-up (T302, D-3676); without it none is served.
+    /// Adds the served business sign-up; without it none is served.
     #[must_use]
     pub fn with_sign_up(mut self, signup: business_signup::ServedSignUp) -> Self {
         self.business.signup = Some(signup);
         self
     }
 
-    /// Adds the leave button's Stripe card detach (T734, D-5670;
-    /// `business_leave_routes::card_detach`); without it the leave is served and every detach is
+    /// Adds the leave button's Stripe card detach
+    /// (`business_leave_routes::card_detach`); without it the leave is served and every detach is
     /// counted as failed.
     #[must_use]
     pub fn with_card_detach(mut self, detach: business_leave_routes::ServedDetach) -> Self {
@@ -41,7 +41,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the step-up page's Verify part (T364, D-3744; `business_step_up::step_up_codes`);
+    /// Adds the step-up page's Verify part (`business_step_up::step_up_codes`);
     /// without it the step-up routes are still served and a send sends nothing.
     #[must_use]
     pub fn with_step_up(mut self, codes: Option<laftly_portals::api::StepUpCodes>) -> Self {
@@ -49,15 +49,15 @@ impl RouterParts {
         self
     }
 
-    /// Adds the notice and backup address changes' vault, ID secret and code mailer (T542;
-    /// `address_changes::address_parts`); without it the page is served and a change answers 500.
+    /// Adds the notice and backup address changes' vault, ID secret and code mailer
+    /// (`address_changes::address_parts`); without it the page is served and a change answers 500.
     #[must_use]
     pub fn with_address_changes(mut self, parts: Option<address_changes::AddressParts>) -> Self {
         self.business.address = parts;
         self
     }
 
-    /// Adds the homeowner sign-in's Verify part (T307, D-3877; `homeowner_portal::homeowner_verify`);
+    /// Adds the homeowner sign-in's Verify part (`homeowner_portal::homeowner_verify`);
     /// without it the homeowner portal is still served, a code send sends nothing and a code check
     /// calls nothing.
     #[must_use]
@@ -69,7 +69,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the homeowner photo routes' keys (T674; `homeowner_portal::photo_parts`); without
+    /// Adds the homeowner photo routes' keys (`homeowner_portal::photo_parts`); without
     /// them an upload fails and every `/photos/{token}` is the 404.
     #[must_use]
     pub fn with_photos(mut self, photos: Option<homeowner_portal::PhotoParts>) -> Self {
@@ -77,7 +77,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the data-request link email's footer postal line (T804; [`data_link_postal`]);
+    /// Adds the data-request link email's footer postal line ([`data_link_postal`]);
     /// without it a listed number's portal request gets no link and is told nothing was sent.
     #[must_use]
     pub fn with_data_link_postal(
@@ -89,7 +89,7 @@ impl RouterParts {
     }
 
     /// Adds the configured business sending number ([`business_number`]) the portal's notice
-    /// settings read the texting switch with (T526, TXT-035, D-3881); without it business texting
+    /// settings read the texting switch with (TXT-035); without it business texting
     /// counts as off there.
     #[must_use]
     pub fn with_business_number(
@@ -100,7 +100,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the Get help answer email's key and postal line (T309, BIZ-047; [`help_forms::help_mail`]);
+    /// Adds the Get help answer email's key and postal line (BIZ-047; [`help_forms::help_mail`]);
     /// without it the help forms are served and a checked Get help post answers 500.
     #[must_use]
     pub fn with_help_mail(mut self, mail: Option<help_forms::HelpMail>) -> Self {
@@ -108,7 +108,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds what the owner health page shows of the settings (T304, OPS-008, D-3890;
+    /// Adds what the owner health page shows of the settings (OPS-008;
     /// [`owner_tools::SecretReport::from_settings`]); without it the page says nothing was checked.
     #[must_use]
     pub fn with_secret_report(mut self, report: owner_tools::SecretReport) -> Self {
@@ -116,15 +116,15 @@ impl RouterParts {
         self
     }
 
-    /// Adds what the owner reports take from the settings (T305, OPS-039, OPS-040, FEE-046,
-    /// D-3890, D-5318; [`owner_reports::ReportSettings::from_settings`]); without it the defaults.
+    /// Adds what the owner reports take from the settings (OPS-039, OPS-040, FEE-046;
+    /// [`owner_reports::ReportSettings::from_settings`]); without it the defaults.
     #[must_use]
     pub fn with_report_settings(mut self, reports: owner_reports::ReportSettings) -> Self {
         self.business.reports = reports;
         self
     }
 
-    /// Adds the owner digest page's flag numbers (T815, OPS-027, OPS-031, OPS-034;
+    /// Adds the owner digest page's flag numbers (OPS-027, OPS-031, OPS-034;
     /// `Settings::owner_flag_limits`); without it the defaults.
     #[must_use]
     pub fn with_owner_flag_limits(mut self, limits: OwnerFlagLimits) -> Self {
@@ -140,7 +140,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the vault the business portal's vault pages read (T300); without it they read the
+    /// Adds the vault the business portal's vault pages read; without it they read the
     /// webhooks' vault, else none (`business_portal::PortalVault`).
     #[must_use]
     pub fn with_vault(mut self, vault: Option<Vault>) -> Self {
@@ -148,7 +148,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the Confirm route's settings (T261, D-3813, D-3717): Stripe's publishable key, the
+    /// Adds the Confirm route's settings: Stripe's publishable key, the
     /// launch instant and `LAFTLY_ID_SECRET`, which [`confirm_settings`] reads. Without them the
     /// Confirm page shows "Card payments can't be taken right now." and a press charges nothing.
     #[must_use]
@@ -166,7 +166,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the site pages' settings (T102): WEB-028's threshold and the "Who runs" block's facts;
+    /// Adds the site pages' settings: WEB-028's threshold and the "Who runs" block's facts;
     /// without them the home page uses the default threshold of 50 and leaves those facts out.
     #[must_use]
     pub fn with_site_pages(mut self, pages: laftly_site::api::SitePages) -> Self {
@@ -174,7 +174,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the web chat's code-step keys (T489, D-3144, [`chat_codes::chat_keys`]); without them
+    /// Adds the web chat's code-step keys ([`chat_codes::chat_keys`]); without them
     /// the chat's code step sends and stores nothing and says codes can't be sent right now.
     #[must_use]
     pub fn with_chat_codes(mut self, chat: Option<chat_codes::ChatParts>) -> Self {
@@ -182,8 +182,8 @@ impl RouterParts {
         self
     }
 
-    /// Gives the web chat's code-step keys the web process's one AI client (T1000, AI-029,
-    /// D-2065, [`chat_codes::ChatParts::with_ai`]); without keys or a client the page turn runs
+    /// Gives the web chat's code-step keys the web process's one AI client (AI-029,
+    /// [`chat_codes::ChatParts::with_ai`]); without keys or a client the page turn runs
     /// on the AI-off path.
     #[must_use]
     pub fn with_chat_ai(mut self, ai: Option<laftly_intake::api::SharedAi>) -> Self {
@@ -193,7 +193,7 @@ impl RouterParts {
         self
     }
 
-    /// Sets the environment the data pages read the AI switch in (AI-018, T221); without it they
+    /// Sets the environment the data pages read the AI switch in (AI-018); without it they
     /// read it as `Dev`.
     #[must_use]
     pub fn with_environment(mut self, environment: laftly_core::api::Environment) -> Self {
@@ -201,7 +201,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the Confirm email link's Verify codes (T457, SEC-004, D-3889,
+    /// Adds the Confirm email link's Verify codes (SEC-004,
     /// [`action_links::confirm_link_codes`]); without them that link sends and checks no code.
     #[must_use]
     pub fn with_confirm_link_codes(mut self, codes: action_links::LinkCodes) -> Self {
@@ -209,7 +209,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the quote page's update keys (T729, TXT-018, D-5442, [`quote_page_keys`]): the vault
+    /// Adds the quote page's update keys (TXT-018, [`quote_page_keys`]): the vault
     /// that seals an update address and the ID secret of its confirm link; without them the update
     /// choice stores nothing.
     #[must_use]
@@ -218,7 +218,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the Confirm page's shared-inbox Verify codes (T810, SEC-027, D-5313,
+    /// Adds the Confirm page's shared-inbox Verify codes (SEC-027,
     /// [`action_links::confirm_link_codes`]); without them "Text me a code" sends none and a
     /// press that owes a code is refused.
     #[must_use]
@@ -227,7 +227,7 @@ impl RouterParts {
         self
     }
 
-    /// Adds the Laftly main number, whose callers hear the greeting (T688, CALL-020, D-5534);
+    /// Adds the Laftly main number, whose callers hear the greeting (CALL-020);
     /// `None` (the default) means no main number, so a call to it hangs up.
     #[must_use]
     pub fn with_main_number(mut self, number: Option<String>) -> Self {

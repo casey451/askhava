@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{#- The owner's pilot scorecard (T158; OPS-039, CALL-024, OPS-046, OPS-047; D-458, D-3753, D-4280).
+{#- The owner's pilot scorecard (OPS-039, CALL-024, OPS-046, OPS-047).
     Every figure as scorecard.rs words it, per trade and in total, this week and the pilot to date,
-    each colored figure with its color as a word; the ladder, the count lists, T622's panels and the
+    each colored figure with its color as a word; the ladder, the count lists, the panels and the
     weekly minutes form. The page decides nothing. -#}
 {% block title %}{% if refused.is_some() %}Error: {% endif %}Pilot scorecard{% endblock %}
 {% block main %}{% if refused.is_some() %}<div id="error-summary" role="alert" tabindex="-1" autofocus>

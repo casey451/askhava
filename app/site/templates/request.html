@@ -1,20 +1,20 @@
 {% extends "site_layout.html" %}
-{#- The request page and web chat, /request (T489; CON-025, WEB-014, WEB-006, AI-026, A11Y-035,
-    D-3878, D-3882, D-4044). The consent texts come from intake::api::web_chat_consent_text; none is
+{#- The request page and web chat, /request (CON-025, WEB-014, WEB-006, AI-026, A11Y-035).
+    The consent texts come from intake::api::web_chat_consent_text; none is
     typed here. The English sits above the Spanish draft; there is no agree button. CON-025's 18-or-older line
-    follows the Spanish draft, plain copy, on every step (T595). AI-026's line
+    follows the Spanish draft, plain copy, on every step. AI-026's line
     shows while `ai_on`. One question per page, the chat so far above it. `csrf` is the token
-    server's chat layer sets; `message` is this form's PRIV-008 message ID (D-3189). The typed
-    number is echoed, escaped, in the code form's hidden field (D-4044) and, after a refused
-    number, in #chat-number (T656). `words` is the home request box's text carried into the chat
-    box, or her words after a refused or failed message step, escaped, never stored (T593, T656).
+    server's chat layer sets; `message` is this form's PRIV-008 message ID. The typed
+    number is echoed, escaped, in the code form's hidden field and, after a refused
+    number, in #chat-number. `words` is the home request box's text carried into the chat
+    box, or her words after a refused or failed message step, escaped, never stored.
     A refusing notice (`error`) is the error summary first in main: role="alert", focused by
     autofocus, its line a link to the field; "Error: " starts the title; a progress notice stays
-    in the role="status" region (A11Y-030, T656). The form sits on a paper card, a field in error
-    takes aria-invalid and its 2 px alert border, her lines sit on `band` and ours on `surface`
-    (T609, D-4246, D-4252 (b)); "Send" has no arrow (docs/for-casey-review.md).
+    in the role="status" region (A11Y-030). The form sits on a paper card, a field in error
+    takes aria-invalid and its 2 px alert border, her lines sit on `band` and ours on `surface`;
+    "Send" has no arrow (docs/for-casey-review.md).
     `chat-intro` and `chat-form` scope the start screen's compact spacing so the words box never
-    spans the fold at 900 px tall (T831, A11Y-005, D-5535). A request already open by text shows
+    spans the fold at 900 px tall (A11Y-005). A request already open by text shows
     the `web_existing_text_request` line, `existing`, in the chat's language (D-5997 ruling 5). -#}
 {% block title %}{% if error %}Error: {% endif %}Get quotes{% endblock %}
 {% block content %}

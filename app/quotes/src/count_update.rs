@@ -1,4 +1,4 @@
-//! The quote-count update trigger (TXT-017, D-4052, D-4064): each quote that becomes shown on a
+//! The quote-count update trigger (TXT-017): each quote that becomes shown on a
 //! job already Quotes ready queues one `quotes.count_update` `core.task`, in the same transaction
 //! as the quote that became shown.
 //!
@@ -38,7 +38,7 @@ pub(crate) async fn shown_now(
     Ok(models::shown_quotes(db, job).await?.contains(&business))
 }
 
-/// TXT-017, TXT-016, TXT-042, D-4052: queues one count-update event for `job`, due at `now`, when
+/// TXT-017, TXT-016, TXT-042: queues one count-update event for `job`, due at `now`, when
 /// `business`'s quote was not shown before this write (`was_shown`) and is shown after it, and
 /// the job's status read under its row lock (`status`) is Quotes ready. Anything else queues
 /// nothing. A second queue for the same job and business is refused by the dedupe key.
@@ -63,7 +63,7 @@ pub(crate) async fn queue_if_new(
     Ok(())
 }
 
-/// TXT-017, D-7644: the job's quotes her page shows, and every one ever confirmed, by its shown
+/// TXT-017: the job's quotes her page shows, and every one ever confirmed, by its shown
 /// number, which no edit or withdrawal clears (migration 0202).
 pub(crate) async fn quotes_in(db: &mut PgConnection, job: Uuid) -> Result<QuotesIn, QuotesError> {
     let row = sqlx::query!(

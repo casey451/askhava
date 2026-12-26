@@ -11,7 +11,7 @@ use crate::rules::CONFIRMATION_TEMPLATE;
 use crate::templates::{Audience, Language, Registry};
 use crate::update_emails::DataLinkKind;
 
-/// `templates/email_layout.html`, which every email extends (SEC-028, D-491), with one paragraph
+/// `templates/email_layout.html`, which every email extends (SEC-028), with one paragraph
 /// per line of the message: one for every notice but the open-cards list (CARD-022).
 #[derive(Template)]
 #[template(
@@ -29,7 +29,7 @@ struct Layout<'a> {
     postal: &'a str,
 }
 
-/// The SEC-028 why-line, naming the brand's display name (D-1932), and the "Manage email notices"
+/// The SEC-028 why-line, naming the brand's display name, and the "Manage email notices"
 /// label for an audience and language.
 pub(crate) fn footer_lines(audience: Audience, language: Language) -> (String, &'static str) {
     let name = display_name(language);
@@ -112,7 +112,7 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
     })
 }
 
-/// OPS-036, D-6594, A11Y-034: the subject and body of the owner's reply email in her language;
+/// OPS-036, A11Y-034: the subject and body of the owner's reply email in her language;
 /// the English body is exactly "Reply from the <short name> owner: <words>", the Spanish one
 /// uses `portals::owner_help::reply_body`'s opening (draft, TXT-003); the words go out as typed.
 fn owner_reply_lines(words: &str, short: &str, language: Language) -> (String, String) {
@@ -128,7 +128,7 @@ fn owner_reply_lines(words: &str, short: &str, language: Language) -> (String, S
     }
 }
 
-/// PRIV-031, TXT-018, TXT-003, D-5339: the subject and lines of the data-request link email:
+/// PRIV-031, TXT-018, TXT-003: the subject and lines of the data-request link email:
 /// which request, the link, that it works once and runs out in 15 minutes, that she can ignore
 /// it if she did not ask and that nothing happens unless it is opened. The Spanish lines are drafts for native-speaker review (TXT-003).
 fn data_request_lines(kind: DataLinkKind, link: &str, language: Language) -> (String, String) {
@@ -156,7 +156,7 @@ fn data_request_lines(kind: DataLinkKind, link: &str, language: Language) -> (St
     )
 }
 
-/// TXT-018, SEC-028, CON-035, D-5340: the subject and lines of an update email: her words, her
+/// TXT-018, SEC-028, CON-035: the subject and lines of an update email: her words, her
 /// quote page, the confirm link while unconfirmed, then how to stop update emails on her quote
 /// page, whose "Get updates by text only" sets the one channel.
 fn update_lines(
@@ -204,7 +204,7 @@ fn browser_line(language: Language) -> &'static str {
     }
 }
 
-/// PICK-046, D-3880: the subject and message of the lapsed-pick email, PICK-046's text with
+/// PICK-046: the subject and message of the lapsed-pick email, PICK-046's text with
 /// "email" for "text": her quote-page link while other quotes remain, else the wait-or-call line.
 fn pick_lapsed_lines(business: &str, link: Option<&str>, language: Language) -> (String, String) {
     let short = short_name(language);

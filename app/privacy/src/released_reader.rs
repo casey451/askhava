@@ -1,6 +1,6 @@
 //! The released view's read: a released pick's name, address and (when she chose email contact)
 //! email, again, for the signed-in business, through `picks` only (PICK-022 to PICK-024, PRIV-003,
-//! PRIV-005, SEC-046; D-1739).
+//! PRIV-005, SEC-046).
 //!
 //! [`read_released`] takes a [`BusinessSessionProof`], which only `portals`' business session
 //! extractor makes, and the pick and the contact its `picks.release` row is bound to; `picks`
@@ -11,7 +11,7 @@
 //! subject (PRIV-003). A contact whose released fields the PRIV-007 purge or "Delete my data"
 //! cleared opens nothing and writes no read row: the answer is `None`. That check and the read are
 //! one transaction that share-locks her row, so a purge commits wholly before the check or wholly
-//! after the read (L-0880, D-7651).
+//! after the read.
 
 use laftly_ops::api::Actor;
 use sqlx::types::Uuid;
@@ -22,7 +22,7 @@ use crate::models::{ContactDetails, Field, Purpose, Reader, VaultError, grant_fo
 use crate::vault::{self, Vault};
 
 /// Reads `fields` of `contact`, the contact bound to released pick `pick`, for the signed-in
-/// business person `proof` names (PICK-024, PRIV-003, PRIV-005, SEC-046, D-1739): one audited read
+/// business person `proof` names (PICK-024, PRIV-003, PRIV-005, SEC-046): one audited read
 /// row per field (`vault_read.picks.released_view`, actor the person as `Actor::Business`) and one
 /// with subject `picks.pick` and the pick ID. `None` when the purge cleared her name, email and
 /// address (PRIV-007, PRIV-011): nothing is opened or audited. A field outside the grant (the
@@ -58,7 +58,7 @@ pub async fn read_released(
 /// Share-locks contact `id`'s row until the transaction ends and says whether her name, email and
 /// address are all gone (PRIV-007, PRIV-011); [`VaultError::NotFound`] when there is no such
 /// contact. A purge in progress is waited for, at most 2 seconds: the view's caller holds the pick
-/// on another connection, so PostgreSQL could not see a deadlock through it (D-6238, D-7651).
+/// on another connection, so PostgreSQL could not see a deadlock through it.
 async fn lock_cleared(tx: &mut PgConnection, id: Uuid) -> Result<bool, VaultError> {
     sqlx::query!("SET LOCAL lock_timeout = '2s'")
         .execute(&mut *tx)

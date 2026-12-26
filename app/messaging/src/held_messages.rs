@@ -1,5 +1,5 @@
-//! What `messaging` holds for one homeowner's number, read for her own portal (PRIV-021, CON-035;
-//! T307, D-3877, D-4025).
+//! What `messaging` holds for one homeowner's number,
+//! read for her own portal (PRIV-021, CON-035).
 //!
 //! [`texts_on`] answers whether her number is off the one suppression list, so the portal home
 //! shows the texts-off switch only while texts are on. It derives the list's blind-index digests
@@ -8,12 +8,12 @@
 //! in-file round-trip test fails the build if the two ever drift. A number it cannot digest is an
 //! error, never "not listed", so the portal shows its error state, not "texts on".
 //!
-//! [`held_words`] (T561, D-3877) returns the words of the texts to her that `messaging` still
+//! [`held_words`] returns the words of the texts to her that `messaging` still
 //! holds, for her "Download my data" file (PRIV-031): only an outbox row's body is kept, and only
 //! until its send is marked (a sent, blocked, failed or expired row keeps none, TXT-020), so these
 //! are her texts not yet sent. Inbound words are not kept here (`privacy.message_body` is the
 //! owner's read). Each body has its phone numbers and emails masked (`scrub_own_text`, PRIV-017),
-//! by the narrower rule that leaves her dates and amounts as written (D-7651).
+//! by the narrower rule that leaves her dates and amounts as written.
 
 use jiff::Timestamp;
 use laftly_core::api::scrub_own_text;

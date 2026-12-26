@@ -1,24 +1,24 @@
-//! Bank disputes: Casey is alerted, the ledger records each dispute once as its amount plus the
+//! Bank disputes: the owner is alerted, the ledger records each dispute once as its amount plus the
 //! $15 Stripe fee, and the evidence pack, built from the charge's FEE-042 record with IDs and
 //! timestamps only, is sent 2 days before the due date when T191 marked the dispute for auto-submit
-//! (FEE-026, FEE-027, FEE-042, FEE-050, PRIV-027, D-1543, D-1544).
+//! (FEE-026, FEE-027, FEE-042, FEE-050, PRIV-027).
 //!
-//! `payments` cannot read picks or calls (D-491), so FEE-050's condition (a recorded release and a
+//! `payments` cannot read picks or calls, so FEE-050's condition (a recorded release and a
 //! call attempt, or a 3DS-authenticated payment) is T191's, which calls [`mark_auto_submit`]; an
-//! unmarked dispute waits for Casey, who counters in Stripe and is recorded by
-//! [`record_owner_submission`], so it is never sent again (D-229). A dispute row also blocks
+//! unmarked dispute waits for the owner, who counters in Stripe and is recorded by
+//! [`record_owner_submission`], so it is never sent again. A dispute row also blocks
 //! every refund of its charge (`refunds`, FEE-026). [`list_disputes`] feeds the weekly digest and
 //! the owner portal, with the countering fee at stake.
 //!
-//! T314 (D-2204): [`record_dispute`] queues two [`DISPUTE_OPENED_KIND`] runs in the dispute's
+//! [`record_dispute`] queues two [`DISPUTE_OPENED_KIND`] runs in the dispute's
 //! transaction, at once and at the due date less [`SUBMIT_BEFORE`], so `picks` judges FEE-050 then
 //! and again before the submit task; [`mark_auto_submit`] and [`record_owner_submission`] each
 //! write their two rows in one transaction (a savepoint inside a caller's), so a mark never
 //! lands without its task, nor `submitted_at` without its countering fee.
 //!
-//! T722 (D-4506, SEC-006): the owner portal's refund review reads one pick's disputes through
-//! [`disputes_of`] and records Casey's press through [`record_pick_owner_submission`], which locks
-//! the dispute row and writes only for that pick's own dispute (else `NotThisPick`).
+//! SEC-006: the owner portal's refund review reads one pick's disputes through
+//! [`disputes_of`] and records the owner's press through [`record_pick_owner_submission`], which
+//! locks the dispute row and writes only for that pick's own dispute (else `NotThisPick`).
 
 use std::future::Future;
 
@@ -42,7 +42,7 @@ pub const DISPUTE_FEE_CENTS: i64 = 1500;
 pub const SUBMIT_BEFORE: SignedDuration = SignedDuration::from_hours(48);
 /// The `core.task` kind that submits a marked dispute's evidence (FEE-027).
 pub const SUBMIT_KIND: &str = "payments.dispute_submit";
-/// FEE-050, D-2204: the `core.task` kind of `picks`' handler that judges a dispute's auto-submit
+/// FEE-050: the `core.task` kind of `picks`' handler that judges a dispute's auto-submit
 /// condition; payload `{"dispute": "dp_…", "pick": <uuid>}`.
 pub const DISPUTE_OPENED_KIND: &str = "picks.dispute_opened";
 /// The audit action and alert kind of a new dispute (FEE-027).
@@ -74,9 +74,9 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
 }
 
 /// FEE-027: records a `charge.dispute.created` once. A new dispute writes one ledger `dispute`
-/// entry of the amount plus [`DISPUTE_FEE_CENTS`], an audit row, a High alert to Casey and the
+/// entry of the amount plus [`DISPUTE_FEE_CENTS`], an audit row, a High alert to the owner and the
 /// [`SUBMIT_KIND`] task at the due date less [`SUBMIT_BEFORE`], and two [`DISPUTE_OPENED_KIND`]
-/// runs, now and at that same time (FEE-050, D-2204); a repeated event returns `false`
+/// runs, now and at that same time (FEE-050); a repeated event returns `false`
 /// and writes nothing. From then on the charge's refunds are blocked (FEE-026): the insert holds
 /// the pick's `pick_intent` row lock, as a refund claim does, so the two never interleave.
 /// Both `dp_` and `du_` dispute IDs are accepted, as in the dispute table.
@@ -137,7 +137,7 @@ fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
     })
 }
 
-/// FEE-027, D-2289, D-7410: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
+/// FEE-027: the High alert kind of a `charge.dispute.created` whose PaymentIntent a
 /// pick holds before that pick's FEE-042 evidence row exists; one open per pick (subject
 /// `payments.pick_intent`), raised while the route answers 500 so Stripe resends.
 pub const DISPUTE_EARLY_ALERT: &str = "payments.dispute_before_evidence";
@@ -148,7 +148,7 @@ pub const DISPUTE_EARLY_ALERT: &str = "payments.dispute_before_evidence";
 ///
 /// A dispute on a PaymentIntent a pick holds whose FEE-042 evidence row is not stored yet (the
 /// success booking never finished) records nothing and is [`MoneyEventError::NoEvidence`], so the
-/// route alerts and Stripe resends, never dropped (D-2289, D-7410, L-0755).
+/// route alerts and Stripe resends, never dropped.
 async fn disputed_charge(
     conn: &mut PgConnection,
     intent: &str,
@@ -169,7 +169,7 @@ async fn disputed_charge(
 
 /// Why a dispute on `intent` matched no evidence row: [`MoneyEventError::NoEvidence`] when a pick
 /// holds the PaymentIntent (its evidence is not stored yet), else
-/// [`MoneyEventError::UnknownCharge`]; a failed read is `Database` (D-2289, D-7410).
+/// [`MoneyEventError::UnknownCharge`]; a failed read is `Database`.
 async fn not_recorded(conn: &mut PgConnection, intent: &str) -> MoneyEventError {
     let held = sqlx::query_scalar!(
         "SELECT pick_id FROM payments.pick_intent WHERE stripe_intent_id = $1",
@@ -184,7 +184,7 @@ async fn not_recorded(conn: &mut PgConnection, intent: &str) -> MoneyEventError 
     }
 }
 
-/// PICK-022, PRIV-005, FEE-050, D-6194 V04 (T925): in the caller's transaction, share-locks pick
+/// PICK-022, PRIV-005, FEE-050: in the caller's transaction, share-locks pick
 /// `pick`'s `pick_intent` row (`FOR SHARE`; [`record_dispute`] takes it `FOR UPDATE`), then
 /// answers whether a dispute is recorded for the pick; a pick with no intent (a $0 fee decision)
 /// has no charge to dispute and answers `false`. The release claim asks it under the pick's lock
@@ -224,7 +224,7 @@ async fn queue_submit(
 }
 
 /// Queues one [`DISPUTE_OPENED_KIND`] run of dispute `id` (`dp_…` `stripe`, of `pick`) at `at`,
-/// once per `suffix` (FEE-050, D-2204).
+/// once per `suffix` (FEE-050).
 async fn queue_opened(
     conn: &mut PgConnection,
     (id, stripe, pick): (Uuid, &str, Uuid),
@@ -240,7 +240,7 @@ async fn queue_opened(
     Ok(())
 }
 
-/// The audit row (the alert's evidence) and Casey's High alert of dispute `id`.
+/// The audit row (the alert's evidence) and the owner's High alert of dispute `id`.
 async fn announce(conn: &mut PgConnection, id: Uuid) -> Result<(), MoneyEventError> {
     let entry = AuditEntry {
         actor: Actor::System,
@@ -267,8 +267,8 @@ async fn announce(conn: &mut PgConnection, id: Uuid) -> Result<(), MoneyEventErr
 /// and a call attempt or a 3DS-authenticated payment. A new mark queues its own [`SUBMIT_KIND`]
 /// task at the later of `now` and the due date less [`SUBMIT_BEFORE`] (none once due), so a
 /// dispute marked after its first task ran, or opened under 2 days before its due date, is still
-/// sent (FEE-027, D-1545). `false` when it is unknown, already marked or already in. The mark and
-/// its task commit together in one transaction on `conn` (a savepoint inside a caller's, D-2204).
+/// sent (FEE-027). `false` when it is unknown, already marked or already in. The mark and
+/// its task commit together in one transaction on `conn` (a savepoint inside a caller's).
 ///
 /// # Errors
 /// [`MoneyEventError::Database`].
@@ -297,12 +297,12 @@ pub async fn mark_auto_submit(
     Ok(true)
 }
 
-/// D-229, FEE-050: Casey submitted `dispute`'s evidence himself; it is never auto-submitted after,
+/// FEE-050: the owner submitted `dispute`'s evidence himself; it is never auto-submitted after,
 /// and the countering fee is recorded once. `false` when already in or an automatic submission
 /// is in progress. The submission and fee commit together on `conn` (a savepoint inside a
-/// caller's transaction, D-2204).
+/// caller's transaction).
 /// Takes the dispute ID only: a portal calls [`record_pick_owner_submission`], which also checks
-/// the dispute is the reviewed pick's own (D-4506).
+/// the dispute is the reviewed pick's own.
 ///
 /// # Errors
 /// `Ledger` or `Database`.
@@ -317,9 +317,9 @@ pub async fn record_owner_submission(
     Ok(recorded)
 }
 
-/// FEE-050, D-229, SEC-006, D-4506: Casey submitted the evidence of `dispute` (`dp_` or `du_`, as
+/// FEE-050, SEC-006: the owner submitted the evidence of `dispute` (`dp_` or `du_`, as
 /// stored, no prefix check) himself, recorded only when it is `pick`'s own dispute. In one
-/// transaction on `conn` (a savepoint inside a caller's, D-2204) the dispute row is locked first:
+/// transaction on `conn` (a savepoint inside a caller's) the dispute row is locked first:
 /// unknown or another pick's is `NotThisPick`, one already in is `AlreadyIn`, and a live
 /// reservation is `InProgress`. Otherwise the owner submission and one countering fee are written
 /// as [`record_owner_submission`] does, `Recorded`. A press racing [`run_dispute_submit`] books
@@ -430,8 +430,8 @@ pub async fn evidence_pack(
 
 /// The [`SUBMIT_KIND`] handler (FEE-027, FEE-050, JOB-006): a dispute marked for auto-submit and
 /// not yet in has its evidence pack sent, then is marked in with its countering fee; an unmarked
-/// one waits for Casey and one already in is never sent again. Safe to run twice: the Stripe key
-/// is derived from the dispute.
+/// one waits for the owner and one already in is never sent again. Safe to run twice: the Stripe
+/// key is derived from the dispute.
 ///
 /// # Errors
 /// A fixed sentence when the payload is malformed, Stripe fails (the task runs again) or the
@@ -489,7 +489,7 @@ pub async fn run_dispute_submit(
     tx.commit().await.map_err(|_| failed)
 }
 
-/// L-0644: arbitrate with both owner APIs after the provider read, before sending. A single
+/// Arbitrate with both owner APIs after the provider read, before sending. A single
 /// committed update claims a minute of database wall time (the adapter timeout is 15 seconds).
 /// Matching the prior lease also fences a stale provider read after another attempt. A lost
 /// response leaves the lease for retry, which checks Stripe again before taking it over.
@@ -529,7 +529,7 @@ async fn reserve_submit(
 
 /// FEE-027, FEE-050: every dispute opened at or after `since`, and every earlier one still open
 /// (evidence not in, due date not passed before `since`), oldest first, for the weekly digest and
-/// the owner portal, each with the countering fee at stake (D-1545).
+/// the owner portal, each with the countering fee at stake.
 ///
 /// # Errors
 /// [`MoneyEventError::Database`].
@@ -559,7 +559,7 @@ pub async fn list_disputes(
         .collect())
 }
 
-/// FEE-027, FEE-050, SEC-006, D-4506: every dispute of `pick` (evidence in or not), oldest first
+/// FEE-027, FEE-050, SEC-006: every dispute of `pick` (evidence in or not), oldest first
 /// by `opened_at` then dispute ID, as [`list_disputes`] shows it, for the owner portal's refund
 /// review of that pick's charge; empty when it has none. IDs, amounts and times only (PRIV-027).
 ///

@@ -1,8 +1,8 @@
 //! The log line a failed call to the code provider (Verify) leaves behind a homeowner page.
 //!
 //! She sees what a refused or wrong code shows, so nothing tells a stranger what happened (SEC-026).
-//! Without a line here an outage looks like wrong codes to the operator too (R5, Hermes L-0306,
-//! L-0367).
+//! Without a line here an outage looks like
+//! wrong codes to the operator too (R5).
 //! Requirements: SEC-008, SEC-026, PRIV-016, PRIV-031.
 
 use axum::response::Response;
@@ -33,7 +33,7 @@ pub(crate) fn data_code_page(error: RequestError, page: Response) -> Response {
 
 #[cfg(test)]
 mod tests {
-    //! L-0306, L-0367: one line for the provider's failure, none for a wrong code, the same page.
+    //! One line for the provider's failure, none for a wrong code, the same page.
 
     use std::io;
     use std::sync::{Arc, Mutex, PoisonError};

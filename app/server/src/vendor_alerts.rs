@@ -1,7 +1,7 @@
-//! The Stripe-or-webhook-errors alert (T518; OPS-004, OPS-023, D-220, D-3877, D-3882, D-4280,
-//! D-4880, D-5670, D-5876).
+//! The Stripe-or-webhook-errors alert (OPS-004,
+//! OPS-023).
 //!
-//! OPS-004 alerts Casey when "Stripe or webhook errors last over 30 minutes". Two parts:
+//! OPS-004 alerts the owner when "Stripe or webhook errors last over 30 minutes". Two parts:
 //!
 //! - [`layer`], on the merged `/webhooks` routers (`router.rs` `webhook_routes`), writes one `ops`
 //!   audit row [`WEBHOOK_ERROR_ACTION`] (the route's code name as subject kind, a fresh UUID as
@@ -11,8 +11,8 @@
 //!   One bounded writer per layer coalesces repeated successes before dispatch. Overflow and
 //!   failed writes are logged and never change the answer. Each row has its own transaction. A
 //!   request whose future is dropped or unwinds before it answers (the outer time limit or panic
-//!   layer) counts as a 5xx through a drop guard (D-5876). A refused signature (403) is a security
-//!   event, not an error. A 5xx while the database is down cannot be recorded; T624's health check
+//!   layer) counts as a 5xx through a drop guard. A refused signature (403) is a security
+//!   event, not an error. A 5xx while the database is down cannot be recorded; the health check
 //!   covers that.
 //! - [`CHECK_KIND`], a worker task once per 5-minute slot (`health_watch`'s slots and chain),
 //!   reads the Stripe calls `payments` recorded (`payments::api::stripe_calls`) and the webhook
@@ -22,7 +22,7 @@
 //!   only by its own `server.webhook_ok` row. A run whose error comes [`RUN_LIMIT`] or more after
 //!   its first error raises one High `ops.vendor_errors` alert through `ops::api::raise_kind_once`
 //!   (none while one is open). The run starts, the scanned end and the last error travel in the
-//!   next run's payload (D-4280), never in memory or a table; the start-up seed reads the last 2
+//!   next run's payload, never in memory or a table; the start-up seed reads the last 2
 //!   hours. Each run clears an open alert (`ops::api::acknowledge_cleared`, OPS-023) when no error
 //!   was seen for `ops::api::VENDOR_QUIET` (2 hours). In dev and ci nothing is raised or cleared.
 
@@ -104,7 +104,7 @@ impl Route {
     }
 }
 
-/// OPS-004, D-3877, D-4880: `router` with the outcome layer: a 5xx (or no answer) writes one
+/// OPS-004: `router` with the outcome layer: a 5xx (or no answer) writes one
 /// [`WEBHOOK_ERROR_ACTION`] row, a route's first 2xx in a 5-minute window of `clock` one
 /// [`WEBHOOK_OK_ACTION`] row; the answer itself is never changed.
 pub fn layer(router: Router, pool: PgPool, clock: Arc<dyn Clock>) -> Router {
@@ -118,7 +118,7 @@ pub fn layer(router: Router, pool: PgPool, clock: Arc<dyn Clock>) -> Router {
     ))
 }
 
-/// Writes the error row when dropped while still armed: the request never answered (D-5876).
+/// Writes the error row when dropped while still armed: the request never answered.
 struct Unanswered {
     writer: Option<Arc<Writer>>,
     route: Route,
@@ -169,7 +169,7 @@ async fn write_outcome(pool: &PgPool, route: Route, slot: Option<i64>) -> Option
     audit_once(&mut conn, &entry).await.ok().map(|_| ())
 }
 
-/// What one 5-minute run hands the next (D-4280): its slot, the end of the window it read, the
+/// What one 5-minute run hands the next: its slot, the end of the window it read, the
 /// last error seen and each open error run's first error, by source.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct VendorRun {
@@ -228,7 +228,7 @@ impl VendorRun {
         })
     }
 
-    /// OPS-004, D-3877: folds `events` (time, source, failed), oldest first, into the runs; true
+    /// OPS-004: folds `events` (time, source, failed), oldest first, into the runs; true
     /// when an error came [`RUN_LIMIT`] or more after its run's first error.
     pub fn fold(&mut self, events: &[(Timestamp, String, bool)]) -> bool {
         let mut over = false;
@@ -245,7 +245,7 @@ impl VendorRun {
     }
 }
 
-/// OPS-004, D-3877: registers [`CHECK_KIND`]; `environment` decides whether it raises and clears
+/// OPS-004: registers [`CHECK_KIND`]; `environment` decides whether it raises and clears
 /// (test and live only) and `clock` gives each run's `now`.
 pub fn register(registry: &mut Registry, environment: Environment, clock: Arc<dyn Clock>) {
     registry.register(CHECK_KIND, move |pool, task| {
@@ -254,7 +254,7 @@ pub fn register(registry: &mut Registry, environment: Environment, clock: Arc<dy
     });
 }
 
-/// JOB-006, D-4280: queues the run for the slot holding `now`, due at its start, with no carried
+/// JOB-006: queues the run for the slot holding `now`, due at its start, with no carried
 /// state; a second call in the same slot queues nothing.
 ///
 /// # Errors
@@ -290,7 +290,7 @@ pub async fn run_payload(
     run_check(pool, environment, run, now).await
 }
 
-/// OPS-004, OPS-023, D-220, D-3877: reads the window since the last run, folds it into the error
+/// OPS-004, OPS-023: reads the window since the last run, folds it into the error
 /// runs, then in one transaction queues the next slot's run with the new state and, in test and
 /// live, raises one High [`VENDOR_ALERT`] for a run over 30 minutes or clears an open one after
 /// 2 quiet hours.
@@ -366,7 +366,7 @@ async fn alert(
     Ok(())
 }
 
-/// L-1567: include the active write in this bound. Keep no request data.
+/// Include the active write in this bound. Keep no request data.
 const MAX_WRITES: usize = 128;
 
 #[derive(Default)]

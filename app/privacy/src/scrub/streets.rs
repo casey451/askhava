@@ -23,7 +23,7 @@ pub(super) fn is_house_number(key: &str) -> bool {
 /// A street suffix with up to three name words before it and a house number before those, and
 /// "calle", "avenida" or "camino" with the words and number after it (AI-002). Neither scan
 /// crosses a sentence end or takes a guarded age word ([`joins`]); the prefix's own sentence end
-/// is crossed ("calle\nPalo Verde 1234") (INT-038, D-6090).
+/// is crossed ("calle\nPalo Verde 1234") (INT-038).
 pub(super) fn mark_streets(
     tokens: &[Token],
     common: &CommonWords,
@@ -59,7 +59,7 @@ pub(super) fn mark_streets(
 
 /// The words a "calle", "avenida" or "camino" at `s` reaches: up to four, never across a sentence
 /// end or a guarded token, nor across a line break unless the words wrapped that way end in a
-/// house number ("calle Test\nNorte 1234", AI-002, D-6090, D-6166).
+/// house number ("calle Test\nNorte 1234", AI-002).
 fn prefix_span(tokens: &[Token], guard: &[bool], s: usize) -> std::ops::Range<usize> {
     let reach = s + 1..tokens.len().min(s + 5);
     let strict = reach
@@ -79,8 +79,8 @@ fn prefix_span(tokens: &[Token], guard: &[bool], s: usize) -> std::ops::Range<us
 /// A house number of 3 to 6 digits followed by one or two capitalised names and no suffix
 /// ("I'm at 2150 Mesquite"; in all-caps text, all-caps names, "2150 MESQUITE"), or, after a
 /// house cue, by one or two uncommon words in any case that are not measures ("i live at 2150
-/// mesquite", "vivo en 3301 palo verde") (AI-002, AI-020, PRIV-005; D-2622, D-3314, D-4327);
-/// never across a sentence end or onto a guarded age word ("gate code 4821. I'm 12", D-6090).
+/// mesquite", "vivo en 3301 palo verde") (AI-002, AI-020, PRIV-005);
+/// never across a sentence end or onto a guarded age word ("gate code 4821. I'm 12").
 pub(super) fn mark_bare_houses(
     tokens: &[Token],
     common: &CommonWords,
@@ -114,7 +114,7 @@ pub(super) fn mark_bare_houses(
 }
 
 /// Whether the token before the number at `i` is a house cue, "en" or "el" only after "vivo" or
-/// "estoy" within the two tokens before it ("instalado en 2015" is no cue) (AI-002, D-4327).
+/// "estoy" within the two tokens before it ("instalado en 2015" is no cue) (AI-002).
 fn house_cued(tokens: &[Token], i: usize) -> bool {
     let Some(before) = i.checked_sub(1).map(|b| tokens[b].key.as_str()) else {
         return false;
@@ -127,7 +127,7 @@ fn house_cued(tokens: &[Token], i: usize) -> bool {
 }
 
 /// For each token, whether its sentence or the whole message is all-caps text: at least 8
-/// letters, at least three quarters of them capitals (AI-002, D-4327).
+/// letters, at least three quarters of them capitals (AI-002).
 fn shouting(tokens: &[Token]) -> Vec<bool> {
     let whole = loud(tokens);
     let mut out = Vec::with_capacity(tokens.len());
@@ -154,7 +154,7 @@ fn loud(tokens: &[Token]) -> bool {
 
 /// In all-caps text, an all-capitals word counts as a name exactly as [`titled`] counts one in
 /// ordinary text: uncommon, letters (with `-` or `'`), not a measure, and never a texting reply or
-/// command word ("2150 MESQUITE"; "CLOSE 1042 YES" stays) (AI-002, AI-020, D-4327).
+/// command word ("2150 MESQUITE"; "CLOSE 1042 YES" stays) (AI-002, AI-020).
 fn caps_name(t: &Token, common: &CommonWords, loud: bool) -> bool {
     let key = t.key.as_str();
     loud && t.text.chars().any(char::is_uppercase)

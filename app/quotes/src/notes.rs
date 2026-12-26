@@ -1,12 +1,12 @@
-//! A quote's notes box: up to 300 characters about the job only (PICK-052, PICK-007, BIZ-022;
-//! D-442, D-485).
+//! A quote's notes box: up to 300 characters about
+//! the job only (PICK-052, PICK-007, BIZ-022).
 //!
 //! [`check_note`] is pure: it sends a note back with the reason when it is too long, holds a
 //! contact detail the card gate cuts (the same `text_bounce` the quote uses) or holds a phrase on
 //! [`OFF_PLATFORM`] (or "outside <brand>"). [`screen_note`] adds the AI check while AI is on: the
 //! caller's [`NoteScreener`] (the `ai` crate's, or the stand-in during the build) flags a note
 //! that steers the homeowner away, criticizes another business or makes a WORD-003 claim. It is
-//! handed only the note as `privacy::api::scrub` left it (AI-002, AI-004, D-4327). Run it
+//! handed only the note as `privacy::api::scrub` left it (AI-002, AI-004). Run it
 //! before the quote's transaction, never inside it (rust brain R11). A note that passes is kept
 //! and shown exactly as written. [`NoteProblem`] never carries the note's words (R6).
 
@@ -21,7 +21,7 @@ use crate::intake::{Bounce, text_bounce};
 pub const NOTE_LIMIT: usize = 300;
 
 /// PICK-052: the off-platform phrases a note may not hold, matched as whole words in any case;
-/// "outside <brand>" is added from the brand file (D-1932).
+/// "outside <brand>" is added from the brand file.
 pub const OFF_PLATFORM: [&str; 26] = [
     "call me",
     "call us",
@@ -51,7 +51,7 @@ pub const OFF_PLATFORM: [&str; 26] = [
     "off the app",
 ];
 
-/// What the AI check flagged in a note (PICK-052, D-442).
+/// What the AI check flagged in a note (PICK-052).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoteFlag {
     /// It steers the homeowner away from the platform.
@@ -106,7 +106,7 @@ impl NoteProblem {
 }
 
 /// The note's words as `core`'s one normalization reads them (no invisible mark, no fullwidth
-/// form, no accent, lower case: D-7425, L-3009), joined by single spaces.
+/// form, no accent, lower case: D-7425), joined by single spaces.
 fn words(text: &str) -> String {
     let folded = fold_text(text);
     let parts = folded.split(|c: char| !c.is_alphanumeric());
@@ -144,15 +144,15 @@ pub fn check_note(note: &str) -> Result<(), NoteProblem> {
     Ok(())
 }
 
-/// The AI check on a note that passed [`check_note`] (PICK-052, D-442); the `ai` crate's
+/// The AI check on a note that passed [`check_note`] (PICK-052); the `ai` crate's
 /// implementation sees only the scrubbed note, never a homeowner detail, and has no tools
-/// (AI-002, AI-004, AI-006, D-4327).
+/// (AI-002, AI-004, AI-006).
 pub trait NoteScreener {
     /// The flag for `note`, or none when it reads as about the job only.
     fn screen(&self, note: &ScrubbedText) -> impl Future<Output = Option<NoteFlag>> + Send;
 }
 
-/// AI-002, D-4327: the note as the AI may see it: default common words, no vault name (a note
+/// AI-002: the note as the AI may see it: default common words, no vault name (a note
 /// is the business's text) and a fresh name memory.
 fn scrubbed(note: &str) -> ScrubbedText {
     let common = CommonWords::default();
@@ -163,8 +163,8 @@ fn scrubbed(note: &str) -> ScrubbedText {
     scrub(note, &known, &mut NameMemory::default())
 }
 
-/// PICK-052, D-442, AI-002, AI-004: [`check_note`], then, while AI is on (`ai` is some), the AI
-/// check on the scrubbed note (D-4327); with no screener nothing is scrubbed or called.
+/// PICK-052, AI-002, AI-004: [`check_note`], then, while AI is on (`ai` is some), the AI
+/// check on the scrubbed note; with no screener nothing is scrubbed or called.
 ///
 /// # Errors
 ///

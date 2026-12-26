@@ -1,15 +1,15 @@
-//! The alert emails to Casey's alert address, the email-limit check and the hourly webhook-silence
-//! check (OPS-004, OPS-029, OPS-032, OPS-035, SEC-051; T204, D-218, D-277, D-314, D-381, D-2207,
-//! D-3880, D-4044).
+//! The alert emails to the owner's alert address, the email-limit check and the hourly
+//! webhook-silence check (OPS-004, OPS-029, OPS-032, OPS-035,
+//! SEC-051).
 //!
 //! `ops` decides what pushes (`ops::api::alerts_to_push`, `daytime_push_due`); this module sends.
 //! Every push is an email to the OPS-035 alert address, which the owner guide sets to notify on
-//! Casey's phone; nothing here sends a text, and an email can never break Do Not Disturb. A
+//! the owner's phone; nothing here sends a text, and an email can never break Do Not Disturb. A
 //! critical safety alert also queues one `core.task` of [`OWNER_ALERT_CALL_KIND`] holding the alert
-//! ID only, for T484's automated call. [`ALERT_PUSH_KIND`] runs every minute: it emails each alert
-//! that pushes now and records its push (T487's safe-mode clock), then the 9 a.m. or 3 p.m. push
+//! ID only, for the automated call. [`ALERT_PUSH_KIND`] runs every minute: it emails each alert
+//! that pushes now and records its push (the safe-mode clock), then the 9 a.m. or 3 p.m. push
 //! when one is due; an alert email the provider holds (OPS-038) is not recorded and goes on a later
-//! run once the hold ends, and the run itself does not fail (D-7418). [`HOURLY_CHECKS_KIND`] runs `check_webhook_silence` (SEC-051) and
+//! run once the hold ends, and the run itself does not fail. [`HOURLY_CHECKS_KIND`] runs `check_webhook_silence` (SEC-051) and
 //! [`check_email_use`] (OPS-004). With no sender (no provider or no alert address, dev and Ci only)
 //! both still run their checks and send nothing. The emails hold kind code names, record IDs and
 //! times only, never a homeowner detail (PRIV-006); the alert address is never logged.
@@ -41,7 +41,7 @@ use crate::templates::Language;
 pub const ALERT_PUSH_KIND: &str = "messaging.alert_push";
 /// The hourly task that runs the webhook-silence and email-use checks (SEC-051, OPS-004).
 pub const HOURLY_CHECKS_KIND: &str = "messaging.hourly_checks";
-/// OPS-035, D-3880: the task kind of a critical safety alert's automated call (T484 places it).
+/// OPS-035: the task kind of a critical safety alert's automated call (T484 places it).
 pub const OWNER_ALERT_CALL_KIND: &str = "calls.owner_alert_call";
 /// The email key template of one alert's push email.
 pub const ALERT_EMAIL_TEMPLATE: &str = "owner_alert_push";
@@ -50,14 +50,14 @@ pub const DAYTIME_EMAIL_TEMPLATE: &str = "owner_daytime_push";
 /// The alert address's recipient ID in the email outbox; its address is given at send time only.
 pub const ALERT_ADDRESS: Uuid = Uuid::from_u128(0x0a5c_4a7a_0000_4000_8000_0000_0000_0035);
 
-/// L-2061: how long one run starts alert emails, on its clock. The rest wait for the next minute's
+/// How long one run starts alert emails, on its clock. The rest wait for the next minute's
 /// run, so a slow provider leaves time for the daytime push before the worker stops the handler.
 const PUSH_BUDGET: SignedDuration = SignedDuration::from_secs(60);
 const MINUTE: SignedDuration = SignedDuration::from_mins(1);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const FAILED: HandlerError = HandlerError("the alert email task failed");
 
-/// OPS-004, D-381: the provider's daily and monthly email limits (T469's settings).
+/// OPS-004: the provider's daily and monthly email limits (the settings).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EmailLimits {
     daily: u32,
@@ -71,7 +71,7 @@ impl EmailLimits {
         (daily > 0 && monthly > 0).then_some(Self { daily, monthly })
     }
 
-    /// OPS-004, D-381: the share of the plan limit in use, in whole percent, when the day's count
+    /// OPS-004: the share of the plan limit in use, in whole percent, when the day's count
     /// is at 70% of the daily limit or more, or the month's at 80% of the monthly limit or more;
     /// `None` below both (69 of 100 a day is none, 70 is 70).
     #[must_use]
@@ -117,7 +117,7 @@ impl<E: EmailAdapter + Send + Sync> AlertEmailSender<E> {
     }
 
     /// Queues and sends one email to the alert address, keyed by `template` and `ids`;
-    /// [`Ran::WaitUntil`] while the provider holds it (D-7418).
+    /// [`Ran::WaitUntil`] while the provider holds it.
     async fn send(
         &self,
         pool: &PgPool,
@@ -165,7 +165,7 @@ async fn email_use(db: &mut PgConnection, now: Timestamp) -> Result<(i64, i64), 
     Ok((today, emails_sent(db, month, now).await?))
 }
 
-/// OPS-004, OPS-029, D-381, D-4000: raises the [`EMAIL_LIMIT_ALERT`] (Normal, so it never starts
+/// OPS-004, OPS-029: raises the [`EMAIL_LIMIT_ALERT`] (Normal, so it never starts
 /// safe mode) when email use at `now` is at 70% of the daily or 80% of the monthly limit, at most
 /// once an Arizona day; the push then emails it once. Returns the new alert's ID.
 ///
@@ -187,8 +187,8 @@ pub async fn check_email_use(
 }
 
 /// OPS-035: the subject and lines of one alert's email: its kind, record ID and what to do;
-/// `percent` is the email-limit alert's share in use (D-381), `None` once use is back below the
-/// alert levels (L-2060). No homeowner detail (PRIV-006).
+/// `percent` is the email-limit alert's share in use, `None` once use is back below the
+/// alert levels. No homeowner detail (PRIV-006).
 #[must_use]
 pub fn alert_lines(alert: &PushAlert, percent: Option<i64>) -> (String, Vec<String>) {
     let brand = short_name(Language::En);
@@ -255,7 +255,7 @@ pub fn daytime_lines(push: &DaytimePush) -> (String, Vec<String>) {
 }
 
 /// OPS-029, OPS-035: for the alerts that push at `clock`'s now, queues every critical one's call
-/// first, so no call waits on any email (L-2061), then emails each, oldest first, and records its
+/// first, so no call waits on any email, then emails each, oldest first, and records its
 /// push, until [`PUSH_BUDGET`] is used up. A failed send does not stop the rest, and an alert whose
 /// call was not queued is not emailed, so it stays due; returns how many were emailed.
 ///
@@ -292,7 +292,7 @@ pub async fn push_alerts<E: EmailAdapter + Send + Sync>(
     failed.map_or(Ok(sent), Err)
 }
 
-/// OPS-035, D-3880: queues a critical alert's [`OWNER_ALERT_CALL_KIND`] task (alert ID only, once
+/// OPS-035: queues a critical alert's [`OWNER_ALERT_CALL_KIND`] task (alert ID only, once
 /// per alert by its dedupe key); any other alert has none.
 async fn queue_call(pool: &PgPool, alert: &PushAlert, now: Timestamp) -> Result<(), EmailError> {
     if alert.severity != Severity::Critical.as_str() {
@@ -306,8 +306,8 @@ async fn queue_call(pool: &PgPool, alert: &PushAlert, now: Timestamp) -> Result<
         .map_err(|_| EmailError::Database)
 }
 
-/// OPS-035: emails the alert and records its push (T487's clock); a held email records nothing, so
-/// a later run pushes it once the hold ends (D-7418); returns whether it was emailed.
+/// OPS-035: emails the alert and records its push (the clock); a held email records nothing, so
+/// a later run pushes it once the hold ends; returns whether it was emailed.
 async fn push_one<E: EmailAdapter + Send + Sync>(
     pool: &PgPool,
     sender: &AlertEmailSender<E>,
@@ -331,9 +331,9 @@ async fn push_one<E: EmailAdapter + Send + Sync>(
         .map_err(|_| EmailError::Database)
 }
 
-/// OPS-032, D-277: emails the 9 a.m. or 3 p.m. push when one is due at `now` (none when nothing
+/// OPS-032: emails the 9 a.m. or 3 p.m. push when one is due at `now` (none when nothing
 /// is open) and records the slot; returns whether one was sent. A held email records nothing, so
-/// the slot stays due (D-7418).
+/// the slot stays due.
 ///
 /// # Errors
 ///
@@ -371,7 +371,7 @@ fn next_run(kind: &'static str, every: SignedDuration, now: Timestamp) -> NewTas
     task
 }
 
-/// L-2068: the fast probe only skips a healthy chain. The locked insert
+/// The fast probe only skips a healthy chain. The locked insert
 /// rechecks across concurrent seeds, including those in different minutes.
 /// Preserve the first run's usual delay. After a dead letter, run immediately
 /// with a fresh minute key, even if the lost hourly run still owns this hour.
@@ -437,7 +437,7 @@ pub async fn schedule_hourly_checks(
         .map(drop)
 }
 
-/// OPS-029, OPS-032, OPS-035, SEC-051, D-2207: registers [`ALERT_PUSH_KIND`] and
+/// OPS-029, OPS-032, OPS-035, SEC-051: registers [`ALERT_PUSH_KIND`] and
 /// [`HOURLY_CHECKS_KIND`] on `clock`; each queues its next run first. With no `sender` the push
 /// sends nothing and the hourly task runs only the webhook-silence check.
 pub fn register_alert_emails<E>(
@@ -491,7 +491,7 @@ async fn run_hourly_checks(
     schedule_hourly_checks(&mut conn, now)
         .await
         .map_err(|_| FAILED)?;
-    // Each check runs whatever the other did (L-2066).
+    // Each check runs whatever the other did.
     let silence = check_webhook_silence(&mut conn, now).await.map(drop);
     let used = match limits {
         Some(limits) => check_email_use(&mut conn, limits, now).await.map(drop),
@@ -500,7 +500,7 @@ async fn run_hourly_checks(
     silence.map_err(|_| FAILED).and(used.map_err(|_| FAILED))
 }
 
-/// L-2067: acquire only for the database operation. Never hold a checkout across alert delivery.
+/// Acquire only for the database operation. Never hold a checkout across alert delivery.
 async fn checkout(pool: &PgPool) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>, EmailError> {
     pool.acquire().await.map_err(|_| EmailError::Database)
 }

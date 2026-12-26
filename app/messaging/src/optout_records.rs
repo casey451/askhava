@@ -1,5 +1,5 @@
-//! A homeowner's opt-out and START records, for her "Download my data" file (T820, D-5399,
-//! D-5804; PRIV-031, CON-022, CON-035).
+//! A homeowner's opt-out and START records, for her "Download my data" file
+//! (PRIV-031, CON-022, CON-035).
 //!
 //! [`optout_records`] reads `messaging.optout_event` under her homeowner-phone digests as
 //! `privacy::api::phone_digests` gives them (the way `intake::consent_purge` builds them), only
@@ -28,7 +28,7 @@ pub struct OptOutRecord {
     pub at: Timestamp,
 }
 
-/// PRIV-031, CON-022, D-5399: `contact`'s opt-out and START events, oldest first, each at or after
+/// PRIV-031, CON-022: `contact`'s opt-out and START events, oldest first, each at or after
 /// her contact's creation; none when she has no phone digest or no creation time is held.
 ///
 /// # Errors

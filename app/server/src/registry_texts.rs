@@ -15,7 +15,7 @@ use super::registry_emails::{bad_postal, email_parts};
 use super::startup_parts::{vault_from, vault_keys};
 use super::{inbound_retry, inbound_text, release_sink};
 
-/// `messaging`'s paused-emergency follow-up on the call list only (TXT-023, T279, D-2186).
+/// `messaging`'s paused-emergency follow-up on the call list only (TXT-023).
 pub(super) fn register_paused_safety(registry: &mut Registry) {
     let safety = Arc::new(laftly_messaging::api::SafetySender::call_list_only());
     registry.register(
@@ -24,8 +24,8 @@ pub(super) fn register_paused_safety(registry: &mut Registry) {
     );
 }
 
-/// The handlers that open a masked line: `picks.line_retry` (`picks::api::retry_line`, D-1688,
-/// T254) and, with both vault keys, `intake.address_in`'s re-release (T255, D-1739).
+/// The handlers that open a masked line: `picks.line_retry` (`picks::api::retry_line`)
+/// and, with both vault keys, `intake.address_in`'s re-release.
 pub(super) fn register_masked(
     registry: &mut Registry,
     settings: &Settings,
@@ -40,7 +40,7 @@ pub(super) fn register_masked(
     Ok(())
 }
 
-/// T330 (CON-028, CON-029, D-2288): `intake.opted_out_live_job` ([`laftly_intake::api::run_opted_out_live`]),
+/// CON-028, CON-029: `intake.opted_out_live_job` ([`laftly_intake::api::run_opted_out_live`]),
 /// always registered, so a CANCEL's waiting picks are withdrawn; the CON-028 email's sender only
 /// with the footer postal line and both vault keys (required in test and live), else none.
 pub(super) fn register_opted_out_live(
@@ -62,7 +62,7 @@ pub(super) fn register_opted_out_live(
     Ok(())
 }
 
-/// T563 (CON-022, D-3844, D-4418): `intake`'s daily consent sweep (`intake.consent_sweep`,
+/// CON-022: `intake`'s daily consent sweep (`intake.consent_sweep`,
 /// [`laftly_intake::api::run_consent_sweep_at`]) at the worker's clock, with the vault when both
 /// vault keys are set (without them, dev and CI only, no phone is cleared).
 pub(super) fn register_consent_sweep(
@@ -79,7 +79,7 @@ pub(super) fn register_consent_sweep(
     Ok(())
 }
 
-/// T357 (CON-016, CON-030, D-2629, D-3118): `messaging.optout_followup`
+/// CON-016, CON-030: `messaging.optout_followup`
 /// ([`laftly_messaging::api::run_optout_followup`]), always registered (TD-OPS-36); its
 /// `OptOutEmailSender` is built from `LAFTLY_ID_SECRET`, the footer postal line and both vault
 /// keys only when all are set, else none and each run sends nothing and is done (dev and CI).
@@ -106,9 +106,9 @@ pub(super) fn register_optout_followup(
     Ok(())
 }
 
-/// T251 (D-3180; CARD-025, INT-029, TXT-032): with both vault keys, `intake`'s card sender on
+/// CARD-025, INT-029, TXT-032: with both vault keys, `intake`'s card sender on
 /// `intake.cards_approved` and `intake.emergency_released`, with the `ID_SECRET` as outbox key and
-/// the vault for the cards-out text's send window, on the worker clock (PICK-001, D-4196);
+/// the vault for the cards-out text's send window, on the worker clock (PICK-001);
 /// without them (dev and CI) nothing is registered and the events wait, as `vault_from` allows.
 pub(super) fn register_card_sender(
     registry: &mut Registry,
@@ -139,7 +139,7 @@ pub(super) fn register_card_sender(
     Ok(())
 }
 
-/// T377 (D-2761; TXT-013, SEC-016): the texting client asking Twilio for status callbacks at
+/// TXT-013, SEC-016: the texting client asking Twilio for status callbacks at
 /// `LAFTLY_PUBLIC_BASE_URL` plus [`inbound_text::STATUS_PATH`], the URL the status route
 /// rebuilds to check the signature; without a public base URL (dev and CI without webhooks) it
 /// asks for none.
@@ -150,7 +150,7 @@ pub(super) fn with_status_url(settings: &Settings, sms: TwilioSms) -> TwilioSms 
     }
 }
 
-/// T336 (D-2307, D-3137, D-3173): registers `messaging.inbound_retry` over the Twilio Messages
+/// Registers `messaging.inbound_retry` over the Twilio Messages
 /// reader and the vault from both vault keys in `pairs`, with the worker's `ID_SECRET` and clock.
 /// Without both vault keys it registers nothing in dev and CI (as before T336) and is an error in
 /// test and live.
@@ -180,19 +180,19 @@ pub(super) fn register_inbound_retry(
     Ok(())
 }
 
-/// The homeowner line's configured number, `LAFTLY_HOMEOWNER_NUMBER` (TXT-022, D-2628).
+/// The homeowner line's configured number, `LAFTLY_HOMEOWNER_NUMBER` (TXT-022).
 pub(super) const HOMEOWNER_NUMBER: &str = "LAFTLY_HOMEOWNER_NUMBER";
 
-/// `messaging`'s outbox sender (T356, D-2628): the `ID_SECRET` and vault, the Twilio texting
+/// `messaging`'s outbox sender: the `ID_SECRET` and vault, the Twilio texting
 /// client, the configured homeowner number from `pairs`, the footer's postal line when set (else
 /// no email copy) and the worker's clock. The number is required in test and live, as the Twilio
-/// and postal settings are (D-1688, D-3095): unset there the worker refuses to start naming the
+/// and postal settings are: unset there the worker refuses to start naming the
 /// key, since a line with no sender texts nothing and every CON-009 confirmation would expire
-/// unsent (D-3149); unset in dev and CI the line has no sender and rows wait (TXT-022). The caller
+/// unsent; unset in dev and CI the line has no sender and rows wait (TXT-022). The caller
 /// adds the business side (`with_business`: [`NoticeChecks`] as the CON-019 gate and
-/// `business_text_phone` as the phone reader, D-4051, D-4913); its number is `None` until T526
+/// `business_text_phone` as the phone reader); its number is `None` until T526
 /// passes the configured one, so business rows wait. A given-up homeowner text's call-back takes
-/// its urgency from `intake` ([`IntakeUrgency`], INT-023, TXT-015, D-4052).
+/// its urgency from `intake` ([`IntakeUrgency`], INT-023, TXT-015).
 ///
 /// # Errors
 ///
@@ -216,7 +216,7 @@ pub(super) fn outbox_sender(
         .map_err(io::Error::other)
 }
 
-/// The outbox sender's call-back urgency source (INT-023, TXT-015, D-4052):
+/// The outbox sender's call-back urgency source (INT-023, TXT-015):
 /// `intake::api::contact_urgent`, `Urgent` when her open or latest request counts as urgent; a
 /// read error is an error, so the sender holds the row for its retry.
 struct IntakeUrgency;
@@ -239,7 +239,7 @@ impl laftly_messaging::api::UrgencySource for IntakeUrgency {
     }
 }
 
-/// TXT-035, D-3881, D-3882 (T526): the business line's own sending number from the trimmed
+/// TXT-035: the business line's own sending number from the trimmed
 /// `LAFTLY_BUSINESS_NUMBER` value `raw` (`Settings::business_number`, or the sign-up's pairs);
 /// `None` when unset in every environment, and business texting then counts as off.
 ///
@@ -255,8 +255,8 @@ pub fn business_number(
 }
 
 /// `LAFTLY_HOMEOWNER_NUMBER` from `pairs` (the last one wins): `None` when unset in dev and CI,
-/// an error naming the key when unset in test and live (D-3149) or not `+1` and ten digits. The
-/// sender, the drill and the home pages' texting number (T725, WEB-017, D-4709) read it here.
+/// an error naming the key when unset in test and live or not `+1` and ten digits. The
+/// sender, the drill and the home pages' texting number (WEB-017) read it here.
 ///
 /// # Errors
 ///

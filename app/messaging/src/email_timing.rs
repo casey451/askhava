@@ -1,8 +1,8 @@
-//! The per-job notice log and its timing record (BIZ-045, OPS-037; T198, D-332, D-347, D-1992).
+//! The per-job notice log and its timing record (BIZ-045, OPS-037).
 //!
 //! The module that sends a business notice calls [`record_notice`] once per address with its send
 //! time or its quiet-hours hold, and [`mark_sent`] when a held one goes. The page behind the
-//! notice's own link calls [`record_first_open`] on its first request (T199's quote form, T214's
+//! notice's own link calls [`record_first_open`] on its first request (the quote form, the
 //! Confirm page); there is no pixel, click redirect or open tracking. [`record_acted`] stores the
 //! quote or Confirm time. [`notice_log`] reads one business's rows for one job, each with its
 //! address's latest provider status from `messaging.email_event`. Nothing here holds a homeowner

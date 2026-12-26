@@ -61,7 +61,7 @@ pub(super) fn i_leads(t: &Text, i: usize, out: &mut Vec<AgeStop>) {
 }
 
 /// What may follow `I'm`: a colon or emoji separator, a cut name, the `under` and minor forms
-/// (`under` and `not` also after non-future hedges, D-6186), `age`, up to two hedges, `a` before
+/// (`under` and `not` also after non-future hedges), `age`, up to two hedges, `a` before
 /// a full unit, then the number.
 fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
     let s = skip_seps(t, lead);
@@ -108,8 +108,8 @@ fn after_im(t: &Text, lead: usize, out: &mut Vec<AgeStop>) {
     found(t, claim(t, k, c), out);
 }
 
-/// `under N`, `not N yet` and `not even N` (`yet` optional) after `I'm` (D-6087): adds N's tier
-/// and returns the end of the form, where a correction may follow (INT-038, D-6237).
+/// `under N`, `not N yet` and `not even N` (`yet` optional) after `I'm`: adds N's tier
+/// and returns the end of the form, where a correction may follow (INT-038).
 pub(super) fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>) -> Option<usize> {
     let (n, end) = if t.is(j, "under") {
         under_claim(t, j + 1, Some(false), cut)
@@ -125,7 +125,7 @@ pub(super) fn under_forms(t: &Text, j: usize, cut: bool, out: &mut Vec<AgeStop>)
 }
 
 /// The N of an `under`, `not ... yet` or `menor de` form at `k`: a non-age unit or [`closed_tail`]
-/// (D-6237) drops it; with no age unit (or after a cut) it needs the strict boundary. `yet`:
+/// drops it; with no age unit (or after a cut) it needs the strict boundary. `yet`:
 /// `Some(true)` needs it, `Some(false)` skips it, `None` reads none. Returns N and the form's end.
 fn under_claim(t: &Text, k: usize, yet: Option<bool>, cut: bool) -> Option<(u32, usize)> {
     let n = number(t, k).filter(|n| !closed_tail(t, n.next))?;
@@ -267,7 +267,7 @@ fn skip_cut(t: &Text, j: usize) -> (usize, bool) {
     }
 }
 
-/// Adds a candidate's tier, then follows the corrections after it (INT-038, D-6090, D-6237).
+/// Adds a candidate's tier, then follows the corrections after it (INT-038).
 fn found(t: &Text, claim: Option<(u32, usize)>, out: &mut Vec<AgeStop>) {
     if let Some((age, end)) = claim {
         out.extend(tier(age));

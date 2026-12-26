@@ -1,9 +1,9 @@
-//! The pilot scorecard's sign-up and complaint inputs from `businesses` (OPS-039, BIZ-053;
-//! D-457, D-3753, D-3883; T478).
+//! The pilot scorecard's sign-up and complaint
+//! inputs from `businesses` (OPS-039, BIZ-053).
 //!
 //! Read-only, codes and counts only, each over a half-open window (`from` counted, `to` not).
 //! Both sign-up readers take a `trade`: `None` counts every sign-up (the total), `Some(t)` only
-//! those whose stored sign-up trades (`signup.trades`, D-3779) include `t`; a sign-up for two
+//! those whose stored sign-up trades (`signup.trades`) include `t`; a sign-up for two
 //! trades counts once in each, so per-trade figures need not sum to the total.
 //! [`signups_by_source`] counts the sign-ups submitted per BIZ-053 source: the `g` code of the link
 //! they arrived on and the optional "Where did you hear about us?" answer, either may be absent.
@@ -13,9 +13,9 @@
 //! `status_changed_at` is at most 15 minutes after the sign-up's `submitted_at`; a later status
 //! change hides an early activation, so the figure is a floor. [`complaints_for_jobs`] counts the
 //! homeowner complaints received in the window for the job IDs passed (one trade's or all, from
-//! `jobs::api::jobs_by_trade`; a complaint stores no trade, D-3883); the scorecard divides per
+//! `jobs::api::jobs_by_trade`; a complaint stores no trade); the scorecard divides per
 //! 20 jobs. Leave and pause reasons (BIZ-054) come from `digest_counts::leaving_answers`, not a
-//! second reader. No source code reaches a card or routing (D-457).
+//! second reader. No source code reaches a card or routing.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;

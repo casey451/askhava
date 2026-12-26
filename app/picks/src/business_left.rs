@@ -1,13 +1,13 @@
-//! A business leaving ends its waiting picks (BIZ-051, PICK-047, PICK-046; D-446, D-491; T228).
+//! A business leaving ends its waiting picks (BIZ-051, PICK-047, PICK-046).
 //!
 //! [`waiting_picks_of`] lists, locked, every pick still waiting for the leaving business's Confirm;
 //! [`end_for_leaving`] ends each at once as `cancelled` with `end_reason` `ineligible` (the
 //! account no longer takes picks; nothing was confirmed, so nothing is charged) and moves it to the
 //! homeowner's backup (`backup_choice`, PICK-047); with no backup and no other pick waiting the job
 //! goes back to Quotes ready. After that move it queues her PICK-047 text event (a moved pick) or,
-//! with the job not paused, her PICK-046 one (no backup), as "Can't take it" does (D-3750). On a
-//! job already in Payment pending it ends the pick through `connect::end_pending` as `ineligible`
-//! (T669, D-4349): the intent ends through `payments`' own pick end, so a later success is
+//! with the job not paused, her PICK-046 one (no backup), as "Can't take it" does. On a
+//! job already in Payment pending it ends the pick through `connect::end_pending` as `ineligible`:
+//! the intent ends through `payments`' own pick end, so a later success is
 //! refunded (FEE-021) and nothing is released, and the job returns to Quotes ready.
 
 use jiff::Timestamp;
@@ -45,8 +45,8 @@ pub async fn waiting_picks_of(
     Ok(rows.into_iter().map(|r| (r.id, r.job_id)).collect())
 }
 
-/// D-7605: locks every pick waiting for a Confirm on `jobs`, oldest first as [`waiting_picks_of`],
-/// before the caller locks the jobs themselves (pick before job, D-3979).
+/// Locks every pick waiting for a Confirm on `jobs`, oldest first as [`waiting_picks_of`],
+/// before the caller locks the jobs themselves (pick before job).
 ///
 /// # Errors
 ///
@@ -64,12 +64,12 @@ pub async fn lock_waiting_picks_on(tx: &mut PgConnection, jobs: &[Uuid]) -> Resu
     .map_err(|_| PicksError::Database)
 }
 
-/// BIZ-051, PICK-047, PICK-046, D-446: inside the caller's transaction, ends waiting pick `pick`
+/// BIZ-051, PICK-047, PICK-046: inside the caller's transaction, ends waiting pick `pick`
 /// of `job` as `ineligible` (no fee) and moves it to the backup she named ([`Backup::Moved`]);
 /// after its last job move [`Backup::Moved`] queues her PICK-047 text event and
 /// [`Backup::NoBackup`] her PICK-046 one (not on a paused job). With no pick waiting after it, the
 /// job returns from Awaiting confirm to Quotes ready. `paused` is the job's homeowner pause
-/// (CON-029). A pick no longer waiting is [`Backup::Done`]. FEE-021, D-4349: on a job in Payment
+/// (CON-029). A pick no longer waiting is [`Backup::Done`]. FEE-021: on a job in Payment
 /// pending the pick ends through `end_pending` as `ineligible` (its intent ended, a later success
 /// refunded, the job back to Quotes ready), so the leaving business is never charged for it; on
 /// any other job the pick's open PaymentIntent, if one was left, ends with it.

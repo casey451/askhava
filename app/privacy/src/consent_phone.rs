@@ -1,11 +1,11 @@
-//! The consent sweep's vault phone clear (CON-022, CON-035, PRIV-024; D-079, D-2208, D-4280,
-//! D-4387, D-4418).
+//! The consent sweep's vault phone
+//! clear (CON-022, CON-035, PRIV-024).
 //!
 //! CON-022 keeps a number's consent records and message logs 5 years after its last message; once
 //! they are gone, a number not on the suppression list has nothing left its locked vault phone
-//! proves, so the daily `intake.consent_sweep` (T563) clears it here, as the last write of that
+//! proves, so the daily `intake.consent_sweep` clears it here, as the last write of that
 //! number's transaction. A listed number keeps its phone: PRIV-024's index-key rotation rebuilds the
-//! suppression digest from it (D-079). The sweep reads the contact's homeowner-phone digests with
+//! suppression digest from it. The sweep reads the contact's homeowner-phone digests with
 //! `phone_digests` (no plaintext read) before its transaction; [`clear_consent_phone`] takes the
 //! contact row with `FOR UPDATE NOWAIT`, so the sweep never waits on a row while an opt-out waits on
 //! the sweep's lock, and clears the phone only while the contact's digests are still exactly the ones
@@ -19,13 +19,13 @@ use sqlx::types::Uuid;
 use crate::models::VaultError;
 use crate::vault::{db_err, phone_digests};
 
-/// The audit action of a phone cleared by the consent sweep (CON-022, D-4418).
+/// The audit action of a phone cleared by the consent sweep (CON-022).
 pub const CONSENT_PHONE_CLEARED: &str = "consent_phone_cleared";
 
 /// PostgreSQL's `lock_not_available`, raised by `NOWAIT` on a row another transaction holds.
 const LOCK_NOT_AVAILABLE: &str = "55P03";
 
-/// What [`clear_consent_phone`] did (CON-022, D-4418).
+/// What [`clear_consent_phone`] did (CON-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PhoneClear {
     /// The sealed phone and its homeowner-phone index rows are gone, audited once.
@@ -38,7 +38,7 @@ pub enum PhoneClear {
 }
 
 /// The contacts that hold any of `digests` (index version and homeowner-phone digest), in ID order:
-/// whose number an old opt-out event is, with no plaintext read (CON-022, PRIV-024, D-7672).
+/// whose number an old opt-out event is, with no plaintext read (CON-022, PRIV-024).
 ///
 /// # Errors
 ///
@@ -63,7 +63,7 @@ pub async fn contacts_of_phone_digests(
 }
 
 /// Those of `digests` (index version and homeowner-phone digest) that a contact holds, so whose
-/// number is one we keep, with no plaintext read (CON-022, PRIV-024, D-7672).
+/// number is one we keep, with no plaintext read (CON-022, PRIV-024).
 ///
 /// # Errors
 ///
@@ -98,7 +98,7 @@ pub async fn held_phone_digests(
 /// transaction, only while those index rows are exactly `checked` (the digests the sweep checked the
 /// suppression list by, one per configured key version), and audits it once as
 /// [`CONSENT_PHONE_CLEARED`] with the `phone` field named, never its value (CON-022, CON-035,
-/// PRIV-024, D-079, D-4418). It takes the contact row first with `FOR UPDATE NOWAIT`: a row another
+/// PRIV-024). It takes the contact row first with `FOR UPDATE NOWAIT`: a row another
 /// transaction holds answers [`PhoneClear::Busy`] at once, and the caller must roll back.
 ///
 /// # Errors
@@ -151,7 +151,7 @@ pub async fn clear_consent_phone(
     Ok(PhoneClear::Cleared)
 }
 
-/// Whether the stored digests are exactly the checked set, order aside (D-4418).
+/// Whether the stored digests are exactly the checked set, order aside.
 fn same_digests(mut stored: Vec<(u16, [u8; 32])>, checked: &[(u16, [u8; 32])]) -> bool {
     let mut checked = checked.to_vec();
     stored.sort_unstable();

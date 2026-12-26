@@ -1,5 +1,5 @@
 //! The served owner sign-in, step-up and sign-out (SEC-005, SEC-007, SEC-014, SEC-034, SEC-042,
-//! SEC-043, SEC-044, SEC-046, SEC-048; T303, D-1951, D-2128, D-2206, D-3844, D-3878).
+//! SEC-043, SEC-044, SEC-046, SEC-048).
 //!
 //! [`routes`] serves `portals`' owner sign-in over `pool`: `GET` and `POST`
 //! [`OWNER_SIGNIN_ROUTE`] (the password plus a TOTP code, a recovery code, or a passkey answer),
@@ -8,14 +8,14 @@
 //! (a fresh TOTP code or passkey answer), `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (its challenge),
 //! `POST` [`OWNER_SIGN_OUT_ROUTE`] and `POST` [`OWNER_SIGN_OUT_ALL_ROUTE`]
 //! ("Sign out everywhere"). The passkey relying party is the brand file's domain, origin
-//! `https://<domain>` (D-3844), so `build_router` needs no new part. Every response is
+//! `https://<domain>`, so `build_router` needs no new part. Every response is
 //! `no-store`; every `POST` passes `refuse_cross_site` and then the CSRF form check before any
 //! owner check, so a cross-site or wrong-token `POST` from anyone is a 403 with one
-//! `csrf_rejected` event (D-3878). Every sign-in `POST`, a passkey answer too, admits
+//! `csrf_rejected` event. Every sign-in `POST`, a passkey answer too, admits
 //! `admit_owner_ip` first; a passkey answer then goes to `owner_passkey_sign_in` (assertion
 //! before password, never the account limit when verified), any other post admits
 //! `admit_owner_account` before its argon2; a refusal answers as a wrong password does and checks
-//! nothing (SEC-040, D-1951, D-2206, D-3962, D-4294). Each passkey challenge admits
+//! nothing (SEC-040). Each passkey challenge admits
 //! `admit_owner_passkey_challenge` (429 when refused), and each step-up try
 //! `admit_owner_step_up` before the TOTP check: a refused try checks nothing and ends the session
 //! (SEC-020, SEC-043). A wrong password or code says nothing about which was wrong.
@@ -89,7 +89,7 @@ impl OwnerSite {
 
 /// The sign-in form: the password and a code, or the passkey answer to challenge `challenge`
 /// (`portals`' `owner_signin.html` and `static/passkey.ts`). Every field may be missing, so a
-/// bare CSRF post reaches the CSRF check (D-3878).
+/// bare CSRF post reaches the CSRF check.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SignInForm {
@@ -138,14 +138,14 @@ pub(crate) struct Issued {
     pub(crate) options: String,
 }
 
-/// The owner routes `build_router` merges, with the relying party from the brand file's domain
-/// (D-3844). L-0157: a refused domain still serves sign-out, step-up and password sign-in; its
-/// passkey challenge and answer answer 503. `vault` opens the authenticator secret (L-0393).
+/// The owner routes `build_router` merges, with the relying party from the brand file's domain.
+/// A refused domain still serves sign-out, step-up and password sign-in; its
+/// passkey challenge and answer answer 503. `vault` opens the authenticator secret.
 pub fn routes(pool: PgPool, vault: Option<Arc<Vault>>) -> Router {
     routes_for_domain(pool, brand().domain(), vault)
 }
 
-/// [`routes`] on `clock`, for a test whose tries must all fall in one clock hour (D-7661).
+/// [`routes`] on `clock`, for a test whose tries must all fall in one clock hour.
 pub fn routes_at(pool: PgPool, clock: Arc<dyn Clock>, vault: Option<Arc<Vault>>) -> Router {
     let auth = owner_auth(brand().domain(), vault);
     served(pool, clock, auth)
@@ -293,7 +293,7 @@ fn sign_in_limiter_refusal(owner: &Owner, jar: CookieJar) -> Response {
 }
 
 /// `GET` [`OWNER_SIGNIN_ROUTE`]: the sign-in form; it stores nothing but the pre-session cookie
-/// (SEC-005, SEC-026, D-1919).
+/// (SEC-005, SEC-026).
 async fn sign_in_page(State(owner): State<Owner>, jar: CookieJar) -> Response {
     sign_in_answer(&owner, jar, StatusCode::OK).await
 }
@@ -326,7 +326,7 @@ fn passed(admitted: Result<Admission, laftly_intake::api::LimitError>) -> bool {
 /// `POST` [`OWNER_SIGNIN_ROUTE`] (SEC-005, SEC-007, SEC-014, SEC-020, SEC-040, SEC-042,
 /// SEC-043): every try admits `admit_owner_ip` first; a passkey answer is checked before the
 /// password by `owner_passkey_sign_in`, which counts only an unverified one for the account; any
-/// other try admits `admit_owner_account` before its argon2 (D-1951, D-2206, D-4294). A refusal
+/// other try admits `admit_owner_account` before its argon2. A refusal
 /// checks nothing. Then a 303 to the step-up page with the new session cookie; any failure is the
 /// same 401 page.
 async fn sign_in(
@@ -368,10 +368,10 @@ async fn sign_in(
     }
 }
 
-/// `POST` [`OWNER_PASSKEY_ROUTE`] (SEC-014, SEC-040, D-4294): admits
+/// `POST` [`OWNER_PASSKEY_ROUTE`] (SEC-014, SEC-040): admits
 /// `admit_owner_passkey_challenge` for the client address first (a refusal is a 429 that issues
 /// nothing), then a passkey sign-in challenge as JSON for `passkey.ts`; 404 when no passkey is
-/// registered, 429 at the table-size bound (D-098, D-1919).
+/// registered, 429 at the table-size bound.
 async fn passkey_options(
     State(owner): State<Owner>,
     Extension(site): Extension<OwnerSite>,
@@ -381,7 +381,7 @@ async fn passkey_options(
     issue_challenge(&owner, site.client, now).await
 }
 
-/// `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (SEC-043, D-098): [`passkey_options`]' answer for the
+/// `POST` [`OWNER_STEP_UP_PASSKEY_ROUTE`] (SEC-043): [`passkey_options`]' answer for the
 /// signed-in owner only, under the same limit.
 async fn step_up_passkey_options(
     State(owner): State<Owner>,
@@ -449,8 +449,8 @@ async fn step_up_answer(
 }
 
 /// SEC-043: what an owner page answers to a change with no second factor from the last 5 minutes:
-/// the step-up form as a 401. It takes its own connection, so the caller gives its own back first
-/// (Hermes L-0155).
+/// the step-up form as a 401. It takes its own
+/// connection, so the caller gives its own back first.
 pub(crate) async fn stale_factor(pool: &PgPool, jar: &CookieJar, now: Timestamp) -> Response {
     let shown = (StepUpScreen::Ask, StatusCode::UNAUTHORIZED);
     step_up_answer(pool, jar, shown, now).await
@@ -470,11 +470,11 @@ async fn step_up_page(
 }
 
 /// `POST` [`OWNER_STEP_UP_ROUTE`] (SEC-020, SEC-043, SEC-048): `admit_owner_step_up` first (5
-/// tries per session, 10 per address an hour, D-4294); a refused try checks no code, ends the
+/// tries per session, 10 per address an hour); a refused try checks no code, ends the
 /// session on the server and is [`owner_signed_out`] with the cookie cleared. A right TOTP code or
 /// passkey answer restarts the 5-minute window; a wrong, old or reused one is `portals`' `auth_failed` event and
-/// the form again, a 400 with no sign-in link (D-3878). The admission runs before this request
-/// takes its own connection, so a pool of one never waits on itself (D-6248).
+/// the form again, a 400 with no sign-in link. The admission runs before this request
+/// takes its own connection, so a pool of one never waits on itself.
 async fn step_up(
     State(owner): State<Owner>,
     Extension(site): Extension<OwnerSite>,
@@ -509,9 +509,9 @@ async fn step_up(
     step_up_answer(&owner.pool, &jar, shown, now).await
 }
 
-/// Counts one step-up try of `principal` from `site` (SEC-020, D-4294); past the limit the session
+/// Counts one step-up try of `principal` from `site` (SEC-020); past the limit the session
 /// ends on the server and the answer is [`owner_signed_out`] with the cookie cleared. It takes its
-/// own connection, so the caller holds none (D-6248).
+/// own connection, so the caller holds none.
 pub(crate) async fn step_up_limited(
     pool: &PgPool,
     (jar, principal, site): (&CookieJar, &OwnerPrincipal, &OwnerSite),
@@ -531,7 +531,7 @@ pub(crate) async fn step_up_limited(
 }
 
 /// The factor the step-up form carries: a passkey answer when it has one, else a TOTP code; never
-/// a recovery code (D-1917). An unreadable challenge ID names no challenge, so it is refused.
+/// a recovery code. An unreadable challenge ID names no challenge, so it is refused.
 fn step_up_factor(form: &StepUpForm) -> SecondFactor<'_> {
     if form.passkey.is_empty() {
         return SecondFactor::Totp(form.code.trim());
@@ -582,11 +582,11 @@ async fn sign_out_all(
     if sign_out_everywhere(&mut db, &principal).await.is_err() {
         return failed("sign out everywhere");
     }
-    // Every session has ended, this one too, so nothing after it may fail the answer (L-0164).
+    // Every session has ended, this one too, so nothing after it may fail the answer.
     (clear_session_cookie(jar), see_other(OWNER_SIGNIN_ROUTE)).into_response()
 }
 
-/// The owner routes for `domain`, as [`routes`] uses the brand's domain (D-3844, L-0157). When
+/// The owner routes for `domain`, as [`routes`] uses the brand's domain. When
 /// webauthn-rs refuses `domain`, passkey challenge and answer answer 503, while sign-out, step-up
 /// and password sign-in stay served.
 pub fn routes_for_domain(pool: PgPool, domain: &str, vault: Option<Arc<Vault>>) -> Router {
@@ -606,7 +606,7 @@ pub(crate) fn owner_auth(domain: &str, vault: Option<Arc<Vault>>) -> OwnerAuth {
     auth.with_vault(vault)
 }
 
-/// L-0157: the 503 a passkey challenge or answer returns when the relying party is unavailable.
+/// The 503 a passkey challenge or answer returns when the relying party is unavailable.
 fn passkey_unavailable() -> Response {
     StatusCode::SERVICE_UNAVAILABLE.into_response()
 }

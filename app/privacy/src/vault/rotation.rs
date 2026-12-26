@@ -16,13 +16,13 @@ use super::{AddressTable, STATED_TABLE, Vault, db_err};
 
 /// Re-seals up to `limit` contacts still under an older `VAULT_KEY` version, or with a phone whose
 /// `homeowner-phone` digests miss a configured `VAULT_INDEX_KEY` version or include a dropped one,
-/// rebuilding each phone digest under every configured version (D-4418); returns how many it moved.
+/// rebuilding each phone digest under every configured version; returns how many it moved.
 /// Only the phone digest is selected, as it is the only one [`reseal`] rebuilds, so a stale digest
-/// of another purpose never makes a batch that never ends (D-753). Run it until it returns 0: both
+/// of another purpose never makes a batch that never ends. Run it until it returns 0: both
 /// versions stay readable throughout (PRIV-024). Each move is its own transaction and audits its
-/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names (D-1752), then her conversation
-/// and update addresses (L-1355, D-7422), under an older version follow, up to `limit` more each.
-/// A contact deleted since it was listed (a typed number nobody proved, PRIV-032, D-7676) is passed
+/// plaintext read as `privacy`'s rotation (PRIV-003). Stated names, then her conversation
+/// and update addresses, under an older version follow, up to `limit` more each.
+/// A contact deleted since it was listed (a typed number nobody proved, PRIV-032) is passed
 /// over, with nothing read or audited, and the next listed; any other failure stops the batch.
 ///
 /// PRIV-024's order for an index key: add the new version, run this until 0 (every phone contact
@@ -93,9 +93,9 @@ async fn contacts_to_rotate(
 /// Re-seals up to `limit` stated names still under an older `VAULT_KEY` or `VAULT_INDEX_KEY`
 /// version, each in its own transaction: the row is deleted and written again under the active
 /// versions with its ID and time (the app role has no UPDATE on it), and the read is audited and
-/// counted as `privacy`'s rotation (AI-020, PRIV-003, PRIV-024, D-1752). If the contact already
+/// counted as `privacy`'s rotation (AI-020, PRIV-003, PRIV-024). If the contact already
 /// holds the same name under the active digest (stated again after the key change), the old row
-/// is still deleted and the re-insert adds nothing (D-2089).
+/// is still deleted and the re-insert adds nothing.
 async fn rotate_stated(
     db: &mut PgConnection,
     vault: &Vault,
@@ -120,7 +120,7 @@ async fn rotate_stated(
                 moved += 1;
             }
         }
-        // A full selection may hide more work if erasure won a race (L-0923).
+        // A full selection may hide more work if erasure won a race.
         if !full || moved == limit {
             return u64::try_from(moved).map_err(|_| VaultError::Database);
         }
@@ -162,7 +162,7 @@ async fn rotate_one_stated(
     Ok(true)
 }
 
-/// Audits and counts the rotation's read of stated name `id` (PRIV-003, SEC-047, D-1752).
+/// Audits and counts the rotation's read of stated name `id` (PRIV-003, SEC-047).
 async fn audit_rotation(db: &mut PgConnection, id: Uuid) -> Result<(), VaultError> {
     audit_rotation_of(db, (STATED_TABLE, "name"), id).await
 }
@@ -185,11 +185,11 @@ async fn audit_rotation_of(
     count_read(db, entry.action).await
 }
 
-/// PRIV-024 (L-1355, D-7422): re-seals up to `limit` rows of each typed-address table still under
+/// PRIV-024: re-seals up to `limit` rows of each typed-address table still under
 /// an older `VAULT_KEY` version, each in its own transaction, in place: the row keeps its ID and
 /// contact (the seal's associated data) and every other column, and the read is audited and counted as
 /// `privacy`'s rotation (PRIV-003). Oldest version first, the order of each table's
-/// `*_key_version_idx`, so a batch never walks over rows already moved (L-3311). Returns how many it
+/// `*_key_version_idx`, so a batch never walks over rows already moved. Returns how many it
 /// moved.
 async fn rotate_emails(
     db: &mut PgConnection,

@@ -1,5 +1,5 @@
 //! Safety dial evidence and audit recovery without another call.
-//! Requirements: CALL-019, CALL-022. Decisions: D-1705, D-2771.
+//! Requirements: CALL-019, CALL-022.
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;

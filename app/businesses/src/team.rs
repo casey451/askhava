@@ -1,22 +1,22 @@
-//! Team members, their roles and the staff phones each linked (BIZ-023, CALL-012, D-191, D-491),
-//! and the notice-address lookup the enqueuing modules call before a business notice (D-492).
+//! Team members, their roles and the staff phones each linked (BIZ-023, CALL-012),
+//! and the notice-address lookup the enqueuing modules call before a business notice.
 //!
 //! Every change runs in one transaction with its audit row (JOB-005, R11): removing a member also
 //! unlinks every phone it linked, takes each out of `messaging`'s sender directory and enqueues one
 //! [`MEMBER_REMOVED_KIND`] event that `portals` handles by ending the member's sessions. A phone
 //! added or changed reaches the directory through [`SenderLink`], which the composition implements
 //! with `messaging::api::sender_add` and the vault, since `businesses` may not name `privacy`
-//! (`kit/layers.json`, D-963); a removal calls `messaging::api::sender_remove` itself. A phone a
+//! (`kit/layers.json`); a removal calls `messaging::api::sender_remove` itself. A phone a
 //! member other than the owner links or changes is then held out of the directory
-//! (`messaging::api::sender_hold`) until the owner approves it in `phone_approval` (BIZ-033,
-//! D-3081). No number or email is stored or logged here, only opaque IDs and a number's last 4
-//! digits (PRIV-001, PRIV-028, D-078).
+//! (`messaging::api::sender_hold`) until the owner approves it in `phone_approval` (BIZ-033).
+//! No number or email is stored or logged here, only opaque IDs and a number's last 4
+//! digits (PRIV-001, PRIV-028).
 //!
 //! Every change but [`add_owner`] names who acts, an [`Acting`] member of the business: only the
 //! owner adds, changes or removes members (BIZ-023), only the owner or a "Confirm and billing"
 //! member links, changes or unlinks a phone, and only the owner the main phone (CALL-012). Every
 //! lookup is by business and ID together, so one business never reaches another's rows. The audit
-//! row's actor is the business: `ops`' `Actor` has no member variant yet (D-963).
+//! row's actor is the business: `ops`' `Actor` has no member variant yet.
 
 use std::future::Future;
 
@@ -75,7 +75,7 @@ pub enum TeamError {
     #[error("that email already belongs to a member")]
     MailboxTaken,
     /// The email is the verified backup notice address of a current member of the business, so it
-    /// may not also be a main address (BIZ-043, D-3174); that person or the owner removes the backup
+    /// may not also be a main address (BIZ-043); that person or the owner removes the backup
     /// first.
     #[error("that email is a member's backup address")]
     MailboxIsBackup,
@@ -95,10 +95,10 @@ pub enum TeamError {
     #[error("that number is already linked")]
     PhoneTaken,
     /// The phone's number was set again after the time the owner was shown, so the owner never
-    /// approves a number they did not see (BIZ-033, D-3081).
+    /// approves a number they did not see (BIZ-033).
     #[error("the phone's number changed since")]
     NumberChanged,
-    /// The phone already works: it is not waiting for the owner's approval (BIZ-033, D-3081).
+    /// The phone already works: it is not waiting for the owner's approval (BIZ-033).
     #[error("the phone is not waiting for approval")]
     NotWaiting,
 }
@@ -107,7 +107,7 @@ pub(crate) fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, TeamError> {
     r.map_err(|_| TeamError::Database)
 }
 
-/// BIZ-043, D-3174: holds `mailbox` of `business` to the end of the caller's transaction, so
+/// BIZ-043: holds `mailbox` of `business` to the end of the caller's transaction, so
 /// [`add_member`] and `backup_address::confirm_backup` never both pass their check on one mailbox.
 pub(crate) async fn lock_mailbox(
     tx: &mut PgConnection,
@@ -123,7 +123,7 @@ pub(crate) async fn lock_mailbox(
     .map(|_| ())
 }
 
-/// BIZ-043, D-3174: whether `mailbox` is the verified backup of a current member of `business`.
+/// BIZ-043: whether `mailbox` is the verified backup of a current member of `business`.
 async fn is_backup(
     tx: &mut PgConnection,
     business: Uuid,
@@ -141,7 +141,7 @@ async fn is_backup(
     .await)
 }
 
-/// The last 4 digits of `number`, the only part of it stored (D-078, PRIV-002); `None` when it has
+/// The last 4 digits of `number`, the only part of it stored (PRIV-002); `None` when it has
 /// fewer.
 fn number_end(number: &SecretString) -> Option<String> {
     let digits: Vec<char> = number
@@ -154,7 +154,7 @@ fn number_end(number: &SecretString) -> Option<String> {
 }
 
 /// A hold or release refused because another phone has the number is [`TeamError::PhoneTaken`]
-/// (BIZ-033, D-3081).
+/// (BIZ-033).
 pub(crate) fn held(e: OutboxError) -> TeamError {
     match e {
         OutboxError::SenderTaken => TeamError::PhoneTaken,
@@ -162,8 +162,8 @@ pub(crate) fn held(e: OutboxError) -> TeamError {
     }
 }
 
-/// Holds phone `line` out of the sender directory until the owner approves it (BIZ-033, CALL-012,
-/// D-3081).
+/// Holds phone `line` out of the sender directory
+/// until the owner approves it (BIZ-033, CALL-012).
 async fn hold(tx: &mut PgConnection, line: Uuid) -> Result<(), TeamError> {
     sender_hold(tx, line).await.map_err(held)
 }
@@ -219,7 +219,7 @@ impl Roles {
         self.confirm_and_billing
     }
 
-    /// Whether these roles receive notices of `purpose` (D-492, D-964); account notices go to the
+    /// Whether these roles receive notices of `purpose`; account notices go to the
     /// owner alone, whatever a member's roles.
     #[must_use]
     pub fn fits(self, purpose: NoticePurpose) -> bool {
@@ -231,7 +231,7 @@ impl Roles {
     }
 }
 
-/// What a business notice is about, choosing its recipients (D-492).
+/// What a business notice is about, choosing its recipients.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoticePurpose {
     /// Job cards and quote notices (`quotes`).
@@ -259,7 +259,7 @@ pub struct TeamMember {
     pub roles: Roles,
 }
 
-/// How a phone added or changed reaches `messaging`'s sender directory (D-491, D-963): the
+/// How a phone added or changed reaches `messaging`'s sender directory: the
 /// composition implements it with `messaging::api::sender_add` and the vault, mapping
 /// `BadPhone` and `SenderTaken` to [`TeamError::BadPhone`] and [`TeamError::PhoneTaken`]. It runs
 /// on the caller's transaction, so the directory changes with the phone row or not at all.
@@ -378,7 +378,7 @@ async fn insert_member(
 }
 
 /// Records the account owner, holding both roles, signing in with email `mailbox` (BIZ-023).
-/// No acting member is checked: the sign-up that creates the business calls it once (T081).
+/// No acting member is checked: the sign-up that creates the business calls it once.
 ///
 /// # Errors
 ///
@@ -397,7 +397,7 @@ pub async fn add_owner(
 
 /// Adds a member of `by.business` signing in with email `mailbox`, holding `roles`; only the
 /// owner may (BIZ-023). Audited. Refused when `mailbox` is the verified backup of a current
-/// member of the business (BIZ-043, D-3174), checked under [`lock_mailbox`].
+/// member of the business (BIZ-043), checked under [`lock_mailbox`].
 ///
 /// # Errors
 ///
@@ -464,8 +464,8 @@ pub async fn set_roles(
 }
 
 /// Removes `member` of `by.business` (only the owner may, and never the owner, BIZ-023): unlinks
-/// every phone it linked, and every waiting phone whose number it set (D-3640), and takes each
-/// out of the sender directory and the held digests (CALL-012, D-491, BIZ-033), and enqueues one [`MEMBER_REMOVED_KIND`] event so `portals` ends its sessions (TD-BIZ-06), all
+/// every phone it linked, and every waiting phone whose number it set, and takes each
+/// out of the sender directory and the held digests (CALL-012, BIZ-033), and enqueues one [`MEMBER_REMOVED_KIND`] event so `portals` ends its sessions (TD-BIZ-06), all
 /// with their audit rows in one transaction.
 ///
 /// # Errors
@@ -519,11 +519,11 @@ pub async fn remove_member(
     db(tx.commit().await)
 }
 
-/// Links a phone for `by.business`, linked by `by.member`, the main phone when `main` (CALL-012,
-/// D-491): only the owner or a "Confirm and billing" member links a phone, only the owner the
+/// Links a phone for `by.business`, linked by `by.member`, the main phone when `main` (CALL-012):
+/// only the owner or a "Confirm and billing" member links a phone, only the owner the
 /// main one. The owner's link (the main phone always) is approved and in the sender directory when
 /// this returns; any other member's waits, held out of the directory, until the owner approves it
-/// (BIZ-033, D-3081). The time, the member and the number's last 4 digits are stored; the line ID
+/// (BIZ-033). The time, the member and the number's last 4 digits are stored; the line ID
 /// is returned.
 ///
 /// # Errors
@@ -612,13 +612,13 @@ pub async fn change_phone(
     change_phone_at(conn, dir, by_line, number, Timestamp::now()).await
 }
 
-/// Changes the number of phone `line` of `by.business` at `now` (CALL-012, BIZ-033, D-3081): any
+/// Changes the number of phone `line` of `by.business` at `now` (CALL-012, BIZ-033): any
 /// held number of the phone is dropped first; the owner's change is approved and in the sender
-/// directory at once (D-491), any other member's waits, held out of it, until the owner approves
+/// directory at once, any other member's waits, held out of it, until the owner approves
 /// it, whether the phone was waiting, approved or linked by the owner. The time, the member and
 /// the number's last 4 digits are stored. The line keeps its ID but gets a new number version
 /// under its row lock, so the phone gets no text until a member ticks the text box for the new
-/// number (`consent::may_text`, CON-019, BIZ-036, D-2707).
+/// number (`consent::may_text`, CON-019, BIZ-036).
 ///
 /// # Errors
 ///
@@ -652,8 +652,8 @@ pub async fn change_phone_at(
 }
 
 /// Records who set phone `line`'s number at `now`, its last 4 digits, and its approval: `now` when
-/// `m` is the owner, none otherwise (BIZ-033, D-3081). It raises the line's number version, so the
-/// text consent given for the old number no longer counts (CON-019, BIZ-036, D-2707).
+/// `m` is the owner, none otherwise (BIZ-033). It raises the line's number version, so the
+/// text consent given for the old number no longer counts (CON-019, BIZ-036).
 async fn set_number(
     tx: &mut PgConnection,
     (business, line): (Uuid, Uuid),
@@ -679,8 +679,8 @@ async fn set_number(
 }
 
 /// Unlinks phone `line` of `by.business` and takes it out of the sender directory at once; only
-/// the owner or a "Confirm and billing" member may, only the owner for the main phone (CALL-012,
-/// D-491).
+/// the owner or a "Confirm and billing" member may,
+/// only the owner for the main phone (CALL-012).
 ///
 /// # Errors
 ///
@@ -750,7 +750,7 @@ pub async fn members(
 }
 
 /// The opaque email IDs a notice of `purpose` goes to: the owner plus every current member whose
-/// roles fit it, the owner first (D-492). `quotes`, `picks` and `businesses` call it before
+/// roles fit it, the owner first. `quotes`, `picks` and `businesses` call it before
 /// enqueuing a notice; T149 adds backup addresses and T196 verification.
 ///
 /// # Errors

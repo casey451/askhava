@@ -12,7 +12,7 @@ use crate::models::{IndexPurpose, VaultError, normalize_phone};
 use super::{Vault, db_err};
 
 /// A unique violation on the blind index is another contact taking the same phone in a race with
-/// this one; anything else is a database failure (PRIV-002, D-752).
+/// this one; anything else is a database failure (PRIV-002).
 fn index_err(error: sqlx::Error) -> VaultError {
     match error {
         sqlx::Error::Database(e) if e.is_unique_violation() => VaultError::PhoneTaken,
@@ -20,7 +20,7 @@ fn index_err(error: sqlx::Error) -> VaultError {
     }
 }
 
-/// Replaces contact `id`'s phone digests with one per configured index key version (D-4418).
+/// Replaces contact `id`'s phone digests with one per configured index key version.
 pub(super) async fn index_phone(
     db: &mut PgConnection,
     vault: &Vault,
@@ -125,7 +125,7 @@ fn digest_rows(digests: Vec<(u16, [u8; 32])>) -> (Vec<i32>, Vec<Vec<u8>>) {
 /// orders them); empty for a contact with no phone. Static SQL, no plaintext read, no audit row,
 /// no row lock, and it may run inside the caller's transaction: these are HMAC blind indexes, not
 /// contact values, so no vault-read grant applies, as for [`find_by_phone`] (PRIV-002, PRIV-024,
-/// CON-035, D-4473).
+/// CON-035).
 ///
 /// # Errors
 ///
@@ -153,7 +153,7 @@ pub async fn phone_digests(
 }
 
 /// Why [`settle_index_versions`] refused the start; it names versions and a count only, never a
-/// contact ID or a digest (PRIV-016, PRIV-024, D-4473).
+/// contact ID or a digest (PRIV-016, PRIV-024).
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum IndexVersionsError {
     /// Contacts hold homeowner-phone digests, none under a configured `VAULT_INDEX_KEY` version: a
@@ -174,8 +174,8 @@ pub enum IndexVersionsError {
     Database,
 }
 
-/// The start step run by the server and the worker after building their `Vault` (PRIV-024,
-/// D-4473): refuses, deleting nothing, when any contact holds homeowner-phone digests and none
+/// The start step run by the server and the worker after building their `Vault` (PRIV-024):
+/// refuses, deleting nothing, when any contact holds homeowner-phone digests and none
 /// under a configured index key version; otherwise deletes, in one static statement and with no
 /// plaintext read, the homeowner-phone rows under a version no longer configured of the contacts
 /// that hold one under a configured version (a row an old process wrote during a rolling deploy).

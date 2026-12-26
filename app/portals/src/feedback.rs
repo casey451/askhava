@@ -1,6 +1,6 @@
-//! The homeowner's private feedback page at `/f/{token}` (JOB-017, T230, D-083, D-466, D-493).
+//! The homeowner's private feedback page at `/f/{token}` (JOB-017).
 //!
-//! The feedback request texted with the move to Done (`jobs::api::FEEDBACK_REQUEST`, T097) links
+//! The feedback request texted with the move to Done (`jobs::api::FEEDBACK_REQUEST`) links
 //! here with the job's quote-page link token (`jobs::api::quote_token::resolve`): the page opens
 //! only while the job is Done (`JobStatus::takes_feedback`) and the token is live and not 30 days
 //! past the close (PICK-011's rule); anything else is a bare 404 (SEC-037). The homeowner writes to
@@ -18,7 +18,7 @@
 //! Her words are checked as typed (empty, too long), then run through `privacy::api::scrub`
 //! (default common words, no vault name, a fresh name memory, as `help::scrubbed` does) and
 //! checked again for length on the scrubbed text, so `jobs.feedback.body` never keeps a phone
-//! number, email or street address she typed (PRIV-008, PRIV-001; D-5399, T819). The words go to
+//! number, email or street address she typed (PRIV-008, PRIV-001). The words go to
 //! `store` trimmed and scrubbed; a text that scrubs to only `[removed]` is stored as scrubbed.
 
 use std::sync::Arc;
@@ -54,23 +54,23 @@ pub const FEEDBACK_CSS_ROUTE: &str = "/static/portals/feedback.css";
 
 /// The stylesheet [`FEEDBACK_CSS_ROUTE`] serves (same origin, so the CSP allows it, SEC-013). Under
 /// forced colours the box goes back to the native control, so its check never vanishes with the
-/// fill (A11Y-007, DESIGN_SPEC section 6, D-4252, T611).
+/// fill (A11Y-007, DESIGN_SPEC section 6).
 const FEEDBACK_CSS: &str = "#feedback-share{appearance:none;width:24px;height:24px;margin:0 8px 0 0;\
 vertical-align:middle;border:2px solid #6e8077;border-radius:3px;background:#fff}\
 #feedback-share:checked{background:#1e2926;box-shadow:inset 0 0 0 4px #fff}\
 #feedback-body{display:block;width:100%;max-width:40rem;box-sizing:border-box}\
 @media (forced-colors:active){#feedback-share{appearance:auto}}\n";
 
-/// The shared form stylesheet a page with native checkboxes or radios links before the site's own
-/// (T101): Chromium reports a native box's edge as 0px and its fill as transparent, so each box is
+/// The shared form stylesheet a page with native checkboxes or radios links before the site's own:
+/// Chromium reports a native box's edge as 0px and its fill as transparent, so each box is
 /// drawn with a 2px `field-edge` edge on `surface`, `ink` when checked, and each hint and error
-/// sits on its own line (A11Y-007, A11Y-009, WEB-027, D-3700, D-3878). Served by [`feedback_routes`] so the security matrix reaches it.
+/// sits on its own line (A11Y-007, A11Y-009, WEB-027). Served by [`feedback_routes`] so the security matrix reaches it.
 pub const FORMS_CSS_ROUTE: &str = "/static/portals/forms.css";
 
 /// The stylesheet [`FORMS_CSS_ROUTE`] serves (same origin, so the CSP allows it, SEC-013). No
 /// `outline` rule, so the browser's focus outline stays visible. Under forced colours each box goes
 /// back to the native control (`appearance:auto`), so its check never vanishes with the fill
-/// (A11Y-007, DESIGN_SPEC section 6, D-4252, T611).
+/// (A11Y-007, DESIGN_SPEC section 6).
 const FORMS_CSS: &str = "input[type=checkbox],input[type=radio]{appearance:none;width:24px;\
 height:24px;margin:0 8px 0 0;vertical-align:middle;border:2px solid #6e8077;background:#fff}\
 input[type=checkbox]{border-radius:3px}input[type=radio]{border-radius:50%}\
@@ -80,7 +80,7 @@ button{min-height:24px}\
 @media (forced-colors:active){input[type=checkbox],input[type=radio]{appearance:auto}}\n";
 
 /// JOB-017, WORD-001: the share box's label, word for word, with the display name and the public
-/// domain from the brand file (D-1932, T294).
+/// domain from the brand file.
 #[must_use]
 pub fn share_label() -> String {
     let brand = laftly_core::api::brand();
@@ -193,7 +193,7 @@ pub(crate) fn check(body: &str) -> Option<Problem> {
     }
 }
 
-/// JOB-017, PRIV-008, PRIV-001 (D-5399): her `body` as it is stored: [`check`]ed as typed, then
+/// JOB-017, PRIV-008, PRIV-001: her `body` as it is stored: [`check`]ed as typed, then
 /// scrubbed with default common words, no vault name and a fresh name memory (the page holds no
 /// vault grant), then checked again for length on the scrubbed, trimmed text.
 pub(crate) fn scrubbed(body: &str) -> Result<String, Problem> {
@@ -401,7 +401,7 @@ mod tests {
 
     use super::{FeedbackView, Kept, MAX_CHARS, Problem, check, keep, scrubbed, share_label};
 
-    /// `text` with its English brand tokens filled from the brand file (WORD-001, D-1932).
+    /// `text` with its English brand tokens filled from the brand file (WORD-001).
     fn fill(text: &str) -> String {
         laftly_core::api::brand()
             .fill(text, false)
@@ -486,7 +486,7 @@ mod tests {
         );
     }
 
-    /// PRIV-008 (D-5399): the length check runs again on the scrubbed text, since `[removed]` can
+    /// PRIV-008: the length check runs again on the scrubbed text, since `[removed]` can
     /// be longer than the number it replaced; an empty send is refused before scrubbing.
     #[test]
     fn the_length_is_checked_again_after_scrubbing() {
@@ -625,7 +625,7 @@ mod tests {
 
 #[cfg(test)]
 mod brand_tests {
-    //! Pages from the brand file (TD-WORD-37; WORD-001, WORD-002, WEB-001, SEC-025; T294, D-1932): under
+    //! Pages from the brand file (TD-WORD-37; WORD-001, WORD-002, WEB-001, SEC-025): under
     //! the embedded brand the layout's title suffix and home link, the result page's contact card, the
     //! share-box label, the sign-up notice lines, the "Why was I charged?" lead line and the emailed
     //! sign-in site are byte-identical to the literals they replaced. Fake request numbers, a fake
@@ -639,7 +639,7 @@ mod brand_tests {
     use super::{FeedbackView, share_label};
 
     /// `text` with its brand tokens filled from the brand file, in Spanish when `spanish`
-    /// (WORD-001, D-1932).
+    /// (WORD-001).
     fn fill_in(text: &str, spanish: bool) -> String {
         laftly_core::api::brand()
             .fill(text, spanish)

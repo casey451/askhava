@@ -45,7 +45,7 @@ pub(crate) fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, BusinessesError> {
 }
 
 /// The business-reported insurance answer (BIZ-008): never verified, tracked for expiry or used
-/// to pause (D-061).
+/// to pause.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Insurance {
     /// The business says it is insured.
@@ -99,7 +99,7 @@ pub(crate) async fn read(db: &mut PgConnection, id: Uuid) -> Result<Business, Bu
 }
 
 /// Each of `ids`' stored records ([`crate::api::business`]), by business, read in one statement
-/// (BIZ-005 to BIZ-009, D-7660).
+/// (BIZ-005 to BIZ-009).
 ///
 /// # Errors
 ///
@@ -346,7 +346,7 @@ pub(crate) async fn signup_state(
     })
 }
 
-/// BIZ-002, D-1756: records `step` only when the stored step is still `tried`, the one this send began
+/// BIZ-002: records `step` only when the stored step is still `tried`, the one this send began
 /// from, so a slower older send never writes over a newer one; returns the step stored after.
 pub(crate) async fn set_step(
     db: &mut PgConnection,
@@ -366,7 +366,7 @@ pub(crate) async fn set_step(
     self::db(q.fetch_one(db).await)
 }
 
-/// BIZ-002, D-1703, D-1756: marks the code done and gives back the try a right code took, only
+/// BIZ-002: marks the code done and gives back the try a right code took, only
 /// while the sign-up is still in the episode and at the step `checked` was made for, not waiting
 /// on a new record and not already done; false when the episode moved on during the check.
 pub(crate) async fn set_code_done(

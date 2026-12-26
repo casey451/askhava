@@ -1,11 +1,11 @@
-//! The public face of `laftly-catalog`: everything other crates may call (D-481).
+//! The public face of `laftly-catalog`: everything other crates may call.
 //!
 //! Load the reviewed catalog file, read a category with its job types, license rule and fee rule,
 //! list the categories that are on, test the not-offered kinds, and switch a category as the owner
 //! (LIC-001 to LIC-005, AI-017), and read the carrier-restricted word list `quotes` and `ai` screen
 //! with (CARD-010, AI-021), and when each listed category was last switched on, [`trades_opened`]
-//! (FEE-010, D-195, D-3779), and every stored category with its plural display name and the
-//! not-offered names for the site, [`category_list`] (WEB-015, WEB-023, D-3879). No function takes a license class: classes come from the file
+//! (FEE-010), and every stored category with its plural display name and the
+//! not-offered names for the site, [`category_list`] (WEB-015, WEB-023). No function takes a license class: classes come from the file
 //! only.
 
 use laftly_ops::api::Actor;
@@ -28,7 +28,7 @@ pub use crate::service::{category_names, trades_opened};
 /// Parses the catalog file compiled into the build and stores it (LIC-001). Run it at start-up and
 /// after the file changes; it is safe to run again and never changes an existing category's switch,
 /// so a category the owner turned on or off keeps that state (LIC-002). It also writes the
-/// markets, their towns and the ZCTA centroids, never a launch time (INT-048, T248).
+/// markets, their towns and the ZCTA centroids, never a launch time (INT-048).
 ///
 /// # Errors
 ///
@@ -57,7 +57,7 @@ pub fn service_area_towns() -> Result<Vec<MarketTown>, CatalogError> {
     Ok(markets::embedded()?.towns())
 }
 
-/// The town a 5-digit ZIP belongs to, or none (INT-048, D-1521).
+/// The town a 5-digit ZIP belongs to, or none (INT-048).
 ///
 /// # Errors
 ///
@@ -78,7 +78,7 @@ pub fn zip_location(zip: &str) -> Result<Option<Centroid>, CatalogError> {
 
 /// The question bank compiled into the build, checked against the compiled-in catalog: every enabled
 /// category has a set of 3 to 8 questions in both languages (LIC-040, TD-LIC-24). The compiled-in
-/// files are parsed once and shared by every reader (L-1721).
+/// files are parsed once and shared by every reader.
 ///
 /// # Errors
 ///
@@ -136,7 +136,7 @@ pub async fn enabled_categories(db: &mut PgConnection) -> Result<Vec<String>, Ca
 }
 
 /// The categories switched on, sorted by code, each with its job type names, sorted; one statement
-/// for all of them, as intake asks on every message the AI reads (LIC-003, AI-005, L-2565).
+/// for all of them, as intake asks on every message the AI reads (LIC-003, AI-005).
 ///
 /// # Errors
 ///

@@ -2,15 +2,15 @@
 //! LIC-009, LIC-039).
 //!
 //! [`lookup_at_pick`] makes exactly one live lookup of a business's ROC license, never retried. The
-//! answer is read by the ROC list reader (D-282): a page that does not read (site down, CAPTCHA,
+//! answer is read by the ROC list reader: a page that does not read (site down, CAPTCHA,
 //! changed layout, a row for another number, no good row) is [`LookupOutcome::Unknown`] and records
 //! nothing, so a misread never changes a verified status (LIC-008); a read answer is recorded as a
 //! daily check dated the Arizona day. [`lookup_while_list_fails`] runs that lookup once for each
 //! active business, one at a time and at least `lookup_spacing` apart (the throttle), while a list
-//! fails to load (LIC-039, D-230), and holds a database connection only to record an answer. The clocks are pure: [`unknown_standing`] (kept, warned at 24
+//! fails to load (LIC-039), and holds a database connection only to record an answer. The clocks are pure: [`unknown_standing`] (kept, warned at 24
 //! hours, paused at 72), [`end_date_pauses`] (paused from 00:00 Arizona time on a license-end or
 //! bond-cancellation date) and [`list_failure_alerts`] (a listed alert at 12 hours, an OPS-032 push
-//! item at 24, both `normal` so neither can start OPS-001 safe mode; D-942). The caller
+//! item at 24, both `normal` so neither can start OPS-001 safe mode). The caller
 //! (`businesses` and the worker) holds when the failure started and fills [`FailureLimits`] from its
 //! settings.
 
@@ -25,12 +25,12 @@ use sqlx::{PgConnection, PgPool};
 use crate::imports::{ImportError, normalise_license_number, parse_roc_list};
 use crate::service::record_lookup;
 
-/// The alert kind for a license list failing to load for 12 hours, listed for Casey's next window
-/// (LIC-039).
+/// The alert kind for a license list failing to load for 12 hours, listed for the owner's next
+/// window (LIC-039).
 pub const LIST_FAILING_ALERT: &str = "licensing.list_failing";
 
 /// The alert kind for a license list still failing 24 hours after it started: an item of the
-/// OPS-032 daytime push, never a High alert (LIC-039, D-282, D-942).
+/// OPS-032 daytime push, never a High alert (LIC-039).
 pub const LIST_STILL_FAILING_ALERT: &str = "licensing.list_still_failing";
 
 /// The LIC-008 and LIC-039 clocks; each is a setting the caller passes in.
@@ -42,7 +42,7 @@ pub struct FailureLimits {
     pub pause_after: SignedDuration,
     /// A failing list raises a listed alert after this long (12 hours, LIC-039).
     pub alert_after: SignedDuration,
-    /// A failing list goes in the OPS-032 push after this long (24 hours, LIC-039, D-282).
+    /// A failing list goes in the OPS-032 push after this long (24 hours, LIC-039).
     pub push_after: SignedDuration,
     /// The least time between two live lookups while a list fails: the throttle (LIC-039).
     pub lookup_spacing: SignedDuration,
@@ -79,7 +79,7 @@ impl LookupOutcome {
     }
 }
 
-/// Where a business stands while its license status is unknown (LIC-008, D-199).
+/// Where a business stands while its license status is unknown (LIC-008).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnknownStanding {
     /// It stays as it was.
@@ -127,10 +127,10 @@ pub fn end_date_pauses(
         .any(|day| day <= today)
 }
 
-/// One alert a failing license list raises (LIC-039, D-282).
+/// One alert a failing license list raises (LIC-039).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListFailureAlert {
-    /// Failing for 12 hours: listed for Casey's next window, never pushed.
+    /// Failing for 12 hours: listed for the owner's next window, never pushed.
     Listed,
     /// Still failing at 24 hours: an item of the OPS-032 daytime push.
     StillFailing,
@@ -147,7 +147,7 @@ impl ListFailureAlert {
     }
 }
 
-/// LIC-039, D-282, D-942: the alerts a list failing since `failing_since` raises on a run at `now`
+/// LIC-039: the alerts a list failing since `failing_since` raises on a run at `now`
 /// whose previous run was at `last_run`: each whose limit falls in `(last_run, now]`, in order, so a
 /// run that jumps past both limits raises both and each is raised once across runs.
 #[must_use]
@@ -174,7 +174,7 @@ pub fn list_failure_alerts(
 }
 
 /// Raises the [`list_failure_alerts`] for this run as `normal` `ops` alerts, which never start
-/// OPS-001 safe mode, and returns them (LIC-039, D-942).
+/// OPS-001 safe mode, and returns them (LIC-039).
 ///
 /// # Errors
 ///
@@ -199,7 +199,7 @@ pub async fn alert_list_failure(
     Ok(alerts)
 }
 
-/// Reads one live lookup answer for `number` with the ROC list reader (D-282); anything that does
+/// Reads one live lookup answer for `number` with the ROC list reader; anything that does
 /// not read as rows for that number alone is `Unknown` (LIC-008).
 fn read_answer(number: &str, answer: &[u8]) -> LookupOutcome {
     let Ok(Ok(list)) = std::str::from_utf8(answer).map(parse_roc_list) else {
@@ -250,10 +250,10 @@ async fn ask(source: &impl LicenseSource, number: &str) -> LookupOutcome {
 
 /// While a list fails to load, makes [`lookup_at_pick`]'s lookup once for each active business on it,
 /// one at a time and at least `limits.lookup_spacing` apart (the throttle), and returns the outcomes
-/// in order (LIC-039, D-230, D-942). It stops at `budget`: a lookup still waiting then is dropped
+/// in order (LIC-039). It stops at `budget`: a lookup still waiting then is dropped
 /// unrecorded and the outcomes so far are returned. No connection is held while it waits; each read
-/// answer takes one from `pool` to be recorded (L-1995). Advance the supplied clock by elapsed lookup and throttle
-/// time before dating each later request, including across Arizona midnight (L-1992).
+/// answer takes one from `pool` to be recorded. Advance the supplied clock by elapsed lookup and throttle
+/// time before dating each later request, including across Arizona midnight.
 ///
 /// # Errors
 ///

@@ -1,9 +1,9 @@
-//! The production worker's `payments` jobs (T433; FEE-019, FEE-020, FEE-021, FEE-026, FEE-027,
-//! FEE-029; D-2286, D-3134, D-3468).
+//! The production worker's `payments` jobs (FEE-019, FEE-020, FEE-021, FEE-026, FEE-027,
+//! FEE-029).
 //!
 //! [`register`] adds the seven `payments` kinds that need Stripe ([`KINDS`]) to the worker
 //! registry, each through its existing `run_*` function in `payments`, over the one
-//! `StripePayments` client `worker_registry` builds from the Stripe webhook's settings (D-3118):
+//! `StripePayments` client `worker_registry` builds from the Stripe webhook's settings:
 //! the charge check, the payment timer, the refund retry and check, the late-success refund, the
 //! dispute evidence submit and the nightly reconcile. They are registered on every path; with no
 //! Stripe settings (dev and CI only; test and live refuse to start without them) a run does nothing
@@ -23,7 +23,7 @@ use laftly_payments::api::{
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool};
 
-/// The `payments` task kinds this module registers (D-2286).
+/// The `payments` task kinds this module registers.
 pub const KINDS: [&str; 7] = [
     CHECK_KIND,
     TIMER_KIND,
@@ -50,7 +50,7 @@ struct Parts {
 
 /// Registers every kind of [`KINDS`] (FEE-019, FEE-020, FEE-021, FEE-026, FEE-027, FEE-029): with
 /// `stripe`, each through its `payments` `run_*` function at the clock's now; with none (dev and
-/// CI, D-3134), a run that does nothing and ends done.
+/// CI), a run that does nothing and ends done.
 pub fn register(
     registry: &mut Registry,
     stripe: Option<StripePayments>,

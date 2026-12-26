@@ -1,4 +1,4 @@
-//! A business leaving withdraws its open quotes (BIZ-051, PICK-051; D-446, D-491; T228).
+//! A business leaving withdraws its open quotes (BIZ-051, PICK-051).
 //!
 //! [`withdraw_for_leaving`] takes, job by job, the job's row lock (`jobs::api::lock_for_quote_change`,
 //! the lock every quote change takes) and stamps `withdrawn_at` on the business's unwithdrawn quote

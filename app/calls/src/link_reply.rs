@@ -1,7 +1,7 @@
 //! The business's "LINK <PIN>" reply that links a blocked phone (CALL-011, CALL-003, CALL-012,
-//! CALL-025; D-311, D-1696, D-1755, D-2247, D-3079, T391).
+//! CALL-025).
 //!
-//! T390's `link_after_dial` stores one pending link per line after a blocked call connected it
+//! `link_after_dial` stores one pending link per line after a blocked call connected it
 //! (`calls.link_request`, the caller's keyed `sender-dir` digests only). [`link_reply`] is called
 //! by the inbound text route, in the delivery's transaction, for a text from a linked business
 //! phone that [`link_pin`] reads as `LINK` and 4 digits. It links only when, in order: the
@@ -9,15 +9,15 @@
 //! digest in `calls.link_reply_refusal`, never its number; past 3 the PIN is never compared, so
 //! the reply is no PIN oracle), it is the business's main phone (CALL-012), and a live pending link
 //! (`now < expires_at`, never used) on an open line of that same business has a stored PIN equal
-//! to the digits, and no other live pending link of it does (D-3567). Then, in a savepoint:
+//! to the digits, and no other live pending link of it does. Then, in a savepoint:
 //! `businesses::api::link_by_reply` adds a staff phone linked as by the owner (BIZ-033) with its
 //! audit row, `messaging::api::sender_put_pending` files the pending digests under it (a digest
 //! another phone holds refuses), the pending link is marked used and its digests deleted. A
-//! transaction lock on the replying phone's digest serialises its LINK replies (D-3567).
+//! transaction lock on the replying phone's digest serialises its LINK replies.
 //! Anything else is [`LinkReply::Refused`] with no change but one more refusal counted. Pending
 //! links no longer live and used ones of the business are deleted when met. Nothing here logs or stores a number or a PIN (PRIV-002, PRIV-016).
 //!
-//! [`link_by_action`] (T458, D-3675) links the same pending link for the signed-in person who
+//! [`link_by_action`] links the same pending link for the signed-in person who
 //! pressed the email's "Link this phone" link, with no PIN: a live, unused pending link of the
 //! person's own business is locked, then, in a savepoint, `businesses::api::link_pending_phone`
 //! adds the phone (the owner's approved; a "Confirm and billing" member's waiting for the
@@ -43,10 +43,10 @@ use crate::pins::arizona_day;
 use crate::routing::JobPin;
 
 /// Refused LINK replies a phone may send per Arizona day before every LINK from it is refused
-/// unread (CALL-025's per-call PIN count, D-3079).
+/// unread (CALL-025's per-call PIN count).
 pub const LINK_REFUSALS_PER_DAY: i16 = 3;
 
-/// How a LINK reply ended; both answer the sender the same way: nothing (D-3079).
+/// How a LINK reply ended; both answer the sender the same way: nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkReply {
     /// The blocked phone is now a staff phone of the replying business.
@@ -56,7 +56,7 @@ pub enum LinkReply {
 }
 
 /// The 4 PIN digits of a text that is exactly `LINK` and 4 digits, any case, any spaces around
-/// or between (CALL-011, D-3079); any other text is `None` and keeps its usual path.
+/// or between (CALL-011); any other text is `None` and keeps its usual path.
 #[must_use]
 pub fn link_pin(text: &str) -> Option<&str> {
     let mut words = text.split_whitespace();
@@ -66,7 +66,7 @@ pub fn link_pin(text: &str) -> Option<&str> {
 }
 
 /// Handles business `business`'s LINK reply from linked phone `from` with `pin` at `now`, on the
-/// caller's transaction (CALL-011, CALL-003, CALL-012, CALL-025, D-3079): links the pending
+/// caller's transaction (CALL-011, CALL-003, CALL-012, CALL-025): links the pending
 /// blocked phone as a staff phone, or refuses with no change but the daily refusal count.
 ///
 /// # Errors
@@ -101,10 +101,10 @@ pub async fn link_reply(
 
 /// Holds the phone's transaction locks, one per index-key version of its digest, until the
 /// caller's transaction ends, so parallel LINK replies from one phone read and count refusals one
-/// at a time and never compare more than 3 PINs a day (CALL-025, D-3567). While a key rotation
+/// at a time and never compare more than 3 PINs a day (CALL-025). While a key rotation
 /// rolls out, an instance that knows only the old key and one that knows both share the old
-/// digest's lock (L-2373, D-7653). Each lock is its own statement, in ascending digest order, so
-/// two replies never wait for each other in a circle (as `messaging`'s opt-out, D-4418).
+/// digest's lock. Each lock is its own statement, in ascending digest order, so
+/// two replies never wait for each other in a circle (as `messaging`'s opt-out).
 async fn lock_phone(conn: &mut PgConnection, keys: &[(u16, [u8; 32])]) -> Result<(), CallsError> {
     let mut digests: Vec<&[u8; 32]> = keys.iter().map(|(_, digest)| digest).collect();
     digests.sort_unstable();
@@ -185,7 +185,7 @@ async fn forget_spent(
 /// The one live, unused pending link on an open line of `business` whose stored PIN is `pin`, when
 /// `from` is the business's main phone (CALL-012); locked for the link. PINs are unique per pool
 /// number only, so two lines of one business can share one: then nothing matches, the reply fails
-/// closed (D-3567).
+/// closed.
 async fn matching_request(
     conn: &mut PgConnection,
     vault: &Vault,
@@ -302,7 +302,7 @@ async fn file_and_use(
     Ok(true)
 }
 
-/// CALL-011, BIZ-038, D-3675: the ID of line `line`'s pending link while it is live at `now`
+/// CALL-011, BIZ-038: the ID of line `line`'s pending link while it is live at `now`
 /// (never used, `now` before its `expires_at`): the object an email's "Link this phone" link
 /// names. `None` when the line has none.
 ///
@@ -325,7 +325,7 @@ pub async fn pending_link(
     .map_err(|_| CallsError::Database)
 }
 
-/// How a "Link this phone" action ended (CALL-011, CALL-012, D-3675).
+/// How a "Link this phone" action ended (CALL-011, CALL-012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkAction {
     /// The owner linked the blocked phone: it works at once.
@@ -338,7 +338,7 @@ pub enum LinkAction {
     Refused,
 }
 
-/// CALL-011, CALL-012, BIZ-033, D-3675: links pending link `request`'s blocked phone for the
+/// CALL-011, CALL-012, BIZ-033: links pending link `request`'s blocked phone for the
 /// signed-in person `by`, on the caller's transaction. Only a live pending link (`now` before
 /// its `expires_at`, never used) of `by.business` links, in a savepoint: the staff phone
 /// (`businesses::api::link_pending_phone`), its digests in the sender directory, held out of it

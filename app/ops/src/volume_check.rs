@@ -1,4 +1,4 @@
-//! The daily database-volume check (OPS-052, T525, D-492, D-3880, D-4044, D-4280).
+//! The daily database-volume check (OPS-052).
 //!
 //! [`check_volume`] reads `pg_database_size(current_database())` and compares it with the
 //! volume's size in bytes (the setting `LAFTLY_DB_VOLUME_BYTES`, passed in by `server`'s
@@ -9,7 +9,7 @@
 //! its own kind, through `raise_kind_once`, so a level that lasts leaves one open alert. Neither
 //! starts safe mode: safe mode reads only pushed High alerts and skips `ops.volume_high`.
 //!
-//! T779 (D-5081, F34): each run also resolves, as the system actor, the open volume alerts whose
+//! Each run also resolves, as the system actor, the open volume alerts whose
 //! level no longer holds ([`resolve_kind`]: below 70% both, below 85% the High one), so the next
 //! breach raises a fresh alert. A resolution is written as `alerts`' private `acknowledge_one`
 //! does: `resolved_at`, a `system` `ops.alert_ack` row and an `ops.alert_acknowledged` audit row,
@@ -51,7 +51,7 @@ pub fn volume_level(size: u64, volume: u64) -> VolumeLevel {
     }
 }
 
-/// OPS-052, D-5081: compares this database's size with `volume` bytes and raises the level's
+/// OPS-052: compares this database's size with `volume` bytes and raises the level's
 /// alert once while it lasts (Low as `normal` [`VOLUME_LOW_ALERT`], High as `high`
 /// `ops.volume_high`), resolving the ones that no longer hold: below 70% both, below 85% the High
 /// one; at 85% or more an open Low one stays beside the High one. Returns the level.
@@ -81,7 +81,7 @@ pub async fn check_volume(db: &mut PgConnection, volume: u64) -> Result<VolumeLe
     Ok(level)
 }
 
-/// OPS-052, D-5081: resolves every open unscoped alert of `kind` as the system, in one
+/// OPS-052: resolves every open unscoped alert of `kind` as the system, in one
 /// transaction under the kind's `raise_kind_once` lock: its `resolved_at`, a `system`
 /// `ops.alert_ack` row and one [`ALERT_ACKNOWLEDGED_ACTION`] audit row each. Returns how many.
 async fn resolve_kind(db: &mut PgConnection, kind: &'static str) -> Result<usize, OpsError> {

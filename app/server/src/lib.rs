@@ -1,11 +1,11 @@
-//! The composition root both binaries share (`docs/architecture.md` section 2; SEC-029, D-481).
+//! The composition root both binaries share (`docs/architecture.md` section 2; SEC-029).
 //!
 //! `server` (the `web` process) and `worker` call only what is here: the TLS
 //! provider every outside connection uses, the settings and logging start-up,
 //! the router, and the shutdown signal. A module's routes go in `router.rs` ([`build_router`]) or
 //! `router/pages.rs`, its task handlers in `registry.rs` ([`register_handlers`],
 //! [`worker_registry`]) or the `registry_*` file of its kind, and what is built from the settings in
-//! `startup_parts.rs` (D-7624); nothing else in the app knows about HTTP status codes or process
+//! `startup_parts.rs`; nothing else in the app knows about HTTP status codes or process
 //! signals.
 
 use std::io;
@@ -113,7 +113,7 @@ pub(crate) use startup_parts::vault_from;
 use static_files::StaticRoot;
 
 /// Installs rustls' aws-lc-rs provider as the process default, so sqlx and
-/// reqwest share one TLS provider (D-481, D-488). Call it first in `main`.
+/// reqwest share one TLS provider. Call it first in `main`.
 ///
 /// # Errors
 ///
@@ -125,7 +125,7 @@ pub fn install_crypto_provider() -> io::Result<()> {
         .map_err(|_| io::Error::other("a rustls crypto provider is already installed"))
 }
 
-/// Checks and installs the compiled-in brand file before anything renders (WORD-001, D-1932),
+/// Checks and installs the compiled-in brand file before anything renders (WORD-001),
 /// then reads the settings from [`env_pairs`] and starts the JSON log
 /// and Sentry, so a bad configuration stops the process before it serves or
 /// claims anything (SEC-002, SEC-036, PRIV-016, PRIV-017). Hold the guard
@@ -147,7 +147,7 @@ pub fn start_up() -> io::Result<(Settings, LogGuard)> {
 
 /// `payments`' release minter, made from `privacy`'s mint the first time it is asked for, so the
 /// mint is taken once per process however often the composition is built; the Stripe webhook route
-/// (T224) hands it verified events (SEC-030, D-488, D-1477).
+/// hands it verified events (SEC-030).
 pub fn release_minter() -> &'static Minter {
     static MINTER: OnceLock<Minter> = OnceLock::new();
     MINTER.get_or_init(|| Minter::new(laftly_privacy::api::release_mint()))
@@ -155,8 +155,8 @@ pub fn release_minter() -> &'static Minter {
 
 /// `privacy`'s session mint, taken the first time it is asked for, so it is taken once per process
 /// however often the composition is built and every server test file shares it; the business
-/// session extractor makes its `BusinessSessionProof` with it for `picks`' released view (SEC-046,
-/// D-488, D-1739).
+/// session extractor makes its `BusinessSessionProof`
+/// with it for `picks`' released view (SEC-046).
 pub fn session_minter() -> &'static SessionMint {
     static MINT: OnceLock<SessionMint> = OnceLock::new();
     MINT.get_or_init(laftly_privacy::api::session_mint)
@@ -164,7 +164,7 @@ pub fn session_minter() -> &'static SessionMint {
 
 /// Registers SIGINT and SIGTERM now and returns a future that finishes on the
 /// first of them, so the web server drains and the worker stops claiming
-/// before the host's grace period ends (a container stop sends SIGTERM; D-491).
+/// before the host's grace period ends (a container stop sends SIGTERM).
 ///
 /// # Errors
 ///

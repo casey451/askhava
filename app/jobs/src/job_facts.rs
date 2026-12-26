@@ -1,11 +1,11 @@
 //! A job's catalog category code and remaining candidate job type codes, as append-only narrowing
-//! rows in `jobs.job_facts` (INT-018, FEE-005, FEE-045; D-2330, D-3157).
+//! rows in `jobs.job_facts` (INT-018, FEE-005, FEE-045).
 //!
 //! The first row is written at card send; a later row may only narrow (the same category, a strict
 //! subset of the latest set). The latest row is what the pick reads to fix the introduction fee by
-//! job size (T340). Codes only: every fact derived from them is resolved from the catalog then.
+//! job size. Codes only: every fact derived from them is resolved from the catalog then.
 //! [`categories_of`] reads many jobs' latest categories in one statement for the home page's trade
-//! count (WEB-028, D-4098, T592).
+//! count (WEB-028).
 
 use std::collections::BTreeSet;
 
@@ -56,7 +56,7 @@ pub enum FactsError {
     Database,
 }
 
-/// The pure narrowing rule (INT-018, D-2330): `Ok(None)` when `next` equals the latest row,
+/// The pure narrowing rule (INT-018): `Ok(None)` when `next` equals the latest row,
 /// `Ok(Some(set))` (sorted, deduplicated) when it may be appended, otherwise the refusal.
 fn narrow(
     latest: Option<&JobFacts>,
@@ -81,7 +81,7 @@ fn narrow(
 }
 
 /// Records job `job`'s category and candidate job types in the caller's transaction `tx` (INT-018,
-/// FEE-005, D-2330): locks the `jobs.job` row first, so concurrent calls apply one after the
+/// FEE-005): locks the `jobs.job` row first, so concurrent calls apply one after the
 /// other, then appends a row when it is the first or narrows the latest; the same set again writes
 /// nothing; anything else is refused and writes nothing.
 ///
@@ -141,7 +141,7 @@ pub async fn job_facts(conn: &mut PgConnection, job: Uuid) -> Result<Option<JobF
     }))
 }
 
-/// WEB-028, INT-018, D-4098: the distinct categories of the latest facts row of each job in `jobs`,
+/// WEB-028, INT-018: the distinct categories of the latest facts row of each job in `jobs`,
 /// in one statement however many jobs are listed; a job with no row adds nothing (as
 /// [`job_facts`]' `None`), and an empty list answers an empty set.
 ///

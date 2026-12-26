@@ -1,8 +1,8 @@
 //! The number words a phone number can be spelled in, English and Spanish, for every text screen.
-//! Requirements: BIZ-022, CARD-008, PICK-007. Decisions: D-7426, D-7653.
+//! Requirements: BIZ-022, CARD-008, PICK-007.
 //!
 //! `ai`'s output checks and `businesses`' About us screen each kept a list of single digits, so
-//! "fifty-five, fifty-five, twelve" or "cincuenta y cinco, doce" passed (Hermes L-2582). Words are
+//! "fifty-five, fifty-five, twelve" or "cincuenta y cinco, doce" passed. Words are
 //! given folded ([`crate::text_fold::fold`]): no accents, lower case.
 
 /// Words for one digit.
@@ -80,7 +80,7 @@ fn plain(word: &str) -> Option<usize> {
 
 /// How many digits word `i` of `words` spells: 1 for "five", 2 for "fifty", "doce" or "treinta",
 /// and `Some(0)` for the "y" and the unit of "treinta y cinco", whose ten already gave both.
-/// `None` for a word that is no number (CARD-008, PICK-007, D-7653).
+/// `None` for a word that is no number (CARD-008, PICK-007).
 #[must_use]
 pub fn spoken_digits(words: &[&str], i: usize) -> Option<usize> {
     let at = |n: Option<usize>| n.and_then(|n| words.get(n)).copied().unwrap_or_default();
@@ -98,7 +98,7 @@ pub fn spoken_digits(words: &[&str], i: usize) -> Option<usize> {
 }
 
 /// The words of `folded`, cut at every mark and between a letter and a digit, each with whether it
-/// touches the word before it: "5five 01" is "5", "five" (touching) and "01" (CARD-008, D-7653).
+/// touches the word before it: "5five 01" is "5", "five" (touching) and "01" (CARD-008).
 /// `char::is_numeric` is a digit in any script.
 #[must_use]
 pub fn number_tokens(folded: &str) -> Vec<(&str, bool)> {
@@ -128,7 +128,7 @@ mod tests {
         (0..words.len()).map(|i| spoken_digits(&words, i)).collect()
     }
 
-    /// L-2582, D-7653: tens and teens spell two digits, "treinta y cinco" is one number, and "y",
+    /// Tens and teens spell two digits, "treinta y cinco" is one number, and "y",
     /// "un" and "once" are no number on their own.
     #[test]
     fn number_words_give_their_digits() {
@@ -146,7 +146,7 @@ mod tests {
         assert_eq!(spoken_digits(&[], 0), None);
     }
 
-    /// L-2592, D-7653: a letter beside a digit starts a new word, any mark ends one.
+    /// A letter beside a digit starts a new word, any mark ends one.
     #[test]
     fn tokens_part_letters_and_digits() {
         assert_eq!(
@@ -162,7 +162,7 @@ mod tests {
         assert_eq!(number_tokens(" - "), []);
     }
 
-    /// D-7425: every listed word is kept folded, so none is one a folded text can never match.
+    /// Every listed word is kept folded, so none is one a folded text can never match.
     #[test]
     fn every_number_word_is_folded() {
         for word in [UNITS, TWO_DIGITS, SPANISH_TENS, SPANISH_UNITS].concat() {

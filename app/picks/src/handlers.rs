@@ -1,9 +1,9 @@
-//! The pick notice and the Confirm window's timer (PICK-019, PICK-037; D-345, D-491, D-807).
+//! The pick notice and the Confirm window's timer (PICK-019, PICK-037).
 //!
 //! [`run_pick_notice`] is the handler on `picks.pick_made`: it resolves the owner and every
 //! "Confirm and billing" member through `businesses::api::notice_addresses` (picks purpose) and
 //! queues one `messaging.business_notice` task with their opaque address IDs, the pick, the job
-//! number and the window's length, for `messaging` to send through T094's email pipeline by the
+//! number and the window's length, for `messaging` to send through the email pipeline by the
 //! business's chosen channels. The window counts from the real send, so the sender calls
 //! [`notice_sent`] with that instant and the same [`ConfirmSettings`] (read once from
 //! `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) before it renders, and fills "Accept by" from the deadline
@@ -14,25 +14,25 @@
 //! their end, so the lapse runs whichever of `jobs`' timer and the task comes first (`jobs` cannot
 //! call `picks`). An emergency picked between 8 p.m. and 8 a.m. of a business that doesn't get
 //! emergency requests at night, whose notice `messaging` holds to 8 a.m., waits from 8 a.m. until
-//! that send (D-7580).
+//! that send.
 //!
-//! T491 (PICK-019, PICK-044, PICK-046, PICK-047, D-3750, D-3805): the lapse is the one `pick_ended`
+//! PICK-019, PICK-044, PICK-046, PICK-047: the lapse is the one `pick_ended`
 //! runs: `confirm_reminders::lapse` (the pick expires, then `backup_choice`; never paused, since a
 //! CANCEL pause withdraws the waiting pick first, CON-029), the job back to Quotes ready only when
 //! no pick then waits, then PICK-047's or PICK-046's text event after the last job move. A window
 //! end that finds the job already in Quotes ready (`jobs`' backstop or the emergency 60 minutes got
 //! there first) lapses at the later of its due time and the worker's now, so a late worker never
 //! starts the backup's window in the past; a notice sent after that lapses at its send.
-//! T214 (PICK-050, D-3024): the notice's values carry `cant_take`, the pick's "Can't take it" page.
-//! T456 (PICK-043, D-3675, D-3890): [`start_window`] stores the window's end in
+//! PICK-050: the notice's values carry `cant_take`, the pick's "Can't take it" page.
+//! PICK-043: [`start_window`] stores the window's end in
 //! `picks.pick.confirm_due`; [`hold_ask`] reads a waiting pick's HOLD facts and [`hold_pick`] adds
 //! the HOLD's business hours to that end once, restarting `jobs`' backstop and queueing a new
 //! [`CONFIRM_ENDS_KIND`] task, so the earlier one finds a moved `timer_from` and does nothing.
-//! T543 (BIZ-034, PICK-043, D-285, D-3890): [`notice_sent`] starts a non-emergency window at
+//! BIZ-034, PICK-043: [`notice_sent`] starts a non-emergency window at
 //! `window_start(sent, away_until, emergency)` (`businesses::api::away_until`), so a pick sent
 //! while its business is away starts its clock when away ends, marked `away_delayed` (no text to
 //! the homeowner); a held window queues one [`HOLD_END_TEMPLATE`] notice to the business.
-//! T579 (TXT-035, BIZ-036, BIZ-037, D-6764): the pick notice also carries `texts`, the approved
+//! TXT-035, BIZ-036, BIZ-037: the pick notice also carries `texts`, the approved
 //! phones of its recipients when the business chose text and the stored switch is on.
 
 use jiff::Timestamp;
@@ -72,7 +72,7 @@ use crate::status::{awaits_confirm, confirm_backstop_minutes, pick_lost, returne
 /// The `core.task` kind of the Confirm window's end (PICK-019).
 pub const CONFIRM_ENDS_KIND: &str = "picks.confirm_ends";
 
-/// The business notice a HOLD sends with the window's new end (PICK-043, D-3890).
+/// The business notice a HOLD sends with the window's new end (PICK-043).
 pub const HOLD_END_TEMPLATE: &str = "hold_end_notice";
 
 const DB_FAILED: HandlerError = HandlerError("pick window database statement failed");
@@ -84,17 +84,17 @@ pub(crate) fn id(payload: &Value, name: &str) -> Result<Uuid, HandlerError> {
         .ok_or(HandlerError("pick event is missing an ID"))
 }
 
-/// The `picks.pick_made` handler (PICK-037, BIZ-019, D-491): queues the pick notice to the owner
+/// The `picks.pick_made` handler (PICK-037, BIZ-019): queues the pick notice to the owner
 /// and every "Confirm and billing" member, once per pick; the emergency subject on an emergency
 /// job. `window` is `settings`' Confirm window in business minutes; the "Accept by <time>" is the
-/// deadline [`notice_sent`] returns at the send, from the same settings (D-1503). `cant_take` is
-/// the pick's "Can't take it" page ([`cant_take_link`], PICK-050, D-3024). TXT-035, BIZ-037,
-/// D-6764: `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
-/// PICK-044, D-7580: an emergency picked at night of a business without after-hours waits from
+/// deadline [`notice_sent`] returns at the send, from the same settings. `cant_take` is
+/// the pick's "Can't take it" page ([`cant_take_link`], PICK-050). TXT-035, BIZ-037:
+/// `texts` lists the approved phones [`pick_texts`] finds; `to` stays the email list.
+/// PICK-044: an emergency picked at night of a business without after-hours waits from
 /// 8 a.m. ([`wait_for_morning`]). QH-004, BIZ-037: an emergency's `night_to` lists the people
-/// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]). PICK-044,
-/// D-7599: `at_once_until` lets a day pick's notice go just after 8 p.m. ([`at_once_until`]). A run
-/// repeated after the job became an emergency queues nothing more ([`queue_once`], L-3149).
+/// `messaging` emails at once when the notice is sent at night ([`night_mailboxes`]). PICK-044:
+/// `at_once_until` lets a day pick's notice go just after 8 p.m. ([`at_once_until`]). A run
+/// repeated after the job became an emergency queues nothing more ([`queue_once`]).
 ///
 /// # Errors
 /// A fixed sentence for a malformed event or a failed statement; the queue tries again.
@@ -142,7 +142,7 @@ pub async fn run_pick_notice(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// PICK-037, D-491, L-3149: queues pick `pick`'s notice once, whatever its template: one key per
+/// PICK-037: queues pick `pick`'s notice once, whatever its template: one key per
 /// pick, the words `pick_notice` for an emergency too. A notice queued before D-7665 may hold the
 /// emergency template's own key; then nothing more is queued.
 async fn queue_once(tx: &mut PgConnection, pick: Uuid, payload: Value) -> Result<(), HandlerError> {
@@ -158,7 +158,7 @@ async fn queue_once(tx: &mut PgConnection, pick: Uuid, payload: Value) -> Result
     Ok(())
 }
 
-/// PICK-044, BIZ-007, QH-005, D-7580: an emergency pick made between 8 p.m. and 8 a.m. (its
+/// PICK-044, BIZ-007, QH-005: an emergency pick made between 8 p.m. and 8 a.m. (its
 /// `picked_at`, a backup's too) of a business that doesn't get emergency requests at night
 /// ([`NightLine::SeesAtEight`]) has its job's 60 clock minutes start no earlier than the next
 /// 8 a.m., when its held notice goes; [`notice_sent`] then restarts them at the real send. A
@@ -188,7 +188,7 @@ async fn picked_at(tx: &mut PgConnection, pick: Uuid) -> Result<Timestamp, Picks
         .map_err(|_| PicksError::Database)
 }
 
-/// TXT-035, BIZ-036, BIZ-037, D-6764: the pick notice's text recipients, built as
+/// TXT-035, BIZ-036, BIZ-037: the pick notice's text recipients, built as
 /// `quotes`' `queue_card_notice` builds its own: one `{"mailbox", "phone"}` per approved phone of
 /// the owner and every "Confirm and billing" member when the business chose text or both and the
 /// stored business-texting switch is on. Only the stored switch is read (this handler has no
@@ -214,14 +214,14 @@ async fn pick_texts(tx: &mut PgConnection, business: Uuid) -> Result<Vec<Value>,
         .collect())
 }
 
-/// PICK-019, PICK-044, D-345, D-381, D-3750: starts pick `pick`'s Confirm window from `sent_at`,
+/// PICK-019, PICK-044: starts pick `pick`'s Confirm window from `sent_at`,
 /// the pick notice's real send (whole seconds), and returns its end, the notice's "Accept by";
 /// none for an emergency job (PICK-044), whose `jobs` wait of 60 clock minutes restarts at the
-/// send unless it already counts from then or later (D-7580), with one [`CONFIRM_ENDS_KIND`] task
+/// send unless it already counts from then or later, with one [`CONFIRM_ENDS_KIND`] task
 /// at its end. `jobs`' backstop of any other job is restarted one
 /// business minute past the end, so the window's own task decides. A repeat with the same instant
-/// restarts nothing and queues nothing new (D-1503). PICK-037, D-4361: the send also queues the
-/// pick's first reminder run ([`remind`], `reminder_run.rs`), once per pick and time. BIZ-034, D-285: while the business is away
+/// restarts nothing and queues nothing new. PICK-037: the send also queues the
+/// pick's first reminder run ([`remind`], `reminder_run.rs`), once per pick and time. BIZ-034: while the business is away
 /// at the send, a non-emergency window starts when away ends and the pick is marked
 /// `away_delayed`; an emergency pick never waits.
 ///
@@ -231,7 +231,7 @@ async fn pick_texts(tx: &mut PgConnection, business: Uuid) -> Result<Vec<Value>,
 /// `jobs` already returned the job to Quotes ready (its backstop or an emergency's 60 minutes fired
 /// before the send) the lapse runs first at `sent_at` (PICK-046, PICK-047), and in any other lost
 /// status the pick is stored as expired, or as `payment_failed` when its business had pressed
-/// Confirm (OPS-034, D-4349), so no "Accept by" goes for a dead pick (PICK-035, D-1503).
+/// Confirm (OPS-034), so no "Accept by" goes for a dead pick (PICK-035).
 /// [`PicksError::Job`] or [`PicksError::Database`].
 pub async fn notice_sent(
     db: &mut PgConnection,
@@ -279,7 +279,7 @@ pub async fn notice_sent(
     Ok(Some(due))
 }
 
-/// OPS-034, PICK-035, PICK-046, D-4349, D-4932: ends waiting pick `pick`, locked by the caller,
+/// OPS-034, PICK-035, PICK-046: ends waiting pick `pick`, locked by the caller,
 /// whose `job` closed or was cancelled before the notice went, at `at`. A pick whose business
 /// pressed Confirm (the job entered Payment pending at or after the pick's `picked_at`) ends
 /// through [`end_pending`] as `payment_failed`, so it is never counted as a lapsed pick; every
@@ -303,8 +303,8 @@ async fn end_dead(
     Ok(())
 }
 
-/// PICK-044, D-3750: queues the emergency pick's [`CONFIRM_ENDS_KIND`] task at the end of `jobs`'
-/// 60 clock minutes counted from `from`, the job's `timer_from` after the send (D-7580),
+/// PICK-044: queues the emergency pick's [`CONFIRM_ENDS_KIND`] task at the end of `jobs`'
+/// 60 clock minutes counted from `from`, the job's `timer_from` after the send,
 /// deduped as the normal window's, so the lapse runs even when `jobs`' timer returns the job first.
 async fn emergency_window(
     tx: &mut PgConnection,
@@ -381,7 +381,7 @@ async fn store_due(tx: &mut PgConnection, pick: Uuid, due: Timestamp) -> Result<
     .map_err(|_| PicksError::Database)
 }
 
-/// BIZ-034, PICK-043, D-285: marks waiting pick `pick` as one whose Confirm clock started when
+/// BIZ-034, PICK-043: marks waiting pick `pick` as one whose Confirm clock started when
 /// its business's away time ended, so a HOLD on it is refused.
 async fn mark_away_delayed(tx: &mut PgConnection, pick: Uuid) -> Result<(), PicksError> {
     sqlx::query!(
@@ -394,7 +394,7 @@ async fn mark_away_delayed(tx: &mut PgConnection, pick: Uuid) -> Result<(), Pick
     .map_err(|_| PicksError::Database)
 }
 
-/// PICK-043, BIZ-036, D-3890: queues one [`BUSINESS_NOTICE_KIND`] task at `now` telling pick
+/// PICK-043, BIZ-036: queues one [`BUSINESS_NOTICE_KIND`] task at `now` telling pick
 /// `pick`'s business on `job` the window's new end `due` (Arizona time, filled by `messaging`),
 /// to its picks-and-release addresses by their chosen channels, once per pick. The homeowner
 /// gets no text.
@@ -466,7 +466,7 @@ async fn ask_of(db: &mut PgConnection, row: &HoldRow, by: Roles) -> Result<HoldA
     })
 }
 
-/// PICK-043, BIZ-034, D-1956: waiting pick `pick`'s business and its HOLD facts as asked by `by`
+/// PICK-043, BIZ-034: waiting pick `pick`'s business and its HOLD facts as asked by `by`
 /// (an emergency job, a stored HOLD, an Away-delayed clock), read without a lock for the Hold
 /// link's check before it is used; none when the pick does not wait.
 ///
@@ -484,7 +484,7 @@ pub async fn hold_ask(
     Ok(Some((row.business, ask)))
 }
 
-/// PICK-043, PICK-045, D-252, D-284, D-344, D-3675: a HOLD by `by` at `now` on waiting pick
+/// PICK-043, PICK-045: a HOLD by `by` at `now` on waiting pick
 /// `pick`, in one transaction: locks the pick, re-reads its facts and computes the new end with
 /// `hold` over the stored `confirm_due` and `rules`; stores it once (`extend_once`), writes it
 /// to `confirm_due`, restarts `jobs`' backstop `rules.hold_minutes` business minutes later and
@@ -540,7 +540,7 @@ async fn hold_locked(
     Ok(Ok(new_due))
 }
 
-/// PICK-043, D-3750: moves pick `pick`'s window on `job` to end at `due`, `minutes` business
+/// PICK-043: moves pick `pick`'s window on `job` to end at `due`, `minutes` business
 /// minutes later than before: the stored end, `jobs`' backstop (its wait start moved by the same
 /// minutes, so it still ends one business minute past the window) and a new
 /// [`CONFIRM_ENDS_KIND`] task fenced on the new start.
@@ -571,7 +571,7 @@ pub async fn run_confirm_ends(pool: PgPool, task: Claimed) -> Result<(), Handler
 }
 
 /// The [`CONFIRM_ENDS_KIND`] handler on the worker clock's `now` (PICK-019, PICK-044, PICK-046,
-/// PICK-047, JOB-006, D-3750, D-4187): for a pick still waiting, a job in Awaiting confirm whose
+/// PICK-047, JOB-006): for a pick still waiting, a job in Awaiting confirm whose
 /// wait still counts from the task's `from`, or a job already back in Quotes ready (`jobs`'
 /// backstop or the emergency 60 minutes came first), lapses ([`lapse_at`]) at the later of the
 /// task's due time and `now`, so a late worker never starts the backup's window in the past; a
@@ -609,7 +609,7 @@ pub async fn run_confirm_ends_at(
     tx.commit().await.map_err(|_| DB_FAILED)
 }
 
-/// L-3152 (D-491, PRIV-016): the fixed sentence for a lapse stopped by `error`, naming the step that
+/// PRIV-016: the fixed sentence for a lapse stopped by `error`, naming the step that
 /// failed and never a value, so only a database fault reads as one.
 pub(crate) const fn lapse_failed(error: &PicksError) -> HandlerError {
     match error {
@@ -632,7 +632,7 @@ pub(crate) fn second(payload: &Value, name: &str) -> Result<Timestamp, HandlerEr
         .ok_or(HandlerError("confirm-window task is missing a time"))
 }
 
-/// PICK-019, PICK-046, PICK-047, CON-029, D-3750: the lapse of waiting pick `pick` of `business`
+/// PICK-019, PICK-046, PICK-047, CON-029: the lapse of waiting pick `pick` of `business`
 /// on `job` at `at`, inside the caller's transaction, as `pick_ended` runs it: the pick expires and
 /// moves to her backup ([`lapse`], never paused: a pause withdraws the waiting pick first), the job
 /// returns from Awaiting confirm to Quotes ready only when no pick then waits, and after that last

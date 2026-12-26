@@ -1,13 +1,13 @@
 //! The homeowner portal: sign-in by phone and texted code, her own record, the texts-off switch
 //! and the forms of "Download my data" (SEC-008, PRIV-012, PRIV-021, PRIV-031, SEC-046, CON-035,
-//! A11Y-032; T087, D-1934 to D-1939).
+//! A11Y-032).
 //!
 //! [`send_sign_in_code`] texts a Verify code only to a number on file and answers the same either
 //! way (a failed vault read is logged and is an error, never "not on file"); the code page carries
 //! the typed number back to [`HOMEOWNER_CODE_ROUTE`], where [`finish_sign_in`] starts the 30-day
 //! homeowner session only after Verify says the code is right (a wrong code is an `auth_failed`
 //! event). Both keep the code bound to sign-in by her contact's local challenge
-//! (`crate::code_challenge`, SEC-055, T346): a check with no live challenge or no try left never
+//! (`crate::code_challenge`, SEC-055): a check with no live challenge or no try left never
 //! reaches Verify, and both take the pool and hold no connection across Verify. Her record is read only through [`OnFile::read`],
 //! which takes her session's `HomeownerSessionProof` and opens her own contact alone (SEC-046).
 //! [`turn_texts_off`] puts her number on the one suppression list at once, logged with channel
@@ -15,9 +15,9 @@
 //! [`homeowner_page`] renders every screen of `templates/homeowner_home.html`, which asks for no
 //! SSN, driver's license or tax ID image and has no file field (PRIV-012). [`HomeFacts::read`]
 //! reads the home's facts through her own proof alone, with `texts_on` from `messaging`'s
-//! suppression reader (D-4025). `server::homeowner_portal` serves the sign-in, home and texts-off
-//! routes (T307); the data routes wait on T561; address and language changes wait on a vault update
-//! and a stored language (D-1935).
+//! suppression reader. `server::homeowner_portal` serves the sign-in, home and texts-off
+//! routes; the data routes wait on T561; address and language changes wait on a vault update
+//! and a stored language.
 
 use std::fmt;
 
@@ -40,17 +40,17 @@ use crate::data_download::DataRequestKind;
 use crate::security::{SecurityEvent, SecurityEventKind, store_security_event};
 use crate::session::{Realm, start_session};
 
-/// The portal home's path (served by `server::homeowner_portal`, T307).
+/// The portal home's path (served by `server::homeowner_portal`).
 pub const HOMEOWNER_HOME_ROUTE: &str = "/h";
 
-/// The sign-in page's path (served by `server::homeowner_portal`, T307).
+/// The sign-in page's path (served by `server::homeowner_portal`).
 pub const HOMEOWNER_SIGNIN_ROUTE: &str = "/h/sign-in";
 
 /// The sign-in code step's path: the code page posts the code and the typed number here (served
-/// by `server::homeowner_portal`, T307).
+/// by `server::homeowner_portal`).
 pub const HOMEOWNER_CODE_ROUTE: &str = "/h/sign-in/code";
 
-/// The texts-off switch's path (served by `server::homeowner_portal`, T307).
+/// The texts-off switch's path (served by `server::homeowner_portal`).
 pub const TEXTS_OFF_ROUTE: &str = "/h/texts-off";
 
 /// A homeowner session lasts 30 days on its device (SEC-008).
@@ -147,7 +147,7 @@ async fn contact_on_file(
 /// number not on file gets nothing and the same answer, so the page never says whether it is on
 /// file. The sign-in challenge of her contact is opened or reused and committed first
 /// ([`open_challenge`]); the send key is that challenge. No connection is held across Verify.
-/// L-0107, D-7402: `phone` is read once ([`UsPhone`]), so the number that finds her contact is
+/// `phone` is read once ([`UsPhone`]), so the number that finds her contact is
 /// the one Verify texts.
 ///
 /// # Errors
@@ -179,7 +179,7 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
 /// called) and Verify says `code` is the one sent to `phone`; the challenge is used in the
 /// session's transaction, so two right checks start one session. Anything else is
 /// [`HomeownerError::Refused`], logged as an `auth_failed` event with the contact's ID (never the
-/// phone) when the number is on file. No connection is held across Verify. L-0107, D-7402: Verify
+/// phone) when the number is on file. No connection is held across Verify. Verify
 /// checks the same [`UsPhone`] that found her contact.
 ///
 /// # Errors
@@ -281,7 +281,7 @@ pub struct HomeFacts {
 }
 
 impl HomeFacts {
-    /// PRIV-021, SEC-046, CON-035, D-4025: the home's facts of the contact `proof` names, and of
+    /// PRIV-021, SEC-046, CON-035: the home's facts of the contact `proof` names, and of
     /// no other: her phone and address through `read_own_contact` alone, `phone_last4` the
     /// number's last four digits, `texts_on` whether `messaging` finds the number off the
     /// suppression list, and `spanish` as the caller read it from her latest request.

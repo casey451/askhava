@@ -31,7 +31,7 @@ pub(super) fn read_unit(t: &Text, k: usize) -> (Unit, usize) {
 /// A second reading of the unit at `k` (or across separators), tried only when [`read_unit`]'s
 /// fails, so it can only add a stop: a year unit, `and|y` M (digits or a word) `months|meses`,
 /// then `old` (a full unit in the year unit's language) or `de edad` (a full Spanish one), ending
-/// after the tail (INT-038, D-6237, D-6275).
+/// after the tail (INT-038).
 pub(super) fn months_old(t: &Text, k: usize) -> Option<(Unit, usize)> {
     let s = skip_seps(t, k);
     let (end, n) = [s, k]
@@ -52,7 +52,7 @@ pub(super) fn months_old(t: &Text, k: usize) -> Option<(Unit, usize)> {
 }
 
 /// The unit at `k`; across a bounded colon or emoji separator only an age unit is read, so a
-/// separator never bridges to a non-age unit (D-6186).
+/// separator never bridges to a non-age unit.
 pub(super) fn unit_after(t: &Text, k: usize) -> (Unit, usize) {
     let s = skip_seps(t, k);
     match read_unit(t, s) {
@@ -61,7 +61,7 @@ pub(super) fn unit_after(t: &Text, k: usize) -> (Unit, usize) {
     }
 }
 
-/// Skips up to [`MAX_SEPS`] separators at `k`: a colon or an emoji piece (D-6186).
+/// Skips up to [`MAX_SEPS`] separators at `k`: a colon or an emoji piece.
 pub(super) fn skip_seps(t: &Text, k: usize) -> usize {
     let mut m = k;
     while m < k + MAX_SEPS && t.mark(m).is_some_and(|s| s == ":" || s.chars().all(emoji)) {

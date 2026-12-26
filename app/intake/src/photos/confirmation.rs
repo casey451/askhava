@@ -23,7 +23,7 @@ pub enum PhotoPress {
     Confirmed,
     /// "Take it off": the photo was deleted.
     Removed,
-    /// The photo she answered no longer waits (a stale or second press, D-6246), or the answer
+    /// The photo she answered no longer waits (a stale or second press), or the answer
     /// was neither: nothing changed.
     Nothing,
     /// Her card was shown already: nothing changed.
@@ -51,7 +51,7 @@ async fn opener(
     .map_err(|_| IntakeError::Database)
 }
 
-/// SEC-019 (T674, D-5083): whether `job` was opened by a request of the homeowner whose vault
+/// SEC-019: whether `job` was opened by a request of the homeowner whose vault
 /// contact is `contact`, as its first job or a linked one; her upload page serves only these.
 ///
 /// # Errors
@@ -75,7 +75,7 @@ async fn request_of(db: &mut PgConnection, job: Uuid) -> Result<Option<(Uuid, bo
     Ok(Some((conversation, shown.is_some())))
 }
 
-/// INT-044, CARD-013 (D-5082): whether `job`'s card was shown to her, after which its photos no
+/// INT-044, CARD-013: whether `job`'s card was shown to her, after which its photos no
 /// longer change; `false` for a job no request opened.
 ///
 /// # Errors
@@ -102,7 +102,7 @@ async fn confirmed(db: &mut PgConnection, conversation: Uuid) -> Result<Vec<Uuid
         .collect())
 }
 
-/// INT-044, CARD-013 (T674, D-4360, D-5084): the photos of `job` itself she confirmed show no
+/// INT-044, CARD-013: the photos of `job` itself she confirmed show no
 /// person and no house number, each once, newest first; only these may go on its card. A photo
 /// with no row never does, and neither does a confirmed photo of another job of the same request.
 ///
@@ -119,7 +119,7 @@ pub async fn confirmed_photos(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
     Ok(photos.into_iter().filter(|id| done.contains(id)).collect())
 }
 
-/// INT-044, CARD-013, PRIV-009 (T674, D-4360, D-5084, D-6246): her `answer` about `photo`, the
+/// INT-044, CARD-013, PRIV-009: her `answer` about `photo`, the
 /// photo her preview showed, only before her card was shown and only while `photo` is still one
 /// of `job`'s photos with no [`PHOTO_OK`] row; otherwise (a stale or repeated press, a removed
 /// photo, another job's photo) nothing, and never another photo in its place. Confirmed records

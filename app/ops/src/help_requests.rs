@@ -1,9 +1,9 @@
 //! Help requests: one row per request, its message references and the HELP keyword times
-//! (OPS-036, CON-034, PRIV-030; T151, D-348, D-3753, D-3881, D-3883, D-4044).
+//! (OPS-036, CON-034, PRIV-030).
 //!
 //! This module is the only writer of `ops.help_request`, `ops.help_message` and
 //! `ops.help_keyword` (`migrations/0194_help_requests.sql`) and their reader, beside
-//! `help_request_keys.rs`, which reads one homeowner's request IDs for "Delete my data" (T757). A message on an open request of the
+//! `help_request_keys.rs`, which reads one homeowner's request IDs for "Delete my data". A message on an open request of the
 //! same asker within [`HelpLimits::join_within`] of its opening joins it with no new notification;
 //! any other opens a new request, notified at once unless [`HelpLimits::daily`] requests were
 //! already notified that Arizona day. Each request also gets one OPS-032 push item of
@@ -142,11 +142,11 @@ pub async fn help_keyword_recent(
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-036, D-4044, JOB-006: one help message from `asker`, its words kept under `body_ref`, at
+/// OPS-036, JOB-006: one help message from `asker`, its words kept under `body_ref`, at
 /// `at`, answered by `due`: joins an open request opened within the join window, or opens one,
 /// notified now within the daily limit, with its OPS-032 push item. A `body_ref` already kept (a
 /// rerun) returns its request as joined, with nothing written; the whole check-then-insert runs
-/// under one transaction lock, so two requests at once cannot beat either limit (D-4278).
+/// under one transaction lock, so two requests at once cannot beat either limit.
 ///
 /// # Errors
 ///
@@ -188,7 +188,7 @@ pub async fn open_help_request(
 }
 
 /// Takes the help-request transaction lock (held to commit), then finds the request that already
-/// holds the asker's message `body_ref`, open or closed (JOB-006, D-4278).
+/// holds the asker's message `body_ref`, open or closed (JOB-006).
 async fn already_kept(db: &mut PgConnection, body_ref: Uuid) -> Result<Option<Uuid>, OpsError> {
     sqlx::query!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('ops.help_request', 151))) AS lock"#
@@ -263,7 +263,7 @@ async fn add_message(
     .map_err(|_| OpsError::Database)
 }
 
-/// OPS-036, D-3883: the owner's reply on `request`, its words kept under `body_ref` by the caller.
+/// OPS-036: the owner's reply on `request`, its words kept under `body_ref` by the caller.
 ///
 /// # Errors
 ///
@@ -277,7 +277,7 @@ pub async fn add_owner_reply(
     add_message(db, request, body_ref, (true, at)).await
 }
 
-/// OPS-036, D-3883: closes `request` at `at` (its open push item marked done) or, with `open`,
+/// OPS-036: closes `request` at `at` (its open push item marked done) or, with `open`,
 /// reopens it (listed again from `at`); false when it was already in that state or is unknown.
 ///
 /// # Errors
@@ -320,7 +320,7 @@ pub async fn set_help_closed(
     Ok(moved.is_some())
 }
 
-/// One help request with its messages, oldest first (D-3883).
+/// One help request with its messages, oldest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HelpRequest {
     /// The request.
@@ -341,7 +341,7 @@ pub struct HelpRequest {
     pub messages: Vec<(Uuid, bool, Timestamp)>,
 }
 
-/// D-491, D-3883: the open requests and their due times, soonest due first (T524's digest, T530).
+/// The open requests and their due times, soonest due first (the digest).
 ///
 /// # Errors
 ///
@@ -359,7 +359,7 @@ pub async fn open_help_requests(db: &mut PgConnection) -> Result<Vec<(Uuid, Time
         .collect())
 }
 
-/// D-3883: one request with its message references; `None` for an unknown ID.
+/// One request with its message references; `None` for an unknown ID.
 ///
 /// # Errors
 ///

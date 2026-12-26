@@ -1,4 +1,4 @@
-// Adding a passkey on the owner's "Sign-in methods" page (SEC-005, SEC-007, D-098). Pressing "Add a
+// Adding a passkey on the owner's "Sign-in methods" page (SEC-005, SEC-007). Pressing "Add a
 // passkey" POSTs the form's CSRF token to the button's data-route, which answers
 // {"challenge": "<row ID>", "options": "<webauthn-rs JSON, base64url binary fields>"}. The script
 // asks the browser to make the passkey, writes the answer as JSON into the form's hidden fields and

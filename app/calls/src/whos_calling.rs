@@ -1,4 +1,4 @@
-//! The who's-calling text (TXT-027, QH-004, TXT-014; T318, D-1687, D-2206, D-3118).
+//! The who's-calling text (TXT-027, QH-004, TXT-014).
 //!
 //! After a release opens the job's masked line, `picks` queues one [`WHOS_CALLING_KIND`] task per
 //! pick with [`queue_whos_calling`] (IDs, the request number and the emergency flag only, never a
@@ -16,13 +16,13 @@
 //! so failed sends are retried, then emailed (TXT-014, TXT-015). The outbox keys the text by its
 //! template, job, pick and recipient, so a repeated task never sends it twice.
 //!
-//! Her language (TXT-039, D-4052 item B22, T590): `calls` may not read `intake`, so the
+//! Her language (TXT-039): `calls` may not read `intake`, so the
 //! composition passes a [`JobLanguage`] to [`run_whos_calling_in`] (`server` gives it
 //! `intake::api::job_language`); the text and [`generic_name`] then follow her request's language.
 //! [`run_whos_calling`] and [`send_whos_calling`] read none and stay English, and a failed read
 //! sends English rather than holding a time-critical call text.
 //!
-//! Her consent (CON-005, CON-021, D-5848, D-6926, T693): [`run_whos_calling_consented`] also
+//! Her consent (CON-005, CON-021): [`run_whos_calling_consented`] also
 //! takes a [`JobSms`] (`server` gives it `intake::api::job_sms_consented`, the request's own
 //! `sms` record) and asks it before her send window: a request without one queues nothing, reads
 //! no phone and finishes as [`WhosCallingSent::NotTextable`]; a failed read fails the task so it
@@ -48,7 +48,7 @@ use sqlx::{Connection, PgConnection, PgPool};
 
 use crate::models::{CallsError, NotificationLine, notification_line};
 
-/// The task kind that sends the who's-calling text (TXT-027, D-1687).
+/// The task kind that sends the who's-calling text (TXT-027).
 pub const WHOS_CALLING_KIND: &str = "calls.whos_calling";
 /// The who's-calling text for a homeowner who takes the business's call (TXT-027).
 pub const WHOS_CALLING_TEMPLATE: &str = "whos_calling";
@@ -56,10 +56,10 @@ pub const WHOS_CALLING_TEMPLATE: &str = "whos_calling";
 pub const WHOS_CALLING_EMAIL_TEMPLATE: &str = "whos_calling_email";
 
 /// Claims the first task gets while it waits for a line `picks.line_retry` opens later: with the
-/// worker's backoff (30 seconds doubling to an hour) about 3 hours (D-3118).
+/// worker's backoff (30 seconds doubling to an hour) about 3 hours.
 pub const LINE_WAIT_ATTEMPTS: i32 = 10;
 
-/// TXT-039, D-4052 (B22): reads the language of job `job`'s homeowner texts, Spanish only when her
+/// TXT-039: reads the language of job `job`'s homeowner texts, Spanish only when her
 /// request is Spanish and Spanish conversations are on; `None` when the read fails (English is
 /// sent). Passed in by the composition because `calls` and `picks` may not call `intake`.
 pub type JobLanguage = for<'a> fn(
@@ -67,7 +67,7 @@ pub type JobLanguage = for<'a> fn(
     Uuid,
 ) -> Pin<Box<dyn Future<Output = Option<Language>> + Send + 'a>>;
 
-/// CON-005, CON-021, D-5848, D-6926: reads whether job `job`'s request has an `sms` consent
+/// CON-005, CON-021: reads whether job `job`'s request has an `sms` consent
 /// record of its own (`Some(false)` for none or no request), `None` when the read fails. Passed in
 /// by the composition because `calls` and `picks` may not call `intake`.
 pub type JobSms = for<'a> fn(
@@ -75,7 +75,7 @@ pub type JobSms = for<'a> fn(
     Uuid,
 ) -> Pin<Box<dyn Future<Output = Option<bool>> + Send + 'a>>;
 
-/// CON-005, CON-021, D-5848, D-6926: whether job `job`'s homeowner may be texted per `source`:
+/// CON-005, CON-021: whether job `job`'s homeowner may be texted per `source`:
 /// `Some(true)` with no source (the entry points that read none), else `source`'s read, `None`
 /// when it fails (the caller fails closed).
 pub async fn her_sms(db: &mut PgConnection, source: Option<JobSms>, job: Uuid) -> Option<bool> {
@@ -85,7 +85,7 @@ pub async fn her_sms(db: &mut PgConnection, source: Option<JobSms>, job: Uuid) -
     }
 }
 
-/// TXT-039, D-4052 (B22): the `(language, spanish_on)` pair for `render` from `source`'s read of
+/// TXT-039: the `(language, spanish_on)` pair for `render` from `source`'s read of
 /// job `job`: English with no source or a failed read.
 pub async fn her_language(
     db: &mut PgConnection,
@@ -105,7 +105,7 @@ pub async fn her_language(
 /// One pick's who's-calling text: IDs, the request number and the emergency flag only (PRIV-002).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WhosCalling {
-    /// The released pick; the task and the text are kept once per pick (D-3118).
+    /// The released pick; the task and the text are kept once per pick.
     pub pick: Uuid,
     /// The pick's job.
     pub job: Uuid,
@@ -181,7 +181,7 @@ pub enum WhosCallingSent {
     Inactive,
 }
 
-/// TXT-027: the business's name when it has no public name, in `language` (D-2206).
+/// TXT-027: the business's name when it has no public name, in `language`.
 #[must_use]
 pub const fn generic_name(language: Language) -> &'static str {
     match language {
@@ -190,7 +190,7 @@ pub const fn generic_name(language: Language) -> &'static str {
     }
 }
 
-/// TXT-027, D-3118: queues the one [`WHOS_CALLING_KIND`] task of `call`'s pick, due at `at`; a
+/// TXT-027: queues the one [`WHOS_CALLING_KIND`] task of `call`'s pick, due at `at`; a
 /// repeated release or retry queues none (one dedupe key per pick). `true` when this call queued
 /// it.
 ///
@@ -210,7 +210,7 @@ pub async fn queue_whos_calling(
     Ok(queued.is_some())
 }
 
-/// TXT-027, QH-001, QH-004, QH-006, PICK-018, D-1687: sends `call`'s who's-calling text (see the
+/// TXT-027, QH-001, QH-004, QH-006, PICK-018: sends `call`'s who's-calling text (see the
 /// module docs) in English: at once on an emergency job, else inside her window, else one task at
 /// the window's start. Reads her phone through `send_window`, so call it outside a transaction.
 ///
@@ -258,7 +258,7 @@ async fn send_in(
         NotificationLine::Inactive => return Ok(WhosCallingSent::Inactive),
         NotificationLine::Open(_) => {}
     }
-    // D-753: never hold the release or line lock across a vault read.
+    // Never hold the release or line lock across a vault read.
     let reach = send_window(db, vault, call.homeowner, now)
         .await
         .map_err(|_| CallsError::Messaging)?;
@@ -341,8 +341,8 @@ async fn hold(
 }
 
 /// The [`WHOS_CALLING_KIND`] handler (TXT-027): [`send_whos_calling`] for the task's pick, in
-/// English; a line not open yet fails the task so the worker runs it again after its backoff
-/// (D-3118).
+/// English; a line not open yet fails the task
+/// so the worker runs it again after its backoff.
 ///
 /// # Errors
 /// [`HandlerError`] for a bad payload, a failed send or a line not open yet.
@@ -355,7 +355,7 @@ pub async fn run_whos_calling(
     run(pool, keys, (None, None, None), task, now).await
 }
 
-/// TXT-027, TXT-039, D-4052 (B22): [`run_whos_calling`] with the text in her request's language,
+/// TXT-027, TXT-039: [`run_whos_calling`] with the text in her request's language,
 /// read through `language` (English when the read fails, never held).
 ///
 /// # Errors
@@ -370,7 +370,7 @@ pub async fn run_whos_calling_in(
     run(pool, keys, (Some(language), None, None), task, now).await
 }
 
-/// CON-005, CON-021, D-5848, D-6926, TXT-027, TXT-039: [`run_whos_calling_in`] that first asks
+/// CON-005, CON-021, TXT-027, TXT-039: [`run_whos_calling_in`] that first asks
 /// `sms` whether her request has its own `sms` consent record: without one nothing is queued and
 /// no phone is read (the task finishes); a failed read fails the task so it runs again.
 ///

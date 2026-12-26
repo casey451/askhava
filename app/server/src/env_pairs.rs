@@ -9,9 +9,9 @@
 use std::ffi::OsString;
 use std::io;
 
-/// Vault seal key, read at start beside the `LAFTLY_*` settings (D-1302).
+/// Vault seal key, read at start beside the `LAFTLY_*` settings.
 const VAULT_KEY: &str = "VAULT_KEY";
-/// Vault index key, read at start beside the `LAFTLY_*` settings (D-1302).
+/// Vault index key, read at start beside the `LAFTLY_*` settings.
 const VAULT_INDEX_KEY: &str = "VAULT_INDEX_KEY";
 
 /// Reads the process environment as Unicode pairs for start-up and router construction.

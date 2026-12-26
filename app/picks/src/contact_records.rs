@@ -1,5 +1,5 @@
 //! What `picks` holds of a vault contact, asked before a typed number's contact is deleted.
-//! Requirements: PRIV-032, PICK-005. Decisions: D-7676.
+//! Requirements: PRIV-032, PICK-005.
 
 use sqlx::PgConnection;
 use sqlx::types::Uuid;

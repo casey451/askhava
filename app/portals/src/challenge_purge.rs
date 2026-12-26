@@ -1,5 +1,5 @@
 //! The daily delete of old code challenges.
-//! Requirements: PRIV-010, SEC-055, PRIV-011. Decisions: D-7658.
+//! Requirements: PRIV-010, SEC-055, PRIV-011.
 //!
 //! A challenge is live for 10 minutes. Its row, record IDs and times only, stays 30 days from the
 //! day it was made, whoever it was for, so "Delete my data" leaves none behind for longer either.
@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::session::PortalsError;
 
-/// PRIV-010, D-7658: deletes every `portals.code_challenge` made more than 30 days before `now`,
+/// PRIV-010: deletes every `portals.code_challenge` made more than 30 days before `now`,
 /// used or not, at most `most` rows a statement; returns how many went. Safe to run twice.
 ///
 /// # Errors

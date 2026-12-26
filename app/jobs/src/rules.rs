@@ -3,19 +3,19 @@
 //! `tests/prop_job_machine.rs`.
 //!
 //! The timeouts here are each waiting status's backstop timer, set when the job enters it, on the
-//! business clock (8 a.m. to 8 p.m. Arizona time every day, JOB-007, D-004) or, for an emergency
+//! business clock (8 a.m. to 8 p.m. Arizona time every day, JOB-007) or, for an emergency
 //! job's confirm and payment waits, the 60-minute emergency clock (PICK-044). Later tasks add the
 //! finer timers that are not status moves (the Intake reminder at 24 hours, HOLD and away-time
 //! extensions, the Connected call check and check-ins). [`connected_move`] is where a Connected
 //! job's check-in reply leads (JOB-015) and [`after_windows`] what happens once every card's quote
-//! window has ended (JOB-025, TXT-042, D-140).
+//! window has ended (JOB-025, TXT-042).
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::{add_business_minutes, arizona, arizona_time};
 
 use crate::status::JobStatus;
 
-/// Intake closes early after 72 hours with no reply (INT-019, D-095).
+/// Intake closes early after 72 hours with no reply (INT-019).
 pub(crate) const INTAKE_HOURS: i64 = 72;
 /// Open becomes No quotes yet at this Arizona hour the next day (JOB-010).
 pub(crate) const NO_QUOTES_HOUR: i8 = 18;
@@ -105,7 +105,7 @@ pub enum CheckIn {
     Day14,
 }
 
-/// How the homeowner chose to be contacted (JOB-015, D-143).
+/// How the homeowner chose to be contacted (JOB-015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Contact {
     /// The business calls her.
@@ -114,7 +114,7 @@ pub enum Contact {
     Email,
 }
 
-/// Where a Connected job moves on `reply` (JOB-015, D-143): DONE to Done, PROBLEM to Closed, NO to
+/// Where a Connected job moves on `reply` (JOB-015): DONE to Done, PROBLEM to Closed, NO to
 /// Closed, except a day-3 NO under email contact, which records a no-show and returns the job to
 /// Quotes ready.
 #[must_use]
@@ -134,11 +134,11 @@ pub struct Windows {
     pub quoted: u32,
     /// Businesses whose card was sent (`<N>` in TXT-042).
     pub sent: u32,
-    /// Quotes she can still choose: not withdrawn and not a failed pick's (D-045).
+    /// Quotes she can still choose: not withdrawn and not a failed pick's.
     pub choosable: u32,
 }
 
-/// What ending every quote window does to a Quotes ready job (JOB-025, TXT-042, D-140).
+/// What ending every quote window does to a Quotes ready job (JOB-025, TXT-042).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowsEnd {
     /// No choosable quote is left: the job closes and she is told.

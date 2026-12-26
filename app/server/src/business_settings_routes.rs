@@ -1,5 +1,5 @@
 //! The served service-area settings, "This inbox is shared" switch and homeowner-calls contact
-//! card (BIZ-010, BIZ-058, SEC-027, BIZ-046, SEC-019, A11Y-030; T733, D-4727, D-4822, D-5318).
+//! card (BIZ-010, BIZ-058, SEC-027, BIZ-046, SEC-019, A11Y-030).
 //!
 //! [`routes`] serves `GET` and `POST` [`SERVICE_AREA_SETTINGS_ROUTE`] over `portals`'
 //! `service_area_settings_page` and `change_service_area`, `POST` [`SHARED_INBOX_ROUTE`] over
@@ -264,7 +264,7 @@ async fn area_post(
     }
 }
 
-/// `POST` [`SHARED_INBOX_ROUTE`] (SEC-027, SEC-038, D-333, D-478): marks or unmarks the signed-in
+/// `POST` [`SHARED_INBOX_ROUTE`] (SEC-027, SEC-038): marks or unmarks the signed-in
 /// member's own inbox shared through `set_inbox_shared`; a stale step-up is a 303 to the step-up
 /// page, anything else a 303 to the portal home (where a refused "mark" still shows unmarked).
 async fn shared_post(
@@ -303,7 +303,7 @@ async fn shared_post(
 /// SEC-038: the step-up page, returning to the portal home after the code.
 const STEP_UP_TO_HOME: &str = "/b/step-up?return=%2Fb";
 
-/// `GET` [`CONTACT_CARD_ROUTE`] (BIZ-046, CALL-017, D-344): the "<brand> homeowner calls" vCard
+/// `GET` [`CONTACT_CARD_ROUTE`] (BIZ-046, CALL-017): the "<brand> homeowner calls" vCard
 /// download holding exactly the current masked pool numbers; no homeowner detail. Changes nothing.
 async fn card_get(State(state): State<Settings>, jar: CookieJar) -> Response {
     if let Err(answer) = signed_in(&state, &jar).await {

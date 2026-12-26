@@ -1,5 +1,5 @@
-//! The weekly digest's not-covered roll-up by trade (OPS-041, OPS-030, INT-017; D-435, D-4202;
-//! T605).
+//! The weekly digest's not-covered roll-up
+//! by trade (OPS-041, OPS-030, INT-017).
 //!
 //! [`not_covered_by_trade`] counts the requests closed as not covered (one
 //! `intake.recruiting_demand` row per request and trade) in a half-open window, `from` counted and

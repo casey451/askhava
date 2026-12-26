@@ -1,26 +1,26 @@
 //! The payments adapter: Stripe behind one trait (FEE-032, SEC-018, SEC-032).
 //!
-//! Only `payments` (and `server` wiring it) may hold this adapter (FEE-032,
-//! D-595). Every create carries a derived idempotency key with no personal
+//! Only `payments` (and `server` wiring it) may hold this adapter (FEE-032).
+//! Every create carries a derived idempotency key with no personal
 //! data, and nothing here retries a charge (FEE-016); Stripe's form encoding
 //! and `Authorization: Bearer` key, so the stand-in, test mode and live differ
-//! only by the base URL and key (D-453).
+//! only by the base URL and key.
 //!
-//! A refund is read as Stripe reports it (D-1753, D-2066): [`PaymentsAdapter::send_refund`] and
+//! A refund is read as Stripe reports it: [`PaymentsAdapter::send_refund`] and
 //! [`PaymentsAdapter::read_refund`] return the Refund object with its status, which `payments`
 //! parses (`payments::api::RefundStripe`); `create_refund` stays until T132 retires it.
 //!
-//! The Confirm page's two calls (FEE-014, FEE-016, FEE-036, FEE-047, D-1424, D-1754):
+//! The Confirm page's two calls (FEE-014, FEE-016, FEE-036, FEE-047):
 //! [`StripePayments::create_unconfirmed_intent`] makes a pick's one PaymentIntent with
 //! `confirm=false`, and [`StripePayments::confirm_payment_intent`] confirms it on-session with
 //! one attempt's key. Both hold the client secret only as a [`SecretString`], so it never reaches
 //! `Debug` or a log line; it goes to the page only for a bank approval (`requires_action`).
 //!
-//! T405 (FEE-050, D-3118): [`StripePayments::fetch_three_ds`] reads whether a payment was 3-D
+//! FEE-050: [`StripePayments::fetch_three_ds`] reads whether a payment was 3-D
 //! Secure authenticated as a separate [`ThreeDs`] value, so neither [`PaymentIntent`] nor
 //! [`PaymentsAdapter`] changes.
 //!
-//! T335 (FEE-029, FEE-051, FEE-027, FEE-050, D-2305): [`StripePayments::list_charge_page`] reads
+//! FEE-029, FEE-051, FEE-027, FEE-050: [`StripePayments::list_charge_page`] reads
 //! one page of succeeded charges with their processing fee, refunded amount and dispute for the
 //! nightly reconcile, and [`StripePayments::submit_dispute_evidence`] submits a dispute's
 //! evidence; `payments` implements its `ReconcileStripe` and `DisputeStripe` over them.
@@ -56,11 +56,11 @@ pub struct PaymentIntent {
     /// treats `None` as a mismatch in every mode, never as test mode.
     pub livemode: Option<bool>,
     /// Stripe's `latest_charge`, unexpanded: the `ch_…` ID of the intent's most recent charge,
-    /// for the charge ledger entry and evidence record (FEE-042, SEC-030, D-2623). It is no
+    /// for the charge ledger entry and evidence record (FEE-042, SEC-030). It is no
     /// proof of payment: after a decline real Stripe names the failed charge here while the
     /// status is `requires_payment_method`, so only `status == "succeeded"` decides payment.
     /// `None` when Stripe sent `null` (no charge attempted yet) or a body lacks the field;
-    /// requiring it on a succeeded intent is the release check's job (T359), not the decode's.
+    /// requiring it on a succeeded intent is the release check's job, not the decode's.
     #[serde(default)]
     pub latest_charge: Option<String>,
 }
@@ -72,7 +72,7 @@ pub struct IntentMetadata {
     pub pick_id: String,
 }
 
-/// A Stripe Refund object as Stripe sent it (FEE-026, D-1753): `payments` checks the status and
+/// A Stripe Refund object as Stripe sent it (FEE-026): `payments` checks the status and
 /// the PaymentIntent before anything is recorded, so an unknown status is never a success.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 pub struct StripeRefund {
@@ -88,7 +88,7 @@ pub struct StripeRefund {
     pub payment_intent: Option<String>,
 }
 
-/// A pick's PaymentIntent made unconfirmed (FEE-047, D-1754): nothing is charged yet.
+/// A pick's PaymentIntent made unconfirmed (FEE-047): nothing is charged yet.
 #[derive(Debug, Clone)]
 pub struct UnconfirmedIntent {
     /// `pi_…`.
@@ -107,7 +107,7 @@ pub struct ConfirmedIntent {
     pub intent: PaymentIntent,
     /// `Some` only when `intent.status` is `requires_action`.
     pub client_secret: Option<SecretString>,
-    /// FEE-014, FEE-048, T541: the `pm_…` Stripe's answer names as the intent's
+    /// FEE-014, FEE-048: the `pm_…` Stripe's answer names as the intent's
     /// `payment_method`, the one a saved card is stored under; `Debug` never shows it.
     pub payment_method: Option<String>,
 }
@@ -121,7 +121,7 @@ impl std::fmt::Debug for ConfirmedIntent {
     }
 }
 
-/// FEE-014, D-073, T541: what Stripe reports of a payment method: its type and, for a card, its
+/// FEE-014: what Stripe reports of a payment method: its type and, for a card, its
 /// brand and last four (empty for any other type); no card data and no `pm_…` ID.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardFacts {
@@ -133,7 +133,7 @@ pub struct CardFacts {
     pub last4: String,
 }
 
-/// FEE-011, FEE-014, D-6225 (T929): what [`StripePayments::fetch_card_read`] answers: the
+/// FEE-011, FEE-014: what [`StripePayments::fetch_card_read`] answers: the
 /// [`CardFacts`] and Stripe's `card.fingerprint` (the same for every `pm_…` of one card), kept
 /// secret so its `Debug` never shows it; `None` for a non-card method or an answer without one.
 #[derive(Debug, Clone)]
@@ -144,7 +144,7 @@ pub struct CardRead {
     pub fingerprint: Option<SecretString>,
 }
 
-/// FEE-048, T541: a $0 Confirm's SetupIntent as Stripe answered its create-and-confirm: the
+/// FEE-048: a $0 Confirm's SetupIntent as Stripe answered its create-and-confirm: the
 /// status (`succeeded` once set up) and the `pm_…` it names; `Debug` never shows the ID.
 #[derive(Clone, serde::Deserialize)]
 pub struct SetUpIntent {
@@ -204,7 +204,7 @@ impl RawMethod {
     }
 }
 
-/// Whether a payment was 3-D Secure authenticated (FEE-050, D-3118), read apart from
+/// Whether a payment was 3-D Secure authenticated (FEE-050), read apart from
 /// [`PaymentIntent`] by [`StripePayments::fetch_three_ds`]; anything Stripe did not report as
 /// `authenticated` is [`ThreeDs::NotAuthenticated`], never unknown-as-yes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,7 +216,7 @@ pub enum ThreeDs {
 }
 
 impl ThreeDs {
-    /// FEE-050, D-3118: Stripe's `three_d_secure.result`, `None` when the charge had none; only
+    /// FEE-050: Stripe's `three_d_secure.result`, `None` when the charge had none; only
     /// `authenticated` is [`ThreeDs::Authenticated`].
     #[must_use]
     pub fn from_result(result: Option<&str>) -> Self {
@@ -227,7 +227,7 @@ impl ThreeDs {
         }
     }
 
-    /// FEE-050, D-3118: reads an intent fetched with `latest_charge` expanded.
+    /// FEE-050: reads an intent fetched with `latest_charge` expanded.
     fn of_intent(intent: &serde_json::Value) -> Self {
         Self::from_result(
             intent
@@ -260,10 +260,10 @@ struct Created {
     id: String,
 }
 
-/// Stripe's largest list page (`limit` 1 to 100, D-2305).
+/// Stripe's largest list page (`limit` 1 to 100).
 pub const CHARGE_PAGE_MAX: usize = 100;
 
-/// One succeeded charge as Stripe lists it: IDs and amounts only (FEE-029, FEE-051, D-2305).
+/// One succeeded charge as Stripe lists it: IDs and amounts only (FEE-029, FEE-051).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedCharge {
     /// `ch_…`.
@@ -282,12 +282,12 @@ pub struct ListedCharge {
     pub dispute: Option<(String, i64)>,
 }
 
-/// A charge ID as Stripe lists it: `ch_…`, or `py_…` for a non-card payment (D-3538).
+/// A charge ID as Stripe lists it: `ch_…`, or `py_…` for a non-card payment.
 fn is_charge_id(id: &str) -> bool {
     is_vendor_id(id, "ch_") || is_vendor_id(id, "py_")
 }
 
-/// One page of [`ListedCharge`]s and the cursor of the next, `None` after the last (D-2305).
+/// One page of [`ListedCharge`]s and the cursor of the next, `None` after the last.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChargeList {
     /// The page's succeeded charges.
@@ -390,7 +390,7 @@ pub trait PaymentsAdapter {
         payment_intent: &str,
     ) -> impl Future<Output = Result<String, AdapterError>> + Send;
 
-    /// FEE-026, D-1753, D-2066: refunds `pi_…` in full and returns the Refund with Stripe's
+    /// FEE-026: refunds `pi_…` in full and returns the Refund with Stripe's
     /// status. [`StripePayments`] posts it and reads the answer; the provided body, kept only for
     /// the test fakes written before the typed refund (T132 removes it with `create_refund`),
     /// reports `create_refund`'s `re_…` as `succeeded`.
@@ -412,7 +412,7 @@ pub trait PaymentsAdapter {
         }
     }
 
-    /// FEE-026, D-1753: re-reads the Refund `re_…` with Stripe's status now. The provided body
+    /// FEE-026: re-reads the Refund `re_…` with Stripe's status now. The provided body
     /// asks nothing and answers [`AdapterError::NotSent`], so a refund it cannot read stays where
     /// it stands; [`StripePayments`] reads it from Stripe.
     fn read_refund(
@@ -424,7 +424,7 @@ pub trait PaymentsAdapter {
     }
 }
 
-/// The one HTTP Stripe client (D-453).
+/// The one HTTP Stripe client.
 #[derive(Debug, Clone)]
 pub struct StripePayments {
     http: VendorHttp,
@@ -451,9 +451,9 @@ impl StripePayments {
         self.http.json(request.form(form)).await
     }
 
-    /// FEE-047, FEE-036, D-1754: creates the pick's one PaymentIntent for `amount_cents` on
+    /// FEE-047, FEE-036: creates the pick's one PaymentIntent for `amount_cents` on
     /// `customer` with `metadata[pick_id]`, `confirm=false`, so nothing is charged until a press
-    /// confirms it, and `card` as the only method type (FEE-014, D-073). The caller derives `idempotency` from the pick (`pick-<id>-intent`).
+    /// confirms it, and `card` as the only method type (FEE-014). The caller derives `idempotency` from the pick (`pick-<id>-intent`).
     ///
     /// # Errors
     /// [`AdapterError::InvalidId`] for a customer that is not `cus_…` (nothing sent); the HTTP
@@ -485,7 +485,7 @@ impl StripePayments {
         })
     }
 
-    /// FEE-050, FEE-027, D-3118: whether the PaymentIntent `pi_…` was paid with 3-D Secure, read
+    /// FEE-050, FEE-027: whether the PaymentIntent `pi_…` was paid with 3-D Secure, read
     /// from `GET /v1/payment_intents/{id}?expand[]=latest_charge`. Only a
     /// `latest_charge.payment_method_details.card.three_d_secure.result` of `authenticated` is
     /// [`ThreeDs::Authenticated`]; every other result, no `three_d_secure`, a missing or
@@ -519,7 +519,7 @@ impl StripePayments {
             .await
     }
 
-    /// FEE-029, FEE-051, D-2305: one page of the charges created at or after `created_gte`
+    /// FEE-029, FEE-051: one page of the charges created at or after `created_gte`
     /// (Unix seconds; an earlier time reads from 0), newest first as Stripe lists them, at most
     /// `limit` (1 to [`CHARGE_PAGE_MAX`]) after the cursor `starting_after` (`ch_…` or `py_…`), from
     /// `GET /v1/charges` with `expand[]=data.balance_transaction`. Only `succeeded` charges are
@@ -560,7 +560,7 @@ impl StripePayments {
         Ok(ChargeList { charges, next })
     }
 
-    /// FEE-029, FEE-051, D-1872, D-3538: one charge as Stripe holds it now, by
+    /// FEE-029, FEE-051: one charge as Stripe holds it now, by
     /// `GET /v1/charges/{id}` with `expand[]=balance_transaction`, read as
     /// [`list_charge_page`](Self::list_charge_page) reads a listed one; `None` when Stripe
     /// answers 404 or the charge has not succeeded (the list keeps only succeeded charges).
@@ -600,7 +600,7 @@ impl StripePayments {
         Ok(list.data.into_iter().next().map(|d| (d.id, d.amount)))
     }
 
-    /// FEE-027, FEE-050, D-2305: sends `evidence` (its `evidence[…]` fields; any other field is
+    /// FEE-027, FEE-050: sends `evidence` (its `evidence[…]` fields; any other field is
     /// dropped) as the evidence of `dispute` (`dp_…`) with `submit=true` by
     /// `POST /v1/disputes/{id}` under `idempotency`, so a repeat of the key submits once.
     ///
@@ -627,7 +627,7 @@ impl StripePayments {
         Ok(())
     }
 
-    /// FEE-014, FEE-016, D-1754: confirms `intent` on-session with `payment_method` under one
+    /// FEE-014, FEE-016: confirms `intent` on-session with `payment_method` under one
     /// attempt's key (`pick-<id>-try<n>`); a repeat of the key gets Stripe's first answer, and
     /// nothing here retries. A decline is Stripe's 402, returned as [`AdapterError::Vendor`].
     ///
@@ -644,7 +644,7 @@ impl StripePayments {
         self.confirm_with(idempotency, intent, &form).await
     }
 
-    /// FEE-048, FEE-014, T541: [`Self::confirm_payment_intent`] with
+    /// FEE-048, FEE-014: [`Self::confirm_payment_intent`] with
     /// `setup_future_usage=off_session`, for a card the business saves on the Confirm page; the
     /// charge itself stays on-session. The answer's `payment_method` is the card to store.
     ///
@@ -688,7 +688,7 @@ impl StripePayments {
         })
     }
 
-    /// FEE-014, D-073, T541: the type, brand and last four Stripe reports for `id`: a charge
+    /// FEE-014: the type, brand and last four Stripe reports for `id`: a charge
     /// (`ch_…` or `py_…`, its `payment_method_details` from `GET /v1/charges/{id}`) or a payment
     /// method (`pm_…`, `GET /v1/payment_methods/{id}`). Nothing else of the answer is kept.
     ///
@@ -699,7 +699,7 @@ impl StripePayments {
         Ok(self.fetch_card_read(id).await?.facts)
     }
 
-    /// FEE-011, FEE-014, D-6225 (T929): [`Self::fetch_card_facts`]'s one read, with Stripe's
+    /// FEE-011, FEE-014: [`Self::fetch_card_facts`]'s one read, with Stripe's
     /// `card.fingerprint` beside the facts (a secret, never logged; `None` when Stripe gave none).
     ///
     /// # Errors
@@ -720,7 +720,7 @@ impl StripePayments {
         Ok(charge.payment_method_details.read())
     }
 
-    /// FEE-048, FEE-036, T541: creates and confirms a $0 Confirm's SetupIntent from `form`
+    /// FEE-048, FEE-036: creates and confirms a $0 Confirm's SetupIntent from `form`
     /// (`payments::api::SetupIntentRequest::form`: customer, `usage=off_session`, cards only) with
     /// `payment_method`, by `POST /v1/setup_intents` under `idempotency`; charges nothing.
     ///
@@ -841,7 +841,7 @@ struct SubmissionCount {
 }
 
 impl StripePayments {
-    /// FEE-050, L-0644: check the exact dispute on this intent before submitting or retrying.
+    /// FEE-050: check the exact dispute on this intent before submitting or retrying.
     /// Draft evidence alone does not establish a submission.
     ///
     /// # Errors
@@ -875,7 +875,7 @@ impl StripePayments {
 #[cfg(test)]
 mod tests {
     //! The two Confirm-page calls against a one-request scripted vendor that records the
-    //! request (FEE-014, D-073, D-2076); fake data only.
+    //! request (FEE-014); fake data only.
 
     use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
     use std::net::{TcpListener, TcpStream};
@@ -890,7 +890,7 @@ mod tests {
     use super::{Charge, ChargeList, PaymentIntent, PaymentsAdapter, StripePayments, ThreeDs};
     use crate::base::{AdapterError, IdempotencyKey};
 
-    /// Stops the one-request vendor thread and joins it when the test ends (L-0956).
+    /// Stops the one-request vendor thread and joins it when the test ends.
     struct ScriptedGuard {
         stop: Arc<AtomicBool>,
         worker: Option<JoinHandle<()>>,
@@ -928,7 +928,7 @@ mod tests {
 
     /// A client for a vendor that answers one request with `answer` and hands back the request
     /// line, headers and body it received. Hold the guard until the test ends so a no-request
-    /// path still stops the worker (L-0956).
+    /// path still stops the worker.
     fn scripted(answer: &'static str) -> (StripePayments, Receiver<String>, ScriptedGuard) {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         listener.set_nonblocking(true).expect("nonblocking");
@@ -1017,7 +1017,7 @@ mod tests {
     const MADE: &str =
         r#"{"id":"pi_fake1","status":"requires_payment_method","client_secret":"fake-cs"}"#;
 
-    /// FEE-014, D-073: the unconfirmed create posts `confirm=false` and `card` as the only
+    /// FEE-014: the unconfirmed create posts `confirm=false` and `card` as the only
     /// method type, and wraps the secret.
     #[tokio::test]
     async fn the_unconfirmed_intent_asks_for_cards_only() {
@@ -1066,7 +1066,7 @@ mod tests {
         }
     }
 
-    /// FEE-014, D-2076: the confirm hands back the secret only for `requires_action`.
+    /// FEE-014: the confirm hands back the secret only for `requires_action`.
     #[tokio::test]
     async fn the_secret_is_dropped_unless_the_bank_must_approve() {
         let answer = r#"{"id":"pi_fake1","status":"succeeded","amount":7500,"currency":"usd","customer":"cus_fake1","metadata":{"pick_id":"pick-fake-1"},"client_secret":"fake-cs"}"#;
@@ -1082,7 +1082,7 @@ mod tests {
         assert!(request.contains("payment_method=pm_card_visa"), "{request}");
     }
 
-    /// FEE-050, D-3118: only `authenticated` is authenticated; every other result, no 3-D Secure,
+    /// FEE-050: only `authenticated` is authenticated; every other result, no 3-D Secure,
     /// a missing or unexpanded `latest_charge` and a card-less method are not.
     #[test]
     fn only_an_authenticated_result_reads_as_authenticated() {
@@ -1116,7 +1116,7 @@ mod tests {
         ThreeDs::of_intent(&serde_json::from_str(body).expect("json"))
     }
 
-    /// FEE-050, D-3118: the read asks `expand[]=latest_charge` on a GET with no key, and refuses
+    /// FEE-050: the read asks `expand[]=latest_charge` on a GET with no key, and refuses
     /// an ID not `pi_…` unsent.
     #[tokio::test]
     async fn the_three_ds_read_expands_the_latest_charge() {
@@ -1176,7 +1176,7 @@ mod tests {
         assert!(matches!(refused, Err(AdapterError::InvalidId)));
     }
 
-    /// D-3538: a `py_…` last item is a cursor like a `ch_…` one, so the next page is read.
+    /// A `py_…` last item is a cursor like a `ch_…` one, so the next page is read.
     #[tokio::test]
     async fn a_py_cursor_is_sent_as_the_next_page() {
         let (stripe, got, _hold) = scripted(r#"{"object":"list","has_more":false,"data":[]}"#);
@@ -1195,7 +1195,7 @@ mod tests {
         );
     }
 
-    /// FEE-029, D-3538: the one-charge read retrieves by ID with the transaction expanded;
+    /// FEE-029: the one-charge read retrieves by ID with the transaction expanded;
     /// a charge that has not succeeded is none, and a non-charge ID is refused unsent.
     #[tokio::test]
     async fn the_charge_read_expands_the_transaction_and_keeps_only_succeeded() {
@@ -1214,7 +1214,7 @@ mod tests {
         assert!(matches!(refused, Err(AdapterError::InvalidId)));
     }
 
-    /// L-0644: only a matching dispute on the expected intent can authorize another POST.
+    /// Only a matching dispute on the expected intent can authorize another POST.
     #[tokio::test]
     async fn evidence_state_checks_the_dispute_and_intent_before_the_count() {
         use super::EvidenceState;
@@ -1279,7 +1279,7 @@ mod tests {
         )
     }
 
-    /// TD-FEE-66 (FEE-042, SEC-030, D-2623): a succeeded intent decodes with its `ch_` charge
+    /// TD-FEE-66 (FEE-042, SEC-030): a succeeded intent decodes with its `ch_` charge
     /// ID; Stripe's `null` on an unpaid intent and a body without the field decode to `None`.
     #[test]
     fn td_fee_66_the_intent_decodes_its_latest_charge() {
@@ -1293,7 +1293,7 @@ mod tests {
         assert_eq!(without.id, "pi_fake66");
     }
 
-    /// TD-SEC-70 (FEE-048, FEE-014, T541): the saving confirm posts
+    /// TD-SEC-70 (FEE-048, FEE-014): the saving confirm posts
     /// `setup_future_usage=off_session` and hands back the answer's `pm_…`, which `Debug` hides.
     #[tokio::test]
     async fn td_sec_70_the_saving_confirm_asks_for_off_session_use() {
@@ -1313,7 +1313,7 @@ mod tests {
         assert!(request.contains("payment_method=pm_card_visa"), "{request}");
     }
 
-    /// TD-SEC-70 (FEE-014, T541): a charge's card facts come from its `payment_method_details`.
+    /// TD-SEC-70 (FEE-014): a charge's card facts come from its `payment_method_details`.
     #[tokio::test]
     async fn td_sec_70_the_charge_read_gives_type_brand_and_last_four() {
         let answer = r#"{"id":"ch_fake1","object":"charge","payment_method_details":{"type":"card","card":{"brand":"visa","last4":"4242"}}}"#;
@@ -1334,7 +1334,7 @@ mod tests {
         );
     }
 
-    /// TD-FEE-08 (FEE-011, D-6225): the read keeps Stripe's card fingerprint, secret in `Debug`;
+    /// TD-FEE-08 (FEE-011): the read keeps Stripe's card fingerprint, secret in `Debug`;
     /// a blank or missing one is `None`.
     #[tokio::test]
     async fn td_fee_08_the_card_read_keeps_the_fingerprint_secret() {
@@ -1356,7 +1356,7 @@ mod tests {
         assert!(read.fingerprint.is_none());
     }
 
-    /// TD-SEC-70 (FEE-014, D-073): a bank debit reads as its own type with no brand or last four.
+    /// TD-SEC-70 (FEE-014): a bank debit reads as its own type with no brand or last four.
     #[tokio::test]
     async fn td_sec_70_a_non_card_method_has_no_card_facts() {
         let (stripe, got, _hold) = scripted(r#"{"id":"pm_fake2","type":"us_bank_account"}"#);
@@ -1398,7 +1398,7 @@ mod tests {
         }
     }
 
-    /// TD-SEC-70 (FEE-014, T541): a bad intent, card or method ID is refused before anything is
+    /// TD-SEC-70 (FEE-014): a bad intent, card or method ID is refused before anything is
     /// sent; a `py_` charge read is allowed.
     #[tokio::test]
     async fn td_sec_70_bad_ids_send_nothing() {
@@ -1429,7 +1429,7 @@ mod tests {
         );
     }
 
-    /// TD-SEC-70 (FEE-014, T541): a saving confirm the bank must approve keeps the client secret,
+    /// TD-SEC-70 (FEE-014): a saving confirm the bank must approve keeps the client secret,
     /// and `Debug` shows neither it nor the `pm_…`.
     #[tokio::test]
     async fn td_sec_70_a_saving_confirm_needing_approval_hides_its_secrets() {
@@ -1445,7 +1445,7 @@ mod tests {
         assert!(!shown.contains("secret_fake"), "{shown}");
     }
 
-    /// TD-SEC-70 (FEE-048, T541): a payment-method read of a card gives its brand and last four,
+    /// TD-SEC-70 (FEE-048): a payment-method read of a card gives its brand and last four,
     /// and a SetupIntent the bank must approve reads as `requires_action` with no ID shown.
     #[tokio::test]
     async fn td_sec_70_a_card_method_read_and_a_held_set_up() {
@@ -1469,7 +1469,7 @@ mod tests {
     }
 
     /// SEC-018, PRIV-016: a create, charge or refund with an ID of the wrong kind is refused
-    /// before anything reaches Stripe. L-0956: the unused scripted worker then stops.
+    /// before anything reaches Stripe. The unused scripted worker then stops.
     #[tokio::test]
     async fn wrong_kind_ids_reach_no_vendor() {
         let (stripe, got, mut hold) = scripted("{}");
