@@ -77,7 +77,7 @@
   "scripts/plan_pages.py": "ef642769630d2d3b91d8c56107d77eb848bb2a000eb2d38af83a3a8cb23c9068",
   "scripts/plan_pins.py": "582c52c071b58cdba5dc0933ff8e714855aa87ce4e6e623885f85d9c85cd61fb",
   "scripts/plan_symbols.py": "77dfb2676cd1b08ba5fec84c089d0307146d032370464c5e2f8d959842626b7e",
-  "scripts/prehandin.sh": "6237260f8effac59e2c721eda920b989132872d7710b6af3482fabfb7b3c1044",
+  "scripts/prehandin.sh": "007456f01430a3fc3e3ca5fac643d4bf4f47c216326a41c9f17c50a72142b51c",
   "scripts/prehandin_ally.py": "7b7a0f0e06b986a41e7b870896ae22dc618f7053fea57fe85ac16317dcf8e918",
   "scripts/progress.py": "6a31a132e709c974e5e71468a8e6fa8c212b753bad7501713250f39c0e5d08be",
   "scripts/quota_probe.py": "170dea64111ec1d981a89bbbb8189ac1451f17f097eb0c3afa8a141c40538895",
@@ -87,6 +87,7 @@
   "scripts/split_crate_doc.py": "9a01aead037ba1c4249fc076dce86987b731defd23e5a68ee8f72e7ba8595a17",
   "scripts/stage_exit.py": "06d0c202d7e8850c5574e99c4286ba4bb97934541249409e2dd054e831ccf799",
   "scripts/test_timeout.sh": "f0d9a05d8d24f63ecba9f0b0e7c5b8273b704284b697f15c65ce1cf56c7346bb",
+  "scripts/third_party_notices.py": "b2ab3495debc986986e668b71b4b03c581f4676cb9bbbbcde17f3605e2b7aef9",
   "scripts/trace_spec.py": "b02fc82e47428091cf86b6413fe86d782c23a81f45923aec1dec67b93701aacd",
   "scripts/trade_sweep.py": "17276a0891cef20dd996a00d7c9aa3442b952cb2e313ef3b6d1874cc2a5d93b1",
   "scripts/validate_tasks.py": "627ff2c14dce2fcee662301f9a22bf2576dd1f4c4b46bc6904441bdd41205f1b"

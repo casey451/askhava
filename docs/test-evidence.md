@@ -94,7 +94,7 @@ One run failed in two of these, so the list adds up to 22.
 
 - **That any vendor works.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage are fakes, written by the same AI that wrote the product. Stripe's own mock server is used too, and it is also a fake. If a fake is wrong, the tests agree with it.
 - **That it runs on a server.** Nothing has been deployed. The restore tests run on one machine.
-- **That it is fast or takes load.** There is no load test. The page-speed test records figures and never fails. The route benchmark does not run on GitHub: it stops at start-up with a Python import error, and the job only warns.
+- **That it is fast or takes load.** There is no load test. The page-speed test records figures and never fails. The route benchmark did not run on GitHub until December 26, 2026, because Ubuntu's own `perf` module started in its place. It is repaired, and like the page-speed test it only reports: at most 10 users at once, a debug build, and the business portal is measured only at its sign-in refusal.
 - **That the payment page works in every case.** 17 of the 18 cases in `confirm_pay.spec.ts` run the real page script on an old hand copy of the page. The served page has 8 browser cases, in `confirm_served.spec.ts`. A few accessibility checks also load rendered templates, not served pages (`capability_setup.spec.ts`, `emergency_switch_after_hours.spec.ts`).
 - **That a feature is connected.** Some tested code is called by nothing yet: see [status.md](status.md). A few tests only look for a line in the source (`unreachable_steps.rs` has one).
 - **Other browsers, phones or screen readers.** Only Chromium is used.

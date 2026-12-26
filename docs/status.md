@@ -82,7 +82,7 @@ Nothing in the running product calls these. The last column is the queued build 
 - **A Spanish business portal.** A business can sign up in Spanish, then gets an English portal. Open question: nothing written asks for one, and no task is planned.
 - **Reporting a wrong pest control license.** A homeowner's report should pause that business's pest jobs. The pause is written (`app/licensing/src/pest_report.rs`), but no page or text leads to it. Open question: no task is planned, and pest control is marked open at launch in `docs/catalog/categories.yaml`.
 - **AI quote summaries.** `quote_summary` always returns nothing. No task is planned.
-- **A hosted test site (T135).** The [deploy guide](deploy.md) is written but has never been tried on a host, and it lists the settings a start needs, not every one. Nobody has recorded building the production image.
+- **A hosted test site (T135).** The [deploy guide](deploy.md) is written but has never been tried on a host, and it lists the settings a start needs, not every one. Until December 26, 2026 the production image could not be built: a base image lacked a library the passkey code needs. That is fixed. On one computer, its two build stages then ran, and the finished programs started on a test database with fake settings. The last stage, which adds system packages, could not be tried there. The `image` job on GitHub builds the whole image when the code, the `Dockerfile` or a package list changes. It is not a required check.
 
 ## Promises that are ahead of the code
 

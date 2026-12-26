@@ -405,6 +405,11 @@ jobs:
             echo "cargo-audit and cargo-deny skipped: no Cargo.lock yet"
           fi
 
+      - name: Third-party notices match Cargo.lock (THIRD_PARTY_NOTICES.md)
+        if: steps.changes.outputs.rust == 'true'
+        run: |
+          python3 scripts/third_party_notices.py --check
+
       - name: TypeScript checks and npm audit
         if: steps.changes.outputs.npm == 'true'
         run: |
