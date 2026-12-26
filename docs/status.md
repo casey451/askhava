@@ -1,6 +1,6 @@
 # Where Laftly stands
 
-December 25, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
+December 26, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
 **In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (see "Try it" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
@@ -11,18 +11,20 @@ Each line is covered by automated tests on a real PostgreSQL database. The four 
 - **Asking for quotes †.** A homeowner starts by text or web chat, proves their phone with a code, answers a few questions and sends the job. Contact details are taken out of the text before it is stored or any AI reads it.
 - **Matching and quoting †.** Businesses that do the work, serve the town and hold a suitable license get a job card by email. Their quotes appear on the homeowner's private page in the order they arrive.
 - **Picking and paying †.** The homeowner picks with a code. The business confirms and pays $25, $75 or $199 by card, or nothing where a rule makes the job free. Only then does it get the homeowner's first name and job address.
-- **After the pick.** Masked calls, reminders, a backup pick when a business does not answer, a check-in, private feedback, disputes, and automatic refunds when a homeowner can't be reached.
-- **Business sign-up and portal †.** License check against the state list, identity code, terms, job types, team, billing and statements.
-- **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log.
+- **After the pick.** Masked calls, reminders, a backup pick when a business does not answer, a check-in, private feedback, disputes, and automatic refunds when a homeowner can't be reached. The check-in goes by text only.
+- **Business sign-up and portal †.** License check against the state list, identity code, terms, job types, billing and statements. The team page can change or remove a member, but nothing can add one, so today a team is the business's owner alone.
+- **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
 - **When things break †.** A text that keeps failing goes by email instead, a Stripe outage never charges a business twice, and safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
-- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered.
+- **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert to call the person instead.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
 ## Built and tested, but not connected yet
 
-Nothing in the running product calls these. The last column is the queued build task in `kit/tasks.json`.
+Nothing in the running product calls these. The last column is the queued build task in `kit/tasks.json`. "None yet" means no queued task covers it.
+
+**Licenses, picks and payment**
 
 | Feature | Where it is | Task |
 |---|---|---|
@@ -30,20 +32,51 @@ Nothing in the running product calls these. The last column is the queued build 
 | Live license lookup at the moment of a pick | `check_at_pick` in `app/picks/src/confirm.rs` | T943, T575, T576 |
 | Refund when a homeowner cancels after the business paid | `decide_cancel` in `app/payments/src/refund_rules.rs` | T680 |
 | Refusing a quote above what a license class allows | `check_project_limit` in `app/licensing/src/class_map.rs` | T687 |
-| Stopping after-hours emergency cards to a business that ignores them | `suspend_after_hours` in `app/businesses/src/emergency_switch.rs` | T678 |
-| A business answering by text, "YES 1042" or "CONFIRM 1042" | `read_business_word` in `app/picks/src/confirm.rs` | T683 |
-| Hold, Away, Busy and Pause links in business emails (the pages exist, no email carries the links) | `app/server/src/action_links.rs` | T577 |
-| Text to the homeowner after their complaint is counted | `ReplyFacts` in `app/businesses/src/complaints.rs` | T713 |
+| Storing a septic, alarm or home inspector license checked with the agency | `record_agency_license` in `app/licensing/src/holder.rs` | none yet |
+
+**Businesses**
+
+| Feature | Where it is | Task |
+|---|---|---|
+| Adding a team member, proving their email by sign-in link, and telling the owner which member confirmed | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet |
+| A business answering by text: "YES 1042" or "CONFIRM 1042" with a link sent back, "HOLD 1042", "AWAY 3", or a question about its pick | `read_business_word`, `read_time_word` in `app/picks/src/confirm.rs`, `mint_text_confirm_link` in `app/portals/src/action_links.rs`, `live_pick_reply` in `app/picks/src/aftermath.rs` | T683, for YES and CONFIRM only |
+| Hold, Away, Busy and Pause links in emails (the pages exist, no email carries the links) | `app/server/src/action_links.rs` | T577 |
+| "Link this phone" and "Ask about a charge" links in emails (the pages exist too) | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet |
+| The log of notices sent, and when each was opened and acted on (its page is always empty) | `record_notice`, `record_acted` in `app/messaging/src/email_timing.rs` | T678, for job card emails sent and opened only |
+| Marking a business email address that bounces, and an extra hour to confirm when every pick email bounced | `receive_email_event` in `app/messaging/src/email/webhooks.rs`, `mark_returned` in `app/businesses/src/email_verification.rs`, `bounce_grace` in `app/picks/src/confirm.rs` | T659, not the extra hour |
+| Stopping after-hours emergency cards to a business that ignores them, and its sign-up link to turn them on | `suspend_after_hours` in `app/businesses/src/emergency_switch.rs`, `held_back_link` in `app/portals/src/emergency_switch_page.rs` | T678, not the link |
 | A business's own quiet times | `set_own_hours` in `app/businesses/src/service.rs` | T735 |
-| Marking a business email address that bounces | `receive_email_event` in `app/messaging/src/email/webhooks.rs`, `mark_returned` in `app/businesses/src/email_verification.rs` | T659 |
-| AI wording of questions and job cards (AI reading of the request is connected) | `write_scoped` in `app/ai/src/writing.rs` | T1004 |
-| Mailed letters with an identity code | `LobLetters` in `app/adapters/src/letters.rs` | T133 |
+| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet |
+| Telling a business that its sign-up is still under review | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet |
+| Codes that show which flyer or partner sent someone (every link counts as "web") | `register_source_code` in `app/businesses/src/source_codes.rs` | T981, T569 |
+| Mailed letters with an identity code | `LobLetters` in `app/adapters/src/letters.rs` | T133, the vendor link only |
+
+**Homeowners**
+
+| Feature | Where it is | Task |
+|---|---|---|
+| The answer to "who is this?" (it is given only right after HELP) | `disclosure` in `app/intake/src/service.rs` | none yet |
+| CLOSE, and questions after HELP, typed in the web chat | `answer_close_for_page` in `app/intake/src/closing.rs`, `auto_answer_for_page` in `app/intake/src/replies.rs` | none yet |
+| Check-ins by email with answer buttons, for someone who can't be texted | `queue_check_in_email` in `app/messaging/src/checkin_email.rs` | none yet |
+| Answers to the trade questions on the job card (the job and quote pages do show them), and details a homeowner adds later on the job page | `card_answers` in `app/intake/src/question_bank.rs`, `later` in `app/quotes/src/job_page.rs` | none yet |
+| AI wording of questions and job cards (AI reading of the request is connected), and a written summary of a design job | `write_scoped` in `app/ai/src/writing.rs`, `with_design` in `app/quotes/src/job_page.rs` | T1004 |
+| An AI example picture for a design job, AI checks of photos and of a quote's note, and telling a homeowner a photo was left off | `make_concept` in `app/privacy/src/media_fetch.rs`, `concept_step` in `app/intake/src/design.rs`, `card_photo` in `app/quotes/src/photos.rs`, `screen_note` in `app/quotes/src/notes.rs`, `left_off_note` in `app/intake/src/photos/wording.rs` | none yet |
+| A phone call that reads out the homeowner's code | `may_code_call`, `code_call_twiml` in `app/calls/src/voice.rs` | none yet |
+| Text to the homeowner after their complaint is counted | `ReplyFacts` in `app/businesses/src/complaints.rs` | T713 |
+
+**Running the service**
+
+| Feature | Where it is | Task |
+|---|---|---|
+| Emailing the 911 message while texting is paused (the owner gets an alert to call instead), and an alert when a 911 text goes out late | `SafetySender::new` in `app/messaging/src/mode_state.rs`, `sent_in_time` in `app/intake/src/safety_text.rs` | none yet |
+| Keeping job numbers unique after a restore | `raise_number_floor` in `app/jobs/src/service.rs` | none yet |
+| Two owner tools: marking a push item done (a help request clears when it is closed), and refusing a town outside Arizona (no page edits the towns) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
 
 ## Not built yet
 
 - **Real file storage (T134).** Backups, photos and the off-database audit copy go to a local folder. The live settings refuse a local folder, so **the live worker program can't start today**, and there is no off-site backup.
 - **Incoming email (T133, T740, T742).** Nothing receives a reply, a help request or an opt-out sent by email. The owner's help reply goes out by text only.
-- **Real license lists (T134).** The state and city lists are read from test files.
+- **Real license lists (T134).** The state and city lists are read from test files. No list or lookup is planned for the agencies that license septic pumpers, alarm installers and home inspectors.
 - **A portal page for changing the towns a business serves (T735)**, and "Where did you hear about us" at sign-up (T569).
 - **Spanish beyond the first pages.** The information pages, business sign-up and texts have Spanish. The request, quote and portal pages are English, apart from a few lines.
 - **A Spanish business portal.** A business can sign up in Spanish, then gets an English portal. Open question: nothing written asks for one, and no task is planned.
@@ -59,6 +92,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 - **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
+- **"Ask about a charge."** The business terms and eight refund texts point to it on the billing page. That page has no such form. The "Get help" form on every business page does work.
 - **Accessibility statement.** It says pages working with screen readers is checked automatically. No test uses a screen reader.
 
 ## Known bugs
@@ -69,6 +103,15 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.
 - If the first job in a request is one Laftly can't take, the whole request closes, and the homeowner hears nothing about the other jobs in it.
 - "Never mind", sent before a request has any job, gets no answer to it.
+- The "no quotes yet" text says to reply 1 to add details, 2 to keep waiting or 3 to close. Nothing reads those replies, so "3" closes nothing and details never reach a business. CLOSE does work.
+- The job card a homeowner approves, and the one emailed to businesses, leaves out the answers to the trade questions. A business sees them once it opens the job or quote page.
+- A homeowner who describes the same problem in new words more than two hours later can end up with two open jobs for it. One written rule asks for the second job (INT-010) and another allows one job per trade (INT-009).
+- Septic pumping, alarm systems and home inspection show as open, and businesses can sign up for them. No such license can be checked yet, so no business gets those jobs and the homeowner is told the trade isn't covered.
+- The billing page always says "You haven't set a monthly limit", even when one is set. The limit itself is enforced.
+- The quote form asks how many minutes the quote took, then throws the answer away.
+- After a restore, new jobs can get numbers that were already texted for jobs lost with the old database.
+- After a restore, a waiting text that fits more than one text already sent is listed for the owner but not held, so the homeowner can get it twice (T949).
+- If the task that protects a complaint's records fails for good, the owner is alerted, but no homeowner's contact details are deleted on time until someone clears that task by hand.
 - A business that signs up with a texting phone another business already uses sees a general error page, not the reason.
 - Turning Spanish texts off does not stop two of the texts on a request already open in Spanish: the count of businesses it went to, and a refusal at the job card step.
 
@@ -110,7 +153,7 @@ Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, Dec
 
 The cost of finishing is not recorded anywhere here.
 
-These 11 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: nobody has checked the rest this way.
+These 11 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: many "none yet" rows above belong to other requirements, and nobody has matched them to the count.
 
 | Requirement | What is missing |
 |---|---|
