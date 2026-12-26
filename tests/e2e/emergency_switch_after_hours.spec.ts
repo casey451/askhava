@@ -2,8 +2,8 @@
 // The emergency-switch page's after-hours box in a browser (T369; TD-BIZ-47; BIZ-007, A11Y-001;
 // D-2702, D-3106).
 //
-// The page is not served until T306, so no browser can reach it through a session. The pages are
-// the template as rendered: the integration test `td_biz_47_write_pages_for_axe`
+// The page is served now; app/server/tests/business_account_route.rs tests it there. This spec loads
+// the template as rendered instead: the integration test `td_biz_47_write_pages_for_axe`
 // (tests/integration/tests/after_hours_cover.rs) writes the switch page with the after-hours box
 // unticked, ticked, ticked but suspended (D-3239), and after a refused tick listing the steps
 // still missing into a temporary folder, and each is loaded here and scanned with axe at 320, 768 and 1280 px. Who may tick and

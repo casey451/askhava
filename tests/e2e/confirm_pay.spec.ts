@@ -2,18 +2,18 @@
 // The business Confirm page's card step in a browser (T224; TD-FEE-25, TD-SEC-04; FEE-014,
 // FEE-016, PICK-021, PICK-022; D-1479 to D-1481).
 //
-// The Confirm route is not served yet: the readers of the fee fixed at the pick, the job type and
-// the business session, and the Stripe adapter's unconfirmed create and confirm, come in later
-// tasks (D-1480). So the page's script is checked here against a stand-in page: Playwright answers
-// the Confirm address with `confirmPage`, a hand copy of the markup
-// `app/portals/templates/confirm_pay.html` gives (its ids, form fields and `data-paid`; keep the two
-// in step until the route is served, D-1479; the page's words are checked in
-// `app/portals/src/confirm_pay.rs`), answers
-// `js.stripe.com/v3/` with a fake Stripe that records each call (no network, no Stripe account),
-// serves `app/portals/static/confirm_pay.ts` compiled by TypeScript, and answers each press with
-// the reply the server would give. The served app is checked for TD-SEC-04: a real homeowner quote
-// page, seeded through psql on DATABASE_URL as pick_flow.spec.ts does, loads no Stripe.js. Fake
-// data only.
+// These cases, all but one, do not test the page a business is served. They run the real page script
+// (`app/portals/static/confirm_pay.ts`) against `confirmPage` below, an early hand copy of
+// `app/portals/templates/confirm_pay.html`. The template has moved on: it also has the code step, the
+// terms fields, the error list and the pause notice, and the copy has none of them. So these cases prove
+// what the script does with an answer (a decline, a retry, a bank check, a double press, no Stripe.js),
+// and would stay green if the served page broke. The served page is tested in confirm_served.spec.ts, its
+// words in `app/portals/src/confirm_pay.rs`. Moving these cases to it is not done yet
+// (docs/test-evidence.md). Playwright gives the copy, a fake Stripe that records each call (no network, no
+// Stripe account) and, for each press, a made-up reply in the server's form. The one case on the served
+// app is TD-SEC-04: a real homeowner quote page, seeded through psql on DATABASE_URL as pick_flow.spec.ts
+// does, loads no Stripe.js.
+// Fake data only.
 import { createHash, randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
