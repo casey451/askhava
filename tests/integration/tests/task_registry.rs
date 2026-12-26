@@ -6,12 +6,13 @@
 //! `laftly_server::worker_registry` (which calls `register_handlers` and adds the worker-only
 //! registrations), with stand-in settings that turn on every conditional registration (the vault
 //! keys for `jobs.homeowner_text`, the Twilio settings for `picks.line_retry` and the body
-//! deletes). It then scans the non-test Rust under `app/` (files under a `tests/` folder and
-//! a file's top-level `#[cfg(test)] mod` items, through their closing brace, are skipped) for every
+//! deletes, the postal address for the business notice and the charge receipt). It then scans the
+//! non-test Rust under `app/` (files under a `tests/` folder and a file's top-level
+//! `#[cfg(test)] mod` items, through their closing brace, are skipped) for every
 //! `const` or `static <NAME>_KIND: &str` and every string literal passed to `NewTask::new`, less
 //! [`NOT_TASK_KINDS`]. Each found kind must
 //! be registered or listed in `tests/task_kinds_deferred.json` with its owner task and reason; a
-//! listed kind that is registered passes and is printed as stale. The scan must find
+//! listed kind that is registered is a stale entry and fails. The scan must find
 //! [`FLOOR`], so a scan that finds nothing fails. Outside the scan: a kind held in a constant not
 //! named `*_KIND` and handed to `NewTask::new` through a helper; T327 found none (every dotted
 //! constant not named `*_KIND` is an alert, audit action or subject), and a new one must be renamed
@@ -111,6 +112,10 @@ fn stand_in_pairs(storage: &Path) -> Vec<(String, String)> {
         ),
         ("LAFTLY_MASKED_POOL_SIZE", "10".into()),
         ("LAFTLY_MASKED_NUMBERS", NUMBERS.into()),
+        (
+            "LAFTLY_POSTAL_ADDRESS",
+            "PO Box 1234, Faketown, AZ 00000".into(),
+        ),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
@@ -310,10 +315,11 @@ fn td_ops_36_every_queued_kind_has_a_handler_or_a_named_owner() {
         );
     }
     let (problems, stale) = verdict(&queued, &registered, &read_deferred());
-    for kind in &stale {
-        println!("stale deferred entry, now registered: `{kind}`");
-    }
     assert!(problems.is_empty(), "{problems:#?}");
+    assert!(
+        stale.is_empty(),
+        "registered now, so remove from tests/task_kinds_deferred.json: {stale:?}"
+    );
 }
 
 #[test]
