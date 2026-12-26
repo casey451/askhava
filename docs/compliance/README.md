@@ -28,7 +28,7 @@
 | Build and security risks | `docs/risk-register.md` (R-IDs) and `docs/threat-model.md` section 6 (residual risks R1 to R20) |
 | Security requirements and ASVS mapping | `docs/spec/security.md`, `docs/spec/privacy.md`, `docs/spec/ops-recovery.md`, `docs/threat-model.md` section 5 |
 | Change control and machine-enforced rules | `docs/governance.md` sections 1 and 2; `kit/plan.lock`; `docs/decisions.md` |
-| Recorded audit findings and their owners | `docs/reviews/` (dispositions files) |
+| Recorded audit findings and their owners | `docs/archive/reviews/` (dispositions files) |
 | Task ownership and status | `kit/tasks.json` (definitions) and `claude/kit-state` `kit/state.json` (live status) |
 
 ## Responsibilities (proposed, owner approval required)

@@ -1,6 +1,6 @@
 # Making a change
 
-This is the short path for a person, or an agent working outside the build runner. [CLAUDE.md](CLAUDE.md) holds the rules and wins if the two disagree. [AGENTS.md](AGENTS.md) is the map. You need nothing else to start: skip `BUILD_BRIEF.md`, `docs/governance.md`, `docs/handoff/`, `docs/reviews/`, `kit/` and the old entries of `docs/decisions.md` unless a step below sends you there.
+This is the short path for a person, or an agent working outside the build runner. [CLAUDE.md](CLAUDE.md) holds the rules and wins if the two disagree. [AGENTS.md](AGENTS.md) is the map. You need nothing else to start: skip `BUILD_BRIEF.md`, `docs/governance.md`, `docs/handoff/`, `docs/reviews/`, `docs/archive/`, `kit/` and the old entries of `docs/decisions.md` unless a step below sends you there.
 
 1. **Find the rule.** Look it up in `docs/spec/` and note its ID, such as `FEE-001`. If no rule covers the change, don't write one: say so in the decision entry.
 2. **Find the code.** Run `rg -n 'FEE-001' app tests`. Searching by ID beats searching by a number or a common word, which finds years of history. The module's `MAP.md` lists its files, and its `CLAUDE.md` lists what must never break.
