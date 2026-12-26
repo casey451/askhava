@@ -41,7 +41,7 @@ pub use codes::{
 pub use job_answers::bank_answer_pairs;
 pub(crate) use page_view::money;
 pub use page_view::{
-    ConfirmFacts, FEE_FREE_LINE, NoFee, REFUND_LINE, confirm_page, confirm_page_with_code,
+    ConfirmFacts, FEE_FREE_LINE, NoFee, PageFee, REFUND_LINE, confirm_page, confirm_page_with_code,
 };
 pub use press_reply::{PORTAL_LINK, PressReply, press_reply};
 pub use routes::{

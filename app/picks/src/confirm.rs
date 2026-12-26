@@ -15,8 +15,7 @@ use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LicenseSource;
 use laftly_businesses::api::{AccountStatus, Roles};
-use laftly_core::api::SettingsError;
-use laftly_core::api::{add_business_minutes, is_business_hours};
+use laftly_core::api::{Cents, SettingsError, add_business_minutes, dollars, is_business_hours};
 use laftly_licensing::api::{
     Freshness, LookupOutcome, arizona_day, end_date_pauses, lookup_at_pick, roc_check_allows_card,
 };
@@ -257,22 +256,6 @@ pub struct FeeBasis {
     pub capped: bool,
 }
 
-/// Whole dollars as `$1,234`, otherwise `$1,234.56`.
-pub(crate) fn dollars(cents: i64) -> String {
-    let whole = (cents / 100).to_string();
-    let mut grouped = String::new();
-    for (i, digit) in whole.chars().enumerate() {
-        if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    match cents % 100 {
-        0 => format!("${grouped}"),
-        part => format!("${grouped}.{part:02}"),
-    }
-}
-
 /// PICK-034: the fee line of the pick text and the Confirm review step in
 /// `language`, for example "Fee $75 (ongoing services count as 4 months: $125 x 4 = $500)" or
 /// "Fee $75 (ongoing services count as 4 months, capped at $75)"; a one-time job's is "Fee $75".
@@ -282,7 +265,8 @@ pub fn fee_line(fee_cents: i64, basis: Option<FeeBasis>, language: Language) -> 
     if fee_cents <= 0 {
         return None;
     }
-    let fee = dollars(fee_cents);
+    let amount = |cents: i64| dollars(cents.unsigned_abs(), Cents::IfAny);
+    let fee = amount(fee_cents);
     let (word, ongoing, cap) = match language {
         Language::En => ("Fee", "ongoing services count as 4 months", "capped at"),
         Language::Es => (
@@ -296,8 +280,8 @@ pub fn fee_line(fee_cents: i64, basis: Option<FeeBasis>, language: Language) -> 
         Some(b) if b.capped => format!("{word} {fee} ({ongoing}, {cap} {fee})"),
         Some(b) => format!(
             "{word} {fee} ({ongoing}: {} x 4 = {})",
-            dollars(b.monthly_cents),
-            dollars(b.basis_cents)
+            amount(b.monthly_cents),
+            amount(b.basis_cents)
         ),
     })
 }

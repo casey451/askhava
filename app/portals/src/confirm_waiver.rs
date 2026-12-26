@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use laftly_businesses::api::join_facts;
 use laftly_catalog::api::trades_opened;
 use laftly_payments::api::{
-    BusinessId, FreeWinError, JoinDates, PickedFee, ReleaseError, ReleaseSink, Waiver, WinCheck,
+    BusinessId, FreeWinError, JoinDates, ReleaseError, ReleaseSink, Waiver, WinCheck,
     no_fee_release, waive_at_confirm,
 };
 use secrecy::SecretString;
@@ -34,8 +34,8 @@ pub struct ConfirmedPick<'a> {
     pub business: BusinessId,
     /// The pick's job.
     pub job: Uuid,
-    /// The introduction fee by job size fixed at the pick (FEE-005).
-    pub picked: &'a PickedFee,
+    /// The introduction fee stored at the pick, in cents; 0 for a fee-free job type (FEE-005).
+    pub fee_cents: u64,
     /// The customer's other jobs still on record (FEE-013).
     pub same_customer_jobs: &'a [Uuid],
 }
@@ -114,13 +114,13 @@ pub async fn decide_at_confirm(
     let check = WinCheck {
         business: confirmed.business,
         job: confirmed.job,
-        picked: confirmed.picked,
+        fee_cents: confirmed.fee_cents,
         dates: &dates,
         same_customer_jobs: confirmed.same_customer_jobs,
     };
     let waiver = waive_at_confirm(conn, secret, check).await?;
     Ok(match waiver {
-        Waiver::NotWaived if confirmed.picked.cents() > 0 => ConfirmFee::Charge,
+        Waiver::NotWaived if confirmed.fee_cents > 0 => ConfirmFee::Charge,
         decided => ConfirmFee::NoFee(decided),
     })
 }

@@ -5,50 +5,27 @@
 
 use jiff::Timestamp;
 use laftly_intake::api::{job_homeowner, jobs_of_contact};
-use laftly_payments::api::{
-    Fee, FeeJob, FeeMode, FeeQuote, PeriodJob, PickNow, PickedFee, Press, RecurringCap, Service,
-    StoredPickFee, Tier, VisitTier, fee_at_pick,
-};
+use laftly_payments::api::{PickNow, Press, StoredPickFee, tier_of_fee};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use super::access::Mine;
+use super::page_view::PageFee;
 use crate::confirm_moves::Pressed;
 use crate::confirm_waiver::ConfirmedPick;
 
-/// The tier a stored fee of `cents` is (FEE-001).
-fn tier_of(cents: u64) -> Option<Tier> {
-    [Tier::Small, Tier::Medium, Tier::Large]
-        .into_iter()
-        .find(|t| t.cents() == cents)
-}
-
-/// The amount and tier fixed at the pick. Its `basis` stays empty, because the page takes how the
-/// fee was set from [`FeeWords`] (FEE-005).
-pub(super) fn shown_fee(fee: &StoredPickFee) -> Fee {
-    match tier_of(fee.cents).filter(|_| fee.charged) {
-        Some(tier) => Fee::Charged { basis: None, tier },
-        None => Fee::FeeFree { basis: None },
+/// The amount fixed at the pick, as the page states it. When the fee table changed after the pick,
+/// the amount stays as it was and the page names no size of job (FEE-005).
+pub(super) fn shown_fee(fee: &StoredPickFee) -> PageFee {
+    if fee.charged {
+        PageFee::Charged {
+            cents: fee.cents,
+            tier: tier_of_fee(fee.cents),
+            basis: None,
+        }
+    } else {
+        PageFee::Free
     }
-}
-
-/// The stored fee in the shape the $0 decision reads, which uses its amount only. None when a
-/// charged fee matches no tier (FEE-005).
-pub(super) fn picked_fee(fee: &StoredPickFee) -> Option<PickedFee> {
-    let job = PeriodJob {
-        job: FeeJob {
-            diagnostic_visit: false,
-            visit_tier: VisitTier::DEFAULT,
-            fee_free: !fee.charged,
-        },
-        service: Service::NotRecurring,
-        cap: RecurringCap::DEFAULT,
-    };
-    let tier = tier_of(fee.cents);
-    if fee.charged && tier.is_none() {
-        return None;
-    }
-    fee_at_pick(FeeQuote::Fixed(fee.cents), None, job, FeeMode::Flat, tier).ok()
 }
 
 /// The other jobs of the homeowner who made the pick, so a repeat customer is found. Empty when no
@@ -60,18 +37,14 @@ pub(super) async fn her_jobs(conn: &mut PgConnection, job: Uuid) -> Result<Vec<U
     jobs_of_contact(conn, her.contact).await.map_err(|_| ())
 }
 
-/// FEE-013: the pick for `confirm_waiver`: its own business and job, and `jobs`, the homeowner's
-/// jobs from [`her_jobs`].
-pub(super) const fn confirmed<'a>(
-    mine: &Mine,
-    picked: &'a PickedFee,
-    jobs: &'a [Uuid],
-) -> ConfirmedPick<'a> {
+/// FEE-013: the pick for `confirm_waiver`: its own business, job and stored fee, and `jobs`, the
+/// homeowner's jobs from [`her_jobs`].
+pub(super) const fn confirmed<'a>(mine: &Mine, jobs: &'a [Uuid]) -> ConfirmedPick<'a> {
     ConfirmedPick {
         pick: mine.pick,
         business: mine.fee.business,
         job: mine.fee.job,
-        picked,
+        fee_cents: mine.fee.cents,
         same_customer_jobs: jobs,
     }
 }

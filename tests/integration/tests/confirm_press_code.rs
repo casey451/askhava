@@ -80,10 +80,11 @@ impl ReleaseSink for Sink {
     }
 }
 
-/// What the fake Stripe was asked: PaymentIntents opened and charges confirmed.
+/// What the fake Stripe was asked: PaymentIntents opened, for how much, and charges confirmed.
 #[derive(Default)]
 struct Counts {
     intents: AtomicUsize,
+    amounts: Mutex<Vec<u32>>,
     confirms: AtomicUsize,
 }
 
@@ -133,10 +134,11 @@ impl IntentStripe for FakeStripe {
         &self,
         _: &IdempotencyKey,
         _: &str,
-        _: u32,
+        amount_cents: u32,
         pick: &str,
     ) -> Result<String, AdapterError> {
         self.0.intents.fetch_add(1, Ordering::SeqCst);
+        self.0.amounts.lock().expect("lock").push(amount_cents);
         Ok(format!("pi_fake{}", pick.replace('-', "")))
     }
 
@@ -809,4 +811,29 @@ async fn confirm_records_the_full_linked_business_terms_once(pool: PgPool) {
         records,
         vec![(version.to_owned(), digest, "en".to_owned(), line)]
     );
+}
+
+/// FEE-005, FEE-016, PICK-021 (D-1871): a pick made before the fee table changed still opens and
+/// charges the amount stored at the pick. $49 stands for the old price here, because no fee today
+/// is $49. The page names no size of job, since the amount no longer stands for one.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_pick_at_an_old_price_opens_and_charges_its_stored_amount(pool: PgPool) {
+    let p = picked(&pool).await;
+    let w = world(&pool, p.owner);
+    let aged = sqlx::query("UPDATE payments.pick_fee SET amount_cents = 4900 WHERE pick_id = $1")
+        .bind(p.pick)
+        .execute(&pool)
+        .await;
+    assert_eq!(aged.expect("the old price").rows_affected(), 1);
+    let (status, shown) = page(&w, &p).await;
+    assert_eq!(status, 200, "{shown}");
+    assert!(
+        shown.contains("Introduction fee by job size: $49.</li>"),
+        "{shown}"
+    );
+    assert!(shown.contains(">Confirm and pay $49</button>"), "{shown}");
+    let pressed = press(&w, &p, None).await;
+    assert!(pressed.contains("\"waiting\""), "{pressed}");
+    assert_eq!(w.confirms(), 1, "charged once");
+    assert_eq!(*w.counts.amounts.lock().expect("lock"), vec![4900]);
 }

@@ -12,7 +12,8 @@ use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{LicenseRecords, VerifyAdapter};
 use laftly_core::api::{
-    Claimed, Clock, HandlerError, NewTask, SettingsError, due_or_running, enqueue,
+    Claimed, Clock, HandlerError, NewTask, SettingsError, TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR,
+    due_or_running, enqueue,
 };
 use laftly_licensing::api::{DailyListSettings, latest_roc_list, next_slot};
 use laftly_messaging::api::{AreaCodes, SendWindow, window};
@@ -466,15 +467,15 @@ fn e164(phone: &SecretString) -> String {
 pub fn arizona_hold(now: Timestamp) -> Option<Timestamp> {
     let zone = TimeZone::fixed(offset(-7));
     let local = now.to_zoned(zone.clone());
-    if (8..20).contains(&local.hour()) {
+    if (TEXTING_OPEN_HOUR..TEXTING_CLOSE_HOUR).contains(&local.hour()) {
         return None;
     }
-    let day = if local.hour() < 8 {
+    let day = if local.hour() < TEXTING_OPEN_HOUR {
         local.date()
     } else {
         local.date().tomorrow().ok()?
     };
-    let at = day.at(8, 0, 0, 0).to_zoned(zone).ok()?;
+    let at = day.at(TEXTING_OPEN_HOUR, 0, 0, 0).to_zoned(zone).ok()?;
     Some(at.timestamp())
 }
 

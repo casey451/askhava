@@ -24,7 +24,7 @@ use sqlx::PgPool;
 use sqlx::types::Uuid;
 
 use super::access::{CodeStep, Mine, confirm_code_needed, failed, mine, open_confirm_page};
-use super::fee_inputs::{confirmed, her_jobs, picked_fee, press_of, shown_fee};
+use super::fee_inputs::{confirmed, her_jobs, press_of, shown_fee};
 use super::fee_words::FeeWords;
 use super::job_answers::bank_answer_pairs;
 use super::page_view::{ConfirmFacts, NoFee, PageTerms, render_page};
@@ -222,13 +222,12 @@ async fn waiver_now(
     mine: &Mine,
     settings: &ConfirmSettings,
 ) -> Result<Option<NoFee>, ()> {
-    let picked = picked_fee(&mine.fee).ok_or(())?;
     let mut tx = pool.begin().await.map_err(|_| ())?;
     let jobs = her_jobs(&mut tx, mine.fee.job).await?;
     let decided = decide_at_confirm(
         &mut tx,
         &settings.secret,
-        confirmed(mine, &picked, &jobs),
+        confirmed(mine, &jobs),
         Some(settings.launch),
     );
     // Only a look: any $0 row it wrote is rolled back on the next line.

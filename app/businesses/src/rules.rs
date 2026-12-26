@@ -1,10 +1,11 @@
 //! Holds the pure rules for job types, towns, status moves, pauses and quiet times.
 //!
-//! Requirements: BIZ-004, BIZ-009, BIZ-010, LIC-043.
+//! Requirements: BIZ-004, BIZ-009, BIZ-010, LIC-043, QH-001.
 
 use std::collections::BTreeSet;
 
 use jiff::civil::Time;
+use laftly_core::api::{TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR};
 
 use crate::models::BusinessesError;
 use crate::status::PauseReason;
@@ -109,11 +110,10 @@ pub fn towns(towns: &[&str]) -> Result<Vec<String>, BusinessesError> {
     }
 }
 
-/// First minute after midnight inside the app-wide window, Arizona time (QH-001). It repeats
-/// `messaging`'s own hours, which are private to that crate.
-pub const APP_OPEN_MINUTE: i16 = 8 * 60;
+/// First minute after midnight inside the app-wide window, Arizona time (QH-001).
+pub const APP_OPEN_MINUTE: i16 = TEXTING_OPEN_HOUR as i16 * 60;
 /// First minute outside the app-wide window, so 19:59 is in and 20:00 is out (QH-001).
-pub const APP_CLOSE_MINUTE: i16 = 20 * 60;
+pub const APP_CLOSE_MINUTE: i16 = TEXTING_CLOSE_HOUR as i16 * 60;
 
 /// The asked-for own quiet times would widen the app-wide window, be empty or not fall on whole
 /// minutes (BIZ-010).

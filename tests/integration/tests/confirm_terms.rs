@@ -15,7 +15,7 @@ use laftly_messaging::api::{NewNoticeLog, NoticeKind, Sending, notice_log, recor
 use laftly_payments::api::{Fee, Tier};
 use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodes, ConfirmFacts,
-    PortalsError, check_confirm_code, confirm_code_needed, confirm_page_with_code,
+    PageFee, PortalsError, check_confirm_code, confirm_code_needed, confirm_page_with_code,
     open_confirm_page, send_confirm_code,
 };
 use secrecy::SecretString;
@@ -89,10 +89,10 @@ fn facts() -> ConfirmFacts {
     ConfirmFacts {
         pick: Uuid::from_u128(0x232),
         job_number: 1042,
-        fee: Fee::Charged {
+        fee: PageFee::from(Fee::Charged {
             basis: Some(100_000),
             tier: Tier::Medium,
-        },
+        }),
         waived: None,
         terms_version: 4,
         paused: false,

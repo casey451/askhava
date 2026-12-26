@@ -1207,6 +1207,20 @@ async fn t994_the_real_hook_reads_each_stored_fee_and_its_card(pool: PgPool) {
     assert_eq!(waiver_rows(&mut db).await, 0);
 }
 
+/// PICK-037, FEE-005: a pick made before the fee table changed is still emailed, with the amount
+/// stored at the pick. $49 stands for the old price, because no fee today is $49.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_pick_at_an_old_price_is_emailed_its_stored_fee(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let (code, _) = a_category(&mut db).await;
+    let (b, _) = business(&mut db, 0x3e0).await;
+    let pick = Uuid::new_v4();
+    fee_row(&mut db, (pick, b), &code, 4900).await;
+    let email = real_email(&mut db, (pick, b, 0x3e0), &waiver(None)).await;
+    assert_eq!(email.expect("an email").fee_cents, 4900);
+    assert_eq!(waiver_rows(&mut db).await, 0);
+}
+
 /// The real hook as the worker's checks: every pick waits until [`ACCEPT_BY`], no texting.
 struct Real(server::PickWaiver);
 
@@ -1359,7 +1373,7 @@ async fn t994_a_repeat_customer_is_told_no_fee(pool: PgPool) {
         pick: first_pick,
         business: BusinessId(b),
         job: first,
-        picked: &free,
+        fee_cents: free.cents(),
         same_customer_jobs: &[],
     };
     let mut tx = db.begin().await.expect("begin");

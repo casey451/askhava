@@ -10,7 +10,7 @@
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::brand;
+use laftly_core::api::{Cents, brand, dollars};
 use laftly_messaging::api::{Language, Text, render};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -199,20 +199,7 @@ pub struct Listed {
 
 /// The dollars of `cents`, whole when there are no cents: "$40", "$1,250", "$40.50".
 fn money(cents: u64) -> String {
-    let (dollars, rest) = (cents / 100, cents % 100);
-    let digits = dollars.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    if rest == 0 {
-        format!("${out}")
-    } else {
-        format!("${out}.{rest:02}")
-    }
+    dollars(cents, Cents::IfAny)
 }
 
 /// "per visit", "per week" ... in the reader's language.

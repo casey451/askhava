@@ -5,7 +5,9 @@
 //! Requirements: FEE-001 to FEE-004, FEE-008, FEE-043, FEE-045, TD-FEE-01, TD-FEE-02, TD-FEE-27,
 //! TD-FEE-28, TD-LIC-17.
 
-use crate::api::{Fee, FeeError, FeeJob, FeeQuote, Tier, VisitTier, fee_for};
+use crate::api::{
+    Fee, FeeError, FeeJob, FeeQuote, RecurringCap, Tier, VisitTier, fee_for, tier_of_fee,
+};
 
 const CATEGORIES: &str = include_str!("../../../../docs/catalog/categories.yaml");
 
@@ -103,6 +105,27 @@ fn td_fee_27_diagnostic_visit_set_tier() {
             VisitTier::from_dollars(def.trip_fee_tier).is_ok(),
             "{}",
             def.id
+        );
+    }
+}
+
+/// FEE-001, FEE-004, FEE-039: a set tier and a cap are read against the one fee table, whatever its
+/// amounts are, so a changed fee needs no other number changed here.
+#[test]
+fn set_tiers_and_caps_follow_the_fee_table() {
+    for tier in Tier::ALL {
+        assert_eq!(tier_of_fee(tier.cents()), Some(tier));
+        let dollars = i32::try_from(tier.cents() / 100).expect("dollars");
+        assert!(RecurringCap::from_dollars(dollars).is_ok(), "{tier:?}");
+        let visit = VisitTier::from_dollars(dollars);
+        if tier == Tier::Large {
+            assert_eq!(visit, Err(FeeError::VisitTierAboveCap));
+        } else {
+            assert_eq!(visit.expect("a visit tier").tier(), tier);
+        }
+        assert_eq!(
+            VisitTier::from_dollars(dollars + 1),
+            Err(FeeError::NotATier)
         );
     }
 }

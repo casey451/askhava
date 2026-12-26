@@ -7,10 +7,10 @@
 //! Requirements: PICK-021, PICK-034, PICK-053.
 
 use laftly_messaging::api::Language;
-use laftly_payments::api::{Fee, Tier};
+use laftly_payments::api::Tier;
 use laftly_picks::api::{ChosenTier, FeeSetBy, FeeShown, fee_line};
 
-use super::page_view::{money, tier_name};
+use super::page_view::{PageFee, money, tier_name};
 use crate::receipts_page::{Basis, basis_line};
 
 /// The page's package line and the sentence after the fee, each shown only when it is `Some`.
@@ -24,7 +24,7 @@ pub(super) struct FeeWords {
 
 impl FeeWords {
     /// The words for `fee`, the page's own fee, from what `picks` knows of it.
-    pub(super) fn new(shown: &FeeShown, fee: Fee) -> Self {
+    pub(super) fn new(shown: &FeeShown, fee: PageFee) -> Self {
         Self {
             package: shown.package.as_ref().map(package_line),
             set_by: shown.set_by.and_then(|by| sentence(by, fee)),
@@ -33,8 +33,13 @@ impl FeeWords {
 
     /// The words for a `fee` that carries its own basis: a one-price quote's, or none for a price
     /// set on site.
-    pub(super) fn of(fee: Fee) -> Self {
-        let by = fee.basis().map_or(FeeSetBy::VisitFee, FeeSetBy::Price);
+    pub(super) fn of(fee: PageFee) -> Self {
+        let by = match fee {
+            PageFee::Charged {
+                basis: Some(cents), ..
+            } => FeeSetBy::Price(cents),
+            _ => FeeSetBy::VisitFee,
+        };
         Self {
             package: None,
             set_by: sentence(by, fee),
@@ -50,10 +55,14 @@ fn package_line(package: &ChosenTier) -> String {
     )
 }
 
-/// How a charged `fee` was set; none for a fee-free job type. A range or an hourly estimate reads
-/// as on "Why was I charged?" (FEE-003), a recurring service as PICK-034 words it.
-fn sentence(by: FeeSetBy, fee: Fee) -> Option<String> {
-    let Fee::Charged { tier, .. } = fee else {
+/// How a charged `fee` was set. None for a fee-free job type, and for an amount no longer in the
+/// fee table. A range or an hourly estimate reads as on "Why was I charged?" (FEE-003), a recurring
+/// service as PICK-034 words it.
+fn sentence(by: FeeSetBy, fee: PageFee) -> Option<String> {
+    let PageFee::Charged {
+        tier: Some(tier), ..
+    } = fee
+    else {
         return None;
     };
     match by {

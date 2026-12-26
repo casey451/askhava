@@ -150,7 +150,7 @@ pub fn notice_line(texting_on: bool, language: PageLanguage) -> (String, &'stati
 #[must_use]
 pub fn fee_numbers(confirm: ConfirmSettings, rules: WindowRules) -> FeeNumbers {
     FeeNumbers {
-        tier_cents: [Tier::Small, Tier::Medium, Tier::Large].map(Tier::cents),
+        tier_cents: Tier::ALL.map(Tier::cents),
         confirm_minutes: confirm.window_minutes,
         emergency_minutes: rules.emergency_minutes,
     }

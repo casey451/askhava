@@ -32,6 +32,9 @@ pub enum Tier {
 }
 
 impl Tier {
+    /// Every tier, from the lowest fee to the highest.
+    pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+
     /// FEE-001, FEE-008: the tier's fee in cents, tax included, nothing added.
     #[must_use]
     pub const fn cents(self) -> u64 {
@@ -40,6 +43,18 @@ impl Tier {
             Self::Medium => 7_500,
             Self::Large => 19_900,
         }
+    }
+
+    /// The tier whose fee is exactly `cents` today, none for any other amount (FEE-001).
+    #[must_use]
+    pub fn of_cents(cents: u64) -> Option<Self> {
+        Self::ALL.into_iter().find(|tier| tier.cents() == cents)
+    }
+
+    /// The tier whose fee is exactly `dollars`, or [`FeeError::NotATier`].
+    fn of_dollars(dollars: i32) -> Result<Self, FeeError> {
+        let cents = u64::try_from(dollars).map_err(|_| FeeError::NotATier)? * 100;
+        Self::of_cents(cents).ok_or(FeeError::NotATier)
     }
 
     /// FEE-001, FEE-002: the tier of a fee basis in whole cents; edges at $500.00 (in the
@@ -70,12 +85,10 @@ impl VisitTier {
     ///
     /// [`FeeError::VisitTierAboveCap`] for $199, [`FeeError::NotATier`] for any other amount
     /// that is not $25 or $75.
-    pub const fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
-        match dollars {
-            25 => Ok(Self(Tier::Small)),
-            75 => Ok(Self(Tier::Medium)),
-            199 => Err(FeeError::VisitTierAboveCap),
-            _ => Err(FeeError::NotATier),
+    pub fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
+        match Tier::of_dollars(dollars)? {
+            Tier::Large => Err(FeeError::VisitTierAboveCap),
+            tier @ (Tier::Small | Tier::Medium) => Ok(Self(tier)),
         }
     }
 
@@ -259,13 +272,8 @@ impl RecurringCap {
     /// # Errors
     ///
     /// [`FeeError::NotATier`] for an amount that is not $25, $75 or $199.
-    pub const fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
-        match dollars {
-            25 => Ok(Self(Tier::Small)),
-            75 => Ok(Self(Tier::Medium)),
-            199 => Ok(Self(Tier::Large)),
-            _ => Err(FeeError::NotATier),
-        }
+    pub fn from_dollars(dollars: i32) -> Result<Self, FeeError> {
+        Tier::of_dollars(dollars).map(Self)
     }
 }
 

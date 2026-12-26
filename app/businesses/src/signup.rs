@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 use jiff::{SignedDuration, Timestamp, tz};
 use laftly_adapters::api::PaymentsAdapter;
-use laftly_core::api::{SettingsError, brand};
+use laftly_core::api::{Cents, SettingsError, brand, dollars};
 use laftly_licensing::api::{ClassMap, Opening};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use laftly_payments::api::{
@@ -773,20 +773,11 @@ fn business_hours(minutes: u32) -> String {
     }
 }
 
-/// Whole dollars, or dollars and cents.
-fn dollars(cents: u64) -> String {
-    if cents.is_multiple_of(100) {
-        format!("${}", cents / 100)
-    } else {
-        format!("${}.{:02}", cents / 100, cents % 100)
-    }
-}
-
 /// BIZ-030: the plain-words summary of
 /// fees, refunds and card use, every number from `n`, in the spec's order.
 #[must_use]
 pub fn fee_summary(n: &FeeNumbers) -> Vec<String> {
-    let [s, m, l] = n.tier_cents.map(dollars);
+    let [s, m, l] = n.tier_cents.map(|c| dollars(c, Cents::IfAny));
     vec![
         format!("Free to join. Pay only when you confirm a pick: {s} / {m} / {l} by job size. Refund if you can't reach them."),
         format!("Picks must be confirmed within {} (8 a.m. to 8 p.m., every day), or within {} minutes for an emergency job. If you check email only once or twice a day, add a backup address for someone who checks more often.", business_hours(n.confirm_minutes), n.emergency_minutes),

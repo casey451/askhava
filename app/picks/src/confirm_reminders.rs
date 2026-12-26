@@ -12,7 +12,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use laftly_core::api::{add_business_minutes, arizona_time, is_business_hours};
+use laftly_core::api::{Cents, add_business_minutes, arizona_time, dollars, is_business_hours};
 use laftly_jobs::api::entered_payment_pending_since;
 use laftly_messaging::api::{Language, short_name};
 use laftly_ops::api::Actor;
@@ -20,7 +20,7 @@ use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
 use crate::backup_choice::{Backup, backup_choice};
-use crate::confirm::{EmergencyPlan, WindowRules, dollars};
+use crate::confirm::{EmergencyPlan, WindowRules};
 use crate::connect::{PendingEnd, end_pending};
 use crate::models::{self, PicksError};
 use crate::press_end::close_intent;
@@ -373,7 +373,10 @@ pub fn owner_told(confirmed_by: Uuid, owner: Uuid) -> bool {
 /// "paid ... $0" (BIZ-033).
 #[must_use]
 pub fn member_confirmed_line(job: u32, fee_cents: i64, member: &str, language: Language) -> String {
-    let (b, fee) = (short_name(language), dollars(fee_cents));
+    let (b, fee) = (
+        short_name(language),
+        dollars(fee_cents.unsigned_abs(), Cents::IfAny),
+    );
     match (fee_cents > 0, language) {
         (true, Language::En) => format!(
             "{b}: {member} confirmed job {job} and paid the introduction fee by job size, {fee}. You can see the job in your portal."

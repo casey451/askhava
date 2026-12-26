@@ -11,6 +11,7 @@
 //! PICK-044, PICK-048, PICK-051, PICK-052, PICK-053, PICK-056, PRIV-006, PRIV-008, PRIV-011,
 //! REC-010, TXT-016, TXT-017, TXT-031, TXT-032, TXT-033, TXT-040, TXT-042, WORD-011.
 
+use laftly_core::api::{Cents, dollars};
 use sqlx::types::Uuid;
 
 pub use crate::auto_confirm_box::{
@@ -367,25 +368,14 @@ pub struct AcceptedQuote {
 }
 
 /// "$40", "$1,250", "$40.50": the stored cents, nothing rounded (WORD-011).
-fn dollars(cents: u64) -> String {
-    let digits = (cents / 100).to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    match cents % 100 {
-        0 => format!("${out}"),
-        rest => format!("${out}.{rest:02}"),
-    }
+fn price(cents: u64) -> String {
+    dollars(cents, Cents::IfAny)
 }
 
 /// An hourly rate with the hours the business estimated, if any, as `notify` writes it (FEE-043).
 fn hourly(rate: u64, hours: Option<(u32, u32)>, es: bool) -> String {
     let pick = |en: &'static str, sp: &'static str| if es { sp } else { en };
-    let base = format!("{} {}", dollars(rate), pick("per hour", "por hora"));
+    let base = format!("{} {}", price(rate), pick("per hour", "por hora"));
     let (about, to, unit) = (
         pick("about", "unas"),
         pick("to", "a"),
@@ -420,9 +410,9 @@ impl AcceptedQuote {
     pub fn amount(&self, es: bool) -> String {
         let pick = |en: &'static str, sp: &'static str| if es { sp } else { en };
         match &self.price {
-            Price::Firm(c) => dollars(*c),
+            Price::Firm(c) => price(*c),
             Price::Range { low, high, on_site } => {
-                let base = format!("{}{}{}", dollars(*low), pick(" to ", " a "), dollars(*high));
+                let base = format!("{}{}{}", price(*low), pick(" to ", " a "), price(*high));
                 let site = pick(
                     "Range to be confirmed on site",
                     "rango por confirmar en el sitio",
@@ -445,20 +435,20 @@ impl AcceptedQuote {
                     ("per quarter", "por trimestre"),
                     ("per year", "por año"),
                 ][*period as usize];
-                let base = format!("{} {}", dollars(*cents), pick(per.0, per.1));
+                let base = format!("{} {}", price(*cents), pick(per.0, per.1));
                 let once = pick("plus {} one-time setup", "más {} de instalación única");
                 setup.map_or(base.clone(), |s| {
-                    format!("{base}, {}", once.replace("{}", &dollars(s)))
+                    format!("{base}, {}", once.replace("{}", &price(s)))
                 })
             }
             Price::Tiers(t) => {
                 let tiers: Vec<String> = t
                     .iter()
-                    .map(|(n, c)| format!("{n} {}", dollars(*c)))
+                    .map(|(n, c)| format!("{n} {}", price(*c)))
                     .collect();
                 tiers.join("; ")
             }
-            Price::VisitFee(c) => format!("{} {}", dollars(*c), pick("visit fee", "por la visita")),
+            Price::VisitFee(c) => format!("{} {}", price(*c), pick("visit fee", "por la visita")),
             Price::Hourly { rate, hours } => hourly(*rate, *hours, es),
         }
     }

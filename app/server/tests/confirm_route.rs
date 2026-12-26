@@ -690,7 +690,7 @@ async fn stage_waiver(db: &mut PgConnection, p: &Picked, launch: Timestamp) {
         pick: p.pick,
         business: BusinessId(p.business),
         job: p.job,
-        picked: &fee,
+        fee_cents: fee.cents(),
         same_customer_jobs: &[],
     };
     let secret = SecretString::from(ID_SECRET);

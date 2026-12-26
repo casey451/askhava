@@ -13,6 +13,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date, tz::TimeZone};
+use laftly_core::api::{TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR};
 use laftly_privacy::api::is_format;
 use serde_json::from_str;
 use sqlx::types::Uuid;
@@ -20,10 +21,6 @@ use thiserror::Error;
 
 /// The Arizona zone every window is also checked in (QH-002).
 const ARIZONA: &str = "America/Phoenix";
-/// First local hour inside the window (QH-001).
-const OPEN_HOUR: i8 = 8;
-/// First local hour outside the window, so 19:59:59 is in and 20:00:00 is out (QH-001).
-const CLOSE_HOUR: i8 = 20;
 /// A direct reply is allowed at night only while younger than this (QH-004).
 const REPLY_MINUTES: i64 = 15;
 /// Days ahead searched for the next window start; a window opens within one day, so 3 is generous.
@@ -207,7 +204,7 @@ pub enum Decision {
 
 /// True when the local time is 8:00:00 to 19:59:59, the QH-001 window.
 fn in_window(at: &Zoned) -> bool {
-    (OPEN_HOUR..CLOSE_HOUR).contains(&at.hour())
+    (TEXTING_OPEN_HOUR..TEXTING_CLOSE_HOUR).contains(&at.hour())
 }
 
 /// QH-001: true when `at` is inside the window in Arizona (QH-002) and in every zone of the area code.
@@ -225,7 +222,7 @@ fn allowed_at(zones: &[String], at: Timestamp) -> Result<bool, QuietHoursError> 
 
 /// The instant `zone` reaches 08:00 on `day`, the only moment an allowed stretch can begin (QH-006).
 fn opens_on(zone: &str, day: Date) -> Result<Timestamp, QuietHoursError> {
-    Ok(day.at(OPEN_HOUR, 0, 0, 0).in_tz(zone)?.timestamp())
+    Ok(day.at(TEXTING_OPEN_HOUR, 0, 0, 0).in_tz(zone)?.timestamp())
 }
 
 /// The first instant after `now` at which both Arizona and `zone` are inside 8:00 to 20:00. An

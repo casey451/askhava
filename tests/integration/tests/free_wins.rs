@@ -78,7 +78,7 @@ async fn waive(
     let check = WinCheck {
         business,
         job: on,
-        picked: &fee,
+        fee_cents: fee.cents(),
         dates: joined,
         same_customer_jobs: &[],
     };
@@ -190,7 +190,7 @@ async fn td_fee_08_outside_the_window_or_fee_free_is_not_waived(pool: PgPool) {
     let check = WinCheck {
         business: biz(2),
         job: job(2),
-        picked: &free,
+        fee_cents: free.cents(),
         dates: &early,
         same_customer_jobs: &[],
     };
@@ -280,7 +280,7 @@ async fn td_fee_08_simultaneous_wins_on_a_shared_key(pool: PgPool) {
         let check = WinCheck {
             business: biz(2),
             job: job(2),
-            picked: &fee,
+            fee_cents: fee.cents(),
             dates: &joined,
             same_customer_jobs: &[],
         };
@@ -409,7 +409,7 @@ async fn td_fee_08_claim_failures_roll_back(pool: PgPool) {
         let check = WinCheck {
             business: biz(1),
             job: job(1),
-            picked: &fee,
+            fee_cents: fee.cents(),
             dates: &joined,
             same_customer_jobs: &[],
         };

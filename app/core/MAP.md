@@ -4,14 +4,14 @@ One line per source file: the first sentence of its header. If a file is missing
 
 - `src/api.rs`: The public face of `laftly-core`: everything other crates may call.
 - `src/brand.rs`: The brand name, phone, email and web address as data, so no other code spells them out.
-- `src/clock.rs`: The clock, Arizona time and the business day.
+- `src/clock.rs`: The clock, Arizona time, the business day and the texting hours.
 - `src/db.rs`: Connects to the database, runs the migrations and reads the result of a guarded update.
 - `src/db_metrics.rs`: Counts database statements and measures waits for a connection, in numbers only.
 - `src/homeowner_terms.rs`: The published homeowner Terms, compiled in once with their version and fingerprint.
 - `src/ids.rs`: Makes IDs and link tokens that can't be guessed but can be made again.
 - `src/lib.rs`: What every other crate needs and none of them owns (`laftly-core`, layer 0).
 - `src/logging.rs`: Logging that can't show personal data.
-- `src/money.rs`: Reads a dollar amount that a person typed, for quote prices and job limits.
+- `src/money.rs`: Writes an amount of money as text, and reads one that a person typed.
 - `src/queue_health.rs`: Says whether the background worker is doing its work, for the `/healthz` page.
 - `src/rate_limit.rs`: Counts requests against a limit, and works out which address a request came from.
 - `src/settings.rs`: Reads and checks every setting once, when a program starts.

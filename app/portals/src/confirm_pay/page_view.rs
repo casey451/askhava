@@ -11,6 +11,7 @@
 
 use askama::Template;
 use laftly_businesses::api::ConfirmTerms;
+use laftly_core::api::{Cents, dollars};
 use laftly_payments::api::{AUTHORIZATION_TEXT, Fee, Tier};
 use sqlx::types::Uuid;
 
@@ -33,6 +34,37 @@ pub enum NoFee {
     RepeatCustomer,
 }
 
+/// The fee the page states (PICK-021, FEE-005).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageFee {
+    /// The job type carries no fee (FEE-045).
+    Free,
+    /// The amount stored at the pick, which Confirm charges.
+    Charged {
+        /// The amount in cents.
+        cents: u64,
+        /// The size of job the amount stands for. None when the fee table changed after the pick,
+        /// so the page names no size.
+        tier: Option<Tier>,
+        /// The one price that set the fee. Only tests give it: the served page asks `picks` how the
+        /// fee was set.
+        basis: Option<u64>,
+    },
+}
+
+impl From<Fee> for PageFee {
+    fn from(fee: Fee) -> Self {
+        match fee {
+            Fee::Charged { basis, tier } => Self::Charged {
+                cents: tier.cents(),
+                tier: Some(tier),
+                basis,
+            },
+            Fee::FeeFree { .. } => Self::Free,
+        }
+    }
+}
+
 /// What the server knows about one pick when its Confirm page loads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfirmFacts {
@@ -41,7 +73,7 @@ pub struct ConfirmFacts {
     /// The job's request number.
     pub job_number: i64,
     /// The fee fixed at the pick (FEE-005).
-    pub fee: Fee,
+    pub fee: PageFee,
     /// A waiver already decided for this business and job, if any (FEE-010, FEE-013).
     pub waived: Option<NoFee>,
     /// The business terms version the business accepted (FEE-007, FEE-015).
@@ -62,7 +94,8 @@ struct ConfirmView<'a> {
     pick: Uuid,
     job_number: i64,
     paused: bool,
-    fee_dollars: u64,
+    /// The amount charged, "$75"; empty when nothing is.
+    fee: String,
     /// The chosen package and how the fee was set.
     words: FeeWords,
     no_fee_line: &'static str,
@@ -114,18 +147,9 @@ pub(super) const fn tier_name(tier: Tier) -> &'static str {
     }
 }
 
-/// `$1,234.56` for `cents`; the one formatter of the portals' money pages (the receipt's "Why
-/// was I charged?" page uses it too).
+/// `$1,234.56` for `cents`: how the portals' money pages write an amount.
 pub(crate) fn money(cents: u64) -> String {
-    let dollars = (cents / 100).to_string();
-    let mut grouped = String::new();
-    for (i, digit) in dollars.chars().enumerate() {
-        if i > 0 && (dollars.len() - i).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    format!("${grouped}.{:02}", cents % 100)
+    dollars(cents, Cents::Always)
 }
 
 /// Renders the page for `facts` without a code step. Only tests call this; the served page goes
@@ -160,15 +184,14 @@ pub(super) fn render_page(
     card_off: Option<&'static str>,
     answers: &[(String, String)],
 ) -> Result<String, askama::Error> {
-    let no_fee_line = match (facts.fee, facts.waived) {
-        (Fee::FeeFree { .. }, _) => FEE_FREE_LINE,
-        (Fee::Charged { .. }, None) => "",
-        (Fee::Charged { .. }, Some(_)) => "No fee is due for this job.",
+    let (fee, no_fee_line) = match (facts.fee, facts.waived) {
+        (PageFee::Free, _) => (String::new(), FEE_FREE_LINE),
+        (PageFee::Charged { cents, .. }, None) => (dollars(cents, Cents::IfAny), ""),
+        (PageFee::Charged { .. }, Some(_)) => (String::new(), "No fee is due for this job."),
     };
     let paid = no_fee_line.is_empty();
-    let fee_dollars = if paid { facts.fee.cents() / 100 } else { 0 };
     let button = if paid {
-        format!("Confirm and pay ${fee_dollars}")
+        format!("Confirm and pay {fee}")
     } else {
         "Confirm".to_owned()
     };
@@ -176,7 +199,7 @@ pub(super) fn render_page(
         pick: facts.pick,
         job_number: facts.job_number,
         paused: facts.paused,
-        fee_dollars,
+        fee,
         words,
         no_fee_line,
         button,
