@@ -270,19 +270,14 @@ async fn run_owner_bridge(
     let (Some(dialer), Some(vault)) = (parts.dialer(), parts.vault.as_ref()) else {
         return Err(OWNER_CALL_FAILED);
     };
-    let words = laftly_messaging::api::render(
-        laftly_intake::api::rules::SAFETY_TEMPLATE,
-        laftly_messaging::api::Language::En,
-        false,
-        &[],
-    )
-    .map_err(|_| OWNER_CALL_FAILED)?;
     let mut db = pool.acquire().await.map_err(|_| OWNER_CALL_FAILED)?;
     let facts = laftly_calls::api::alert_facts(&mut db, alert).await;
     let (_, contact) = facts.ok().flatten().ok_or(OWNER_CALL_FAILED)?;
+    let contact = contact.ok_or(OWNER_CALL_FAILED)?;
+    let words = safety_words(&mut db, alert, contact).await?;
     drop(db);
-    let ids = (alert, press, contact.ok_or(OWNER_CALL_FAILED)?);
-    match laftly_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words.body).await {
+    let ids = (alert, press, contact);
+    match laftly_calls::api::bridge_owner(&pool, vault, &dialer, ids, &words).await {
         Ok(_) => Ok(()),
         Err(laftly_calls::api::VoiceError::Unconfirmed) => {
             tracing::warn!("owner bridge call never confirmed; not dialled again");
@@ -290,6 +285,28 @@ async fn run_owner_bridge(
         }
         Err(_) => Err(OWNER_CALL_FAILED),
     }
+}
+
+/// The English INT-004 words of the text behind `alert`, from homeowner contact `contact`: a person
+/// hurt or trapped has words of their own (D-7690).
+async fn safety_words(
+    db: &mut sqlx::PgConnection,
+    alert: Uuid,
+    contact: Uuid,
+) -> Result<String, laftly_core::api::HandlerError> {
+    let subject = laftly_ops::api::alert_subject(db, alert)
+        .await
+        .map_err(|_| OWNER_CALL_FAILED)?;
+    let inbox = subject
+        .and_then(|s| s.subject_id)
+        .ok_or(OWNER_CALL_FAILED)?;
+    let template = laftly_intake::api::safety_template_of(db, contact, inbox)
+        .await
+        .map_err(|_| OWNER_CALL_FAILED)?;
+    let english = laftly_messaging::api::Language::En;
+    laftly_messaging::api::render(template, english, false, &[])
+        .map(|text| text.body)
+        .map_err(|_| OWNER_CALL_FAILED)
 }
 
 /// T590 (TXT-039, D-4052 item B22): the `calls::api::JobLanguage` the call texts read her language

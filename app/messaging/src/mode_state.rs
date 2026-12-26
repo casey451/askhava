@@ -50,6 +50,9 @@ pub const PAUSED_SAFETY_KIND: &str = "messaging.paused_safety";
 pub const PAUSED_SAFETY_EMAIL: &str = "paused_safety_email";
 /// The INT-004 text's template (`intake::api::rules::SAFETY_TEMPLATE`, D-436).
 const INT_004_TEMPLATE: &str = "emergency_911";
+/// The INT-004 text's template for a person hurt or trapped (`intake::api::rules::HURT_TEMPLATE`,
+/// D-7690).
+const INT_004_HURT_TEMPLATE: &str = "emergency_hurt";
 /// The `ops.audit_log` action claiming one inbox message's follow-up.
 const ROUTED_ACTION: &str = "messaging.paused_safety_routed";
 /// The `ops.audit_log` action of one stored mode change.
@@ -339,7 +342,8 @@ async fn insert(
 }
 
 /// TXT-023, TXT-024: in the caller's transaction, asks once per inbox `message` for homeowner
-/// `her`'s paused-emergency follow-up in `language` (the INT-004 email or the call list).
+/// `her`'s paused-emergency follow-up: the INT-004 text `template` by email in `language`, or the call
+/// list.
 ///
 /// # Errors
 ///
@@ -347,11 +351,12 @@ async fn insert(
 pub async fn queue_paused_safety(
     db: &mut PgConnection,
     (her, message): (Uuid, Uuid),
-    language: Language,
+    (template, language): (&str, Language),
     now: Timestamp,
 ) -> Result<(), ModeStateError> {
     let code = if language == Language::Es { "es" } else { "en" };
-    let payload = json!({ "contact": her, "message": message, "language": code });
+    let payload =
+        json!({ "contact": her, "message": message, "language": code, "template": template });
     let mut task = NewTask::new(PAUSED_SAFETY_KIND, payload, now);
     task.dedupe_key = Some(format!("{PAUSED_SAFETY_KIND}.{message}"));
     enqueue(db, &task)
@@ -444,6 +449,11 @@ pub async fn run_paused_safety(
         Some("es") => Language::Es,
         _ => Language::En,
     };
+    // A task queued before D-7690 names no template.
+    let template = match task.payload["template"].as_str() {
+        Some(INT_004_HURT_TEMPLATE) => INT_004_HURT_TEMPLATE,
+        _ => INT_004_TEMPLATE,
+    };
     let mut conn = pool.acquire().await.map_err(|_| FAILED)?;
     let on_file = email_on_file(&mut conn, &sender, her).await;
     let mut tx = conn.begin().await.map_err(|_| FAILED)?;
@@ -458,7 +468,7 @@ pub async fn run_paused_safety(
         return Ok(());
     }
     if let Some(keys) = on_file {
-        safety_email(&mut tx, keys, (her, message), language)
+        safety_email(&mut tx, keys, (her, message), (template, language))
             .await
             .map_err(|_| FAILED)?;
     } else {
@@ -478,11 +488,11 @@ async fn safety_email(
     db: &mut PgConnection,
     sender: &EmailKeys,
     (her, message): (Uuid, Uuid),
-    language: Language,
+    (template, language): (&str, Language),
 ) -> Result<(), EmailError> {
     let registry = Registry::embedded().map_err(|_| EmailError::Template)?;
     let text = registry
-        .render(INT_004_TEMPLATE, language, true, &[])
+        .render(template, language, true, &[])
         .map_err(|_| EmailError::Template)?;
     let to = Recipient {
         id: her,

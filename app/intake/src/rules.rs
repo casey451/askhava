@@ -26,6 +26,13 @@ pub const CONSENT_TEMPLATE: &str = "consent";
 pub const CONSENT_CALL_TEMPLATE: &str = "consent_safety_call";
 /// The INT-004 911 text's template ID, sent before the consent text on a 911-list match (D-436).
 pub const SAFETY_TEMPLATE: &str = "emergency_911";
+/// The INT-004 911 text's template ID for a person or pet hurt or trapped (D-7690).
+pub const HURT_TEMPLATE: &str = "emergency_hurt";
+/// Whether `template` is one of the two INT-004 911 texts.
+#[must_use]
+pub fn is_safety_template(template: &str) -> bool {
+    matches!(template, SAFETY_TEMPLATE | HURT_TEMPLATE)
+}
 /// The CON-027 line for "who is this?" or "is this a real person?", put before the next question.
 pub const DISCLOSURE_TEMPLATE: &str = "who_is_this";
 
@@ -56,7 +63,7 @@ pub struct Settings {
 /// A text to queue now, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Send {
-    /// The INT-004 911 text, in the language the message reads as (its Spanish stays on).
+    /// The INT-004 911 text of the entry that matched, in the language the message reads as (its Spanish stays on).
     Safety(Language),
     /// The consent text from `template`, in `language` (CON-026, CON-031).
     Consent {

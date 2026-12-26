@@ -2,7 +2,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
-use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::rules::{HURT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
     ChatError, ChatIn, ChatSettings, Checked, CodeStep, PageReply, TextIn, chat_contact,
     chat_message, check_code, check_code_replay, safe_hold, send_code, start_chat, web_dispatch,
@@ -311,6 +311,33 @@ async fn page_keyword_hold_and_safe(mut db: Db) {
     );
     page(&mut db, ids, "SAFE", 13).await;
     assert!(!safe_hold(&mut db, ids.1).await.expect("hold"));
+    assert_eq!(deliveries(&mut db).await, before);
+}
+
+/// INT-004, INT-005, INT-025 (D-7690): a person trapped gets the person-hurt words on the page, repeated
+/// above every reply until SAFE; a gas report, after SAFE or in the same hold, gets the general words.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn page_person_hurt_repeats_its_own_words(mut db: Db) {
+    let ids = web_request(&mut db, 27, "my sink leaks").await;
+    let before = deliveries(&mut db).await;
+    let hurt = page(&mut db, ids, "my dad is trapped under the deck", 5).await;
+    assert_eq!(templates(&hurt).first(), Some(&HURT_TEMPLATE));
+    assert_eq!(stamp(&mut db, ids.1).await.as_deref(), Some("page"));
+    for (minute, phrase) in [(6, "he is hurt"), (7, "SEND"), (8, "he's ok now")] {
+        let shown = page(&mut db, ids, phrase, minute).await;
+        assert_eq!(templates(&shown), [HURT_TEMPLATE], "{phrase}");
+        assert!(safe_hold(&mut db, ids.1).await.expect("hold"));
+    }
+    page(&mut db, ids, "everyone is safe", 9).await;
+    assert!(!safe_hold(&mut db, ids.1).await.expect("hold"));
+    let gas = page(&mut db, ids, "now I smell gas", 10).await;
+    assert_eq!(templates(&gas).first(), Some(&SAFETY_TEMPLATE));
+    page(&mut db, ids, "SAFE", 11).await;
+    page(&mut db, ids, "my dad is trapped again", 12).await;
+    for (minute, words) in [(13, "I smell gas too"), (14, "he is hurt")] {
+        let shown = page(&mut db, ids, words, minute).await;
+        assert_eq!(templates(&shown), [SAFETY_TEMPLATE], "{words}");
+    }
     assert_eq!(deliveries(&mut db).await, before);
 }
 

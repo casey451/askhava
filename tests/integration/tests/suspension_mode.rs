@@ -383,6 +383,30 @@ async fn td_txt_33_switched_off_an_emergency_alerts_once_and_texts_nothing(pool:
     assert_eq!(count(&pool, tasks).await, 2);
 }
 
+/// TXT-023, INT-004 (D-7690): a text about a person trapped, on a paused line, is followed by an email
+/// with the person-hurt words, never "get everyone out".
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_person_hurt_on_a_paused_line_is_emailed_its_own_words(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    contact(&mut db, HOME, Some("ada@example.test")).await;
+    switch_off(&mut db, Audience::Homeowner, (CASEY, at()))
+        .await
+        .expect("off");
+    let hooks = hooks(&pool);
+    let words = "my dad is trapped under the deck";
+    assert_eq!(text(&hooks, 1, HOME, words).await, StatusCode::OK);
+    assert_eq!(paused_alerts(&pool).await, 1);
+    run_follow_ups(&pool).await;
+    let body: String = sqlx::query_scalar(
+        "SELECT plain FROM messaging.email_outbox WHERE template_id = 'paused_safety_email'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("email");
+    assert!(body.contains("hurt or trapped, call 911 now"), "{body}");
+    assert!(!body.contains("get everyone out"), "{body}");
+}
+
 /// TD-INT-67 (INT-004, D-7628): the follow-up to a text on a paused line is in the match's language.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_67_a_short_spanish_text_on_a_paused_line_asks_for_spanish(pool: PgPool) {

@@ -76,8 +76,8 @@ use crate::models::{self, IntakeError};
 use crate::order::{Path, SPANISH_NOT_YET_TEMPLATE, Step, order};
 use crate::replies::RawReply;
 use crate::rules::{
-    AgeStop, Inbound, SAFETY_TEMPLATE, Settings, UNDER_18_TEMPLATE, age_stop, consent_language,
-    consent_template, language_code, language_from_code, wanted_language,
+    AgeStop, Inbound, Settings, UNDER_18_TEMPLATE, age_stop, consent_language, consent_template,
+    language_code, language_from_code, wanted_language,
 };
 use crate::safety_text::safety_language;
 use crate::service::{Queued, TextIn, audit_action, consent_version};
@@ -673,11 +673,11 @@ fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAn
         .unwrap_or(Language::En);
     let spanish_on = settings.spanish_conversations_on;
     let age = rendered(UNDER_18_TEMPLATE, language, spanish_on)?;
-    if !matches!(check(words, false), Check::Match(_)) {
+    let Check::Match(hazard) = check(words, false) else {
         return Ok(ChatAnswer::Shown(UNDER_18_TEMPLATE, age));
-    }
+    };
     let safety = safety_language(words, None, Some(language));
-    let safety = rendered(SAFETY_TEMPLATE, safety, spanish_on)?;
+    let safety = rendered(hazard.template(), safety, spanish_on)?;
     let conversation = s.conversation.unwrap_or_default();
     let reply = |template, body| PageReply {
         conversation,
@@ -685,7 +685,7 @@ fn stopped_answer(s: &Session, words: &str, settings: Settings) -> Result<ChatAn
         body,
     };
     Ok(ChatAnswer::Page(vec![
-        reply(SAFETY_TEMPLATE, safety),
+        reply(hazard.template(), safety),
         reply(UNDER_18_TEMPLATE, age),
     ]))
 }
@@ -1054,9 +1054,9 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
 pub fn screen(words: &str, settings: Settings) -> Result<ChatAnswer, IntakeError> {
     let wanted = wanted_language(words, None);
     let spanish_on = settings.spanish_conversations_on;
-    if matches!(check(words, false), Check::Match(_)) {
+    if let Check::Match(hazard) = check(words, false) {
         return shown(
-            SAFETY_TEMPLATE,
+            hazard.template(),
             safety_language(words, None, None),
             spanish_on,
         );

@@ -24,7 +24,7 @@ use laftly_businesses::api::{
 };
 use laftly_catalog::api::load_embedded;
 use laftly_intake::api::rules::{
-    CONSENT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings,
+    CONSENT_TEMPLATE, HURT_TEMPLATE, Inbound, NAME_ADDRESS_TEMPLATE, SAFETY_TEMPLATE, Settings,
 };
 use laftly_intake::api::{
     CHOICE_TEMPLATE, COUNT_MANY_TEMPLATE, EMERGENCY_RELEASED_KIND, HOW_SOON_TEMPLATE, Handled,
@@ -395,6 +395,28 @@ async fn td_int_46_on_the_911_path_no_choice_until_safe(mut db: Db) {
             .await
             .expect("card");
     let line = "911 text sent: smoke or fire";
+    assert!(card.lines().any(|l| l == line), "CARD-007: {card}");
+}
+
+/// CARD-007, INT-004, INT-005 (D-7690): a person trapped: the person-hurt text, nothing until SAFE, and
+/// the card says "911 text sent: person hurt or trapped" and none of her words about them.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_person_hurt_is_named_on_the_card_only_as_that(mut db: Db) {
+    setup(&mut db, false).await;
+    let trapped = "my dad is trapped behind the front door, it is sticking badly";
+    let first = sent(&mut db, 0x0555_0416, trapped, 0).await;
+    assert_eq!(first, [HURT_TEMPLATE, CONSENT_TEMPLATE]);
+    for (minute, words) in [(1, "SAFE"), (2, HOME_ZIP), (3, "1"), (4, "emergency")] {
+        sent(&mut db, 0x0555_0416, words, minute).await;
+    }
+    let id = request(&mut db, 0x0555_0416).await;
+    let card: String =
+        sqlx::query_scalar("SELECT card_text FROM quotes.shown_card WHERE request_id = $1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await
+            .expect("card");
+    let line = "911 text sent: person hurt or trapped";
     assert!(card.lines().any(|l| l == line), "CARD-007: {card}");
 }
 

@@ -3,7 +3,7 @@
 //! still matches in every case form, and no street name is written into the matcher's word lists.
 //! Street names here are fake test fixtures.
 
-use crate::emergency::{Check, Hazard, WORD_LISTS, check};
+use crate::emergency::{Check, Hazard, PERSON_WORD_LISTS, WORD_LISTS, check};
 
 /// The D-165 address answers, in their lower-case form.
 const ADDRESSES: &[&str] = &["100 smoketree test ave", "burst test ln"];
@@ -157,5 +157,10 @@ fn td_int_40_no_street_name_in_the_word_lists() {
                 "street name {word:?} written in a word list"
             );
         }
+    }
+    // The person-hurt lists (D-7690) name a tree and a pit, where people fall; no other fixture word.
+    for word in PERSON_WORD_LISTS.iter().flat_map(|list| list.iter()) {
+        let street = FIXTURE_STREETS.contains(word) && !matches!(*word, "tree" | "pit");
+        assert!(!street, "street name {word:?} written in a word list");
     }
 }

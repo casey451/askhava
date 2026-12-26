@@ -64,7 +64,7 @@ use crate::closing::{Closing, answer_close};
 use crate::conversation::{
     Taken, ask_name_address, hear, name_address_open, stop_if_under_18, take_name_address,
 };
-use crate::emergency::{Check, check, is_safe_reply, names_a_street};
+use crate::emergency::{Check, check, is_safe_reply, names_a_street, names_person_hurt};
 use crate::handlers::{PageReply, answer_list, help_answered, help_follow_up, list_ask};
 use crate::models::{self, IntakeError};
 use crate::order_dispatch::{first_text, reply_step, show_card_step};
@@ -465,7 +465,7 @@ const STREET_WORDS: usize = 3;
 /// with no match once its street address is removed, or at most [`STREET_WORDS`] words after the
 /// number that would be stored as her address (`split_name_address`) and can be a street name
 /// (`emergency::names_a_street`: "Testa 210 smoke tree"). "Smoke in 2 rooms", "Fire at 12 Sample
-/// St", "Testa 12 Sample St gas leak", "Ana 2 gas leak" and "Joe 400 lines down" are not her
+/// St", "it fell on my 12 year old" (D-7690), "Testa 12 Sample St gas leak", "Ana 2 gas leak" and "Joe 400 lines down" are not her
 /// answer, so they are screened as any reply.
 #[must_use]
 pub fn reads_as_address(raw: &str) -> bool {
@@ -481,7 +481,7 @@ pub fn reads_as_address(raw: &str) -> bool {
     let short = after.len() <= STREET_WORDS
         && split_name_address(raw).is_some()
         && names_a_street(&after.join(" "));
-    number && clear(&name) && (short || clear(&street))
+    number && !names_person_hurt(raw) && clear(&name) && (short || clear(&street))
 }
 
 /// No 911-list match and no alarm question in `words` (INT-002, INT-037).

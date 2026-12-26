@@ -15,7 +15,7 @@ use laftly_messaging::api::{Channel, Kind, Language, Outgoing, render};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
-use crate::emergency::{quem_word, strip_addresses};
+use crate::emergency::{Hazard, quem_word, strip_addresses};
 use crate::models::{self, IntakeError};
 use crate::rules::{SAFETY_TEMPLATE, fold, language_code, language_from_code, wanted_language};
 
@@ -26,7 +26,8 @@ pub const SAFETY_WITHIN: SignedDuration = SignedDuration::from_mins(5);
 const SAFETY_LANGUAGE: &str = "safety_language";
 /// Spanish 911-list stems (INT-002, D-7628), folded: a word that starts with one.
 const HAZARD_ES_STEMS: &[&str] = &[
-    "huel", "olor", "fuga", "silb", "sise", "chifl", "incendi", "chisp",
+    "huel", "olor", "fuga", "silb", "sise", "chifl", "incendi", "chisp", "atrapad", "lastim",
+    "desmay", "aplast",
 ];
 /// Spanish 911-list words, folded and whole. `escape`, `sale`, `gas`, `detector` and `pita` are left
 /// out: they are English words too ([`HAZARD_ES_PHRASES`] reads the first two beside gas).
@@ -42,6 +43,44 @@ const HAZARD_ES: &[&str] = &[
     "caido",
     "escapa",
     "escapando",
+    "herido",
+    "herida",
+    "heridos",
+    "sangrando",
+    "inconsciente",
+    "encerrado",
+    "encerrada",
+    "atorado",
+    "atorada",
+    "respira",
+    "ambulancia",
+    "ahogando",
+    "electrocuto",
+    "electrocutado",
+    "electrocutada",
+    "sangre",
+    "encima",
+    "cayo",
+    "mueve",
+    "sacar",
+    "aplastando",
+    "descarga",
+    "cabeza",
+    "hijo",
+    "hija",
+    "esposo",
+    "esposa",
+    "abuelo",
+    "abuela",
+    "vecino",
+    "vecina",
+    "debajo",
+    "perro",
+    "gato",
+    "pierna",
+    "brazo",
+    "alacran",
+    "atropellaron",
 ];
 /// INT-002's Spanish phrases of words that are English apart.
 const HAZARD_ES_PHRASES: &[&str] = &["escape de gas", "sale gas"];
@@ -107,6 +146,44 @@ pub(crate) async fn page_warning_language(
         return Ok(language_from_code(&code));
     }
     Ok(stored_language(db, id).await?.unwrap_or(Language::En))
+}
+
+/// The template of the INT-004 text request `id`'s hold still waits on, so the page repeats the words
+/// it showed (D-7690).
+pub(crate) async fn waiting_template(
+    db: &mut PgConnection,
+    id: Uuid,
+) -> Result<&'static str, IntakeError> {
+    let events = models::events(db, id).await?;
+    let mut waiting = events.iter().rev();
+    let held = waiting.find(|e| e.text_queued_at.is_some() && e.safe_at.is_none());
+    Ok(event_template(held))
+}
+
+/// The template of the 911 text sent for `event`; the general one when there is none.
+fn event_template(event: Option<&models::EmergencyEventRow>) -> &'static str {
+    event
+        .and_then(|e| Hazard::from_code(&e.matched))
+        .map_or(SAFETY_TEMPLATE, Hazard::template)
+}
+
+/// The template of the INT-004 text that inbound text `inbox` of vault contact `contact` got in her
+/// open request, for the words read to the owner before the bridged call (OPS-028, D-7690); the
+/// general one when no request holds it.
+///
+/// # Errors
+///
+/// [`IntakeError::Database`].
+pub async fn safety_template_of(
+    db: &mut PgConnection,
+    contact: Uuid,
+    inbox: Uuid,
+) -> Result<&'static str, IntakeError> {
+    let Some(id) = models::open_conversation(db, contact).await? else {
+        return Ok(SAFETY_TEMPLATE);
+    };
+    let events = models::events(db, id).await?;
+    Ok(event_template(events.iter().find(|e| e.inbox_id == inbox)))
 }
 
 /// The language of the open request of the homeowner with vault contact `contact`, if she has one,

@@ -96,8 +96,8 @@ use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
 use laftly_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
 use laftly_intake::api::StartResult;
 use laftly_intake::api::rules::{
-    Check, Inbound, Settings as IntakeSettings, check, safety_call_trigger, safety_language,
-    wanted_language,
+    Check, Inbound, SAFETY_TEMPLATE, Settings as IntakeSettings, check, safety_call_trigger,
+    safety_language, wanted_language,
 };
 use laftly_intake::api::{
     Admission, Handled, IntakeError, LimitError, MAX_PICTURES, RawReply, Reply, SafetyCallAsk,
@@ -677,7 +677,12 @@ async fn paused_follow_up(
         .await
         .map_err(intake_halt)?;
     let language = safety_language(msg.text, None, stored);
-    queue_paused_safety(db, (msg.contact, msg.inbox_id), language, now)
+    let template = match check(msg.text, false) {
+        Check::Match(hazard) => hazard.template(),
+        Check::BeepQuestion | Check::Clear => SAFETY_TEMPLATE,
+    };
+    let text = (template, language);
+    queue_paused_safety(db, (msg.contact, msg.inbox_id), text, now)
         .await
         .map_err(mode_halt)
 }

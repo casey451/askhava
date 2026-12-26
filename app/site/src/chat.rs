@@ -36,7 +36,9 @@ use axum::{Extension, Form, Router};
 use jiff::Timestamp;
 use laftly_businesses::api::WEB_SOURCE;
 use laftly_core::api::Environment;
-use laftly_intake::api::rules::{SAFETY_TEMPLATE, Settings as IntakeSettings, language_from_code};
+use laftly_intake::api::rules::{
+    Settings as IntakeSettings, is_safety_template, language_from_code,
+};
 use laftly_intake::api::{
     ChatAdmit, ChatAnswer, ChatBrowser, ChatError, ChatIn, ChatPost, ChatSettings, Checked,
     IntakeError, PagePhoto, PagePhotoAction, PagePhotoPost, PageReply, WebTurn, admit_chat,
@@ -367,7 +369,7 @@ impl Turn {
             self.said.push(Said {
                 ours: true,
                 text: reply.body.replace(['\r', '\n'], " "),
-                leading_warning: index == 0 && reply.template == SAFETY_TEMPLATE,
+                leading_warning: index == 0 && is_safety_template(reply.template),
             });
         }
         self.photo = page.photo.clone().map(|form| PhotoView {
@@ -1062,10 +1064,8 @@ impl<C: ChatKeys> Chat<C> {
         };
         if let ChatAnswer::Shown(template, body) = answer {
             if let Some(keys) = &self.keys
-                && matches!(
-                    template,
-                    SAFETY_TEMPLATE | laftly_intake::api::rules::UNDER_18_TEMPLATE
-                )
+                && (is_safety_template(template)
+                    || template == laftly_intake::api::rules::UNDER_18_TEMPLATE)
                 && chat_contact(db, &key).await?.is_some()
             {
                 return self
@@ -1092,7 +1092,7 @@ impl<C: ChatKeys> Chat<C> {
     ) -> Result<(), ChatError> {
         match keys.page_turn(db, key, msg, self.intake).await {
             Ok(page) => page.replies.iter().for_each(|r| turn.add(true, &r.body)),
-            Err(error) if template == SAFETY_TEMPLATE => {
+            Err(error) if is_safety_template(template) => {
                 tracing::warn!(%error, "live 911 page dispatch failed");
                 turn.add(true, body);
             }

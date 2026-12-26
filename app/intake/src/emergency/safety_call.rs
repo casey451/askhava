@@ -124,7 +124,8 @@ pub fn safety_call_trigger(words: &str) -> bool {
     let always = found.iter().any(|entry| match entry {
         Hazard::Gas | Hazard::SmokeFire | Hazard::Electrical => true,
         Hazard::CoAlarm => alarm_qualifies(&stripped, &text),
-        Hazard::PowerLine => false,
+        // `hazards` never gives a person hurt, whose text is all she gets (D-7690).
+        Hazard::PowerLine | Hazard::PersonHurt => false,
     });
     let own = Folded::new(&text.without(NOT_CALL));
     let shock =

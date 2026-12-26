@@ -106,9 +106,11 @@ def test_td_word_08_the_build_scan_finds_no_pressure_word() -> None:
 
 
 def test_td_word_08_the_911_text_is_exempt_and_unchanged() -> None:
-    (int_004,) = spec_quotes("intake.md", "INT-004")
+    int_004, person_hurt = spec_quotes("intake.md", "INT-004")
     english = {k: t for lang, k, _, t in templates() if lang == "en"}
     spanish = {k: t for lang, k, _, t in templates() if lang == "es"}
     assert english["emergency_911"] == int_004
+    assert english["emergency_hurt"] == person_hurt
     assert "911" in spanish["emergency_911"]
+    assert "911" in spanish["emergency_hurt"]
     assert "INT-004" in lists().exempt

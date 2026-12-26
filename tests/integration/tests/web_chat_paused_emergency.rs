@@ -10,7 +10,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use jiff::Timestamp;
 use laftly_calls::api::{AutomatedCall, CallGate, automated_call_gate};
-use laftly_intake::api::rules::{Inbound, SAFETY_TEMPLATE, Settings};
+use laftly_intake::api::rules::{HURT_TEMPLATE, Inbound, SAFETY_TEMPLATE, Settings};
 use laftly_intake::api::{
     Asked, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, TextIn, chat_message,
     check_code, screen_for_page, send_code, start_chat,
@@ -238,6 +238,34 @@ async fn a_short_spanish_match_on_a_paused_line_is_answered_in_spanish(pool: sql
             .await
             .expect("task");
     assert_eq!(asked, "es");
+}
+
+/// TXT-024, INT-004, CALL-022 (D-7690): a person trapped, on the page while the line is paused, raises
+/// the alert and the follow-up with the person-hurt words, and no voice call though the switch is on.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_person_hurt_on_a_paused_line_gets_its_own_words_and_no_call(pool: sqlx::PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let _ = verified(&mut db, 46).await;
+    suspend(&mut db).await;
+    let msg = said(
+        0x4605,
+        "my son got shocked by the outlet, he isn't moving",
+        5,
+    );
+    let answer = chat_message(&mut db, &secret(), &key(46), &msg, ON).await;
+    let ChatAnswer::Page(replies) = answer.expect("chat") else {
+        panic!("a page answer")
+    };
+    assert_eq!(replies[0].template, HURT_TEMPLATE);
+    assert_eq!(alerts(&mut db).await, 1);
+    let template: String =
+        sqlx::query_scalar("SELECT payload->>'template' FROM core.task WHERE kind = $1")
+            .bind(PAUSED_SAFETY_KIND)
+            .fetch_one(&mut *db)
+            .await
+            .expect("task");
+    assert_eq!(template, HURT_TEMPLATE);
+    assert_eq!(tasks(&mut db, "calls.safety_call").await, 0);
 }
 
 /// TXT-024: an open line, or a paused line and no 911-list match, changes nothing.
