@@ -1,14 +1,9 @@
-//! TD-WEB-10 (WEB-021, WEB-022; D-409, D-3744, D-3890): the "Who runs Laftly" blocks show the
-//! LLC's public-record link and the city business license number only while their settings,
-//! `LAFTLY_LLC_RECORD_URL` and `LAFTLY_CITY_BUSINESS_LICENSE_NUMBER`, are set, and never a
-//! personal name.
+//! Checks the "Who runs Laftly" blocks: their links show only while the settings are set.
 //!
-//! The end-to-end suite starts one binary with a fixed environment, so it checks only the unset
-//! case (`tests/e2e/who_runs_links.spec.ts`); this test sets and unsets both settings through
-//! `Settings::from_pairs` and `SitePages::from_settings` and renders every page holding the block
-//! (the home page, the business page and their Spanish pages) through the page router, so each
-//! block is rendered by the page function that reads the settings, never a hand-built template
-//! struct. Fake values only.
+//! The end-to-end tests run with one fixed environment, so they see only the unset case. This one
+//! sets and unsets both settings and renders every page that has the block. No personal name may
+//! ever show. Fake values only.
+//! Requirements: WEB-021, WEB-022.
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};

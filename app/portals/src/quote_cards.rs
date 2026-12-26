@@ -1,19 +1,12 @@
-//! The quote cards on the served quote page (IC-71; PICK-041, PICK-040, PICK-010, LIC-024,
-//! LIC-026, LIC-034, LIC-038, LIC-047, BIZ-052).
+//! Builds the card shown with each quote: name, license lines, review links and facts.
 //!
-//! [`quote_cards`] builds the card of each shown quote (not withdrawn, not unavailable): one read
-//! of the public names (`businesses::api::public_names`), the license facts of the job's category
-//! (`licensing::api::card_facts_of`) turned into lines in the page's language, with a no-license
-//! card's handyman tick and insurance answer read here from `businesses::api` (licensing never
-//! calls `businesses`), the quote's PICK-040 facts (`quotes::api::stored_facts_of`) and
-//! `quotes::api::shown_cards`, which adds the Google and Yelp links, the after-hours line and the
-//! "Updated <time>" line. A business `public_names` leaves out shows [`CARD_FALLBACK_NAME`],
-//! never a name from anywhere else. Every read covers all the shown quotes at
-//! once, so their number adds no statement. A quote with no stored facts, or a job with no stored
-//! category, gets no card and keeps the page's number and Pick button. A pest
-//! card leads with the LIC-047 attested line. A no-license card the latest city list
-//! does not match drops the city-license line. No homeowner detail and no business phone
-//! or address is read here (PICK-010).
+//! Each read covers every quote on the page at once, so more quotes cost no more statements.
+//! Never break: a business with no public name shows [`CARD_FALLBACK_NAME`], never a name from
+//! elsewhere. No business phone or address is read. A quote without stored facts keeps its number
+//! and Pick button and shows no card. A city license the latest city list doesn't match is not
+//! shown.
+//! Requirements: PICK-010, PICK-040, PICK-041, LIC-024, LIC-026, LIC-034, LIC-038, LIC-047,
+//! BIZ-052.
 
 use std::collections::HashMap;
 

@@ -1,56 +1,13 @@
-//! The owner portal's home and settings pages and the changes their forms post (FEE-007,
-//! LIC-002, OPS-003, OPS-035, SEC-043, CON-024, BIZ-027).
+//! The owner portal: home, settings, refunds, disputes, the audit log and the switches.
 //!
-//! [`owner_home_page`] shows the pushed alerts with the safe-mode acknowledgement, then the open
-//! alerts that never pushed, each by its plain name with no button (OPS-029), the pause
-//! switches (all, charging, texting and one per trade; no town has a record ID to scope one),
-//! the fee mode read from `payments.fee_terms`, the homeowner line's texting switch,
-//! launch channel and number state (`messaging::api`), the status banner's off switch, each of the
-//! last [`OPT_OUT_WEEKS`] Arizona weeks' opt-out rates by audience, the needs-review sign-ups with
-//! their decision target and the consent-record retention line. [`owner_settings_page`] holds
-//! the category switches. Every form carries the CSRF token and a [`ChangeForm`]; no route
-//! constant has a path parameter, record IDs go in the form body. [`parse_change`] reads
-//! a form for its route and [`apply_owner_change`] makes the change through the owning crate,
-//! which logs it, after the SEC-043 fresh factor for the fee mode and every settings change. No
-//! page or error holds a contact detail. `server` serves these behind the owner session.
-//!
-//! FEE-026, FEE-050, SEC-006: [`owner_refund_page`] is pick P's
-//! refund review step, listing only P's disputes (`payments::api::disputes_of`);
-//! [`owner_refund`] refunds P once through `request_refund` with [`RefundTrigger::Owner`] (a
-//! disputed charge is blocked there), and [`owner_dispute_evidence`] records the owner's own
-//! evidence submission for one of P's disputes through `record_pick_owner_submission`, its audit
-//! row in the same transaction, refusing another pick's. Both need the SEC-043 fresh factor and
-//! audit with the owner as actor and P as subject. [`owner_audit_log_page`] lists the audit log
-//! with each row's actor. `server` serves these.
-//!
-//! OPS-028, OPS-035, CON-035, PICK-048: each pushed critical alert about
-//! an inbound text offers the bridge press ([`owner_bridge_press`]), which only queues one
-//! `calls::api::OWNER_BRIDGE_KIND` task (alert and press IDs, one per press) for `server`'s
-//! handler. The settings page records an opt-out a homeowner asked for by any other contact
-//! ([`owner_record_opt_out`], `messaging::api::suppress` with `RevokeChannel::Owner`, confirmed on
-//! screen, never by text) and files Stripe's written answer ([`owner_file_stripe_answer`],
-//! `quotes::api::file_stripe_answer`), showing the newest filing. All three need the SEC-043 fresh
-//! factor. `server` serves their `POST`s.
-//!
-//! CALL-019, CALL-022, SEC-043: the settings page shows the stored
-//! "safety voice call" switch, off at launch, with the attorney approval in force while on.
-//! [`owner_safety_call`] turns it on (with the approval's date and reference) or off through
-//! `calls::api`, each after the SEC-043 fresh factor; a refusal names what is missing: the
-//! approval, or the CALL-022 items the given `Conditions` leave false (production passes
-//! `calls::api::SAFETY_CONDITIONS`).
-//!
-//! TXT-039, TXT-043, SEC-043: the settings page shows the stored
-//! "Spanish conversations" switch, off at launch, with the review and campaign note in force while
-//! on, and lists each Spanish template's current version for the review record.
-//! [`owner_spanish`] turns it on (with the review's date, reviewer and versions, the campaign
-//! note's date and reference and the Spanish sample) or off through `messaging::api`, each after
-//! the SEC-043 fresh factor; a refusal names each missing record.
-//!
-//! TXT-035, TERMS-014, SEC-043: the settings page shows the business
-//! texting switch, off by default, with the newest filed provider answer on business texting and
-//! why the switch cannot go on while that answer is not a yes with a campaign reference.
-//! [`owner_business_texting`] files an answer or turns the switch on or off through
-//! `messaging::api`, each after the SEC-043 fresh factor; a refused turn-on is a notice.
+//! Never break: every settings change, refund and evidence record needs a second factor from the
+//! last 5 minutes, and each is audited with the owner as the actor. A refund goes once per press.
+//! No page or error holds a contact detail.
+//! `server::owner_portal` serves the pages behind the owner's session. Fixed paths carry no record
+//! ID, except a refund's pick.
+//! Requirements: FEE-007, FEE-026, FEE-050, LIC-002, OPS-003, OPS-028, OPS-029, OPS-035, SEC-006,
+//! SEC-043, CON-024, CON-035, BIZ-027, PICK-048, CALL-019, CALL-022, TXT-035, TXT-039, TXT-043,
+//! TERMS-014.
 
 use askama::Template;
 use jiff::{Timestamp, tz};
@@ -153,6 +110,10 @@ pub const OWNER_OPT_OUT_ACTION: &str = "portals.owner_opt_out_recorded";
 pub const OWNER_STRIPE_ANSWER_ACTION: &str = "portals.owner_stripe_answer_filed";
 /// How many finished Arizona weeks of opt-out rates the home page lists (CON-024).
 pub const OPT_OUT_WEEKS: usize = 4;
+
+// --- Changing a switch --------------------------------------------------------------------------
+// Every form posts to a fixed address with a [`ChangeForm`]. [`parse_change`] reads it once and
+// [`apply_owner_change`] makes the change through the crate that owns the setting, which logs it.
 
 /// A pause switch the owner turns on or off (OPS-003).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -375,6 +336,10 @@ async fn pause(
         .await
         .map_err(store)
 }
+
+// --- The home and settings pages ----------------------------------------------------------------
+// Read-only views built from other crates' readers. The settings page also shows why a switch can't
+// be turned on yet.
 
 /// One row of a switch list: its form target, its label and whether it is on.
 #[derive(Debug, Clone)]
@@ -712,7 +677,8 @@ pub async fn owner_home_page(
     .map_err(store)
 }
 
-/// LIC-002: the owner settings page, one switch per offered category, its forms carrying `csrf`.
+/// The settings page with no notice, its forms carrying `csrf`. Only tests call this; the server
+/// uses [`owner_settings_page_with`] (LIC-002).
 ///
 /// # Errors
 ///
@@ -818,6 +784,10 @@ async fn settings_page(
     .render()
     .map_err(store)
 }
+
+// --- Refunds and disputes -----------------------------------------------------------------------
+// A refund goes through `request_refund`, which blocks a disputed charge. Dispute evidence is sent
+// in Stripe by hand; this page only records that it was. Another pick's dispute is refused.
 
 /// The body of the evidence press: the `dp_` ID of the dispute it names. The pick comes from the
 /// route's `{pick}`; the CSRF field is read by `server`'s `CsrfForm`.
@@ -929,8 +899,8 @@ fn owner_entry(
     }
 }
 
-/// FEE-050, SEC-006: after a fresh factor, records that Casey submitted the
-/// evidence of `pick`'s own dispute `form.dispute` in Stripe himself, through
+/// After a fresh factor, records that the owner sent the evidence of `pick`'s own dispute
+/// `form.dispute` in Stripe by hand (FEE-050, SEC-006), through
 /// `payments::api::record_pick_owner_submission`. `Recorded` writes one owner audit row about the
 /// pick in the same transaction; `AlreadyIn` writes nothing more; `NotThisPick` (another pick's
 /// dispute, or none) writes nothing at all and the page shows a plain error.
@@ -1168,6 +1138,11 @@ struct StripeRow {
     allows: bool,
     filed: String,
 }
+
+// --- Switches with a legal or provider condition ------------------------------------------------
+// Spanish conversations, business texting and the safety voice call are off at launch. Each needs
+// its written record first (a review, a provider's answer, a lawyer's approval), and a refusal
+// names what is missing. All need a fresh second factor.
 
 /// The settings page's on-screen confirmation of the change just made (CON-035, PICK-048).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1627,6 +1602,10 @@ pub async fn owner_safety_call(
         _ => SettingsNotice::SafetyCallOff,
     })
 }
+
+// --- The owner's call and record forms ----------------------------------------------------------
+// [`owner_bridge_press`] only queues a call; `server` places it. An opt-out asked for by any other
+// route is recorded here and stops texts at once.
 
 /// The body of the bridge press: the alert and this render's press ID. The CSRF field is read by
 /// `server`'s `CsrfForm`.

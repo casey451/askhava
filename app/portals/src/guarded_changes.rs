@@ -1,13 +1,13 @@
-//! The step-up-guarded team and billing changes
-//! (SEC-038, SEC-019, BIZ-023, FEE-041).
+//! Role changes, removals and the monthly fee limit, each behind a fresh code.
 //!
-//! [`change_team_role`] and [`remove_team_member`] are the owner's alone (BIZ-023) and pass
-//! `require_step_up` under `SensitiveChange::TeamRole` before `businesses::api::set_roles` or
-//! `remove_member`, which keep their own checks; [`change_monthly_limit`] passes through
-//! `change_fee_limit`, which checks the role and the step-up itself. The role is checked before
-//! the step-up, so a member without it never reaches the step-up page; a refusal of either kind
-//! changes nothing. `server::business_guarded_changes` serves them and turns
-//! [`GuardedChangeError::NeedsCode`] into a redirect to the step-up page.
+//! Role changes and removals are the owner's alone. The fee limit is also open to a "Confirm and
+//! billing" member.
+//! Never break: the role is checked before the code, so a member who may not make the change never
+//! reaches the code page; and a refusal of either kind changes nothing.
+//! `server::business_guarded_changes` serves them and turns [`GuardedChangeError::NeedsCode`] into
+//! a redirect to the page that sends a code. The change itself is made by `businesses`, which
+//! checks the role again.
+//! Requirements: SEC-019, SEC-038, BIZ-023, FEE-041.
 
 use jiff::Timestamp;
 use laftly_businesses::api::{Acting, Roles, TeamError, remove_member, set_roles};

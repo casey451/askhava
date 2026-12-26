@@ -1,68 +1,12 @@
-//! The business sign-up screens (BIZ-024, BIZ-026,
-//! BIZ-027, BIZ-030, BIZ-031, LIC-047, WEB-024).
+//! The business sign-up screens: the form, the code steps, what the business does, and done.
 //!
-//! [`signup_page`] renders `templates/business_signup.html` for one [`Screen`]: the form (the
-//! category list with the pest attestation, and the plain-words fee box above the Terms link), the
-//! masked record contact and its kind before any code, the "That number is old" saved screen, the
-//! letter step with its town and ZIP, and the done screen. Every screen shows the WEB-024 notice
-//! line for the business-texting switch and BIZ-024's "Someone else filling this in?" line: anyone
-//! may fill in the form, the code still goes only to the record contact. [`done_facts`] reads the
-//! done screen's trade count through `businesses::api` and the open jobs through `quotes::api`
-//! (`businesses` cannot call `quotes`). The fee box's numbers come from the fee settings
-//! ([`fee_numbers`]). The routes that read the sign-up and post its steps are wired with the
-//! business portal.
-//!
-//! T165 added the business name and trade name, the license numbers (ROC, Board of Technical
-//! Registration, a no-license business's city license number) and the Google and Yelp links to
-//! the form; [`Screen::FormAgain`] shows the form again with what was typed ([`Entered`]) and the
-//! refused field's reason (BIZ-022, BIZ-052, LIC-011, PICK-041). The checks are
-//! `businesses::api::save_business_name` and `check_links`; the `POST` is T302's.
-//!
-//! T155 added the capability step (BIZ-049, BIZ-004, CARD-001): [`capability_page`]
-//! over `templates/capability_setup.html` shows the checklist `businesses::api::checklist_offer`
-//! builds from the license map (pre-ticked, untick any, no-license extras only), then towns,
-//! largest job, recurring work and after-hours, as checkboxes on one page ([`CapabilityStep::All`])
-//! or one question per guided screen; [`CapabilityValues`] reads either post the same way and
-//! [`capability_summary`] reads the answers back on the check screen. Saving is
-//! `businesses::api::save_capability`; the route waits with the rest of sign-up.
-//!
-//! T248 added the service area beside towns served (BIZ-058, BIZ-049, A11Y-010 to A11Y-013):
-//! [`Screen::ServiceArea`] asks the base ZIP and [`RADIUS_QUESTION`] on their own
-//! screen after the towns question, with every typed value kept and a focused error summary;
-//! `businesses::api::ServiceArea::parse` checks them. [`CapabilityValues`] carries both as hidden
-//! fields, so the check screen reads them back ([`service_area_lines`], BIZ-030), and
-//! [`signup_can_finish`] is false until a business has towns and a service area.
-//!
-//! T268 added the E-SIGN consent box (CON-019, PICK-049): the form shows
-//! `businesses::api::consent_box` for [`signup_channels`] (email, and texts when the business chose
-//! them), never ticked; [`submit_signup`] refuses a form without the tick before anything is stored
-//! ([`SignupRefusal::NoConsent`], shown as [`CONSENT_MISSING`] by the box through
-//! [`Entered::problem`] on the `consent` field, [`refusal_problem`]) and a text box with no phone
-//! ([`SignupRefusal::NoTextPhone`], [`TEXT_PHONE_MISSING`]), then, in one transaction with the
-//! sign-up itself, records the owner, links a chosen text phone, stores one consent row per
-//! channel, the checked review links and the email check.
-//!
-//! T450 added the code screens and the notice-channel choice (BIZ-002, BIZ-036, BIZ-040, BIZ-042,
-//! CON-019, TXT-035, A11Y-030): one route constant per sign-up `POST` step, every form's
-//! `action` taken from them; [`Screen::IdentityCode`] and [`Screen::EmailCode`] with one
-//! one-time-code input and the refusal beside it ([`CodeProblem`]); while texting is on, the email,
-//! text or both choice and the text phone field, always rendered, never shown or hidden by script.
-//! The consent wording is rendered on the server but the channel is chosen in the browser, so the
-//! form carries the channels its wording named and their seal (`link_token` over the SHA256 of
-//! the length-prefixed label, channels, [`CONSENT_VERSION`] and CSRF token, [`sealed_signup_page`]);
-//! [`ChannelPost::parse`] keeps the shown channels only when the seal verifies (constant time), and
-//! [`ChannelPost::consent_channels`] is `None` unless they cover the choice, so `FormAgain` comes
-//! back with the wording naming texts and nothing is stored. The `POST` routes are T302's.
-//!
-//! WEB-019: with `Parts.language` Spanish, every [`Screen`] step is
-//! rendered through `to_spanish` and `EsSignupView` over `templates/es_business_signup.html`, the
-//! same fields in Spanish (a draft for native-speaker review); the consent wording stays
-//! `consent_box`'s, since that is what the consent record stores ([`es_words`]).
-//!
-//! A11Y-012, CON-019: a refused post comes back with the email, the text phone and
-//! the ticked categories bound in [`Entered`]; the pest attestation and the E-SIGN box show ticked
-//! again only when ticked in that same post, never on a fresh form, from anything stored, or under
-//! [`CONSENT_AGAIN`]. A fresh form's tags are unchanged.
+//! This file renders the screens and checks what they post. `server::business_signup` serves the
+//! routes and decides which screen comes next.
+//! Never break: nothing is stored without the ticked agreement, and the stored wording is the
+//! wording that was shown. The code goes only to the contact on the license record.
+//! Requirements: BIZ-002, BIZ-004, BIZ-022, BIZ-024, BIZ-026, BIZ-027, BIZ-030, BIZ-031, BIZ-036,
+//! BIZ-040, BIZ-042, BIZ-049, BIZ-052, BIZ-058, LIC-011, LIC-047, WEB-019, WEB-024, PICK-041,
+//! PICK-049, CARD-001, A11Y-010, A11Y-012, A11Y-013, A11Y-030, CON-019, TXT-035.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -106,6 +50,33 @@ use crate::pick_flow::PageLanguage;
 mod words;
 pub use words::{PHONE_ON_SIGN_UP, ROC_MISSING};
 
+// --- How the sign-up screens fit together -------------------------------------------------------
+// The form ([`Screen`]) asks for the names, the trades, the license numbers,
+// the email, the review links and how to be told about jobs. The fee box sits
+// above the Terms link and its numbers come from the fee settings. Anyone may
+// fill the form in; the identity code still goes only to the contact on the
+// license record.
+//
+// Then come the identity code or a mailed letter, the email code, what the
+// business does and where ([`capability_page`]), and the done screen. A refused
+// form comes back with what was typed ([`Entered`]) and the reason beside the
+// field. A tick is shown again only when it was in that same post, never from
+// anything stored.
+//
+// Agreement: the box is never ticked for the business, and what is stored must
+// be the wording it saw. The channel is chosen in the browser but the wording
+// is rendered on the server, so the form carries the channels its wording named
+// and a seal over them. [`ChannelPost::parse`] keeps those channels only when
+// the seal is right. If they don't cover the choice, the form comes back with
+// the right wording and nothing is stored.
+//
+// [`submit_stored_signup`] writes the sign-up, the owner, the text phone, one
+// consent row per channel and the email check in one transaction.
+//
+// Spanish uses `templates/es_business_signup.html` with the same fields. It is
+// a draft until a native speaker has reviewed it. The consent wording stays
+// what the record stores.
+
 /// The sign-up's path on laftly.com; each step posts to a path under it.
 pub const SIGNUP_ROUTE: &str = "/b/signup";
 /// BIZ-024, CON-019: the form posts here.
@@ -122,6 +93,11 @@ pub const IDENTITY_CHECK_ROUTE: &str = "/b/signup/identity-code";
 pub const EMAIL_CHECK_ROUTE: &str = "/b/signup/email-code";
 /// BIZ-042: the email code's resend button.
 pub const EMAIL_RESEND_ROUTE: &str = "/b/signup/email-code/resend";
+
+// --- The words around the form ------------------------------------------------------------------
+// The notice line follows the business-texting switch: while it is off, no
+// screen offers texts. The numbers in the fee box come from the fee settings,
+// never typed here.
 
 /// WEB-024: the notice line while business texting is off, English and Spanish.
 /// Both Spanish lines here are drafts until a native speaker reviews them, as the Spanish text
@@ -179,6 +155,10 @@ pub fn fee_numbers(confirm: ConfirmSettings, rules: WindowRules) -> FeeNumbers {
         emergency_minutes: rules.emergency_minutes,
     }
 }
+
+// --- The done screen ----------------------------------------------------------------------------
+// How many businesses do the trade so far, and the open jobs this one could
+// quote on. Read here because `businesses` may not call `quotes`.
 
 /// What the done screen counts (BIZ-031): the trade's name, its <n>, whether the business only
 /// joined the waitlist, and the open jobs it can quote now (only once active).
@@ -261,6 +241,10 @@ pub fn done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
     )
 }
 
+// --- The screens --------------------------------------------------------------------------------
+// One value per screen, each with only what that screen shows. The English and
+// the Spanish template render the same values.
+
 /// One sign-up screen (BIZ-024, BIZ-026, BIZ-030, BIZ-031).
 #[derive(Debug, Clone, Copy)]
 pub enum Screen<'a> {
@@ -288,6 +272,12 @@ pub enum Screen<'a> {
     /// (BIZ-016, BIZ-020).
     Review,
 }
+
+// --- The code screens ---------------------------------------------------------------------------
+// One field for the whole code, which accepts a paste and the phone's own code
+// suggestion. A wrong code comes back with the reason beside the field. The
+// screen never says whose number or address the code went to beyond its masked
+// form.
 
 /// A11Y-030, BIZ-002, BIZ-040: why a typed sign-up code was refused, shown beside the code field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -318,10 +308,15 @@ const REVIEW_LINE: &str = "Some sign-ups wait for a review by hand before they g
 /// BIZ-042: the email code's hint, word for word.
 pub const NO_EMAIL_HINT: &str = "No email? Check your Spam or Junk folder.";
 
-/// BIZ-058: the service-area screen posts here; the route waits with the rest of sign-up.
+// --- The service area ---------------------------------------------------------------------------
+// A base ZIP and how many miles the business travels, asked after the towns.
+// Both are carried as hidden fields, so the check screen can read them back
+// before anything is saved.
+
+/// Where the service-area screen posts (BIZ-058).
 pub const SERVICE_AREA_ROUTE: &str = "/b/signup/service-area";
-/// BIZ-058, WORD-028: the radius question, draft copy for the copy panel; its Spanish draft is in
-/// `docs/for-casey-review.md`.
+/// The radius question, with draft wording; its Spanish draft waits for the owner's review with the
+/// other texts (BIZ-058, WORD-028).
 pub const RADIUS_QUESTION: &str = "How many miles will you travel for a job?";
 
 /// BIZ-058, A11Y-030: the form field a service-area problem links to.
@@ -386,8 +381,8 @@ pub fn service_area_lines(area: &ServiceArea) -> [String; 2] {
     ]
 }
 
-/// BIZ-058, BIZ-049: sign-up can finish only once the business has towns served and a base ZIP
-/// with a radius stored.
+/// Whether the business has towns served and a base ZIP with a radius. Only tests call this: the
+/// served sign-up does not ask it (BIZ-049, BIZ-058).
 ///
 /// # Errors
 /// `BusinessesError::Database`.
@@ -398,6 +393,11 @@ pub async fn signup_can_finish(
     let has_towns = !stored_towns(db, business).await?.is_empty();
     Ok(has_towns && service_area(db, business).await?.is_some())
 }
+
+// --- A refused form -----------------------------------------------------------------------------
+// What was typed comes back with the reason beside the field, so nobody types
+// a form twice. The debug form of this struct leaves out the email and the
+// phone.
 
 /// What the business typed into the form, shown again with the reason when one field is refused
 /// (BIZ-022, BIZ-052, LIC-011, A11Y-012). The fields post as
@@ -647,7 +647,8 @@ impl ChannelPost {
         chosen.iter().all(|c| shown.contains(c)).then_some(chosen)
     }
 
-    /// CON-019: the wording to store, built on the server from the verified shown channels.
+    /// The wording to store, built on the server from the channels that were shown. Only tests call
+    /// this (CON-019).
     #[must_use]
     pub fn stored_wording(&self) -> Option<String> {
         self.consent_channels()?;
@@ -1045,9 +1046,9 @@ fn fill_area<'a>(v: &mut SignupView<'a>, area: &AreaEntered<'a>) {
     v.area = Some(*area);
 }
 
-/// BIZ-024, BIZ-026, BIZ-030, BIZ-031, LIC-047, WEB-024: the page for `screen`; see the module
-/// docs. The fee box (form only) sits above the Terms link. Its form carries no consent seal, so
-/// a post of it stores no consent: serve a form through [`sealed_signup_page`].
+/// The page for `screen`, without the consent seal. Only tests call this: a form posted from it
+/// stores no consent, so the server uses [`sealed_signup_page`] (BIZ-024, BIZ-026, BIZ-030,
+/// BIZ-031, LIC-047, WEB-024).
 ///
 /// # Errors
 /// The template's render error.
@@ -1862,7 +1863,8 @@ enum Switches {
     Stored,
 }
 
-/// BIZ-021: submit a file-based sign-up with a previously issued mailbox ID.
+/// Stores a sign-up with the category switches read from the shipped file. Only tests call this;
+/// the server uses [`submit_stored_signup`] (BIZ-021).
 ///
 /// # Errors
 /// [`SignupRefusal`] if any check or write fails.

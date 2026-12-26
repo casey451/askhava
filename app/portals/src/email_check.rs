@@ -1,15 +1,11 @@
-//! The sign-up inbox check and the sample
-//! pick step screens (BIZ-042, BIZ-043).
+//! The screens that help a business make sure our emails reach its inbox.
 //!
-//! [`email_check_page`] is the screen after the sign-up email is verified (and each team member's
-//! first sign-in): "No email? Check your Spam or Junk folder.", the sample card's resend, "Did it
-//! arrive in your inbox?" with its four answers, the chosen mail app's steps for every answer but
-//! Inbox, and the last step ("Reply OK to this email ...") with its per-app picture guide; an OK
-//! reply shows as "Reply received". [`sample_pick_page`] is the "Send a sample pick" step that
-//! `business_actions::sample_pick_on_open` shows the first time an owner or "Confirm and billing"
-//! person opens a real job card. Every mail-app step's words, its maker's help-page address and the
-//! date it was checked come from `docs/copy/mail-app-steps.md` ([`steps`]), never from this file.
-//! Nothing here blocks activation: every screen offers "Skip for now".
+//! [`email_check_page`] is shown after sign-up: a sample card, "Did it arrive?", and the steps for
+//! the business's own mail app. The steps come from `docs/copy/mail-app-steps.md`, never from this
+//! file.
+//! Nothing here holds up a sign-up: every screen offers "Skip for now".
+//! [`sample_pick_page`] is not connected yet (see `docs/status.md`).
+//! Requirements: BIZ-042, BIZ-043.
 
 use askama::Template;
 use laftly_businesses::api::{EmailCheck, InboxAnswer};

@@ -1,5 +1,7 @@
-//! TD-WEB-11 (WEB-027, D-3878): both served stylesheets use only DESIGN_SPEC section 2's colours:
-//! `field-edge` borders, an `ink` fill when checked, `surface` behind.
+//! Checks that both stylesheets use only the colours of the design spec.
+//!
+//! Borders are `field-edge`, a ticked box is filled with `ink`, and `surface` is behind.
+//! Requirements: WEB-027.
 
 use super::{FEEDBACK_CSS, FORMS_CSS};
 
@@ -20,7 +22,7 @@ const COLOURLESS: [&str; 10] = [
 ];
 
 /// Every declaration of `css` that could hold a colour and has a word that is not a design token,
-/// a length, or a line or shadow style (L-0346): a named colour, `rgb()`, `hsl()` or another hex.
+/// a length, or a line or shadow style: a named colour, `rgb()`, `hsl()` or another hex.
 fn off_token(css: &str) -> Vec<&str> {
     let blocks = css
         .split('}')

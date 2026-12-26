@@ -1,62 +1,14 @@
-//! The business's Confirm review step: what the page shows and what a press answers (PICK-021,
-//! FEE-014, FEE-015, FEE-016, FEE-045, FEE-047, CON-029).
+//! The business's Confirm page: it shows the introduction fee, takes the card and the press.
 //!
-//! [`confirm_page`] renders `templates/confirm_pay.html` from the server's [`ConfirmFacts`]: the
-//! job number, the introduction fee by job size with its tier and how its basis was set, the
-//! refund line, the terms version, "Go back", "Can't take it" (PICK-050) and one button, "Confirm
-//! and pay $<fee>", or "Confirm" alone when no fee is due (a free first win, a repeat customer,
-//! or a fee-free job type, which also says "No introduction fee for this job.", FEE-045). A paid
-//! Confirm carries the Stripe Elements card field and the unticked "Save this card for next
-//! time" box with the FEE-015 authorization text beside it (FEE-014, FEE-015); a $0 Confirm
-//! carries the box with "Next time it's one tap.". Only this page loads Stripe.js, from
-//! `js.stripe.com` (TD-SEC-04); `static/confirm_pay.ts` mounts Elements, posts the `pm_…` with the
-//! form's one-time press ID and shows each [`PressReply`] at once; the form's `data-paid="no"` on a
-//! $0 Confirm makes it post no card unless the save box is ticked. A job paused by the homeowner
-//! (CON-029) gets the refusal instead of the form: no button, so no charge and no release.
-//! The fee comes from the server (`payments::api::fee_at_pick`), never from the browser.
-//!
-//! [`press_reply`] turns `payments::api::confirm_and_pay`'s [`ChargeOutcome`] into what the page
-//! shows: a decline at once, with a new press ID so the next press is the next attempt key
-//! (`pick-<id>-try2`, FEE-016); a bank approval as the in-page 3-D Secure step, with the
-//! PaymentIntent's client secret the route passes in; an over-limit end with [`PORTAL_LINK`]
-//! (FEE-041); success as
-//! "waiting for Stripe's confirmation", because details are released only from the verified
-//! webhook (`payments::api::stripe_webhook_routes`, PICK-022), never from this answer.
-//! [`confirm_routes`] serves it: it reads the facts, opens the pick's one PaymentIntent on the
-//! first load (`open_intent`, FEE-047) and charges.
-//!
-//! [`may_confirm`] scopes that route to the signed-in principal: only the owner or a "Confirm and
-//! billing" member of the picked business may see the page or press (PICK-033, SEC-019);
-//! the route calls it before reading any fact, and anyone else gets the denial.
-//!
-//! PICK-021, PICK-034, PICK-053: how the fee was set, and for a pick of a tiers quote the
-//! package the homeowner chose and its price, are the words of [`fee_words`]. The served page reads
-//! both through `picks::api::fee_shown`. When the reason for the fee is unknown, the page shows
-//! the fee with no reason.
-//!
-//! SEC-038, FEE-014, FEE-015, FEE-048: a ticked save box stores the card only
-//! from Stripe's own answers: a paid press whose card will be stored (no saved card yet, or a
-//! step-up from the last 5 minutes) confirms through [`ApprovalSecret::confirm_saving`]
-//! (`setup_future_usage=off_session`) and, once succeeded, stores the answered `pm_…` with
-//! [`ApprovalSecret::read_card`]'s type, brand and last four; a $0 Confirm uses
-//! [`ApprovalSecret::set_up_card`]. A change without a fresh code saves nothing and links the
-//! step-up page under [`SAVE_CODE_LABEL`]; the `pm_…` is never shown or logged.
-//!
-//! SEC-027, SEC-014, SEC-020: while the person's inbox is marked shared
-//! every press asks for its own fresh code. The `GET` shows the code step whenever
-//! [`confirm_code_needed`] says one is owed; `POST` [`CONFIRM_SEND_ROUTE`] ("Text me a code")
-//! texts one through [`send_confirm_code`] and shows the page again, changing nothing of the pick
-//! and opening no PaymentIntent; the press checks the posted `code` with [`check_confirm_code`]
-//! before its transaction opens, and only [`CodeCheck::Right`] lets it go on. The codes come from
-//! [`confirm_routes_with`]'s [`PressCodes`]; with none nothing is sent and a press that owes a
-//! code gets the shared-inbox line, as before.
-//!
-//! SEC-004, SEC-027, TXT-038: the Confirm link's own code, beside the press
-//! path's. [`send_link_code`] and [`check_link_code`] send and check by text to the person's own
-//! phone as the press functions do, or, for a person with no phone that gets texts, by email to
-//! their sign-in address ([`CodeSent::Emailed`]); never while their inbox is marked shared
-//! (that answer is [`CodeSent::NoPhone`]), never to an empty address and never by a call. The
-//! address is never logged or shown and is dropped after the send.
+//! The server decides the fee, never the browser, and it was fixed when the homeowner picked. One
+//! pick has one PaymentIntent, so pressing twice can't charge twice.
+//! Never break: no answer here releases the homeowner's details after a payment. Only Stripe's
+//! verified webhook does. A $0 Confirm releases them itself, after its commit.
+//! The file reads top to bottom in sections: page, reply, access, codes, Stripe calls, routes,
+//! showing the page, press, charge, saving a card, job answers.
+//! Requirements: PICK-021, PICK-022, PICK-033, PICK-034, PICK-050, PICK-053, FEE-014, FEE-015,
+//! FEE-016, FEE-041, FEE-045, FEE-047, FEE-048, CON-029, SEC-004, SEC-014, SEC-019, SEC-020,
+//! SEC-027, SEC-038, TXT-038.
 
 use std::net::IpAddr;
 use std::pin::Pin;
@@ -123,14 +75,21 @@ use crate::step_up_page::BUSINESS_STEP_UP_ROUTE;
 mod fee_words;
 use fee_words::FeeWords;
 
+// --- The page -----------------------------------------------------------------------------------
+// What the page says and how it is rendered. [`ConfirmFacts`] goes in and HTML from
+// `templates/confirm_pay.html` comes out; nothing here reads the database or calls Stripe. A paid
+// Confirm has Stripe's card field and an unticked "Save this card" box. A $0 Confirm has only the
+// button and the box. A paused job gets a refusal with no button. `static/confirm_pay.ts` is the
+// page's script. No other page loads Stripe.js (TD-SEC-04).
+
 /// The one refund line every Confirm page shows (PICK-021).
 pub const REFUND_LINE: &str = "Refund if you can't reach them: 2 call attempts at least 3 hours \
 apart, inside their window, within 72 hours. They can be on different days.";
 
-/// The FEE-045 line of a fee-free job type's Confirm page.
+/// The line shown when the job type carries no fee (FEE-045).
 pub const FEE_FREE_LINE: &str = "No introduction fee for this job.";
 
-/// Why no fee is due on a $0 Confirm (PICK-021, FEE-010, FEE-013, FEE-045).
+/// Why no fee is due although the job type carries one (PICK-021, FEE-010, FEE-013, FEE-045).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoFee {
     /// The business's free first win (FEE-010).
@@ -208,7 +167,9 @@ pub(crate) fn money(cents: u64) -> String {
     format!("${grouped}.{:02}", cents % 100)
 }
 
-/// The page for `facts` (PICK-021, FEE-014, FEE-015, FEE-045, CON-029); see the module docs.
+/// Renders the page for `facts` without a code step. Only tests call this; the served page goes
+/// through [`render_page`] with the fee words read for the pick (PICK-021, FEE-014, FEE-015,
+/// FEE-045, CON-029).
 ///
 /// # Errors
 /// The template's render error.
@@ -216,8 +177,8 @@ pub fn confirm_page(facts: &ConfirmFacts) -> Result<String, askama::Error> {
     confirm_page_with_code(facts, None)
 }
 
-/// The page for `facts` with SEC-027's code step when `code` is given (the route gives it when
-/// [`confirm_code_needed`]); PICK-050's "Can't take it" stays on every page with a form.
+/// Renders the page for `facts`, with the code step when `code` is given. Only tests call this.
+/// "Can't take it" stays on every page that has a form (SEC-027, PICK-050).
 ///
 /// # Errors
 /// The template's render error.
@@ -271,6 +232,11 @@ fn render_page(
     }
     .render()
 }
+
+// --- What a press answers -----------------------------------------------------------------------
+// [`PressReply`] is the JSON the page's script shows after a press. [`press_reply`] turns the
+// outcome of a charge into it. After a decline the reply carries a new press ID, so the next press
+// is a new attempt. "Payment sent" is the most this can say: the details follow from the webhook.
 
 /// Where the business changes its monthly fee limit: its portal (FEE-041).
 pub const PORTAL_LINK: &str = "/b";
@@ -353,6 +319,10 @@ pub fn press_reply(
     }
 }
 
+// --- Who may open the page, and when a code is owed ---------------------------------------------
+// Only the owner or a "Confirm and billing" member of the picked business gets in. When a person's
+// inbox is marked shared, being signed in is not enough and each press needs its own code.
+
 /// Whether `principal` may open or press the Confirm of a pick of `picked_business`: a signed-in
 /// owner or "Confirm and billing" member of that business only; no session, another business or
 /// a "Cards and quotes" member alone may not (PICK-033, SEC-019).
@@ -361,8 +331,8 @@ pub fn may_confirm(principal: Option<&BusinessPrincipal>, picked_business: Uuid)
     principal.is_some_and(|p| p.may(picked_business, Need::ConfirmAndBilling))
 }
 
-/// SEC-027's code step on the Confirm page: the line about the last send and the code field's
-/// error (A11Y-011, A11Y-012). `Default` is the step before any code was asked for.
+/// The code step on the page: the line about the last send, and what was wrong with the typed code.
+/// `Default` is the step before any code was asked for (SEC-027, A11Y-011, A11Y-012).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CodeStep {
     /// What the last "Text me a code" did ([`CodeSent::line`]).
@@ -371,8 +341,8 @@ pub struct CodeStep {
     pub error: Option<&'static str>,
 }
 
-/// SEC-027: whether `member`'s Confirm needs a fresh Verify code: with "This inbox is
-/// shared" on, even inside a live session (`signed_in`), by `fresh_code_needed`.
+/// Whether `member` owes a fresh code to Confirm. True while "This inbox is shared" is on, even
+/// inside a live session (`signed_in`) (SEC-027).
 ///
 /// # Errors
 /// [`PortalsError::Database`].
@@ -387,10 +357,9 @@ pub async fn confirm_code_needed(
     Ok(fresh_code_needed(ActionKind::Confirm, signed_in, shared))
 }
 
-/// OPS-037: the Confirm page's `GET` stamps the first opening of the pick notice that
-/// went to `member`'s own address for `job` (the latest one), once, through
-/// `messaging::api::record_first_open`; a later opening, another business's notice or a person
-/// with no pick notice changes nothing. True when this opening was the first.
+/// Records the first time `member` opened the page from their own pick notice for `job`, once. A
+/// later opening, another business's notice or a person with no pick notice changes nothing. True
+/// when this opening was the first (OPS-037).
 ///
 /// # Errors
 /// [`PortalsError::Database`].
@@ -420,6 +389,13 @@ pub async fn open_confirm_page(
     }
 }
 
+// --- One-time codes for a press and for the emailed link ----------------------------------------
+// Two uses, kept apart by [`Purpose`]. [`send_confirm_code`] and [`check_confirm_code`] are the
+// page's own "Text me a code". [`send_link_code`] and [`check_link_code`] serve the Confirm link in
+// an email, which may also send the code by email; `server`'s action links call them. Codes go only
+// to the person's own phone or address, which is never logged or shown, and no database connection
+// is held while the code service is asked.
+
 /// The Confirm code's parts (SEC-027, TXT-038): the same Verify, [`CodeAddress`] and key secret
 /// [`crate::business_auth::DeviceCodes`] is built from; never the outbox.
 pub struct ConfirmCodes<V> {
@@ -438,10 +414,9 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
         }
     }
 
-    /// SEC-004, SEC-027: where the Confirm link's code goes: the person's own texting
-    /// phone, else their sign-in address while their inbox is not marked shared; `None` for an
-    /// empty address or a shared inbox, so nothing is sent. The connection is dropped before
-    /// Verify is asked (PT-04).
+    /// Where the link's code goes: the person's own texting phone, else their sign-in address while
+    /// their inbox is not marked shared. `None` for an empty address or a shared inbox, so nothing
+    /// is sent. The connection is given back before Verify is asked (SEC-004, SEC-027).
     async fn link_to(&self, pool: &PgPool, person: Uuid) -> Result<Option<CodeTo>, PortalsError> {
         let mut conn = pool.acquire().await.map_err(|_| PortalsError::Database)?;
         let to = self.to.code_to(&mut conn, person).await?;
@@ -466,7 +441,7 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
     }
 }
 
-/// What one "Text me a code" or link code send did (SEC-014, SEC-027, SEC-004).
+/// What one code send did (SEC-004, SEC-014, SEC-027).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeSent {
     /// Verify texted a code to the person's own phone.
@@ -502,11 +477,10 @@ impl CodeSent {
     }
 }
 
-/// SEC-027, SEC-014, TXT-038: texts `person` a Confirm code for `pick` through Verify, to
-/// their own phone only, after `admit_code_send` (per IP, 5 a day per person, the global
-/// `threshold`) admits it. The phone is looked up first, so an email-only person (`NoPhone`)
-/// spends no send. No connection is held across Verify (PT-04).
-/// A live challenge without tries returns [`CodeSent::Exhausted`] before Verify.
+/// Texts `person` a Confirm code for `pick`, to their own phone only. The phone is looked up first,
+/// so a person without one ([`CodeSent::NoPhone`]) uses up no send. Then the send limits must admit
+/// it: per IP, 5 a day per person, and the global `threshold`. A live code with no tries left
+/// answers [`CodeSent::Exhausted`] and Verify is not asked (SEC-014, SEC-027, TXT-038).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit or the phone lookup fails.
@@ -573,11 +547,11 @@ impl CodeCheck {
     }
 }
 
-/// SEC-027, SEC-020, SEC-055: checks `code` for the explicit pick and actor, after
-/// `admit_code_try` (per IP and per `business`, 20 an hour each) admits the try. No
-/// `portals.code_try` row is written (a Confirm code has no sign-in link) and no connection is
-/// held across Verify. A missing local challenge returns Wrong before Verify. A Verify 4xx
-/// (its 5-check cap 60202, an expired or unknown code) ends it; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+/// Checks a typed `code` for this pick and this person. The try limits come first: 20 an hour per
+/// IP and per `business`. With no live code for the pick the answer is Wrong and Verify is not
+/// asked. A 4xx from Verify (too many checks, expired or unknown code) ends the code. No answer, a
+/// 5xx or an unreadable answer is [`CodeCheck::Unchecked`], because the code may still be good
+/// (SEC-020, SEC-027, SEC-055).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit or the phone lookup fails.
@@ -614,25 +588,21 @@ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
     ))
 }
 
-/// TXT-038: the number or address Verify is given for `to` (`CodeTo::address` is private to
-/// `business_auth`). Never logged or shown.
+/// The number or address Verify is given for `to`. Never logged or shown (TXT-038).
 fn link_address(to: &CodeTo) -> &str {
     match to {
         CodeTo::Phone(to) | CodeTo::Email(to) => to.expose_secret(),
     }
 }
 
-/// SEC-004, SEC-027, SEC-014, TXT-038, BIZ-046: the Confirm link's code send. It texts
-/// `person`'s own phone as [`send_confirm_code`] does, or, for a person with no phone that gets
-/// texts, emails their sign-in address ([`CodeSent::Emailed`]); never by a call. An empty
-/// address or an inbox marked "This inbox is shared" answers [`CodeSent::NoPhone`] and spends no
-/// send. Otherwise `admit_code_send` (per IP, 5 a day per person, the global `threshold`) must
-/// admit it, as for a text. The address is dropped after the send; no connection is held
-/// across Verify (PT-04).
+/// Sends the code for the emailed Confirm link: by text to `person`'s own phone, or by email to
+/// their sign-in address when no phone of theirs gets texts ([`CodeSent::Emailed`]). Never by a
+/// call. An empty address or a shared inbox answers [`CodeSent::NoPhone`] and uses up no send. The
+/// limits are those of [`send_confirm_code`].
 ///
-/// SEC-055: the same challenge applies to both channels for this pick and person.
-/// A resend keeps its original expiry and try count. Once those tries are spent,
-/// [`CodeSent::Exhausted`] tells the person to wait before requesting a new code.
+/// A resend keeps the first code's expiry and try count, on either channel. Once the tries are
+/// spent, [`CodeSent::Exhausted`] tells the person to wait (SEC-004, SEC-014, SEC-027, SEC-055,
+/// TXT-038, BIZ-046).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
@@ -670,8 +640,8 @@ pub async fn send_link_code<V: VerifyAdapter + Send + Sync>(
     })
 }
 
-/// SEC-020: Verify's answer to one code check, as [`check_confirm_code`] reads it: a 4xx ends
-/// the code; no answer, a 5xx or an unreadable answer is [`CodeCheck::Unchecked`].
+/// Reads Verify's answer to one check: a 4xx ends the code; no answer, a 5xx or an unreadable
+/// answer is [`CodeCheck::Unchecked`] (SEC-020).
 fn verdict(
     answer: Result<bool, AdapterError>,
     (id, purpose, pick, person): (i64, Purpose, Uuid, Uuid),
@@ -684,11 +654,9 @@ fn verdict(
     }
 }
 
-/// SEC-004, SEC-027, SEC-020, SEC-055, TXT-038: the bound Confirm link code check,
-/// against the same phone or sign-in address [`send_link_code`] used, after `admit_code_try` (per IP and per
-/// `business`, 20 an hour each) admits the try. An empty address or a shared inbox is
-/// [`CodeCheck::Ended`] if a challenge exists; an absent live challenge returns Wrong. No
-/// `portals.code_try` row is written and no connection is held across Verify.
+/// Checks the emailed link's code against the same phone or address [`send_link_code`] used, under
+/// the limits of [`check_confirm_code`]. With no live code the answer is Wrong. With one, an empty
+/// address or a shared inbox is [`CodeCheck::Ended`] (SEC-004, SEC-020, SEC-027, SEC-055, TXT-038).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when a limit, the address or the shared-inbox lookup fails.
@@ -725,8 +693,8 @@ pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
     ))
 }
 
-/// SEC-055: consume a successful Confirm-link check with the same pick and actor in the
-/// caller's transaction. A false result requires rollback, including any link consumption.
+/// Uses up a right link code in the caller's transaction, for the same pick and person. When it
+/// answers false the caller must roll back, which also restores the link itself (SEC-055).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when the challenge store fails.
@@ -742,8 +710,8 @@ pub async fn consume_confirm_link_code(
         .map_err(|_| PortalsError::Database)
 }
 
-/// The send and check of one [`ConfirmCodes`], whatever its Verify (SEC-027): `VerifyAdapter`
-/// answers with `impl Future`, so the served route holds its codes behind this.
+/// Sends and checks codes whatever the Verify client is. `VerifyAdapter` answers with `impl
+/// Future`, which a trait object can't hold, so the route keeps its codes behind this (SEC-027).
 trait CodeDoor: Send + Sync {
     /// [`send_confirm_code`].
     fn send<'a>(
@@ -784,8 +752,7 @@ impl<V: VerifyAdapter + Send + Sync + 'static> CodeDoor for ConfirmCodes<V> {
     }
 }
 
-/// The served Confirm route's shared-inbox codes (SEC-027): one [`ConfirmCodes`], whatever
-/// its Verify, given to [`confirm_routes_with`].
+/// The served route's codes for shared inboxes, given to [`confirm_routes_for_env`] (SEC-027).
 #[derive(Clone)]
 pub struct PressCodes(Arc<dyn CodeDoor>);
 
@@ -797,11 +764,15 @@ impl PressCodes {
     }
 }
 
-/// The served Confirm route: the page, its `Accept: application/json`
-/// state and the press.
+// --- Addresses and the sentences a press can answer ---------------------------------------------
+// Every "Nothing was charged" below is a promise about money. Show one only where no charge can
+// still go through.
+
+/// The page's address. `GET` shows it, or its state as JSON when the script asks; `POST` is the
+/// press.
 pub const CONFIRM_ROUTE: &str = "/b/picks/{pick}/confirm";
 
-/// SEC-027: the Confirm page's "Text me a code".
+/// Where "Text me a code" posts (SEC-027).
 pub const CONFIRM_SEND_ROUTE: &str = "/b/picks/{pick}/confirm/code";
 
 /// Shown in place of the card form when the route has no settings part (dev and CI
@@ -813,8 +784,7 @@ pub const CARD_OFF_LINE: &str = "Card payments can't be taken right now.";
 pub const FEE_TERMS_LINE: &str = "The fee terms changed after the homeowner picked you, so you \
 can't confirm this one. Nothing was charged.";
 
-/// CON-029: the press reply for a job the homeowner paused, said only when no charge attempt
-/// can still succeed.
+/// Said for a job the homeowner paused, only when no earlier charge can still go through (CON-029).
 const PAUSED_LINE: &str =
     "The homeowner has paused this job, so it can't be confirmed now. Nothing was charged.";
 
@@ -826,7 +796,8 @@ can't confirm this one. Nothing was charged and this pick is now closed.";
 const CARD_OFF_REPLY: &str =
     "Card payments can't be taken right now. Nothing was charged. Try again later.";
 
-/// SEC-027: a shared inbox needs a fresh code, which this page can't send yet.
+/// Said when a shared inbox needs a code and the route was built without a way to send one
+/// (SEC-027).
 const CODE_LINE: &str = "This inbox is shared, so you need a code sent to your own phone to \
 confirm. This page can't send that code. Nothing was charged.";
 
@@ -870,6 +841,12 @@ const CONFIRMED_CODE_LINE: &str = "Confirmed. No fee is due. You already have a 
 we kept it. Changing it needs a code we sent to your phone or email in the last 5 minutes. The \
 homeowner's details are in your portal.";
 
+// --- The Stripe calls a press makes -------------------------------------------------------------
+// [`ApprovalSecret`] is what this page needs from Stripe beyond the shared payments interface: the
+// bank approval's client secret and the calls that save a card. `server` implements it, since only
+// `server` may name the Stripe client. [`Catching`] wraps the shared client for one press and keeps
+// Stripe's own answer, so a database failure afterwards can't lose it.
+
 /// The served route's settings part: Stripe's publishable key, the launch
 /// instant and `LAFTLY_ID_SECRET` (the idempotency and entity-key secret), which `main` builds.
 #[derive(Clone)]
@@ -892,16 +869,13 @@ pub type SecretAnswer<'a> = Pin<
     >,
 >;
 
-/// FEE-014, FEE-016: one attempt's confirm with the client secret Stripe
-/// answers it with, which `IntentStripe::confirm_intent` drops; `server` posts it (only `server`
-/// may name the Stripe client). The secret comes from that confirm's own answer, never from
-/// replaying the pick's PaymentIntent create, whose key Stripe forgets after about 24 hours (a
-/// weekend's Confirm window), so a bank approval never makes a second PaymentIntent.
+/// Confirms one attempt and answers Stripe's client secret, which `IntentStripe::confirm_intent`
+/// drops. The secret comes from the confirm's own answer. Asking for the PaymentIntent again would
+/// not do: Stripe forgets a create key after about 24 hours, so over a weekend a second
+/// PaymentIntent could be made (FEE-014, FEE-016).
 ///
-/// FEE-014, FEE-048: the three calls of a card saved from the save box have
-/// default bodies that save nothing: [`Self::confirm_saving`] confirms as
-/// [`Self::confirm_keeping_secret`] (no `pm_…` comes back), and [`Self::read_card`] and
-/// [`Self::set_up_card`] answer unavailable; `server`'s Stripe client overrides all three.
+/// The calls that save a card have default bodies that save nothing. `server`'s Stripe client
+/// overrides them (FEE-048).
 pub trait ApprovalSecret: Send + Sync {
     /// Confirms `intent` on-session with `payment_method` under one attempt's `key`.
     fn confirm_keeping_secret<'a>(
@@ -911,8 +885,8 @@ pub trait ApprovalSecret: Send + Sync {
         payment_method: &'a str,
     ) -> SecretAnswer<'a>;
 
-    /// FEE-048: the confirm with `setup_future_usage=off_session`, answering Stripe's own
-    /// `payment_method` beside the intent; by default the plain confirm, naming no card.
+    /// Confirms and lets the card be used again later (`setup_future_usage=off_session`), answering
+    /// the `payment_method` Stripe names. By default a plain confirm that names no card (FEE-048).
     fn confirm_saving<'a>(
         &'a self,
         key: &'a IdempotencyKey,
@@ -931,14 +905,14 @@ pub trait ApprovalSecret: Send + Sync {
         })
     }
 
-    /// FEE-014: the type, brand and last four Stripe reports for a charge `ch_…` or a
-    /// `pm_…`; by default unavailable.
+    /// The type, brand and last four Stripe reports for a charge `ch_…` or a card `pm_…`; by
+    /// default unavailable (FEE-014).
     fn read_card<'a>(&'a self, _id: &'a str) -> Answer<'a, CardFacts> {
         Box::pin(async { Err(AdapterError::NotSent) })
     }
 
-    /// FEE-011: [`Self::read_card`] with Stripe's card fingerprint; by default
-    /// that read with no fingerprint (no key recorded). `server`'s Stripe client overrides it.
+    /// [`Self::read_card`] with Stripe's card fingerprint, which tells whether two businesses use
+    /// one card. By default there is no fingerprint (FEE-011).
     fn read_card_with_fingerprint<'a>(&'a self, id: &'a str) -> Answer<'a, CardRead> {
         Box::pin(async move {
             let facts = self.read_card(id).await?;
@@ -949,8 +923,8 @@ pub trait ApprovalSecret: Send + Sync {
         })
     }
 
-    /// FEE-048: creates and confirms a $0 Confirm's SetupIntent from `form` with
-    /// `payment_method`; by default unavailable.
+    /// Saves a card on a $0 Confirm: creates and confirms a SetupIntent from `form`; by default
+    /// unavailable (FEE-048).
     fn set_up_card<'a>(
         &'a self,
         _key: &'a IdempotencyKey,
@@ -964,10 +938,9 @@ pub trait ApprovalSecret: Send + Sync {
 /// What a saved-card call of [`ApprovalSecret`] answers.
 pub type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdapterError>> + Send + 'a>>;
 
-/// FEE-014: the Stripe client one press charges through: `stripe` for every call but the
-/// confirm, which goes through `approval`, keeping its answer and client secret.
-/// With `saving` (FEE-048) the confirm goes through [`ApprovalSecret::confirm_saving`] and
-/// a succeeded answer's `pm_…` and `latest_charge` are `kept`.
+/// The Stripe client one press charges through. Every call goes to `stripe` except the confirm,
+/// which goes through `approval` so its answer and client secret are kept. With `saving`, a paid
+/// answer's card and charge are `kept` for the saved card (FEE-014, FEE-048).
 struct Catching<'a, S> {
     stripe: &'a S,
     approval: &'a dyn ApprovalSecret,
@@ -1045,6 +1018,8 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
         intent: &str,
         payment_method: &str,
     ) -> Result<PaymentIntent, AdapterError> {
+        // The one call that does not go to `self.stripe`: the approval client also answers the
+        // client secret, and, when saving, the card Stripe used.
         let approval = self.approval;
         let answer = if self.saving {
             approval.confirm_saving(key, intent, payment_method).await?
@@ -1068,7 +1043,12 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
     }
 }
 
-/// The Confirm route uses Stripe webhook hooks and optional settings.
+// --- The routes ---------------------------------------------------------------------------------
+// [`confirm_routes_for_env`] is what the server mounts. Every request first passes [`mine`], which
+// answers 401, 404 or the pick this person may act on.
+
+/// What the route is built from: the payments webhook's state, the card settings and the Stripe
+/// calls above.
 pub struct ConfirmRoute<S, R> {
     /// The Stripe webhook's state.
     pub hooks: Arc<StripeWebhook<S, R>>,
@@ -1078,6 +1058,9 @@ pub struct ConfirmRoute<S, R> {
     pub approval: Arc<dyn ApprovalSecret>,
 }
 
+/// The state every handler gets: the route, the web security checks, the codes and the terms.
+/// `terms` is `None` when no terms may be served in this environment; the page and the press then
+/// refuse.
 struct Served<S, R> {
     route: Arc<ConfirmRoute<S, R>>,
     security: WebSecurity,
@@ -1118,10 +1101,8 @@ impl<S, R> FromRef<Served<S, R>> for WebSecurity {
     }
 }
 
-/// PICK-021, FEE-016, SEC-012, SEC-019, SEC-034, SEC-042: `GET` and `POST`
-/// [`CONFIRM_ROUTE`] behind `no-store` and the cross-site refusal; only the page carries
-/// [`StripeConfirmCsp`]. [`confirm_routes_with`] with no codes: a press that owes a shared-inbox
-/// code is refused and "Text me a code" sends none.
+/// The routes with no codes and the development environment. Only tests call this (PICK-021,
+/// FEE-016).
 pub fn confirm_routes<S, R>(route: ConfirmRoute<S, R>) -> Router
 where
     S: IntentStripe + Send + Sync + 'static,
@@ -1130,8 +1111,10 @@ where
     confirm_routes_with(route, None)
 }
 
-/// SEC-027, SEC-014: [`confirm_routes`] with the shared-inbox `codes`, and
-/// `POST` [`CONFIRM_SEND_ROUTE`] behind the same layers.
+/// The routes the server mounts: the page, its press and "Text me a code", behind `no-store` and
+/// the refusal of requests from other sites. Only the page carries [`StripeConfirmCsp`]. Without
+/// `codes`, a press that owes one is refused (SEC-012, SEC-014, SEC-019, SEC-027, SEC-034,
+/// SEC-042).
 pub fn confirm_routes_for_env<S, R>(
     (route, codes): (ConfirmRoute<S, R>, Option<PressCodes>),
     environment: Environment,
@@ -1152,9 +1135,9 @@ where
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// FEE-011: records `fingerprint` as the pick's business's entity key
-/// through `payments::api::record_card_fingerprint` (digest only, a shared card after a free win
-/// flagged for owner review there); `true` when recorded or when Stripe gave none.
+/// Records the card's `fingerprint` for the pick's business, as a digest only. A card shared with
+/// another business after a free win is flagged there for the owner. `true` when recorded, or when
+/// Stripe gave none (FEE-011).
 async fn card_key(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -1216,23 +1199,25 @@ fn failed() -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-/// The pick as its own business sees it: the person and the fee fixed at the pick.
+/// The pick as its own business sees it: who is asking, and the fee fixed at the pick. Only
+/// [`mine`] makes one, so holding it means the access checks passed.
 struct Mine {
     who: BusinessPrincipal,
     pick: Uuid,
     fee: StoredPickFee,
 }
 
-/// PICK-033, SEC-004, SEC-019, SEC-048: the signed-in owner or "Confirm and billing" member of
-/// `pick`'s business, else the answer to send; a signed-in person's refusal is an `authz_denied`
-/// event. The session and the event cap read
-/// `clock.real_now()`, never a test-control advance.
+/// The pick this request may act on, or the answer to send instead. Only the signed-in owner or a
+/// "Confirm and billing" member of the pick's business passes; a refusal of someone signed in is
+/// recorded as an `authz_denied` event. Sessions and event limits use the real clock, never a
+/// test's advanced one (PICK-033, SEC-004, SEC-019, SEC-048).
 async fn mine(
     pool: &PgPool,
     jar: &CookieJar,
     (pick, site): (&str, Site),
     clock: &dyn Clock,
 ) -> Result<Mine, Box<Response>> {
+    // Real time, so moving a test clock never ends a session.
     let real = clock.real_now();
     let mut db = pool.acquire().await.map_err(|_| Box::new(failed()))?;
     let who = match business_principal(&mut db, jar, real).await {
@@ -1248,6 +1233,7 @@ async fn mine(
         .await
         .map_err(|_| Box::new(failed()))?;
     drop(db);
+    // Someone else's pick and an unknown one get the same answer, so nobody learns which exist.
     match fee.filter(|f| may_confirm(Some(&who), f.business.0)) {
         Some(fee) => Ok(Mine { who, pick, fee }),
         None => Err(Box::new(denied(pool, site, &who, real).await)),
@@ -1281,9 +1267,9 @@ const fn said(
     }
 }
 
-/// FEE-016, CON-029: the attempt's state with no new attempt, in `tx`, which the caller
-/// rolls back: `end_intent_unless_charging` locks the pick's PaymentIntent row and re-reads its
-/// attempts, so "Nothing was charged" is said only while no attempt can still succeed.
+/// Where the last attempt stands, with no new attempt. The caller rolls `tx` back:
+/// `end_intent_unless_charging` locks the pick's PaymentIntent and re-reads its attempts, so
+/// "Nothing was charged" is said only while no attempt can still succeed (FEE-016, CON-029).
 async fn attempt_state(
     tx: &mut PgConnection,
     pick: Uuid,
@@ -1309,6 +1295,11 @@ fn wants_json(headers: &HeaderMap) -> bool {
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.contains("application/json"))
 }
+
+// --- Showing the page ---------------------------------------------------------------------------
+// [`load`] answers the `GET`, [`page`] gathers what the page needs, and [`card_section`] decides
+// between the card form, a $0 Confirm and a line saying why cards are off. The first `GET` also
+// opens the pick's one PaymentIntent.
 
 /// `GET` [`CONFIRM_ROUTE`] (PICK-021, CON-029, FEE-047, OPS-037): the page, or with
 /// `Accept: application/json` the attempt's state, which opens nothing and stores nothing.
@@ -1387,6 +1378,7 @@ where
     let (route, terms) = (&served.route, served.terms.ok_or(())?);
     let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
     let at = waiting(&mut tx, mine).await?;
+    // Three cases: waiting (stamp the opening, choose the card section), paused, or moved on.
     let (shown, paused) = match at {
         Some((job, false)) => {
             if visit.opening {
@@ -1431,8 +1423,8 @@ fn tier_of(cents: u64) -> Option<Tier> {
         .find(|t| t.cents() == cents)
 }
 
-/// FEE-005: the amount and tier of the fee fixed at the pick. Its `basis` stays empty: how
-/// the fee was set comes from [`FeeWords`].
+/// The amount and tier fixed at the pick. Its `basis` stays empty, because the page takes how the
+/// fee was set from [`FeeWords`] (FEE-005).
 fn shown_fee(fee: &StoredPickFee) -> Fee {
     match tier_of(fee.cents).filter(|_| fee.charged) {
         Some(tier) => Fee::Charged { basis: None, tier },
@@ -1440,8 +1432,8 @@ fn shown_fee(fee: &StoredPickFee) -> Fee {
     }
 }
 
-/// FEE-005: the stored fee as the [`PickedFee`] `waive_at_confirm` reads (its amount
-/// only), rebuilt through `fee_at_pick` with the stored tier as a flat edit.
+/// The stored fee in the shape the $0 decision reads, which uses its amount only. None when a
+/// charged fee matches no tier (FEE-005).
 fn picked_fee(fee: &StoredPickFee) -> Option<PickedFee> {
     let job = PeriodJob {
         job: FeeJob {
@@ -1483,10 +1475,9 @@ fn served_page(
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
-/// FEE-047: the fee-terms line when the mode in force differs from the
-/// pick's (no PaymentIntent), the card-off line without settings or when Stripe can't be
-/// reached; else the $0 decision as it stands (rolled back) and, for a fee, the pick's one
-/// PaymentIntent opened when `opening` (the `GET`; "Text me a code" opens nothing).
+/// What goes in the card section, and the $0 decision as it stands now. A line replaces the card
+/// form when the fee mode changed since the pick, when there are no card settings, or when Stripe
+/// can't be reached. Only `opening` (the `GET`) opens the PaymentIntent (FEE-047).
 async fn card_section<S, R>(
     route: &ConfirmRoute<S, R>,
     mine: &Mine,
@@ -1511,10 +1502,12 @@ where
     let Some(settings) = &route.settings else {
         return Ok((Some(CARD_OFF_LINE), None));
     };
+    // What a press would decide now. The press decides again, so this only shapes the page.
     let waived = waiver_now(pool, mine, settings).await?;
     if waived.is_some() || !mine.fee.charged || !opening {
         return Ok((None, waived));
     }
+    // No card yet: this press only names the pick and the amount for the PaymentIntent.
     let press = press_of(mine, "", Uuid::nil(), emergency).ok_or(())?;
     let (stripe, secret) = (&route.hooks.stripe, &settings.secret);
     let opened = match ensure_customer(pool, stripe, secret, mine.fee.business).await {
@@ -1539,6 +1532,7 @@ async fn waiver_now(
         confirmed(mine, &picked, &jobs),
         Some(settings.launch),
     );
+    // Only a look: any $0 row it wrote is rolled back on the next line.
     let decided = decided.await;
     tx.rollback().await.map_err(|_| ())?;
     Ok(match decided {
@@ -1549,10 +1543,8 @@ async fn waiver_now(
     })
 }
 
-/// FEE-013: the jobs of the homeowner who made the pick (her vault contact's, read
-/// through `intake::api::job_homeowner` and `jobs_of_contact`), so `confirm_waiver` finds a
-/// repeat customer; none when no open request opened the job. Intake includes ALSO-reply jobs
-/// (INT-032).
+/// The other jobs of the homeowner who made the pick, so a repeat customer is found. Empty when no
+/// open request led to the job. Jobs added by an ALSO reply count too (FEE-013, INT-032).
 async fn her_jobs(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, ()> {
     let Some(her) = job_homeowner(conn, job).await.map_err(|_| ())? else {
         return Ok(Vec::new());
@@ -1585,6 +1577,11 @@ fn press_of<'a>(mine: &Mine, card: &'a str, id: Uuid, emergency: bool) -> Option
         now: PickNow::Payable,
     })
 }
+
+// --- The press ----------------------------------------------------------------------------------
+// [`press`] checks the form, [`code_gate`] the code and [`customer_for`] the Stripe customer, all
+// before any transaction opens. [`pressed`] then does the rest in one transaction and hands over to
+// [`decide_and_pay`]. "Text me a code" ([`send_code`]) sits here too.
 
 /// The Confirm form's fields (FEE-016, SEC-042); an unknown field is a 422 (SEC-010).
 #[derive(Debug, Default, serde::Deserialize)]
@@ -1664,15 +1661,19 @@ where
     let Some(settings) = &route.settings else {
         return Json(said("try_later", CARD_OFF_REPLY, None)).into_response();
     };
+    // The form names the terms the page showed. A page opened before they changed is refused.
     let Some(terms) = served.terms.filter(|t| t.digest() == form.terms_hash) else {
         return StatusCode::UNPROCESSABLE_ENTITY.into_response();
     };
+    // Before the Stripe customer: a press without its code must not reach Stripe at all.
     let code_passed = match code_gate(&served, &mine, (site, &form.code)).await {
         Ok(Ok(passed)) => passed,
         Ok(Err(reply)) => return Json(reply).into_response(),
         Err(()) => return failed(),
     };
+    // Used for this press alone. What the browser posts here is never stored.
     let card = form.payment_method.as_str();
+    // Outside the transaction below, because it may call Stripe.
     let customer = match customer_for(route, &settings.secret, &mine, card).await {
         Ok(Some(customer)) => customer,
         Ok(None) => return Json(said("try_later", CARD_OFF_REPLY, None)).into_response(),
@@ -1694,12 +1695,11 @@ where
     }
 }
 
-/// FEE-014, FEE-015, FEE-036: before the press's transaction opens, the
-/// business's Stripe customer is made (`ensure_customer`, outside any transaction) when the press
-/// carries a card or the business still owes the current card authorization, which
-/// `payments.card_authorization` can only hold for a business with a customer. `None` (the
-/// try-later reply; nothing recorded or charged) when the authorization is owed and Stripe
-/// failed; else whether a card press has its customer.
+/// Makes sure the business has a Stripe customer, before the press's transaction opens. One is
+/// needed when the press carries a card or the business still owes the current card authorization,
+/// which is stored against a customer. `None` when the authorization is owed and Stripe failed:
+/// nothing is charged and the page says to try later. Otherwise, whether a card press has its
+/// customer (FEE-014, FEE-015, FEE-036).
 async fn customer_for<S, R>(
     route: &ConfirmRoute<S, R>,
     secret: &SecretString,
@@ -1724,11 +1724,9 @@ where
     Ok((made || !owed).then_some(paid && made))
 }
 
-/// SEC-027, SEC-020, PT-04: before the press's transaction opens and before any Stripe
-/// call, the press's own code when one is owed: `Ok(None)` when none is owed, a bound proof when
-/// Verify answered [`CodeCheck::Right`]; else the reply that charges nothing: that answer's
-/// error, or with no codes configured the shared-inbox line. No connection is held across Verify.
-/// The try admission counts at the route clock's `real_now()`.
+/// Checks the press's own code when one is owed, before any transaction or Stripe call. `Ok(None)`
+/// when none is owed, a proof bound to this pick and person when the code is right, else the reply
+/// to show. Nothing is charged on that reply (SEC-020, SEC-027).
 async fn code_gate<S, R>(
     served: &Served<S, R>,
     mine: &Mine,
@@ -1760,10 +1758,9 @@ async fn code_gate<S, R>(
     })
 }
 
-/// `POST` [`CONFIRM_SEND_ROUTE`] (SEC-027, SEC-014, SEC-042): "Text me a code". Behind
-/// the press's session, ownership, cross-site and CSRF checks, it texts a code only while one is
-/// owed and the person may Confirm, then shows the page again with the code step and the send's
-/// line; it changes nothing of the pick and opens no PaymentIntent.
+/// Answers "Text me a code". It sends only while a code is owed, then shows the page again with
+/// what happened. It changes nothing of the pick and opens no PaymentIntent (SEC-014, SEC-027,
+/// SEC-042).
 async fn send_code<S, R>(
     State(served): State<Served<S, R>>,
     jar: CookieJar,
@@ -1793,9 +1790,8 @@ where
     page.unwrap_or_else(|()| failed())
 }
 
-/// SEC-027, SEC-014: texts `mine`'s person a code from `client` when one is owed and they may
-/// Confirm, under the sign-in code's global threshold, and gives the send's line; with no codes
-/// configured nothing is sent and the line says so; with none owed, nothing and no line.
+/// Texts a code from `client` when one is owed, under the daily limit shared with sign-in codes,
+/// and gives the line to show. None owed sends nothing and gives no line (SEC-014, SEC-027).
 async fn code_sent<S, R>(
     served: &Served<S, R>,
     mine: &Mine,
@@ -1819,12 +1815,11 @@ async fn code_sent<S, R>(
     Ok(Some(sent.map_err(|_| ())?.line()))
 }
 
-/// The press after the route's checks, all in one transaction until the charge: the pick still
-/// waits and is not paused (CON-029, else the attempt's state), no shared-inbox code is owed
-/// unless this press's own code passed (SEC-027), [`authorized`] passes (FEE-007, FEE-015;
-/// a fee-mode switch ends the pick), the license and account re-check passes (PICK-020, `confirm_moves::recheck`, which
-/// ends the pick on a refusal), the terms row is stored (TERMS-033), then the $0 decision or the
-/// charge.
+/// The press after the checks above, in one transaction up to the charge. In order: the pick still
+/// waits and is not paused (CON-029); the code proof is used up (SEC-027); the fee terms are
+/// accepted, and a fee-mode switch ends the pick (FEE-007, FEE-015); license and account are
+/// checked again, and a refusal ends the pick (PICK-020); the accepted terms are recorded
+/// (TERMS-033); then the $0 decision or the charge.
 async fn pressed<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -1838,6 +1833,7 @@ where
     let now = attempt.now;
     let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
     let at = waiting(&mut tx, mine).await?;
+    // Not waiting, or paused: say where the last attempt stands and change nothing.
     let Some((job, false)) = at else {
         let reply = attempt_state(&mut tx, mine.pick, (at, now)).await?;
         tx.rollback().await.map_err(|_| ())?;
@@ -1854,11 +1850,13 @@ where
     {
         return Ok(said("ended", CODE_LINE, None));
     }
+    // Fee terms first: a changed fee mode ends the pick before any acceptance is stored.
     match authorized(&mut tx, mine, now).await {
         Ok(()) => {}
         Err(ConfirmError::FeeModeChanged) => return fee_terms_changed(tx, mine, job, now).await,
         Err(_) => return Err(()),
     }
+    // A lapsed license or suspended account ends the pick here, before any money moves.
     let mut tx = match recheck(tx, pressed_of(mine, job, now)).await? {
         Ok(tx) => tx,
         Err(outcome) => return Ok(press_reply(&outcome, Uuid::new_v4(), None)),
@@ -1869,11 +1867,10 @@ where
     decide_and_pay(route, settings, mine, tx, attempt).await
 }
 
-/// FEE-007, FEE-015, FEE-036: `payments::api::may_confirm` for the press, paid or $0. Only
-/// when it answers `NewAuthorizationNeeded` does the press record, in its own transaction, the
-/// acceptance of the [`AUTHORIZATION_TEXT`] this page renders above its button, at the version
-/// of the terms in force and the press time (`accept_authorization`), then check again; a
-/// refusal after accepting is [`ConfirmError::Database`]. `FeeModeChanged` is answered first.
+/// Whether the business has accepted the fee terms, paid or $0. When only the card authorization is
+/// missing, this press accepts it: the page shows [`AUTHORIZATION_TEXT`] above its button. The
+/// acceptance is stored in the press's own transaction and checked again (FEE-007, FEE-015,
+/// FEE-036).
 async fn authorized(
     tx: &mut PgConnection,
     mine: &Mine,
@@ -1892,7 +1889,8 @@ async fn authorized(
     again.map(|_| ()).map_err(|_| ConfirmError::Database)
 }
 
-/// SEC-027, SEC-055: the shared-inbox gate and the one-use proof share the press transaction.
+/// Uses up the code proof in the press's transaction, or, with no proof, checks again that none is
+/// owed. A proof works once (SEC-027, SEC-055).
 async fn consume_press_code(
     tx: &mut PgConnection,
     mine: &Mine,
@@ -1923,9 +1921,8 @@ const fn pressed_of(mine: &Mine, job: Uuid, now: Timestamp) -> Pressed {
     }
 }
 
-/// The answer to a press `confirm_moves::press_move` stopped, each as before the move
-/// existed: the no-card line, "try later" for a pause (OPS-024) or no Stripe customer, and
-/// "ended" for a job that moved on.
+/// The reply when `confirm_moves::press_move` stopped the press: no card, charges paused (OPS-024),
+/// no Stripe customer, or a job that moved on.
 fn stopped(stop: Stop) -> PressReply {
     let outcome = match stop {
         Stop::NoCard => return said("declined", NO_CARD_LINE, None),
@@ -1936,9 +1933,9 @@ fn stopped(stop: Stop) -> PressReply {
     press_reply(&outcome, Uuid::new_v4(), None)
 }
 
-/// PICK-050: the fee mode changed after the pick: nothing is charged and the pick
-/// ends at once with no fee through `end_for_fee_terms`, which queues her PICK-046 text when no
-/// backup takes it; a `Backup::Done` ends nothing and answers the attempt's state.
+/// Ends the pick with no fee because the fee mode changed after it, and charges nothing. The
+/// homeowner is texted when no backup takes the job. If the pick had already ended, the attempt's
+/// state is answered instead (PICK-046, PICK-050).
 async fn fee_terms_changed(
     mut tx: sqlx::Transaction<'static, sqlx::Postgres>,
     mine: &Mine,
@@ -1956,21 +1953,19 @@ async fn fee_terms_changed(
     Ok(said("ended", FEE_TERMS_ENDED, None))
 }
 
-/// FEE-010, FEE-013, FEE-016, PICK-022: a $0 decision ends the PaymentIntent the
-/// page read opened, in the press's transaction and with no Stripe call (the intent is
-/// unconfirmed and holds no funds), so `no_fee_release` clears the pick. `false` when a charge of
-/// it may still succeed: the caller rolls the $0 row back, so no pick is both charged and waived.
+/// Ends the PaymentIntent that showing the page opened, when the press turns out to be $0. No
+/// Stripe call is needed: it is unconfirmed and holds no money. `false` when a charge may still
+/// succeed; the caller then rolls the $0 decision back, so no pick is both charged and free
+/// (FEE-010, FEE-013, FEE-016, PICK-022).
 async fn intent_ended(tx: &mut PgConnection, pick: Uuid, now: Timestamp) -> Result<bool, ()> {
     let ended = end_intent_unless_charging(tx, pick, now).await;
     ended.map_err(|_| ())
 }
 
-/// FEE-010 to FEE-013, FEE-016, FEE-045, PICK-022: the $0 decision in the
-/// press's transaction and the end of any PaymentIntent the page read opened ([`intent_ended`];
-/// a charge in flight rolls the decision back and answers the attempt's state), then the job's move to Payment pending before it commits
-/// (`confirm_moves::press_move`: always on a $0 Confirm, on a paid one only when a charge will be
-/// attempted, JOB-014, OPS-024); after the commit, a $0 pick's one release through the
-/// production sink, else the charge.
+/// Decides between $0 and the charge, then does it. The $0 decision, the end of any open
+/// PaymentIntent and the job's move to Payment pending commit together. After the commit a $0 pick
+/// is released once, and a paid one goes to [`charge`] (FEE-010 to FEE-013, FEE-016, FEE-045,
+/// PICK-022, JOB-014, OPS-024).
 async fn decide_and_pay<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -1994,12 +1989,14 @@ where
         Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => return Ok(review_fee()),
         Err(_) => return Err(()),
     };
+    // $0, but an earlier charge may still go through: undo the $0 decision and say so.
     if paid.is_none() && !intent_ended(&mut tx, mine.pick, attempt.now).await? {
         let reply = attempt_state(&mut tx, mine.pick, (None, attempt.now)).await?;
         tx.rollback().await.map_err(|_| ())?;
         return Ok(reply);
     }
     let pressed = pressed_of(mine, mine.fee.job, attempt.now);
+    // Commits the press and moves the job to Payment pending, unless no charge will be attempted.
     if let Some(stop) = press_move(tx, &route.hooks.pool, pressed, paid).await? {
         return Ok(stopped(stop));
     }
@@ -2015,11 +2012,13 @@ where
     Ok(with_save(reply, plan, saved))
 }
 
-/// FEE-014, FEE-016, FEE-041, FEE-047: one charge attempt of the stored fee through
-/// `confirm_and_pay`, for a press with a card and a Stripe customer (`press_move` answered the
-/// others); a bank approval carries the client secret of that confirm's own answer,
-/// nothing else does. A ticked save box whose card will be stored (SEC-038, FEE-048)
-/// confirms with `setup_future_usage=off_session` and, once paid, stores the card.
+// --- The charge ---------------------------------------------------------------------------------
+// No transaction is open here: Stripe is asked first, and what it answers decides the reply even
+// when a later database step fails.
+
+/// Makes one charge attempt of the stored fee and builds the reply. Only a bank approval carries a
+/// client secret. With the save box ticked, a paid press also stores the card (FEE-014, FEE-016,
+/// FEE-041, FEE-047, FEE-048, SEC-038).
 async fn charge<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2054,7 +2053,8 @@ where
 /// `pm_…` and charge as Stripe's answer named them (only when saving).
 type Confirmed = (ChargeOutcome, Option<String>, Option<(String, String)>);
 
-/// FEE-014, FEE-016, FEE-048: `confirm_and_pay` through [`Catching`], saving per `plan`.
+/// Runs `confirm_and_pay` through [`Catching`], asking Stripe to save the card when `plan` says so
+/// (FEE-014, FEE-016, FEE-048).
 async fn confirm_once<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2065,6 +2065,7 @@ where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
+    // Read first and let go: no connection is held while Stripe is asked.
     let emergency = {
         let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
         laftly_jobs::api::current(&mut db, mine.fee.job)
@@ -2117,11 +2118,10 @@ fn taken<T>(slot: Mutex<Option<T>>) -> Option<T> {
     slot.into_inner().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// FEE-014, FEE-016, FEE-037: the press's result when the database failed after
-/// Stripe `answered` this press's confirm with a status and its PaymentIntent: a payment sent, or
-/// one waiting for the bank, keeps Stripe's answer. Its attempt stays stored as sent, so the webhook
-/// or the next question to Stripe settles it and nothing here releases the pick. Every other error,
-/// a decline and a failure before the confirm stay as they are.
+/// Keeps Stripe's answer when the database failed after Stripe `answered` this press: a payment
+/// sent, or one waiting for the bank. The attempt stays stored as sent, so the webhook or the next
+/// question to Stripe settles it, and nothing is released here. Every other error stays as it is
+/// (FEE-014, FEE-016, FEE-037).
 fn stripes_answer(
     paid: Result<ChargeOutcome, ChargeError>,
     answered: Option<(String, String)>,
@@ -2136,12 +2136,10 @@ fn stripes_answer(
     }
 }
 
-/// FEE-020, FEE-021, PICK-044: what the press came to is Stripe's answer, decided first.
-/// The reconcile of a pick ended during the press runs after the money step
-/// ([`reconcile_twice`]); its failure is logged and never drops that answer, so a bank approval
-/// keeps its client secret and a success its reply. A success on a pick that ended is still
-/// settled when its verified event reaches `server`'s release sink, which finds the pick left and
-/// queues its one late-success refund (FEE-021).
+/// What the press came to, decided by Stripe's answer. A failed reconcile of a pick that ended
+/// meanwhile is only logged, so a bank approval keeps its client secret and a success its reply. A
+/// success on an ended pick is refunded once, when its verified event reaches the release sink
+/// (FEE-020, FEE-021, PICK-044).
 fn press_outcome(
     paid: Result<ChargeOutcome, ChargeError>,
     reconciled: Result<(), ()>,
@@ -2165,7 +2163,8 @@ async fn reconcile_twice(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(),
     }
 }
 
-/// FEE-021, FEE-020, PICK-044: reconcile a pick ended during the Confirm press.
+/// Ends the PaymentIntent of a pick that ended while the press was running (FEE-020, FEE-021,
+/// PICK-044).
 async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ()> {
     let mut tx = pool.begin().await.map_err(|_| ())?;
     laftly_picks::api::end_intent_if_ended(&mut tx, pick, at)
@@ -2173,6 +2172,11 @@ async fn reconcile_ended_press(pool: &PgPool, pick: Uuid, at: Timestamp) -> Resu
         .map_err(|_| ())?;
     tx.commit().await.map_err(|_| ())
 }
+
+// --- Saving the card ----------------------------------------------------------------------------
+// Runs only for a ticked save box. The card stored is always the one Stripe's answer names, never
+// the one the browser posted. Changing a saved card needs a code from the last 5 minutes; without
+// it the payment still goes ahead and the card is not saved.
 
 /// What a ticked save box does on this press (FEE-014, FEE-015, SEC-038).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2196,9 +2200,9 @@ impl SavePlan {
     }
 }
 
-/// SEC-038, FEE-014, FEE-048: the plan for `attempt`'s save box. It is read after the
-/// press has moved the job, so a database error here, logged once, is [`SavePlan::Unread`] and
-/// never stops the payment or the $0 answer; the reply says the card was not saved.
+/// What to do about `attempt`'s save box. The press has already moved the job, so a database error
+/// here is logged and answered as [`SavePlan::Unread`]; it never stops the payment (FEE-014,
+/// FEE-048, SEC-038).
 async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> SavePlan {
     read_save_plan(pool, mine, attempt)
         .await
@@ -2228,7 +2232,8 @@ async fn read_save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Res
     }
 }
 
-/// FEE-048, SEC-038: a released $0 Confirm's save plan and whether its card was stored.
+/// After a $0 Confirm is released: its save plan, and whether the card was stored (FEE-048,
+/// SEC-038).
 async fn plan_and_save_unpaid<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2244,9 +2249,8 @@ where
     (plan, saved)
 }
 
-/// FEE-048, FEE-036: a $0 Confirm's card set up through an off-session SetupIntent; the card
-/// stored is the `pm_…` the SetupIntent names once `succeeded`, never the posted one, and a
-/// `requires_action` answer saves nothing.
+/// Saves a card on a $0 Confirm through a SetupIntent. Only a `succeeded` answer saves, and the
+/// card is the one it names. One that needs a bank check saves nothing (FEE-036, FEE-048).
 async fn save_unpaid<S, R>(
     route: &ConfirmRoute<S, R>,
     settings: &ConfirmSettings,
@@ -2279,13 +2283,12 @@ where
     store_reported(route, mine, plan, (&method, &method), (attempt.now, secret)).await
 }
 
-/// FEE-014, FEE-015, SEC-038: stores `method` from Stripe's own report read for `read`
-/// (the charge, or the method itself), with the FEE-015 authorization accepted `now`; a non-card
-/// method, a bad field or a failed read stores nothing. The `pm_…` is never logged.
+/// Stores `method` with what Stripe reports about `read`, the charge or the card itself. A non-card
+/// method, a bad field or a failed read stores nothing. The `pm_…` is never logged (FEE-014,
+/// FEE-015, SEC-038).
 ///
-/// FEE-011: a new or changed card's Stripe fingerprint is recorded first as the
-/// business's `card-fingerprint` entity key ([`card_key`]); a card whose key cannot be recorded
-/// is not stored, so no saved card is ever missing its key.
+/// The card's fingerprint is recorded first. If that fails the card is not stored, so no saved card
+/// is ever missing it (FEE-011).
 async fn store_reported<S, R>(
     route: &ConfirmRoute<S, R>,
     mine: &Mine,
@@ -2319,9 +2322,9 @@ async fn store_reported<S, R>(
     stored
 }
 
-/// SEC-038, FEE-014: stores `card` as the business's first saved card. The plan was made
-/// before the Stripe call, so the saved cards are read again under the business's first-card lock:
-/// once another press has saved one, this is a change of a saved card and needs its fresh code.
+/// Stores the business's first saved card. The plan was made before the Stripe call, so the cards
+/// are read again under a lock: if another press saved one meanwhile, this is a change and needs
+/// its fresh code (FEE-014, SEC-038).
 async fn save_first_card(
     db: &mut PgConnection,
     who: &BusinessPrincipal,
@@ -2345,10 +2348,9 @@ async fn save_first_card(
     tx.rollback().await.is_ok() && change_saved_card(db, who, card, now).await.is_ok()
 }
 
-/// FEE-014, SEC-038: `reply` with what became of a ticked save box: saved, not saved, or
-/// not saved for want of a code (with the step-up page under [`SAVE_CODE_LABEL`]); a decline,
-/// an end, an unticked box or a paid press whose card was stored keeps its words (TD-FEE-45's
-/// journey pins a paid press's line).
+/// Adds to `reply` what became of a ticked save box: saved, not saved, or not saved for want of a
+/// code, with a link to the page that sends one. A decline, an end, an unticked box and a paid
+/// press whose card was saved keep their words (FEE-014, SEC-038, TD-FEE-45).
 fn with_save(reply: PressReply, plan: SavePlan, saved: bool) -> PressReply {
     let code = plan == SavePlan::NeedsCode;
     let message = match (reply.state, plan, saved) {
@@ -2374,8 +2376,11 @@ fn with_save(reply: PressReply, plan: SavePlan, saved: bool) -> PressReply {
     }
 }
 
-/// CARD-023, PICK-022, PRIV-001: render only catalog wording for the job's own category.
-/// Raw input and contact questions are never rendered.
+// --- The homeowner's answers about the job ------------------------------------------------------
+// Shown on this page so the business knows what it is confirming.
+
+/// The questions of the job's category with the homeowner's answers, in the question bank's own
+/// wording. Typed text and contact questions are never shown (CARD-023, PICK-022, PRIV-001).
 ///
 /// # Errors
 /// Returns an error when the job, bank or intake answers cannot be read.
@@ -2417,8 +2422,12 @@ pub async fn bank_answer_pairs(
         .collect())
 }
 
-/// SEC-027: standalone development router. The server supplies its environment
-/// explicitly through [`confirm_routes_for_env`]. Only stand-ins may render a draft.
+// --- Smaller parts of the sections above --------------------------------------------------------
+// The test router, the page's terms, the "check the fee again" reply and the send limits both code
+// flows share.
+
+/// The routes with `codes` in the development environment, where draft terms may be shown. Only
+/// tests and [`confirm_routes`] call this; the server uses [`confirm_routes_for_env`] (SEC-027).
 pub fn confirm_routes_with<S, R>(route: ConfirmRoute<S, R>, codes: Option<PressCodes>) -> Router
 where
     S: IntentStripe + Send + Sync + 'static,
@@ -2436,8 +2445,9 @@ impl Visit {
     }
 }
 
-/// TERMS-033: the real route supplies the linked document. Standalone page previews
-/// retain their caller's numeric version and have no submit-ready document digest.
+/// The terms version the page shows and the digest its form posts back. The served route gives
+/// both. A page rendered from facts alone shows a number and has no digest, so it can't be
+/// submitted (TERMS-033).
 struct PageTerms {
     version: String,
     digest: String,
@@ -2461,7 +2471,8 @@ impl From<ConfirmTerms<'static, &'static str>> for PageTerms {
     }
 }
 
-/// FEE-010, FEE-011: reload this pick to see the current decision.
+/// The reply when the page offered $0 but a fee is now due: nothing was charged, look at the fee
+/// again (FEE-010, FEE-011).
 fn review_fee() -> PressReply {
     let message = "Nothing was charged. Check the introduction fee again before confirming.";
     PressReply {

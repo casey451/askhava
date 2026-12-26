@@ -1,18 +1,13 @@
-//! Leaving Laftly in the portal and the
-//! optional reason (BIZ-051, BIZ-054).
+//! Leaving the service from the portal, and the optional reason a business gives.
 //!
-//! [`leave_page`] renders `templates/business_leave.html`: what leaving does, the BIZ-054 question
-//! while the business was never asked (`businesses::api::reason_asked`), and one button; the
-//! pause screen asks the same question once a pause passed 14 days; the left screen ends it.
-//! [`leave`] is the button, for the owner only after a fresh code (SEC-038, as a saved-card
-//! change): in one transaction it moves the business to `removed`, stores the reason (or none),
-//! ends each waiting pick and moves it to the homeowner's backup (`picks::api::end_for_leaving`,
-//! PICK-047), withdraws its open quotes (`quotes::api::LeavingQuotes`, PICK-051), marks its
-//! saved cards removed (`payments::api::remove_saved_cards`), uses up every unused sign-in link
-//! and ends every session of the business. It queues one recovery task per card in the same
-//! transaction. After the commit it attempts to detach each card at Stripe
-//! through the caller's [`CardDetach`]. The ledger and prior audit rows stay. [`pause_reason`]
-//! stores the pause answer under the business lock. Routes are served by the server.
+//! Only the owner can leave, after a fresh code. [`leave`] does everything in one transaction: it
+//! closes the account, passes each waiting pick to the homeowner's backup, withdraws open quotes,
+//! marks saved cards removed, ends every session and sign-in link, and queues one task per card to
+//! detach it at Stripe.
+//! Never break: the ledger and earlier audit rows stay. A card that Stripe doesn't detach right
+//! after the commit is left to its queued task.
+//! [`pause_reason`] stores the answer the pause screen asks for after 14 days.
+//! Requirements: BIZ-051, BIZ-054, SEC-038, PICK-047, PICK-051.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};

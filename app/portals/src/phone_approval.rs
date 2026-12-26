@@ -1,16 +1,11 @@
-//! The owner's waiting-phones page (IC-95;
-//! BIZ-033, BIZ-038, SEC-038, SEC-009).
+//! Where the owner of a business approves a phone a team member added.
 //!
-//! [`phone_approval_page`] renders `templates/phone_approval.html` (it extends
-//! `business_layout.html`, so it shows the business-only "Get help" link, BIZ-047): one entry per
-//! phone waiting for the owner's approval, naming the sign-in address of the member who set its
-//! number (read from the vault by the `server` composition and handed in; `None` shows one fixed
-//! line), the number's last 4 digits and the Arizona time it was set, never a countdown, with an
-//! Approve and a Don't approve form. Each form carries the CSRF token, the phone's line ID and the
-//! `number_set_at` shown, so an approval names the number the owner saw; a member who
-//! changed the number since gets [`PhonesNote::NumberChanged`]. This module reads nothing from the
-//! database or the vault and shows no whole number. The routes are served by `server`'s
-//! `phone_approval` module behind `business_principal`.
+//! One entry per waiting phone: who set it, its last 4 digits and when, with Approve and Don't
+//! approve.
+//! Never break: the form carries the time the number was set, so an approval is for the number the
+//! owner saw; if it changed since, the page says so. No whole number is ever shown, and this file
+//! reads nothing from the database or the vault. `server`'s `phone_approval` serves it.
+//! Requirements: BIZ-033, BIZ-038, BIZ-047, SEC-009, SEC-038.
 
 use askama::Template;
 use jiff::Timestamp;

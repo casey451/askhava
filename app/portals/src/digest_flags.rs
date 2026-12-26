@@ -1,15 +1,11 @@
-//! The weekly digest and the owner-portal flags (OPS-027, OPS-030, OPS-031, OPS-033, OPS-034,
-//! OPS-041, BIZ-054, CON-016).
+//! The owner's weekly digest, and the flags that ask for a second look.
 //!
-//! [`weekly_digest`] lists every OPS-030 item for a half-open window as counts and job numbers,
-//! read only through other modules' readers; it computes no input itself, and an item with no
-//! reader yet (unreadable business texts) is reported as such, never queried.
-//! [`owner_flags`] applies the [`OwnerFlagLimits`] settings to the monthly inputs; a flag changes
-//! nothing. [`owner_digest_view`] is what the owner page shows (T815 serves it at
-//! [`OWNER_DIGEST_ROUTE`]): the digest, the flags, the help requests due in the next 4 days, and
-//! PROBLEM reply words only under an [`OwnerSessionProof`] (PRIV-006). No result holds a
-//! homeowner contact detail or vault ID (PRIV-028). The test-restore action names are passed in,
-//! since `portals` may not call `recovery`.
+//! Everything is a count or a job number read through another crate. A flag changes nothing. An
+//! item nobody can count yet says so instead of showing zero.
+//! Never break: no contact detail or vault ID is in a result, and the words of a problem report
+//! appear only with the owner's own session proof.
+//! Requirements: OPS-027, OPS-030, OPS-031, OPS-033, OPS-034, OPS-041, BIZ-054, CON-016, PRIV-006,
+//! PRIV-028.
 
 use jiff::{SignedDuration, Span, Timestamp};
 use laftly_businesses::api::{AskedBy, LeaveReason, leaving_answers, license_paused};
@@ -112,8 +108,8 @@ pub struct OwnerDigestView {
     pub problem_words: Vec<ProblemReply>,
 }
 
-/// The settings the digest and the flags read: the flag numbers and T648's restore audit
-/// actions, passed or failed.
+/// The settings the digest and the flags read: the flag numbers, and the audit actions of a passed
+/// and a failed test restore, handed in because `portals` may not call `recovery`.
 #[derive(Debug, Clone, Copy)]
 pub struct DigestInputs<'a> {
     /// The flag numbers.

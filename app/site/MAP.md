@@ -1,16 +1,16 @@
 # `laftly-site` file map
 
-Generated on 2026-12-15 from each file's first `//!` sentence at `main` 77b0d43. Files added since may be missing: `ls src/` is the truth.
+One line per source file: the first sentence of the file's own header. Regenerate a line when a file's first sentence changes.
 
-- `src/api.rs`: The site's public surface.
-- `src/assets.rs`: The site's static files, compiled into the binary.
-- `src/chat.rs`: The request page and its web chat at `/request`.
-- `src/home_numbers.rs`: The home page's kept numbers.
-- `src/legal_pages.rs`: The legal pages and the two data pages.
-- `src/lib.rs`: The public website (`laftly-site`, layer 8; docs/architecture.md section 3).
-- `src/not_found.rs`: The answer for a path no route serves.
-- `src/pages.rs`: The home and how-it-works pages, in English and the how-it-works page in Spanish.
-- `src/routes.rs`: The site's router and the banner read every site page makes.
-- `src/tests/`: in-crate tests (5 files).
-- `static/`: 13 files.
-- `templates/`: 19 files.
+- `src/api.rs`: Everything other crates may use from `laftly-site`: its routers and their settings.
+- `src/assets.rs`: The site's static files, compiled into the program: stylesheet, fonts, photos and marks.
+- `src/chat.rs`: The request page at `/request`: the web chat a homeowner starts with.
+- `src/home_numbers.rs`: Keeps the home page's numbers for a while, so a busy page doesn't read them each time.
+- `src/legal_pages.rs`: The terms, privacy and texting-terms pages, and the two "your data" pages.
+- `src/lib.rs`: The public website: its pages, its static files and the web chat at `/request`.
+- `src/not_found.rs`: The page for an address that doesn't exist.
+- `src/pages.rs`: The public pages: home, how it works, services, coverage, help and the business pages.
+- `src/routes.rs`: Serves the site's static files, and reads the outage banner every page shows.
+- `src/tests/`: tests inside the crate (5 files).
+- `static/`: the stylesheet, fonts, photos and marks (13 files).
+- `templates/`: the pages' HTML (19 files).

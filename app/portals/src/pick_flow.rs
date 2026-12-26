@@ -1,81 +1,15 @@
-//! The quote page's pick review step and the pick result (PICK-016, PICK-017, PICK-045, PICK-054,
-//! A11Y-014, A11Y-031).
+//! Picking a quote: the review step, the code, and the page shown once it is picked.
 //!
-//! A quote card's Pick form posts to the quote page's own address (`POST /q/{token}`); the answer
-//! is the review step (`templates/pick_review.html`): what happens next, "or reply <n> YES", a
-//! "Go back" link to the card, and the final Pick form posting to [`PICK_ROUTE`] with only "By
-//! picking, you agree to the Terms" directly beside its button (PICK-016) and no Confirm end time
-//! (TD-PICK-28). The review lists the Verify code step (PICK-013) the final Pick starts;
-//! until it and the stored page pick exist, the final POST re-checks the link and the quote and
-//! shows the review again under "Nothing was picked", so no page claims a pick that was not made.
-//! A quote can be picked from the first quote (PICK-012) until the business
-//! confirms: in Awaiting confirm a new page pick replaces the waiting one (PICK-032, PICK-045).
-//! [`result_page`] renders the page shown once a pick is stored: its heading takes focus
-//! on load (A11Y-014), it shows the acceptance end time when the caller has it (PICK-045), the Ask
-//! Hava contact card and the after-Done line (PICK-054). Both routes are POST only,
-//! behind the cross-site refusal, read through [`CsrfForm`], `no-store` and `noindex`; neither
-//! changes anything, so a double submit is harmless (A11Y-031). No name, phone or address is read.
-//!
-//! T187 adds the code-and-contact step (`templates/pick_code.html`, `POST` [`CODE_ROUTE`]): how the
-//! business reaches her, a call through the masked number or an email she shares (PICK-018; the
-//! accepted-quote copy goes to that email, PICK-042), and
-//! one `autocomplete="one-time-code"` code field that takes paste (PICK-014, A11Y-013, A11Y-032).
-//! Labels and hints come before each input (A11Y-010); a failed submit gets an "Error: " title, a
-//! focused summary linking each field and kept values (A11Y-011, A11Y-012); the code's 10-minute
-//! limit is said up front in plain words, with "Send a new code" in the same form keeping her
-//! choices (A11Y-015, A11Y-016). Without [`PickCodeKeys`] (dev, `Ci` and the end-to-end runs) the
-//! page says no code was sent and nothing is picked, word for word as before.
-//!
-//! T246 builds the page pick with the keys: the final Pick is the code step. It
-//! re-checks the link and [`JobStatus::takes_pick`]; picking the quote that already waits shows
-//! the result and sends no code; a job paused by the homeowner (CON-029) or a number
-//! `messaging::api::send_window` says can't be texted gets no code and a line saying nothing was
-//! picked; otherwise `picks::api::send_page_code` texts the code to her vaulted phone, which
-//! `portals` never sees (PICK-013, PRIV-003). "Finish my pick" checks the fields, then the code
-//! (`picks::api::check_page_code`; a malformed code counts no try), and on a passed code runs one
-//! transaction: `picks::api::page_pick` and the terms acceptance with channel `quote_page`
-//! (PICK-016, TERMS-016), then the result page (PICK-045). From Payment pending on the page shows
-//! the confirmed line and stores nothing. The same transaction stores her contact
-//! choice (`picks::api::record_contact_choice`) and, for email, seals the address into her vault
-//! contact only (`privacy::api::store_shared_email`); a failed code keeps both on the page and
-//! stores nothing (PICK-018, PICK-042, PRIV-001). A text pick stores no choice: a masked call.
-//!
-//! PICK-047: the review step lists the other available quotes in arrival order under
-//! "If the business for quote #<n> can't take it, move my pick to:", "No backup" selected and
-//! nothing else preselected.
-//! The final Pick stores what she asked for with `picks::api::store_backup`, tied to her
-//! browser (the SHA256 of the page's CSRF token); it counts only once `store` binds it with
-//! `picks::api::bind_backup` in the pick's transaction after her code passed. Pressing
-//! Pick again on the waiting quote with a different backup (`picks::api::backup_changed`) sends a
-//! code instead of the result, and the change counts after it passes. Laftly never fills it in.
-//!
-//! PICK-049: the review step's share box (`share`, value `yes`) starts unticked and
-//! sits before the final Pick button. Unticked or missing, the final Pick shows the review again
-//! with a focused error summary and the error beside the box, her backup kept, and sends and stores
-//! nothing; ticked, `picks::api::tick_share` logs it with the backup, `store` stores no pick for a
-//! quote this browser never ticked, and `picks::api::bind_share` logs the tick with the pick.
-//!
-//! PICK-053, PICK-021: a tiers quote's card posts one package (`tier`, its
-//! place, cents and hex name as [`tier_value`] writes them). The review step checks it against the
-//! quote's packages now and keeps it in the `__Host-laftly-tier` cookie, bound to this link and
-//! quote, which the final Pick and the code step read (their templates carry no package). No
-//! package or a stale one sends the card back with the choices and an error (`?choose=<n>`);
-//! [`store`] calls `picks::api::page_pick_tier`, whose [`TierPick::Choose`] rolls back too.
-//!
-//! PICK-008, PRIV-005: the page, its packages and the forms number
-//! quotes by their kept shown number (`quote_page::shown_page`), and the review, pick and code
-//! forms carry `business`, the business that number was shown for (optional: a post without it
-//! resolves the number). A number that no longer maps to that business is a quote that can't be
-//! picked: back to the card, or rolled back. [`store`] picks through `picks::api::bound_pick`;
-//! a package pick goes through `page_pick_tier` at the business's list place and is re-checked in
-//! its transaction ([`still_bound`]). The backup, share and waiting-pick calls take the list place.
-//!
-//! SEC-014, SEC-020: every pick code send (the final Pick and "Send
-//! a new code") first passes `crate::limits::admit_code_send` with no contact (`picks` already
-//! counts the per-number and global caps), and every shaped "Finish my pick" code first passes
-//! `admit_code_try`, both for the client IP [`ClientIp`] reads through the keys' `ClientIpPolicy`
-//! ([`PickCodeKeys::with_client_ip`]). A refusal, or a threshold that does not fit an `i32`, shows
-//! the daily-cap line and Verify is not called.
+//! The most important thing a homeowner does here: it decides which business may pay for the
+//! introduction.
+//! Never break: nothing is picked without a right code and a ticked share box; a page never says a
+//! pick was made when it wasn't; and "By picking, you agree to the Terms" is the only small print
+//! beside the final button.
+//! Tested by `src/tests/pick_flow.rs` and `tests/e2e/pick_flow.spec.ts`.
+//! Requirements: PICK-008, PICK-012, PICK-013, PICK-014, PICK-016, PICK-017, PICK-018, PICK-021,
+//! PICK-032, PICK-042, PICK-045, PICK-047, PICK-049, PICK-053, PICK-054, A11Y-010, A11Y-011,
+//! A11Y-012, A11Y-013, A11Y-014, A11Y-015, A11Y-016, A11Y-031, A11Y-032, CON-029, PRIV-001,
+//! PRIV-003, PRIV-005, TERMS-016, SEC-014, SEC-020.
 
 use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -127,6 +61,18 @@ use crate::pick_code_words::{
 use crate::quote_page::{Numbered, QUOTE_PAGE_ROUTE, quote_packages, shown_page, token_expired};
 use crate::security::{CsrfField, CsrfForm, WebSecurity, no_store, refuse_cross_site};
 use crate::session::csrf_token;
+
+// --- How a pick goes ----------------------------------------------------------------------------
+// 1. A quote card's Pick button posts to the quote page's own address and gets the review step:
+// what happens next, an optional backup quote, the box that agrees to share contact details, and
+// the Terms line beside the final button.
+// 2. The final Pick posts to [`PICK_ROUTE`], which texts a code and shows the code step. With
+// texting off or not possible the code goes by email, or by a call when there is no address.
+// 3. "Finish my pick" posts to [`CODE_ROUTE`] with the code and how the business may reach the
+// homeowner. A right code stores the pick and shows the result page.
+//
+// Until a business has confirmed, a new pick replaces the waiting one. Every step works without
+// JavaScript, and pressing a button twice changes nothing the first press didn't.
 
 /// The final Pick's route on the review step (PICK-016, PICK-017).
 pub const PICK_ROUTE: &str = "/q/{token}/pick";
@@ -327,6 +273,11 @@ pub fn result_page(
 /// [`PickCodeKeys::new`] uses it until a setting names another.
 pub const VERIFY_DAILY_THRESHOLD: i64 = 500;
 
+// --- What sending a code needs ------------------------------------------------------------------
+// Without these keys (local development and the browser tests) the page says that no code was sent,
+// and nothing is picked. This crate never sees the homeowner's phone: `picks::api` reads it from
+// the vault and sends the code.
+
 /// What the page pick needs beyond the pool: the Verify client, the vault `picks` reads
 /// the phone from, the `ID_SECRET` for the send's idempotency key, the published homeowner Terms
 /// a pick accepts (version and exact text, TERMS-016), the global daily Verify threshold and the
@@ -482,6 +433,10 @@ where
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
+// --- Steps 1 and 2: the review, and the final Pick ----------------------------------------------
+// Both check the link and the quote again. The final Pick is refused with the reason beside the box
+// when the share box is not ticked, and then nothing is sent or stored.
+
 /// `POST /q/{token}`: the review step for a quote that can still be picked (PICK-017); a bad link
 /// is a bare 404 (SEC-037), a quote that can't be picked goes back to the quote page.
 async fn review<V>(
@@ -606,7 +561,7 @@ async fn without_keys<V>(
 }
 
 /// The final Pick's checks before a code: the package she chose, when the quote has packages
-/// (PICK-053, D-2332: none or a stale one is the card again), then her backup and share tick
+/// (PICK-053: none or a changed one is the card again), then her backup and share tick
 /// ([`keep_backup`], `backup` the backup's list place). `quotes` are the page's quotes as
 /// [`pickable`] read them. The package it answers is `None` for any
 /// other quote.
@@ -623,6 +578,11 @@ async fn prepare<V>(
         false => Err(NoTier::Capped),
     }
 }
+
+// --- The chosen package -------------------------------------------------------------------------
+// A quote with packages needs one chosen. The choice is checked against the quote's packages as
+// they are now and kept in a cookie tied to this link and quote. No choice, or one that has changed
+// since, sends the card back with its choices.
 
 /// The cookie that keeps the package she chose on the card for the final Pick and the code step:
 /// `__Host-` attributes, an hour long, its value bound to this link (a SHA256 prefix of `raw`)
@@ -820,6 +780,11 @@ async fn keep_backup<V>(
     Ok(true)
 }
 
+// --- Sending the code ---------------------------------------------------------------------------
+// Every send first passes the per-address limit, and every try of a code another. Past a limit the
+// page says so and Twilio is not asked. Picking again the quote that already waits, with the same
+// backup, shows the result and sends nothing.
+
 /// Starts the code for `quote` of `job` and renders what happened in `view`: the result page for
 /// the quote already waiting, else the code step with its line, in the language `view` came with.
 async fn started<V>(
@@ -921,8 +886,8 @@ where
 
 /// PICK-029, CON-029: the line for a pick that gets no code (a paused job, an opted-out number,
 /// or before Gate C one that can't be texted):
-/// `CANT_TEXT` before Gate C, as before T863; after it `CODE_UNAVAILABLE`, which never
-/// says "text", so email mode and suspended texting stay truthful.
+/// `CANT_TEXT` before the launch date; after it `CODE_UNAVAILABLE`, which never says "text", so it
+/// stays true while codes go by email or texting is suspended.
 fn refusal_line<V>(keys: &PickCodeKeys<V>, now: Timestamp) -> PageLine {
     if keys.texting.1.is_none_or(|launch| launch > now) {
         CANT_TEXT
@@ -978,8 +943,7 @@ async fn route_code<V: VerifyAdapter>(
 /// PICK-029, PICK-013, SEC-014, TD-PICK-76: with texting off, her conversation address
 /// first, behind the same per-IP send limit and `CAPPED` line (with the form) as the SMS path; with
 /// none, the call offer (no send, so not counted) or, on her tap, the counted call. Opted out
-/// (`opted_out` holds the refusal line: `CANT_TEXT` before Gate C, as before T863, else
-/// `CODE_UNAVAILABLE`) with no address: that line, nothing sent.
+/// (`opted_out` holds the line [`refusal_line`] chose) with no address: that line, nothing sent.
 async fn route_off_text<V: VerifyAdapter>(
     flow: &PickFlow<V>,
     mut db: PoolConnection<Postgres>,
@@ -1109,6 +1073,11 @@ fn render(view: impl Template) -> Response {
 pub(crate) const fn takes_pick(status: JobStatus) -> bool {
     status.takes_pick()
 }
+
+// --- Is it still the quote that was shown? ------------------------------------------------------
+// The page numbers quotes by the number each kept since it was first shown, and the forms also
+// carry which business that number was. If the two no longer match, the quote can't be picked and
+// the page goes back to the card, so nobody picks a business they didn't choose.
 
 /// What a quote behind a token is to the pick flow.
 enum Pickable {
@@ -1287,6 +1256,10 @@ fn page(html: String) -> Response {
     let name = HeaderName::from_static("x-robots-tag");
     ([(name, robots)], Html(html)).into_response()
 }
+
+// --- Step 3: the code page and what it checks ---------------------------------------------------
+// One field for the code, which accepts a paste, and the choice between a masked call and an email.
+// A mistake comes back with the reason beside the field and everything typed kept.
 
 /// The posted code-and-contact form. No `Debug`: it carries her email (PRIV-016).
 #[derive(serde::Deserialize)]
@@ -1678,6 +1651,10 @@ async fn code_language<V>(flow: &PickFlow<V>, job: Uuid) -> PageLanguage {
         .await
         .map_or(PageLanguage::En, PageLanguage::of)
 }
+
+// --- Storing the pick ---------------------------------------------------------------------------
+// One transaction stores the pick, the backup, the share tick, the contact choice and the accepted
+// terms. An email goes into the homeowner's vault record only. A wrong code stores nothing.
 
 /// "Finish my pick" with every field shaped: past the per-IP try limit ([`try_admitted`]; refused,
 /// the daily-cap line and no Verify call), checks the code against her vaulted phone, then

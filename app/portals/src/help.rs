@@ -1,25 +1,13 @@
-//! The business portal's Get help form and the site help page's message form (BIZ-047,
-//! OPS-036, CON-034, CON-035, PRIV-031, SEC-014).
+//! Asking for help: the business portal's form, and the message form on the public help page.
 //!
-//! Get help ([`GET_HELP_ROUTE`]): a signed-in business picks a [`Topic`], may give a job number and
-//! writes a short message. [`GetHelpForm::parse`] checks it once at the edge; [`send_get_help`]
-//! opens or joins the business's help request through `intake::api::business_help` (the owner is
-//! notified at once, OPS-036) with the topic and job number in the scrubbed words, and queues the
-//! answer email: the topic's own template (the help answer first, then BIZ-047's "Got it" line) or,
-//! for "Something else", `business_get_help_answer` alone. [`get_help_page`] shows the form, its
-//! error summary or the same answer on screen. Every page a signed-in business sees extends
-//! `business_layout.html`, which puts the "Get help" link in the shared header.
-//!
-//! The site help form ([`HELP_FORM_ROUTE`], `POST`): [`admit_help_form`] runs first, 5 posts per
-//! client IP (an IPv6 address by its /64) per hour and 200 for everyone per Arizona day; a refused
-//! post shows [`HelpFormScreen::TooMany`] and does nothing else. [`send_help_form`] then runs the
-//! opt-out detector (CON-035): an opt-out with a mobile number calls `messaging::api::suppress`
-//! with `RevokeChannel::HelpForm`, deferring a failed write by blind index. The same receipt is shown;
-//! without a number the screen asks for one or says to reply STOP. Every message opens one help
-//! request as a help email does, and a delete or copy request deletes or copies nothing: the answer
-//! always links the homeowner sign-in, where the code to the number on file leads to the portal's
-//! own request (PRIV-031). The number is never stored with the request, logged or shown.
-//! T309 serves both routes; this module holds the page functions and route constants only.
+//! Each message opens one help request and tells the owner at once. The business gets the matching
+//! help answer straight away, on screen and by email.
+//! On the public form an opt-out with a mobile number stops our texts to it at once. A delete
+//! request deletes nothing here: the answer links to the homeowner's sign-in, where a code proves
+//! who is asking.
+//! Never break: the public form's limits run before anything else, and the number is never stored
+//! with the request, logged or shown. `server` serves both forms.
+//! Requirements: BIZ-047, OPS-036, CON-034, CON-035, PRIV-031, SEC-014.
 
 use std::net::IpAddr;
 

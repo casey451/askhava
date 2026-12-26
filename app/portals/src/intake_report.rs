@@ -1,16 +1,10 @@
-//! The monthly intake accuracy report
-//! on the owner portal (OPS-040).
+//! The owner's monthly report on how well the intake questions work.
 //!
-//! [`intake_report_page`] renders `templates/intake_report.html` for one Arizona calendar month:
-//! the cards that got no quote and the quotes that said the business needed more information
-//! (confirm-on-site ticked or the diagnostic-visit format; a withdrawn quote counts in neither
-//! list), both from `quotes::api::intake_report_ids`, grouped by the job's category and
-//! question set (the latest `jobs.job_facts` row through `jobs::api::report_facts`, the name
-//! through `catalog::api::category_names`, the set's version recorded at intake), and
-//! the latest stored golden-set run (`intake::api::latest_golden_result`) against the target the
-//! serving route passes in (`Settings::golden_target_percent`, default 90). IDs and counts
-//! only; no name, contact or note is read. A GET: reads only, writes nothing. The month comes as a
-//! `?month=YYYY-MM` query value on the fixed [`OWNER_INTAKE_REPORT_ROUTE`].
+//! It lists the job cards that got no quote and the quotes that needed more information, by trade
+//! and question set, beside the latest test run of the AI reading against its target.
+//! Keep it read-only, and to IDs and counts: no name, contact or note is read. A withdrawn quote
+//! counts in neither list.
+//! Requirements: OPS-040.
 
 use std::collections::{BTreeMap, BTreeSet};
 

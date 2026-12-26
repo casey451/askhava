@@ -1,48 +1,14 @@
-//! The business action pages an email link opens and the quote form's checks (BIZ-028,
-//! BIZ-032, BIZ-034, BIZ-038, PICK-006, PICK-039,
-//! PICK-040, FEE-043, A11Y-023, A11Y-024).
+//! The pages a business acts on: the email link pages, the job page and the quote form.
 //!
-//! Every page works without JavaScript and says what it will do before its one button acts
-//! (SEC-026, A11Y-023); the Confirm window shows as an end time, never a countdown. The quote form
-//! shows the introduction fee by job size a quote would carry and its basis before submit, from
-//! `payments::api` (`quotes` keeps no fee code), requires every PICK-040 quote fact,
-//! pre-fills all but the earliest visit from the business's last answers for that job type, and
-//! offers the optional "minutes this quote took" (OPS-047). A text quote's read-back (PICK-006)
-//! is the same form with the price the AI read. "Ask about a charge" enqueues
-//! [`HELP_REQUEST_KIND`] with IDs only (T151 opens the help request, OPS-036). The job-card page
-//! calls [`sample_pick_on_open`] when a person opens a real job card: the first time for an owner
-//! or "Confirm and billing" person it gives the "Send a sample pick" step (BIZ-042).
-//! [`open_quote_form`], the quote form's `GET`, reads the link and stamps the notice's
-//! first opening once (SEC-026, OPS-037). [`largest_job_warning`] and
-//! [`quote_form_page_warned`] warn before a quote above the business's largest-job answer is sent
-//! (BIZ-049); the send goes through only with the form's `over_largest` field equal to the
-//! warned amount in cents, so a raised price is warned again.
-//! [`auto_confirm_box`] decides whether the quote form shows the unticked "Auto-confirm and
-//! pay if picked" box (PICK-048: Stripe's written answer filed, a saved card, the owner or a
-//! "Confirm and billing" member) and [`quote_form_page_full`] shows it with its authorization;
-//! [`set_auto_confirm`] stores a tick only after a fresh Verify code (SEC-038) through
-//! `quotes::api`, and an untick at any time before the pick (PICK-056).
-//! [`job_details_page`] renders `quotes::api::JobPage` (CARD-023): the card, every answer,
-//! the photos through their short-lived links, the project file and the concept image with its
-//! label on and beside it (INT-044 to INT-046); the route that serves it is T306's and adds
-//! `no_store` (SEC-034).
-//! [`quote_form_page_priced`] adds the price fields of the job's one format beside its
-//! plain definition, a per-visit price's required visit schedule and the notes box with its
-//! reason ([`PriceForm`]; PICK-052, PICK-053, REC-010); [`job_details_page_with_quote`] adds the
-//! "Change your quote" and "Withdraw your quote" controls before any pick ([`QuoteControls`],
-//! PICK-051). The routes that serve them are T306's.
-//! [`cant_take_page`] is the "Can't take it" page the pick notice links to
-//! (`picks::api::cant_take_link`) and [`cant_take_pick`] its button: the pick ends at once with no
-//! fee and moves to the homeowner's backup (PICK-050, PICK-047). The route is T306's.
-//! [`service_area_settings_page`] and [`change_service_area`] let the owner or a "Confirm
-//! and billing" member change the base ZIP and radius (BIZ-010, BIZ-058, CARD-024) with sign-up's
-//! checks and messages; the save is audited by field name only. The route is T306's.
-//! Every job page shows the WORD-002 business statement under the job card (CARD-020), and
-//! [`job_details_page_choice`] adds "Not a fit for us" with its four one-tap reasons (PICK-057,
-//! `not_a_fit`); the route that serves it is T306's.
-//! [`away_page`] is the Away link's page (BIZ-034): one labelled field for the hours
-//! back, 1 to the setting's limit ([`AwayForm`], [`away_hours`]), with its A11Y-030 error; the
-//! Busy days field and it share one number-field view.
+//! They hold the checks and the words; `server` reads the data and serves the routes. The fee lines
+//! come from `payments::api`, so this file never works out a fee.
+//! Never break: each page works without JavaScript and says what its one button will do before it
+//! is pressed, and a deadline is an end time, never a countdown.
+//! The auto-confirm box and the sample pick are not connected yet (see `docs/status.md`).
+//! Requirements: BIZ-010, BIZ-028, BIZ-032, BIZ-034, BIZ-038, BIZ-042, BIZ-049, BIZ-058, PICK-006,
+//! PICK-039, PICK-040, PICK-047, PICK-048, PICK-050, PICK-051, PICK-052, PICK-053, PICK-056,
+//! PICK-057, FEE-043, A11Y-023, A11Y-024, A11Y-030, SEC-026, SEC-034, SEC-038, OPS-036, OPS-037,
+//! OPS-047, CARD-020, CARD-023, CARD-024, INT-044, INT-046, REC-010, WORD-002.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -151,6 +117,12 @@ pub const fn does_line(kind: ActionKind, signed_in: bool) -> &'static str {
     }
 }
 
+// --- The page an email link opens ---------------------------------------------------------------
+// Says what the action does, for which job, and has one button that does it. Opening it
+// changes nothing, because mail scanners open every link in an email. [`action_page`]
+// is the common page; [`away_page`] adds one field, the hours the business will be
+// away.
+
 /// The facts an action page shows (A11Y-023): the job, the Confirm window's end time, whether
 /// the person is signed in, a refused Busy value and the form's CSRF token.
 #[derive(Debug, Clone, Copy)]
@@ -201,6 +173,13 @@ struct JobView<'a> {
     not_a_fit: Option<NotAFitChoice<'a>>,
 }
 
+// --- The job page -------------------------------------------------------------------------------
+// The approved job card, every answer, the photos through short-lived links, the project
+// file, and any concept image with its "AI-generated" label on it and beside it. The
+// server uses [`job_details_page_choice`], which adds the business's own quote controls
+// and "Not a fit for us" with its four one-tap reasons. Nothing here can show the
+// homeowner's name, phone or address: the page data has none.
+
 /// The links a job page needs beside its data: each photo's `/photos/<token>` path, in
 /// [`JobPage::photos`] order, and the concept image's, each from `privacy::api::issue_link`
 /// (PRIV-014, PRIV-028).
@@ -214,12 +193,10 @@ pub struct JobPageLinks<'a> {
     pub concept: Option<&'a str>,
 }
 
-/// CARD-023, INT-044 to INT-046, A11Y-027: the business job page: the approved card, every answer,
-/// later details, the sent and quote counts, the photos, the project file and any concept image
-/// with "AI-generated, not exact, may not be feasible" on its alt text and beside it. A concept
-/// link is shown only when the page names a concept image; photo links that do not match
-/// [`JobPage::photos`] one for one are not shown,
-/// so no image is ever shown as hers unchecked.
+/// The job page without quote controls or "Not a fit". Only tests call this; the server uses
+/// [`job_details_page_choice`]. A concept image is shown only when the page names one, and photos
+/// only when their links match [`JobPage::photos`] one for one, so no unchecked image is ever shown
+/// (CARD-023, INT-044 to INT-046, A11Y-027).
 ///
 /// # Errors
 /// The template's render error.
@@ -227,9 +204,9 @@ pub fn job_details_page(page: &JobPage, links: &JobPageLinks<'_>) -> Result<Stri
     render_job(page, links, None, None)
 }
 
-/// PICK-051: [`job_details_page`] with the business's own quote controls: "Change your
-/// quote" and "Withdraw your quote" before any pick, "Send a new quote" after a withdrawal, and
-/// the closed line once the job has had a pick.
+/// [`job_details_page`] with the business's own quote controls: change or withdraw before any pick,
+/// send again after a withdrawal, and a closed line once the job has had a pick. Only tests call
+/// this (PICK-051).
 ///
 /// # Errors
 /// The template's render error.
@@ -414,6 +391,11 @@ fn render_action(
     .render()
 }
 
+// --- Can't take it ------------------------------------------------------------------------------
+// A business that was picked but can't do the job says so here. [`cant_take_pick`] ends
+// the pick at once with no fee, and the job passes to the homeowner's backup, or back to
+// the quotes when there is none.
+
 /// PICK-050: what the "Can't take it" page says before its one button.
 pub const CANT_TAKE_LINE: &str = "This ends the homeowner's pick of your quote right away. There's no introduction fee, and it doesn't count against your business.";
 
@@ -475,6 +457,11 @@ pub async fn cant_take_pick(
         .map(Some)
         .map_err(|_| PortalsError::Database)
 }
+
+// --- What a quote would cost the business -------------------------------------------------------
+// [`fee_lines`] shows the introduction fee, and what it is based on, before the business
+// sends a quote. The amounts come from `payments::api`; this file only puts them into
+// words.
 
 /// REC-004, REC-010: a per-visit price has no visit schedule on the form, and
 /// `payments` takes a per-visit price only as `Weekly` with weekly visits or converted to a
@@ -560,6 +547,12 @@ pub fn fee_lines(price: &Price, job: PeriodJob) -> Result<Vec<String>, FeeError>
             .collect(),
     }
 }
+
+// --- The facts every quote must state -----------------------------------------------------------
+// The form posts text and codes. [`parse_facts`] turns them into `QuoteFacts` once,
+// here, and names each field that is missing or wrong. [`prefill`] starts the next form
+// from the business's last quote of that kind, leaving out the earliest visit, which is
+// never the same twice.
 
 /// The quote fact fields as the form posts them (PICK-040); empty when not chosen.
 #[derive(Debug, Clone, Default, serde::Deserialize)]
@@ -785,6 +778,13 @@ pub fn prefill(last: Option<&QuoteFacts>) -> FactsForm {
     }
 }
 
+// --- The quote form -----------------------------------------------------------------------------
+// The server uses [`quote_form_page_with_answers`]. The shorter-named versions show the
+// same form with fewer parts and are kept for tests. A price above the largest job the
+// business said it takes is warned about first ([`largest_job_warning`]), and the send
+// goes through only when the same amount is confirmed, so a raised price is warned about
+// again.
+
 /// What the quote form shows (PICK-006, PICK-039, PICK-040, CARD-019).
 #[derive(Debug, Clone)]
 pub struct QuoteFormFacts {
@@ -840,8 +840,8 @@ impl QuoteFormFacts {
     }
 }
 
-/// PICK-006, PICK-039, PICK-040, BIZ-038: the quote form, with the fee lines before the button
-/// and every quote fact as a required choice; the "Open in browser" line is the email's.
+/// The quote form with nothing but its facts. Only tests call this and the three forms below; the
+/// server uses [`quote_form_page_with_answers`] (PICK-006, PICK-039, PICK-040, BIZ-038).
 ///
 /// # Errors
 /// The template's render error.
@@ -1007,7 +1007,7 @@ pub enum OwnQuote {
     Closed,
 }
 
-/// PICK-051: the job page's quote controls; the routes are T306's.
+/// The job page's quote controls, before and after the business has quoted (PICK-051).
 #[derive(Debug, Clone, Copy)]
 pub struct QuoteControls<'a> {
     /// Where the business's quote stands.
@@ -1118,9 +1118,9 @@ pub async fn open_quote_form(
     Ok(())
 }
 
-/// A11Y-023, A11Y-024, BIZ-038, SEC-025: the plain-text part of an email with one action link:
-/// the link text names the action and the job, the full laftly.com link, then the "Open in
-/// browser" line.
+/// The plain-text part of an email with one action link: what it does and for which job, the full
+/// link, then the "Open in browser" line. Only tests call this (A11Y-023, A11Y-024, BIZ-038,
+/// SEC-025).
 #[must_use]
 pub fn action_email_text(kind: ActionKind, job_number: &str, link: &str) -> String {
     format!(
@@ -1140,10 +1140,9 @@ pub struct ChargeAsked {
     pub job: Uuid,
 }
 
-/// BIZ-032, OPS-036: "Ask about a charge": enqueues [`HELP_REQUEST_KIND`] with the
-/// business, charge and job IDs only, in the caller's transaction. The business's own words are
-/// not carried: no task stores them yet, so the help request has the charge but not the
-/// question (a plan gap).
+/// Queues a help request about a charge, with the business, charge and job IDs only, in the
+/// caller's transaction. The business's own words are not stored anywhere, so the owner sees which
+/// charge it is about but not the question (BIZ-032, OPS-036).
 ///
 /// # Errors
 /// [`PortalsError::Database`].
@@ -1179,12 +1178,10 @@ pub fn charge_answer(job_number: &str, tier: Tier, why_link: &str) -> String {
     )
 }
 
-/// BIZ-042, TD-BIZ-28: the job-card page route calls this each time `principal` opens a
-/// real job card (never a sample, never during sign-up). The first time an owner or "Confirm and
-/// billing" person does, it renders the "Send a sample pick" step page for `app` first, then
-/// records the offer and returns the page, so a failed render records nothing; every other time,
-/// and for a "Cards and quotes"-only member, `None`. It never blocks the card: the step offers
-/// "Skip for now".
+/// Not connected yet: the job page never calls this (see `docs/status.md`). The first time an owner
+/// or "Confirm and billing" person opens a real job card, gives the "Send a sample pick" page for
+/// `app` and records the offer. The page is rendered first, so a failed render records nothing.
+/// Every other time, `None` (BIZ-042, TD-BIZ-28).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when the offer cannot be recorded or the page fails to render.
@@ -1205,7 +1202,7 @@ pub async fn sample_pick_on_open(
     Ok(offered.then_some(page))
 }
 
-/// Where the auto-confirm tick is posted; served by T306, not by `server`.
+/// Not connected yet: no route serves it (see `docs/status.md`). Where the auto-confirm tick posts.
 pub const AUTO_CONFIRM_ROUTE: &str = "/b/quote/{job}/auto-confirm";
 
 /// The quote form's "Auto-confirm and pay if picked" box (PICK-048).
@@ -1217,11 +1214,10 @@ pub struct AutoConfirmBox {
     pub ticked: bool,
 }
 
-/// PICK-048, FEE-014: the box for `principal`'s quote on `job` with the fee
-/// `fee_cents` (the one fee the form shows; `None` for none or more than one), or `None` when it
-/// is not shown: the person is not the owner or a "Confirm and billing" member, Stripe's written
-/// answer is not filed (`quotes::api::stripe_answer_filed`), the business
-/// has no saved card, or the quote has no single fee. This route decides, never `quotes`.
+/// Not connected yet: nothing calls this, so the quote form never shows the box (see
+/// `docs/status.md`). The box for `principal`'s quote, or `None` when it is not on offer: it needs
+/// Stripe's written answer on file, a saved card, a fee above $0, and the owner or a "Confirm and
+/// billing" member (PICK-048, FEE-014).
 ///
 /// # Errors
 /// [`PortalsError::Database`].
@@ -1280,11 +1276,11 @@ pub enum AutoConfirmBoxError {
     Database,
 }
 
-/// PICK-048, PICK-056, SEC-038, SEC-048: ticks (`tick`) or unticks the box on
-/// `principal`'s quote for `job` with the fee shown, `fee_cents`. A tick needs the box offered
-/// ([`auto_confirm_box`]'s conditions) and then `require_step_up` (a Verify code in the last 5
-/// minutes, else refused and logged), and stores the member, the fee, the authorization version
-/// and the saved card; an untick needs only the role and may be made any time before the pick.
+/// Not connected yet: no route calls this, so no quote can be auto-confirmed (see
+/// `docs/status.md`). Ticks or unticks the box on `principal`'s quote for `job`, with the fee
+/// shown, `fee_cents`. A tick needs the box to be on offer and a code from the last 5 minutes. It
+/// stores the member, the fee, the authorization's version and the saved card. An untick needs only
+/// the role (PICK-048, PICK-056, SEC-038, SEC-048).
 ///
 /// # Errors
 /// [`AutoConfirmBoxError`].
@@ -1330,7 +1326,7 @@ pub async fn set_auto_confirm(
         })
 }
 
-/// BIZ-010, BIZ-058: where the service-area settings form posts; T306 serves it.
+/// Where the service-area settings form posts (BIZ-010, BIZ-058).
 pub const SERVICE_AREA_SETTINGS_ROUTE: &str = "/b/settings/service-area";
 
 /// What the service-area settings form shows (BIZ-010, BIZ-058, A11Y-030): the stored or typed

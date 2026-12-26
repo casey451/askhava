@@ -1,9 +1,9 @@
-//! The home page's kept numbers (WEB-028).
+//! Keeps the home page's numbers for a while, so a busy page doesn't read them each time.
 //!
-//! [`HomeNumbersCache`] keeps the numbers the served home page last read for
-//! [`HOME_NUMBERS_WINDOW`]. When they are stale, one request reads them ([`Claim::Read`]) and every
-//! other request shows the last numbers, or none before the first read, without waiting. The lock
-//! is held only to look or to store, never across a database read.
+//! When they are stale, one request reads them ([`Claim::Read`]) and every other one shows the last
+//! numbers, or none before the first read, without waiting.
+//! Never break: the lock is held only to look or to store, never during a database read.
+//! Requirements: WEB-028.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};

@@ -1,5 +1,8 @@
-//! The sign-in form's reply time, on a paused clock (SEC-004, SEC-026, L-0201, D-7640): 300 ms after
-//! the request began, whatever the address lookup and the emails take. Every address is fake.
+//! Checks that the sign-in form always answers after the same time, on a paused clock.
+//!
+//! It answers 300 ms after the request began, whatever the address lookup and the emails take, so
+//! the time tells no one whether an address is on file. Every address is fake.
+//! Requirements: SEC-004, SEC-026.
 
 use std::time::Duration;
 
@@ -40,7 +43,7 @@ impl SignInMail for SlowBook {
     }
 }
 
-/// SEC-004, SEC-026, L-0201: the reply comes at exactly 300 ms with no email, a fast one or a slow
+/// SEC-004, SEC-026: the reply comes at exactly 300 ms with no email, a fast one or a slow
 /// one, also when part of the 300 ms was gone before the wait began.
 #[tokio::test(start_paused = true)]
 async fn sec_004_the_reply_comes_at_300_ms_whatever_the_emails_take() {
@@ -62,7 +65,7 @@ async fn sec_004_the_reply_comes_at_300_ms_whatever_the_emails_take() {
 }
 
 /// SEC-004, D-7640: the 300 ms count from the start of the request, so a longer lookup for an
-/// address on file does not show in the reply, nor does a lookup that fails at once (D-7648, L-3191).
+/// address on file does not show in the reply, nor does a lookup that fails at once.
 #[sqlx::test(migrations = false)]
 async fn sec_004_a_slow_lookup_does_not_move_the_reply(pool: PgPool) {
     for (email, status) in [

@@ -1,32 +1,11 @@
-//! The business portal home and its step-up
-//! gate (BIZ-025, CARD-022, SEC-038).
+//! The business portal's home, billing and complaints pages, and the fresh-code gate.
 //!
-//! [`business_home_page`] shows the "Your numbers" panel from the [`YourNumbers`] the composition
-//! reads (BIZ-025) and the signed-in person's own open-cards email
-//! times with their form (CARD-022); [`save_open_cards_times`] stores that person's choice through
-//! `businesses::api`, for themselves only. [`require_step_up`] is the gate every SEC-038 change
-//! calls first: a live 30-day session is not enough, the person must have passed a Verify code in
-//! the last 5 minutes in this same session (`businesses::api::has_fresh_step_up`); a
-//! refusal is one `authz_denied` security event (SEC-048). The routes ([`BUSINESS_HOME_ROUTE`],
-//! [`OPEN_CARDS_ROUTE`]) are served with the business portal.
-//!
-//! BIZ-015, BIZ-029, SEC-038: [`billing_page`] and
-//! [`statement_csv`] show a `payments::api::Statement` (the ledger only; CSV, no PDF);
-//! [`change_fee_limit`] and [`change_saved_card`] pass the role check and [`require_step_up`]
-//! first; [`complaints_page`] and [`reply_to_complaint`] read and write through
-//! `businesses::api` (kind and date, no homeowner detail, the reply box open for 5 days).
-//!
-//! BIZ-046, SEC-027, CALL-017: [`contact_card`] renders the
-//! "<brand> homeowner calls" vCard from the current masked pool ([`CONTACT_CARD_ROUTE`]); the home
-//! lists the same numbers; [`set_inbox_shared`] keeps the person's "This inbox is shared" switch
-//! in `portals.shared_inbox` (a text phone to turn it on, a fresh code either way) and
-//! [`inbox_shared`] reads it for the Confirm page.
-//!
-//! OPS-026, BIZ-052: [`business_home_page_with`]
-//! adds the review and dispute lines (with the owner's "away until" date while it is set; no timer
-//! changes) and the Google and Yelp links form; [`save_home_links`] checks and stores the links
-//! through `businesses::api` for the owner only. The statement shows a won dispute's
-//! `dispute-reversal` and `countering-fee-return` rows as a won dispute.
+//! `server::business_portal` serves them. What a page shows is read by the server or through
+//! another crate's `api`, and written the same way.
+//! Never break: a sensitive change checks the role, then [`require_step_up`], before anything is
+//! stored; and no page here shows a homeowner's contact details.
+//! Requirements: BIZ-015, BIZ-025, BIZ-029, BIZ-046, BIZ-052, CARD-022, SEC-027, SEC-038, SEC-048,
+//! CALL-017, OPS-026.
 
 use askama::Template;
 use jiff::Timestamp;
@@ -49,12 +28,30 @@ use crate::business_auth::{BusinessPrincipal, CodeTo, Need};
 use crate::confirm_pay::money;
 use crate::security::{SecurityEvent, SecurityEventKind, current_request_id, store_security_event};
 
+// --- What is here -------------------------------------------------------------------------------
+// The home page: the "Your numbers" panel, the person's own times for the
+// open-cards email, the numbers homeowners may call from, the review and
+// dispute lines, and the Google and Yelp links the owner can change.
+//
+// Billing: the statement on screen and as CSV, straight from the ledger (there
+// is no PDF), the monthly fee limit and the saved card. A won dispute shows as
+// won.
+//
+// Complaints: kind and date only, with a reply box open for 5 days.
+
 /// The portal home's path.
 pub const BUSINESS_HOME_ROUTE: &str = "/b";
 /// Where the open-cards times form posts.
 pub const OPEN_CARDS_ROUTE: &str = "/b/open-cards";
 /// Where the Google and Yelp links form posts (BIZ-052).
 pub const REVIEW_LINKS_ROUTE: &str = "/b/review-links";
+
+// --- The fresh-code gate ------------------------------------------------------------------------
+// [`require_step_up`] stands in front of every sensitive change. A live
+// 30-day session is not enough: the person must have passed a code in this
+// same session in the last 5 minutes. A refusal is one `authz_denied`
+// security event, and the server sends the person to the page that asks for
+// the code.
 
 /// A change SEC-038 guards with a fresh Verify code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +142,10 @@ pub async fn require_step_up(
     Err(StepUpError::NeedsCode)
 }
 
+// --- The home page ------------------------------------------------------------------------------
+// Every count is read by the server and handed in, so this part only words
+// them.
+
 /// This month's "Your numbers", counted by the composition from the ledger and the jobs (BIZ-025).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct YourNumbers {
@@ -226,8 +227,8 @@ struct HomeView<'a> {
     link_error: Option<(&'static str, &'static str)>,
 }
 
-/// What T483 adds to the portal home (OPS-026, BIZ-052): the owner's away date, the links shown
-/// in the form (the saved ones, or the ones just refused) and the refusal, if any.
+/// The optional parts of the home: the owner's away date, the review links shown in the form (the
+/// saved ones, or the ones just refused) and why they were refused (OPS-026, BIZ-052).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HomeExtras<'a> {
     /// The date the owner is away until (`ops::api::away_until`), `None` while not away.
@@ -250,10 +251,9 @@ pub struct InboxSwitch {
     pub text_phone: bool,
 }
 
-/// BIZ-025, CARD-022, BIZ-046, SEC-027: the portal home with `numbers` and the person's `times`;
-/// `too_many` shows the form's error after more than two times were sent (A11Y-030). It lists
-/// the current masked `pool` numbers with the [`CONTACT_CARD_ROUTE`] download, so a pool change
-/// shows at the next load, and the `inbox` switch.
+/// The home without its optional parts. Only tests call this; the server uses
+/// [`business_home_page_with`]. The masked `pool` numbers are the current ones, so a change shows
+/// at the next load (BIZ-025, CARD-022, BIZ-046, SEC-027, A11Y-030).
 ///
 /// # Errors
 /// [`askama::Error`] when the template fails.
@@ -393,7 +393,7 @@ pub async fn save_open_cards_times(
 
 /// The portal's contact-card download (BIZ-046); the done screen and the welcome email link here.
 pub const CONTACT_CARD_ROUTE: &str = "/b/contact-card.vcf";
-/// Where the "This inbox is shared" switch posts (SEC-027; not served yet).
+/// Where the "This inbox is shared" switch posts (SEC-027).
 pub const SHARED_INBOX_ROUTE: &str = "/b/shared-inbox";
 
 /// BIZ-046: the card's name, "<brand> homeowner calls".
@@ -514,13 +514,13 @@ pub async fn set_inbox_shared(
     Ok(())
 }
 
-/// The billing page's path (BIZ-015; not served yet).
+/// The billing page's path (BIZ-015).
 pub const BILLING_ROUTE: &str = "/b/billing";
 /// The CSV statement's path; V1 offers no PDF statement (BIZ-015).
 pub const STATEMENT_ROUTE: &str = "/b/billing/statement.csv";
-/// The complaints page's path (BIZ-029; not served yet).
+/// The complaints page's path (BIZ-029).
 pub const COMPLAINTS_ROUTE: &str = "/b/complaints";
-/// The reply form's path; `{complaint}` is the complaint ID (BIZ-029; not served yet).
+/// The reply form's path; `{complaint}` is the complaint ID (BIZ-029).
 pub const COMPLAINT_REPLY_ROUTE: &str = "/b/complaints/{complaint}/reply";
 
 /// A saved payment method as the billing page shows it: brand and last four only (FEE-014).

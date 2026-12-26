@@ -1,8 +1,10 @@
-//! A forgotten owner password, reset from the server (SEC-005, SEC-007, SEC-043, SEC-048).
+//! Resets a forgotten owner password from the server's command line.
 //!
-//! Only the `server reset-owner-password` command calls [`reset_owner_password`], as the migration
-//! role: no route does. Holding that role's URL is the real guard; the code proves the owner is there
-//! and stops a mistake, so there is no limit on tries. A method that still waits proves nothing.
+//! Only the `server reset-owner-password` command calls [`reset_owner_password`]; no route does.
+//! Holding the migration role's database URL is the real guard. The second factor proves the owner
+//! is there and prevents a mistake, so tries are not limited. A method that is still waiting proves
+//! nothing.
+//! Requirements: SEC-005, SEC-007, SEC-043, SEC-048.
 
 use jiff::Timestamp;
 use laftly_ops::api::{Actor, NewAlert, Severity, raise_alert};

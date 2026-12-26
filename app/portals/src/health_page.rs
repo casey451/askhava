@@ -1,23 +1,10 @@
-//! The owner health page and its monthly
-//! spot-check (OPS-008, OPS-009).
+//! The owner's health page: sending, errors, secrets, backups and a monthly spot-check.
 //!
-//! [`owner_health_page`] renders `templates/health.html` from the readers only
-//! (`messaging::api`, `quotes::api`, `payments::api`, `ai::api`) and computes no figure itself; it
-//! only words them. Windows, all ending at `now`: the last 7 days for text and email rates, the
-//! OPS-037 medians and 6-hour share, payment errors and AI errors; the Arizona day and month for
-//! sending-limit use; the Arizona month for the share of cards that ended without a quote; the last
-//! `spot_check_every_days` days (`LAFTLY_SPOT_CHECK_EVERY_DAYS`, default 30) for the OPS-009
-//! spot-check of [`SPOT_CHECK_CARDS`] random cards, each shown with only the owner card view's
-//! fields (card, job, trade, send time). No business-call rate.
-//!
-//! `portals` cannot read `Settings` or the process, so the serving route passes in
-//! [`HealthInputs`]: the email limits, the quote limit, the spot-check cadence, the uptime (web
-//! time since start and the worker state `/healthz` reports), one [`SecretLine`] per required
-//! secret (name and three flags, converted from `SecretReport`; never a value, length or
-//! hash) and the four SEC-036 [`AccountIds`]. No uptime history is stored, so the
-//! page links UptimeRobot's own 30-day figure. The last backup is the newest stored nightly export's
-//! time, read through `ops::api::latest_audit` (OPS-013), with a failure newer than it shown
-//! beside it; "Not yet recorded" before the first. A GET: reads only, writes nothing.
+//! Every figure comes from another crate's reader; this file only words them. What a page can't
+//! read (settings, uptime, secrets) comes in through [`HealthInputs`]. A secret is shown as present
+//! or not, never its value or length. A backup that never ran says "Not yet recorded".
+//! Keep it read-only: opening it changes nothing.
+//! Requirements: OPS-008, OPS-009, OPS-013, OPS-037, SEC-036.
 
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
@@ -377,7 +364,8 @@ fn account_lines(a: &AccountIds) -> Vec<Figure> {
     ]
 }
 
-/// OPS-008, OPS-009: the owner health page at `now` from `inputs` and T475's readers. Reads only.
+/// The owner health page at `now`, from `inputs` and the other crates' readers. Reads only
+/// (OPS-008, OPS-009).
 ///
 /// # Errors
 ///

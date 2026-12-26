@@ -1,10 +1,10 @@
-//! The owner's "Change your password" page (SEC-005, SEC-006, SEC-043, SEC-048).
+//! The owner's "Change your password" page.
 //!
 //! A change needs a second factor from the last 5 minutes and the current password. The checks on
-//! the new password ([`new_password_problem`]) read only what was typed, so they come first and cost
-//! no try; the caller counts a try under `admit_owner_step_up` before [`change_owner_password`]. A
-//! change ends every other owner session, writes an audit row and raises a High alert in one
-//! transaction. A forgotten password is reset on the server (`owner_reset`).
+//! the new password read only what was typed, so they come first and use up no try.
+//! Never break: a change ends every other owner session, writes an audit row and raises a High
+//! alert in one transaction. A forgotten password is reset on the server (`owner_reset`).
+//! Requirements: SEC-005, SEC-006, SEC-043, SEC-048.
 
 use askama::Template;
 use jiff::Timestamp;

@@ -1,38 +1,10 @@
-//! The site's static files, compiled into the binary (WEB-001, SEC-013).
+//! The site's static files, compiled into the program: stylesheet, fonts, photos and marks.
 //!
-//! The runtime image keeps only the built `.js` files (`Dockerfile`), so the stylesheet, and the
-//! fonts and photos T166 and T216 add, live here as a fixed list of name, MIME type and bytes
-//! (`include_bytes!`). A new file is one more [`Asset`] line in [`ASSETS`]; nothing is read from
-//! disk at run time and no name outside the list is ever served.
-//!
-//! The fonts (WEB-027) are Gelasio 400 and 500 and DM Sans 400, 500 and 700, copied
-//! from `docs/design/fonts/` (SIL Open Font License; the license texts sit beside the originals
-//! there) and served at `/static/site/fonts/<name>` as `font/woff2`, so no page loads a font host.
-//! T613 adds Gelasio 500 italic for the one italic accent a page, the latin
-//! subset of `@fontsource/gelasio@5.3.0` copied unchanged (the same OFL family and license text);
-//! a test pins its served bytes to `docs/design/fonts/gelasio-latin-500-italic.woff2`.
-//! T617 adds DM Sans from one weight-axis variable file,
-//! `fonts/dm-sans-latin-wght-normal.woff2` from `@fontsource-variable/dm-sans@5.3.0` copied
-//! unchanged (36,932 bytes against 42,728 for the three static files; license text
-//! `docs/design/fonts/OFL-DM-Sans-variable.txt`); the stylesheet's DM Sans faces all name it, and
-//! the three static DM Sans files stay listed and served, unused by the stylesheet, because the
-//! design-token suite requests each one. A test pins its served bytes to the `docs/design/fonts/` copy.
-//!
-//! The photos and the mark (WEB-027) are the home hero, served through
-//! `<picture>` as the phone strip `photos/hero-kitchen-phone.webp` and the tablet and desktop
-//! `photos/hero-kitchen.webp` (no AVIF yet), each 100 KB or less with no metadata, and the brand mark
-//! `brand/mark.svg` (no `<title>`, no script), copied from `docs/design/`. They are concept
-//! placeholders: licensed photos replace them at the same names and sizes before launch.
-//!
-//! The two head images (WEB-027) are `brand/touch-icon.png`, the mark on `canvas` at
-//! 180 by 180, and `brand/share.png`, the 1200 by 630 share image (the mark, the wordmark and the
-//! WEB-004 tagline on `canvas` in Gelasio and DM Sans, no photo), each rendered once from a local
-//! page with Playwright and kept with no chunk but `IHDR`, `IDAT` and `IEND`, so no metadata.
-//!
-//! Caching (WEB-030): [`sha256`] hashes each listed file once, and the route's
-//! strong `ETag` is its first 16 hex digits; [`Asset::cache_control`] gives the fonts a year as
-//! `immutable` (a font's bytes are pinned by hash under its name in `tests/asset_cache.rs`, so
-//! changed bytes need a new name), the stylesheet its one hour and the rest `no-cache`.
+//! A new file is one more [`Asset`] line in [`ASSETS`]. Nothing is read from disk while running,
+//! and a name outside the list is never served.
+//! Never break: a font is cached for a year under its name, so changed bytes need a new name
+//! (`tests/asset_cache.rs` checks this). No page loads a file from another host.
+//! Requirements: WEB-001, WEB-004, WEB-027, WEB-030, SEC-013.
 
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -49,6 +21,18 @@ const STYLESHEET_CACHE: &str = "public, max-age=3600";
 /// WEB-030: the photos, the mark and the icons may change under the same name, so every
 /// use revalidates (a 304 when unchanged).
 const REVALIDATE: &str = "no-cache";
+
+// --- Where the files come from ------------------------------------------------------------------
+// Fonts: Gelasio and DM Sans under the SIL Open Font License, copied unchanged from
+// `docs/design/fonts/`, where the license texts are. A test compares the bytes. The three
+// single-weight DM Sans files are listed but unused by the stylesheet; the design-token test asks
+// for each of them.
+//
+// Photos: the home page's picture is an AI-made placeholder. A licensed photo replaces it, under
+// the same name and size, before launch.
+//
+// Images shared or saved by a phone (`brand/share.png`, `brand/touch-icon.png`) were drawn once
+// from the brand's own marks and carry no metadata.
 
 /// One file served at `/static/site/<name>`.
 pub(crate) struct Asset {
@@ -215,7 +199,7 @@ mod tests {
     }
 
     /// WEB-027, WEB-030: the served variable DM Sans font is the reviewed file in
-    /// `docs/design/fonts/`, byte for byte, exactly the 36,932 bytes D-4853 records, and no
+    /// `docs/design/fonts/`, byte for byte (36,932 bytes), and no
     /// larger than the three static files together.
     #[test]
     fn the_variable_dm_sans_font_is_the_reviewed_file() {

@@ -1,15 +1,11 @@
-//! The legal pages and the two data pages
-//! (WEB-014, TERMS-021, TERMS-023, AI-018).
+//! The terms, privacy and texting-terms pages, and the two "your data" pages.
 //!
-//! [`legal_routes`] serves `/terms` (the homeowner terms, then the business terms, each its own
-//! section with its anchor and version line), `/privacy` and `/sms-terms` from the drafts in
-//! `docs/legal/`, compiled in with `include_str!` by literal path (a missing document fails the
-//! build) and rendered once from Markdown with `pulldown-cmark` when the router is built; raw HTML
-//! in a draft is shown as text (SEC-011). [`accessibility_statement`] renders the statement
-//! the same way. `/your-data` and `/business-data`, with their Spanish pages under `/es/`, are
-//! written in their templates; they show AI-018's switched-off sentence while
-//! `intake::api::ai_on` is false. Every page extends `templates/site_layout.html` (WORD-002 footer)
-//! and sets `banner_shown` first (WEB-007). GET only; nothing is written.
+//! The legal text is compiled in from `docs/legal/`, so a missing document fails the build and
+//! there is never a second copy. The data pages are written in their templates and say so while the
+//! AI is switched off.
+//! Never break: raw HTML in a legal draft is shown as text, never run. The texts are drafts until a
+//! lawyer has reviewed them.
+//! Requirements: WEB-007, WEB-014, TERMS-021, TERMS-023, AI-018, SEC-011, WORD-002.
 
 use std::sync::Arc;
 

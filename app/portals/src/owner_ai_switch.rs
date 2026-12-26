@@ -1,16 +1,10 @@
-//! The owner's AI page: what the "AI on scrubbed text" switch still needs, the two account
-//! checklist forms and the switch itself
-//! (AI-008, AI-018, SEC-006, SEC-043, A11Y-030).
+//! The owner's page for the AI switch and the records it needs first.
 //!
-//! [`owner_ai_page`] renders `templates/owner_ai_switch.html` from `ai::api::missing_records`:
-//! each missing record in plain words, the provider-terms form, the policy-version form and the
-//! on and off buttons. [`owner_ai_change`] runs one [`AiChange`] after `OwnerAction::AiSwitch`'s
-//! fresh factor (a stale one is [`OwnerToolError::NeedsFreshFactor`] and records nothing): a form
-//! is parsed here once (R1) and recorded through `ai::api::record_provider_terms` or
-//! `record_policy_version`; the switch goes through `ai::api::set_ai_switch`, whose refusal names
-//! the first missing record. A bad field, a repeated version name or a refused on comes back as
-//! [`AiShown::errors`], shown A11Y-030's way with every typed value kept. No AI call is made here.
-//! `server`'s `owner_ai_routes` serves the routes behind the owner session.
+//! It says in plain words which records are missing, takes the two checklist forms and has the on
+//! and off buttons. The rule for turning it on is `ai::api::set_ai_switch`'s, not this page's.
+//! Never break: every change needs a second factor from the last 5 minutes; without one nothing is
+//! recorded. A refused form keeps what was typed. No AI call is made here.
+//! Requirements: AI-008, AI-018, SEC-006, SEC-043, A11Y-030.
 
 use askama::Template;
 use jiff::Timestamp;
