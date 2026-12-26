@@ -1,8 +1,8 @@
 {
  "items": {
   ".gitattributes": "50cf246176ebc6a28aef1233aafbb8978d32b121a087a1662562cb4c180bbf1f",
-  "BUILD_BRIEF.md": "22c7e3595b4ee0e382dacaaf827632f85d64ecad5948b7f40971bd0d158769c2",
-  "CLAUDE.md": "5737084e346063374d3fbe21a6d1164128f1bb0bf9a5b93956192659010072f4",
+  "BUILD_BRIEF.md": "b5fe74c87a7c6118e8c997b0eef85a4e3df78868c0cefea28a1d88aece1b19bd",
+  "CLAUDE.md": "8a5eddd196dec67a5f3696c95ce1166580d849faec972b30ae92fb9f09b6da12",
   "docs/architecture.md#3": "df055c2f5fe8edffe785af2fb53e31b7d5f73c6b9529d66934865133e8d6823f",
   "docs/architecture.md#4": "b5822dbc31a4b94f8b458905ef437ea2d57bbbcd493fc95e8f02ca880e186a01",
   "docs/architecture.md#5": "66cfdf2ac508184636a34d758630d39fdc61cf7735053fcae24d2f5f98a983a6",
@@ -15,9 +15,9 @@
   "docs/catalog/matching_examples.yaml": "1c51eeff33b92d693b9d3e9d4405ab83cbaff62a2e1a7d782b08e491c453eee8",
   "docs/catalog/question_bank.yaml": "ba746b427b1cc9bebf46ae91789729fd0050108e7f1edf3a9a4807f324e78a3e",
   "docs/catalog/worked_examples.yaml": "c5d5946ba706f3a2fb83e9c5d80c9bb1bd77ad76663cb92c1e9a5859a8194e22",
-  "docs/code-docs.md": "a0125ce223a69f2c3b264cc17d9137b1df9356b28c2d3d26ac8361b9f3d79c95",
+  "docs/code-docs.md": "6df6c0b4abc7a0cfa425f1e0d40ffd59dfb39433365afc8845200206dbc38d09",
   "docs/constitution.md": "a3564b57cadf4b9a5586e0d2aed7ce4248b71fbf3f6e1a2d17a2ace6798ea3dd",
-  "docs/governance.md": "e73ae8de167e27a923b07227b2525a54c5eb2c5206f43e1852e2cc6b27be7bb7",
+  "docs/governance.md": "391f274547fac2386c44cde005a66ba616bb1546f04946cd1d163f21b06d5573",
   "docs/sources.md": "d698d9c04caaed9c15558d2db88ec1e462048cd2fe5ae2aeec4b0624196245aa",
   "docs/spec/accessibility.md": "d173a8460042a9dd1a5343c1a6d18e587d46b6a27170d22fe565953ec4088646",
   "docs/spec/ai.md": "744a590b7922ba47ae5f805de25cba5f42858b0ff675047bf483359f25d3e517",
