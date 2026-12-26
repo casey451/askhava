@@ -528,7 +528,7 @@ jobs:
             > "$RUNNER_TEMP/session_model_state.json" 2>/dev/null || rm -f "$RUNNER_TEMP/session_model_state.json"
           python3 -m runner --session-model "$RUNNER_TEMP/session_model_state.json" | tee -a "$GITHUB_OUTPUT"
           df -h / | sed 's/^/disk at session start: /' || true
-      - uses: anthropics/claude-code-action@4fa93a88de49bbef68b10eb15aabedf28ca0e1ed # v1.0.271
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         id: claude
         env:
           RUNNER_STARTER: actions
