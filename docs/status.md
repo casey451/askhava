@@ -74,7 +74,6 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - "Never mind", sent before a request has any job, gets no answer to it.
 - A business that signs up with a texting phone another business already uses sees a general error page, not the reason.
 - Turning Spanish texts off does not stop two of the texts on a request already open in Spanish: the count of businesses it went to, and a refusal at the job card step.
-- `make check` fails 12 tests on an untouched copy, because its local database role needs superuser rights that GitHub's has. It is not a product fault.
 
 ## Known risks
 

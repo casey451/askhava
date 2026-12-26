@@ -192,15 +192,15 @@ pg16_path() {
 
 ally_database() {
   # DATABASE_URL as given (Ci), else a fresh laftly_ally database on the local PostgreSQL 16 that
-  # scripts/smoke.sh starts, with smoke.sh's roles and a fresh password never printed. Fails, never exits.
+  # scripts/smoke.sh starts, with smoke.sh's roles (laftly_ci a superuser, as in Ci: smoke.sh says why) and a
+  # fresh password never printed. Fails, never exits.
   [ -n "${DATABASE_URL:-}" ] && return 0
   command -v pg_lsclusters >/dev/null 2>&1 && sudo -n true 2>/dev/null || return 1
   pg_lsclusters | awk '$1 == "16" && $2 == "main" {print $4}' | grep -q online || sudo -n pg_ctlcluster 16 main start || return 1
-  local pass role sql=(sudo -n -u postgres psql -q)
-  pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+  local pass role sql=(sudo -n -u postgres psql -q); pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
   "${sql[@]}" -tc "SELECT 1 FROM pg_roles WHERE rolname = 'laftly_ci'" | grep -q 1 \
-    || "${sql[@]}" -c "CREATE ROLE laftly_ci LOGIN CREATEDB" >/dev/null || return 1
-  "${sql[@]}" -c "ALTER ROLE laftly_ci PASSWORD '${pass}'" >/dev/null || return 1
+    || "${sql[@]}" -c "CREATE ROLE laftly_ci LOGIN" >/dev/null || return 1
+  "${sql[@]}" -c "ALTER ROLE laftly_ci SUPERUSER PASSWORD '${pass}'" >/dev/null || return 1
   for role in laftly_app laftly_migrator; do
     "${sql[@]}" -tc "SELECT 1 FROM pg_roles WHERE rolname = '${role}'" | grep -q 1 \
       || "${sql[@]}" -c "CREATE ROLE ${role} NOLOGIN" >/dev/null || return 1

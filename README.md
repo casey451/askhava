@@ -16,9 +16,9 @@ make run
 
 Open <http://localhost:3000>. The first build takes several minutes. Press Ctrl+C to stop.
 
-To run the checks as well, install two Python packages: `python3 -m pip install pytest==9.1.1 PyYAML==6.0.1`. The full check, `make check`, also needs PostgreSQL 16 installed on Debian or Ubuntu with `sudo`, more than an hour, and about 35 GB of disk. [docs/status.md](docs/status.md) says which tests fail there today and why.
+To run the checks as well, install two Python packages: `python3 -m pip install -r requirements-dev.txt`. The full check, `make check`, works only on Debian or Ubuntu. It needs PostgreSQL 16 installed there, `sudo`, more than an hour and about 35 GB of disk. On any other system use `make test MODULE=<name>` for one module; GitHub runs the full set.
 
-Every start gives you an empty database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. The public pages open straight away. A new database has no accounts and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
+Every start gives you an empty database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. The public pages open straight away. A new database has one account, the owner's, and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
 
 ### Try it
 
@@ -27,13 +27,13 @@ No phone or inbox is needed. The fakes show what was sent:
 - **Codes:** `http://localhost:4010/_stand_in/twilio/code?to=%2B19285550142` shows the newest code for +1 928 555 0142. Put any phone (`%2B1` and ten digits) or email address after `to=`.
 - **Emails:** <http://localhost:4010/_stand_in/resend/emails>. Links in them start with `https://laftly.com`. Change that part to `http://localhost:3000`.
 
-1. **Wait for the fake license list.** It loads at the next full hour after you start. Before that, sign-up says it is saved and goes no further.
-2. **Sign up a business** at `/b/signup`: "Example Plumbing Co", ROC license `ROC100001`, any made-up email, and tick "Plumbing repair" and the consent box. The phone code goes to 928-555-0142. The next code comes by email.
-3. **Sign in** at `/b/sign-in` with that email. Open the emailed link, then look up the code by email address. Choose the jobs and tick Lake Havasu City.
-4. **Ask for a quote** at `/request`: "My kitchen faucet is dripping", a made-up number such as 928-555-0177, ZIP 86403. Answer the questions, give a fake name and address, and send `SEND`.
-5. **See the job card** at `/b/jobs/1001` as the business. Its quote form opens only from the job card email, which waits until 8 a.m. Arizona time if you do this at night.
+1. **Sign up a business** at `/b/signup`: "Example Plumbing Co", ROC license `ROC100001`, any made-up email, and tick "Plumbing repair" and the consent box. The phone code goes to 928-555-0142. The next code comes by email.
+2. **Sign in** at `/b/sign-in` with that email. Open the emailed link, then look up the code by email address. Choose the jobs and tick Lake Havasu City.
+3. **Ask for a quote** at `/request`: "My kitchen faucet is dripping", a made-up number such as 928-555-0177, ZIP 86403. Answer the questions, give a fake name and address, and send `SEND`.
+4. **See the job card** at `/b/jobs/1001` as the business. Its quote form opens only from the job card email, which waits until 8 a.m. Arizona time if you do this at night.
+5. **Open the owner's pages** at `/owner/sign-in`. `make run` prints a new password and an authenticator secret each time it starts. Add the secret to any authenticator app as a setup key, and the app shows the code to type. Then open `/owner/health`, `/owner/money` or `/owner/scorecard`.
 
-By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. The owner portal has no login in a local run yet. The browser tests in `tests/e2e/` cover both. Code requests are limited, so restart if codes stop coming.
+By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. The browser tests in `tests/e2e/` cover that step. Code requests are limited, so restart if codes stop coming.
 
 ## How it fits together
 
@@ -76,7 +76,7 @@ AI sessions built Laftly from a written plan, and their working papers are kept 
 
 | | Folders and files |
 |---|---|
-| **The product** | `app/` (the code), `migrations/` (database), `tests/`, `docs/spec/` (requirements), `docs/catalog/` and `docs/legal/` (loaded by the app, so don't move them), `stand_ins/` (fake vendors), `twin/` (a simulation of the business), `dev/`, `perf/`, `schemas/`, `scripts/` (checks) |
+| **The product** | `app/` (the code), `migrations/` (database), `tests/`, `docs/spec/` (requirements), `docs/catalog/` and `docs/legal/` (loaded by the app, so don't move them), `stand_ins/` (fake vendors), `twin/` (a simulation of the business), `dev/`, `perf/`, `schemas/`, `scripts/` and `requirements-dev.txt` (checks) |
 | **How it was built** | `kit/` and `runner/` (task plan and build robot), `sources/` (original documents), `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/decisions.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/pilot/`, and `tests/test_*.py` (tests of the build robot and the checks) |
 
 The automated build is paused. [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) is its operator's log.

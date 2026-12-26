@@ -37,12 +37,12 @@ local_database() {
   if ! pg_lsclusters | awk '$1 == "16" && $2 == "main" {print $4}' | grep -q online; then
     sudo -n pg_ctlcluster 16 main start
   fi
-  # A fresh local-only password each run: never written to a file, printed or committed.
-  local pass
-  pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+  # The role is a superuser because Ci's is, and some tests need one (they switch triggers off or run a full
+  # restore). Its password is new each run and local only: never written to a file, printed or committed.
+  local pass; pass="$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
   sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_roles WHERE rolname = 'laftly_ci'" | grep -q 1 \
-    || sudo -n -u postgres psql -qc "CREATE ROLE laftly_ci LOGIN CREATEDB"
-  sudo -n -u postgres psql -qc "ALTER ROLE laftly_ci PASSWORD '${pass}'" >/dev/null
+    || sudo -n -u postgres psql -qc "CREATE ROLE laftly_ci LOGIN"
+  sudo -n -u postgres psql -qc "ALTER ROLE laftly_ci SUPERUSER PASSWORD '${pass}'" >/dev/null
   sudo -n -u postgres psql -qtc "SELECT 1 FROM pg_database WHERE datname = 'laftly_ci'" | grep -q 1 \
     || sudo -n -u postgres createdb -O laftly_ci laftly_ci
   export DATABASE_URL="postgres://laftly_ci:${pass}@localhost:5432/laftly_ci"
