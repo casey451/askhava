@@ -1,15 +1,10 @@
-//! `GET /healthz`, the uptime monitor's probe (OPS-007, TD-OPS-02).
+//! Answers `GET /healthz`, the page the uptime monitor reads.
 //!
-//! [`check`] judges the database (`liveness`'s schema-less `SELECT 1`) and the worker (from
-//! `core::api::queue_health`: the worker is down only when a task has waited, due with no lease,
-//! for longer than `LAFTLY_WORKER_DOWN_SECS`, 600 by default), so an idle worker and a database
-//! no worker has served yet answer 200 (`app/server/tests/door_matrix.rs`). The route answers 200
-//! or 503 with a `no-store` JSON body naming the two states and the age in seconds of the newest
-//! lease or finish; it shows no secret, contact detail or setting value. [`web_health`] gives
-//! the health page the process's start time and the same state as one plain value.
-//! `check` holds no HTTP type, so the worker task can call it in process. A queue read that
-//! fails or times out after the round trip passed answers 503 with the database up and the
-//! worker unknown (D-5081 F36), never as the database being down.
+//! It is 200 when the database answers and no task has waited too long for the worker, else 503. An
+//! idle worker is healthy. When the queue can't be read but the database answers, the worker's
+//! state is "unknown", so the database is not blamed. The page names the two states and an age in
+//! seconds: never add a setting, a secret or a contact detail.
+//! Requirements: OPS-007, TD-OPS-02.
 
 use std::io;
 use std::sync::OnceLock;
@@ -79,8 +74,8 @@ pub struct HealthState {
     pub worker_down: bool,
     /// The age of the newest lease or finish; `None` before any worker served this database.
     pub activity_age: Option<SignedDuration>,
-    /// The database answered but the queue read failed or timed out: the worker's state is not
-    /// known (D-5081 F36). Built only here; never healthy.
+    /// The database answered but the queue read failed or timed out, so the worker's state is not
+    /// known. Built only here; never healthy.
     pub worker_unknown: bool,
 }
 

@@ -1,4 +1,4 @@
-//! L-0038 (BIZ-015, BIZ-025): the home page's figures are all one month's. Fake values only.
+//! The home page's figures are all of one month (BIZ-015, BIZ-025). Fake values only.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::super::action_links::real_time_tests::signed_in as owner_jar;

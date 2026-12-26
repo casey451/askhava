@@ -40,9 +40,9 @@ pub(super) fn register_masked(
     Ok(())
 }
 
-/// CON-028, CON-029: `intake.opted_out_live_job` ([`laftly_intake::api::run_opted_out_live`]),
-/// always registered, so a CANCEL's waiting picks are withdrawn; the CON-028 email's sender only
-/// with the footer postal line and both vault keys (required in test and live), else none.
+/// `intake.opted_out_live_job` ([`laftly_intake::api::run_opted_out_live`]), always registered, so
+/// a CANCEL's waiting picks are withdrawn; the CON-028 email's sender only with the footer postal
+/// line and both vault keys (required in test and live), else none (CON-028, CON-029).
 pub(super) fn register_opted_out_live(
     registry: &mut Registry,
     settings: &Settings,
@@ -79,10 +79,10 @@ pub(super) fn register_consent_sweep(
     Ok(())
 }
 
-/// CON-016, CON-030: `messaging.optout_followup`
-/// ([`laftly_messaging::api::run_optout_followup`]), always registered (TD-OPS-36); its
-/// `OptOutEmailSender` is built from `LAFTLY_ID_SECRET`, the footer postal line and both vault
-/// keys only when all are set, else none and each run sends nothing and is done (dev and CI).
+/// `messaging.optout_followup` ([`laftly_messaging::api::run_optout_followup`]), always registered
+/// (TD-OPS-36); its `OptOutEmailSender` is built from `LAFTLY_ID_SECRET`, the footer postal line
+/// and both vault keys only when all are set, else none and each run sends nothing and is done (dev
+/// and CI) (CON-016, CON-030).
 pub(super) fn register_optout_followup(
     registry: &mut Registry,
     settings: &Settings,
@@ -106,10 +106,10 @@ pub(super) fn register_optout_followup(
     Ok(())
 }
 
-/// CARD-025, INT-029, TXT-032: with both vault keys, `intake`'s card sender on
-/// `intake.cards_approved` and `intake.emergency_released`, with the `ID_SECRET` as outbox key and
-/// the vault for the cards-out text's send window, on the worker clock (PICK-001);
-/// without them (dev and CI) nothing is registered and the events wait, as `vault_from` allows.
+/// With both vault keys, `intake`'s card sender on `intake.cards_approved` and
+/// `intake.emergency_released`, with the `ID_SECRET` as outbox key and the vault for the cards-out
+/// text's send window, on the worker clock (PICK-001); without them (dev and CI) nothing is
+/// registered and the events wait, as `vault_from` allows (CARD-025, INT-029, TXT-032).
 pub(super) fn register_card_sender(
     registry: &mut Registry,
     settings: &Settings,
@@ -139,10 +139,9 @@ pub(super) fn register_card_sender(
     Ok(())
 }
 
-/// TXT-013, SEC-016: the texting client asking Twilio for status callbacks at
-/// `LAFTLY_PUBLIC_BASE_URL` plus [`inbound_text::STATUS_PATH`], the URL the status route
-/// rebuilds to check the signature; without a public base URL (dev and CI without webhooks) it
-/// asks for none.
+/// The texting client asking Twilio for status callbacks at `LAFTLY_PUBLIC_BASE_URL` plus
+/// [`inbound_text::STATUS_PATH`], the URL the status route rebuilds to check the signature; without
+/// a public base URL (dev and CI without webhooks) it asks for none (TXT-013, SEC-016).
 pub(super) fn with_status_url(settings: &Settings, sms: TwilioSms) -> TwilioSms {
     match settings.public_base_url() {
         Some(base) => sms.with_status_callback(format!("{base}{}", inbound_text::STATUS_PATH)),
@@ -152,7 +151,7 @@ pub(super) fn with_status_url(settings: &Settings, sms: TwilioSms) -> TwilioSms 
 
 /// Registers `messaging.inbound_retry` over the Twilio Messages
 /// reader and the vault from both vault keys in `pairs`, with the worker's `ID_SECRET` and clock.
-/// Without both vault keys it registers nothing in dev and CI (as before T336) and is an error in
+/// Without both vault keys it registers nothing in dev and CI and is an error in
 /// test and live.
 pub(super) fn register_inbound_retry(
     registry: &mut Registry,
@@ -190,8 +189,8 @@ pub(super) const HOMEOWNER_NUMBER: &str = "LAFTLY_HOMEOWNER_NUMBER";
 /// key, since a line with no sender texts nothing and every CON-009 confirmation would expire
 /// unsent; unset in dev and CI the line has no sender and rows wait (TXT-022). The caller
 /// adds the business side (`with_business`: [`NoticeChecks`] as the CON-019 gate and
-/// `business_text_phone` as the phone reader); its number is `None` until T526
-/// passes the configured one, so business rows wait. A given-up homeowner text's call-back takes
+/// `business_text_phone` as the phone reader) and the configured business number; with none,
+/// business rows wait. A given-up homeowner text's call-back takes
 /// its urgency from `intake` ([`IntakeUrgency`], INT-023, TXT-015).
 ///
 /// # Errors

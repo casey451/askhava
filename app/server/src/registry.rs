@@ -76,23 +76,25 @@ fn register_card_timers(registry: &mut Registry, id_secret: &SecretString, clock
     );
 }
 
-/// Every module's `core.task` handlers, one `register` call per kind. The worker
-/// runs what it returns; tests hold it in a `OnceLock`. A kind with no handler is failed with
-/// `NO_HANDLER` and dead-lettered after its attempts (JOB-006). `stream` is the off-database
-/// stream writer and its nightly check (OPS-011, PRIV-029); `jobs` runs the job status
-/// timers (JOB-003, JOB-006); `quotes` the every-window-ended check (TXT-042, JOB-025); `intake` the
-/// no-reply reminder and close (INT-019), the card approval auto-send (INT-041), the emergency
-/// address asked again on `picks.address_needed` (INT-029); `picks` the FEE-020
-/// card-fix notice on `payments`' event and the ended pick's next quote on
-/// `payments.pick_ended` (FEE-018, FEE-041, PICK-046, on the stream's clock), and with `confirm` (read once from
-/// `LAFTLY_PICK_CONFIRM_WINDOW_MINUTES`) the pick notice (PICK-037) and the Confirm
-/// window's end (PICK-019); `intake` the accepted-quote email after a Confirm, still with no sender
-/// although the footer postal setting now exists, so it sends nothing until a follow-up builds
-/// one (PICK-042); `ops` the safe-mode check (OPS-001); `payments` the pause watch that stops and resumes
-/// the payment timers with the charging pause (FEE-038); and, with
-/// `texts` ([`job_text_keys`]), the homeowner job texts `jobs` and `picks` queue (JOB-010 to
-/// JOB-012, TXT-042, PICK-046) on the stream's clock. It takes the release mint first, through [`release_minter`], so a second
-/// minter stops the start rather than a payment (SEC-030).
+/// Registers the handlers that need no vendor, one `register` call per task kind. The worker runs
+/// what it returns; tests hold it in a `OnceLock`. A kind with no handler fails with `NO_HANDLER`
+/// and becomes a dead letter after its attempts (JOB-006).
+///
+/// - `stream`: the off-database copy and its nightly check (OPS-011, PRIV-029). Its clock is the
+///   worker's clock for every handler here.
+/// - `jobs`: the job status timers and the check-in (JOB-003, JOB-006).
+/// - `quotes`: the check that every quote window has ended (TXT-042, JOB-025).
+/// - `intake`: the no-reply reminder and close (INT-019), the card approval's auto-send (INT-041)
+///   and the emergency address asked again (INT-029).
+/// - `picks`: the card-fix notice (FEE-020) and the next quote after a pick ended (FEE-018, FEE-041,
+///   PICK-046); with `confirm`, the pick notice (PICK-037) and the confirm window's end (PICK-019).
+/// - `ops`: the safe-mode check (OPS-001). `payments`: the watch that stops and restarts the payment
+///   timers with the charging pause (FEE-038).
+/// - With `texts` ([`job_text_keys`]): the job texts to homeowners (JOB-010 to JOB-012).
+///
+/// The accepted-quote email (PICK-042) needs the email provider, so [`worker_registry`] adds it. The
+/// release mint is taken first, through [`release_minter`], so a second minter stops the start
+/// rather than a payment (SEC-030).
 #[must_use]
 pub fn register_handlers<S>(
     stream: Arc<offdb_stream::OffDbStream<S>>,
@@ -268,24 +270,23 @@ fn register_timer_backstop(registry: &mut Registry, clock: Arc<dyn Clock>) {
     });
 }
 
-/// The production worker's whole registry: [`register_handlers`], then what only
-/// the worker adds: `privacy`'s sealed photo delete over the stream's store (PRIV-009),
-/// `messaging`'s paused-emergency follow-up on the call list (TXT-023), with the footer
-/// postal setting (required in test and live) `messaging`'s business notices and charge receipts
-/// ([`register_notice_senders`]), the hourly
-/// dead-letter check ([`no_handler_alert`], OPS-004), `jobs`' daily timer backstop
-/// ([`register_timer_backstop`]), `businesses`' daily license-map re-apply and
-/// deliverability re-test run ([`register_license_reapply`]), `licensing`'s daily ROC and city list run
-/// ([`register_daily_lists`]), `businesses`' record resume ([`register_record_resume`]) and, with the Twilio settings in `pairs`
-/// (required in test and live), `messaging`'s day-31 body delete (PRIV-027), `picks`'
-/// masked-line retry (CALL-001), the safety voice call ([`register_safety_call`])
-/// and, with the vault keys too, `messaging`'s outbox sender
-/// (`messaging.send_due`, [`outbox_sender`]); with both vault keys, `intake`'s card
-/// sender ([`register_card_sender`]); `intake`'s opt-out event
-/// ([`register_opted_out_live`]); and `messaging`'s opt-out follow-up emails
-/// ([`register_optout_followup`]); and the seven Stripe `payments` jobs over the same Stripe
-/// client ([`payment_jobs`]). `worker.rs` runs it and `tests/integration/tests/task_registry.rs`
-/// checks every queued kind against it (TD-OPS-36).
+/// The production worker's whole registry: [`register_handlers`], then everything that needs a
+/// vendor, a key or a daily list.
+///
+/// - Always: the photo deletes (PRIV-009), the follow-up to an emergency text that came in while
+///   texting was paused, by the owner's call list only (TXT-023), the alert checks
+///   ([`no_handler_alert`], OPS-004), the timer backstop, the license runs, the opt-out handler
+///   ([`register_opted_out_live`]) and the Stripe jobs ([`payment_jobs`]).
+/// - With the footer postal line: the business notices and receipts ([`register_notice_senders`])
+///   and the opt-out emails ([`register_optout_followup`]).
+/// - With the Twilio settings in `pairs`: the day-31 body delete (PRIV-027), the masked-line retry
+///   (CALL-001) and the safety call ([`register_safety_call`]).
+/// - With both vault keys too: the text sender ([`outbox_sender`]) and the card sender
+///   ([`register_card_sender`]).
+///
+/// The test and live environments require all of these settings. A new handler goes in the
+/// `registry_*` file of its kind and is called from here:
+/// `tests/integration/tests/task_registry.rs` checks every queued kind against it (TD-OPS-36).
 ///
 /// # Errors
 ///

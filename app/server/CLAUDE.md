@@ -1,45 +1,47 @@
 # laftly-server: the composition root and both binaries
 
 ## Purpose
-Builds the two processes from one crate: `server` (the `web` process, Axum) and `worker` (the task runner).
+Builds the two processes from one crate: `server` (the `web` process, Axum) and `worker` (the task runner). It joins the other crates, which may not call each other freely, so rules live in them and wiring lives here.
 
 ## Never break
-- PICK-022, PRIV-005, D-1739: only `release_sink` mints a release proof: `tests/release_recovery.rs`. More: `(never 1)` in NOTES.md.
-- `rules_bridge` answers only through each...: `tests/rules_bridge_contract.rs`. More: `(never 2)` in NOTES.md.
-- SEC-016: the voice route answers nothing before...: `tests/inbound_voice.rs`. More: `(never 3)` in NOTES.md.
-- SEC-016, SEC-017, PRIV-016: the dialed-status route (`call_status`...: `tests/call_status.rs`. More: `(never 26)` in NOTES.md.
-- SEC-016, SEC-039: no module sees a Twilio delivery before...: `tests/integration/tests/inbound_text_route.rs`. More: `(never 4)` in NOTES.md.
-- OPS-011, PRIV-029: every request hands one request-log line...: `tests/integration/tests/offdb_stream.rs`. More: `(never 5)` in NOTES.md.
-- SEC-016, SEC-048, D-3471, D-3473: on the four webhook routers a 403 means a...: `tests/security/tests/security_event_cap.rs`. More: `(never 7)` in NOTES.md.
-- `install_crypto_provider()` runs first in both binaries (D-481, D-488). More: `(never 8)` in NOTES.md.
-- Both binaries exit 0 on SIGTERM; the web server drains in-flight requests first (D-491).
-- Errors at start never echo a setting's value. More: `(never 10)` in NOTES.md.
-- Routes are merged before the layers in.... More: `(never 48)` in NOTES.md.
-- SEC-012, D-2633: `/static/` is mounted only as a nested...: `tests/static_files_route.rs`. More: `(never 11)` in NOTES.md.
-- D-1870, D-2208, SEC-012: the layers, innermost first, are...: `tests/request_timeout.rs`. More: `(never 12)` in NOTES.md.
-- Any future `src/status.rs` must start with...: `src/status.rs`. More: `(never 47)` in NOTES.md.
-- OPS-004, JOB-006, D-2285: a task kind the app queues is registered in...: `tests/integration/tests/task_registry.rs`. More: `(never 14)` in NOTES.md.
-- The worker gives back its leases after the.... More: `(never 22)` in NOTES.md.
-- SEC-004, SEC-019, SEC-034, SEC-048, T300: every `business_portal` route reads...: `tests/business_portal_route.rs`. More: `(never 17)` in NOTES.md.
-- SEC-019, SEC-042, SEC-048, D-3641: the sign-up form `POST` admits its limit...: `tests/business_signup_route.rs`. More: `(never 18)` in NOTES.md.
-- SEC-019, SEC-048, D-3641, D-3779: each sign-up identity step acts only for...: `tests/business_signup_route.rs`. More: `(never 19)` in NOTES.md.
-- SEC-014, BIZ-040, D-3806: sign-up email codes go only to the sign-up...: `tests/business_signup_route.rs`. More: `(never 20)` in NOTES.md.
-- SEC-026, SEC-025, D-3669, D-3675: an action link's `GET` keeps nothing (its...: `tests/action_links_route.rs`. More: `(never 21)` in NOTES.md.
-- CON-010, CON-035, D-6216: the opt-out verdict is taken on the raw...: `tests/integration/tests/text_rules_review.rs`. More: `(never 46)` in NOTES.md.
-- OPS-007: `/healthz` shows no secret or setting (`health.rs`).
-- TD-SEC-41, D-1868, D-2269: `tests/route_wiring.rs` checks only the...: `tests/route_wiring.rs`. More: `(never 23)` in NOTES.md.
-- BIZ-025, FEE-014, D-3790 to D-3792: the portal home's "Your numbers" come only...: `tests/integration/tests/business_numbers.rs`. More: `(never 24)` in NOTES.md.
-- SEC-008, SEC-034, SEC-042, SEC-046, CON-035, D-4010: every homeowner portal route...: `tests/homeowner_portal_route.rs`. More: `(never 25)` in NOTES.md.
-- BIZ-037, SEC-047, D-4913: only `business_text_phone` reads a phone...: `src/business_text_phone.rs`. More: `(never 29)` in NOTES.md.
-- PRIV-024, PRIV-016, D-5412: `server rotate-keys` stops each batch loop...: `tests/rotate_keys_command.rs`. More: `(never 30)` in NOTES.md.
-- BIZ-033, SEC-038, SEC-019, D-3081, D-3889: `/b/phones` acts only for the owner after a...: `tests/phone_approval_route.rs`. More: `(never 31)` in NOTES.md.
-- JOB-016, SEC-006, D-4423: `/owner/problem-complaint` counts only for...: `tests/owner_problem_route.rs`. More: `(never 42)` in NOTES.md.
-- BIZ-037, BIZ-043, D-6345: a queued business email whose template...: `tests/integration/tests/left_business_notice_gates.rs`. More: `(never 44)` in NOTES.md.
-- SEC-017, CALL-002, D-6377: a voice turn's pooled connection goes back...: `tests/integration/tests/call_turn_binding.rs::td_call_14_unfinished_turn_connection_is_closed`. More: `(never 43)` in NOTES.md.
-- PRIV-031: her own download only: `tests/integration/tests/conversation_email_download.rs`. More: `(never 39)` in app/portals/NOTES.md.
-- SEC-042, D-5989, D-6532: only `/request/photos`...: `tests/integration/tests/web_chat_photos.rs`. More: `(never 40)` in NOTES.md.
-- AI-029, D-2065: one AI client per web process, built at...: `tests/integration/tests/ai_wiring.rs`. More: `(never 45)` in NOTES.md.
-- AI-029, AI-021, D-7308: the verified chat page turn awaits its AI...: `tests/integration/tests/ai_wiring_chat.rs`. More: `(never 41)` in NOTES.md.
+Each line names the test that guards it. For more on one, search its tag, such as `(never 1)`, in `NOTES.md`.
+
+- Only `release_sink` makes the proof that releases a homeowner's contact, and only for a pick `payments` cleared (PICK-022, PRIV-005; never 1): `tests/release_recovery.rs`.
+- `rules_bridge` answers only through each crate's public `api`, and reads nothing but standard input and the compiled-in files (never 2): `tests/rules_bridge_contract.rs`.
+- The voice route answers nothing before `verify_webhook` passed (SEC-016; never 3): `tests/inbound_voice.rs`.
+- The dialed-status route (`call_status`) writes nothing before `verify_webhook` passed, and stores or logs no phone (SEC-016, SEC-017, PRIV-016; never 26): `tests/call_status.rs`.
+- No module sees a Twilio delivery before `verify_webhook` passed over `LAFTLY_PUBLIC_BASE_URL` plus path and query (SEC-016, SEC-039; never 4): `tests/integration/tests/inbound_text_route.rs`.
+- Every request hands over one request-log line with its request ID, route template, status and time, never the path (OPS-011, PRIV-029; never 5): `tests/integration/tests/offdb_stream.rs`.
+- On the four webhook routers a 403 means a source or signature refusal and nothing else (SEC-016, SEC-048; never 7): `tests/security/tests/security_event_cap.rs`.
+- `install_crypto_provider()` runs first in both binaries, so the database and web clients share one TLS provider (never 8).
+- Both binaries exit 0 on SIGTERM; the web server first finishes the requests in flight.
+- Errors at start never echo a setting's value, and a bad setting stops the process before it serves or claims anything (SEC-002; never 10).
+- Routes are merged before the layers in `build_router`, so every route gets the request ID and the route-template log span (PRIV-016, PRIV-028; never 48).
+- `/static/` is mounted only as a nested service, never as a one-line route or a `*_PATH` or `*_ROUTE` constant (SEC-012; never 11): `tests/static_files_route.rs`.
+- The layers, innermost first, are `catch_panic`, `limit_request`, the request log, `TraceLayer`, the two request-ID layers, and `security_headers` last (SEC-012; never 12): `tests/request_timeout.rs`.
+- A future `src/status.rs` in this crate must start with the same `#![deny(...)]` line as the other crates' `status.rs` files, so no status can be forgotten in a `match` (SEC-031; never 47).
+- A task kind the app queues is registered in `worker_registry`, or listed in `tests/task_kinds_deferred.json` (OPS-004, JOB-006; never 14): `tests/integration/tests/task_registry.rs`.
+- The worker gives back its task leases after the drain on every signal, so a deploy never strands a task (never 22).
+- Every `business_portal` route reads `business_principal` first (SEC-004, SEC-019, SEC-034, SEC-048; never 17): `tests/business_portal_route.rs`.
+- The sign-up form's `POST` counts its limit first, then refuses a cross-site or wrong-CSRF post (SEC-019, SEC-042, SEC-048; never 18): `tests/business_signup_route.rs`.
+- Each sign-up identity step acts only for the sign-up its verified `__Host-laftly-signup` cookie names, while the business is `Pending` or `NeedsReview` (SEC-019, SEC-048; never 19): `tests/business_signup_route.rs`.
+- Sign-up email codes go only to the sign-up mailbox, each send counted first per IP and per business (SEC-014, BIZ-040; never 20): `tests/business_signup_route.rs`.
+- An action link's `GET` keeps nothing: its `use_action_link` rolls back (SEC-025, SEC-026; never 21): `tests/action_links_route.rs`.
+- The opt-out verdict is taken on the raw text before contact details are removed, and only the verdict goes on, never the words (CON-010, CON-035; never 46): `tests/integration/tests/text_rules_review.rs`.
+- `/healthz` shows no secret or setting (`src/healthz.rs`; OPS-007).
+- A new route adds its row to the table in `docs/architecture.md` section 13 in the same change. `tests/route_wiring.rs` checks only the listed rows, so a route without one is not caught (TD-SEC-41; never 23).
+- The portal home's "Your numbers" come only from `quote_numbers`, `pick_numbers`, `finished_counts` and the statement (BIZ-025, FEE-014; never 24): `tests/integration/tests/business_numbers.rs`.
+- Every homeowner portal route is `no-store`, and a `POST` passes the cross-site check, then CSRF, then the session (SEC-008, SEC-034, SEC-042, SEC-046, CON-035; never 25): `tests/homeowner_portal_route.rs`.
+- Only `business_text_phone` reads a phone for `BusinessPurpose::BusinessText` (BIZ-037, SEC-047; never 29): the tests in `src/business_text_phone.rs`.
+- `server rotate-keys` stops each batch loop at its cap, and refuses before any batch while a photo would be stranded (PRIV-024, PRIV-016; never 30): `tests/rotate_keys_command.rs`.
+- `/b/phones` acts only for the owner after a fresh step-up, and only on the `number_set_at` shown (BIZ-033, SEC-038, SEC-019; never 31): `tests/phone_approval_route.rs`.
+- `/owner/problem-complaint` counts only for the owner's session, after the cross-site and CSRF checks, and at most once per job (JOB-016, SEC-006; never 42): `tests/owner_problem_route.rs`.
+- A queued business email whose template `email_due::purpose_of` maps goes only to a mailbox that fits that purpose now (BIZ-037, BIZ-043; never 44): `tests/integration/tests/left_business_notice_gates.rs`.
+- A voice turn's pooled connection goes back to the pool only through `TurnConn::finish`; dropped otherwise, it is closed (SEC-017, CALL-002; never 43): `tests/integration/tests/call_turn_binding.rs::td_call_14_unfinished_turn_connection_is_closed`.
+- A homeowner's data download carries only their own conversation address (PRIV-031; never 39 in `app/portals/NOTES.md`): `tests/integration/tests/conversation_email_download.rs`.
+- Only `/request/photos` reads a multipart body; every other chat `POST` keeps `FORM_LIMIT` and its URL-encoded token (SEC-042; never 40): `tests/integration/tests/web_chat_photos.rs`.
+- One AI client per web process, built at start-up; an inbound text's AI turn runs only after its commit (AI-029; never 45): `tests/integration/tests/ai_wiring.rs`.
+- The chat page's AI reading is awaited with no connection or transaction held (AI-029, AI-021; never 41): `tests/integration/tests/ai_wiring_chat.rs`.
 
 ## Detail
-Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, the tests that guard it, decisions and history) is in `app/server/NOTES.md`, one entry per line, each starting with its requirement IDs. Grep it by requirement ID, file or word (`grep -n 'FEE-039' app/server/NOTES.md`); never read it whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).
+Everything else about this crate (what it owns, the code behind each requirement ID, change recipes, decisions and history) is in `app/server/NOTES.md`, one entry per line, each starting with its requirement IDs. Search it by requirement ID, file or word (`grep -n 'FEE-039' app/server/NOTES.md`); it is too long to read whole. Add your own entries at its end, one line each (`docs/code-docs.md` section 2).

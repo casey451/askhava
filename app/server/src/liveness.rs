@@ -1,11 +1,11 @@
-//! The liveness exits of `web` and `worker` (OPS-049, TD-OPS-24).
+//! Ends a process whose database or task loop has stopped, so the host restarts it.
 //!
-//! The host restarts a service only when its process exits, so each process watches itself: every
-//! 10 seconds `web` checks a database round trip and `worker` that round trip and a new pass of its
-//! claim loop (`core::api::ClaimTick`). When the check has failed without a break for
-//! `LAFTLY_LIVENESS_LIMIT_SECS` (180 by default), the watch ends with an error and the binary
-//! exits non-zero, so the On Failure policy restarts it. One good check resets the clock
-//! ([`FailClock`]). `web`'s start-up steps run beside the same check ([`watched_start`]). The error and its one log line name no value.
+//! The host restarts a service only when its process exits. Every 10 seconds `web` tries a database
+//! round trip, and `worker` that and a new pass of its loop. When this has failed without a break
+//! for `LAFTLY_LIVENESS_LIMIT_SECS` (180 by default), the process exits with an error. One good
+//! check starts the count again. The start-up steps of `web` run beside the same check
+//! ([`watched_start`]).
+//! Requirements: OPS-049, TD-OPS-24.
 
 use std::future::Future;
 use std::io;

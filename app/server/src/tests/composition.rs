@@ -1,6 +1,6 @@
-//! The job-text wiring (D-1302, D-1306): `job_text_keys` per environment and per half-set pair,
+//! The job-text wiring: `job_text_keys` per environment and per half-set pair,
 //! and `register_handlers` registering the sender under `jobs::api::TEXT_KIND` only with keys;
-//! the webhook wiring (T241, D-1311): `webhooks` per environment and per missing key. Fake keys
+//! the webhook wiring: `webhooks` per environment and per missing key. Fake keys
 //! are built at run time; the pool is lazy, so nothing here touches a database.
 
 use std::sync::Arc;
@@ -191,7 +191,7 @@ fn hooks_error(env: &str, extra: &[(&str, &str)], vault: (bool, bool)) -> String
     hooks(env, extra, vault).expect_err("refused").to_string()
 }
 
-/// T241 (D-1216): with no public base URL, dev and CI build no webhook routes, whatever else
+/// With no public base URL, dev and CI build no webhook routes, whatever else
 /// is set; the test and live projects, which Twilio must reach, refuse to start.
 #[tokio::test]
 async fn no_public_base_url_is_no_routes_in_dev_and_ci_and_an_error_in_test_and_live() {
@@ -206,8 +206,8 @@ async fn no_public_base_url_is_no_routes_in_dev_and_ci_and_an_error_in_test_and_
     }
 }
 
-/// T241 (SEC-016, SEC-018, D-1306, D-1311): with the base URL set the Twilio auth token, a
-/// strong `ID_SECRET` and both vault keys are required, each error naming the key.
+/// With the base URL set the Twilio auth token, a strong `ID_SECRET` and both vault keys are
+/// required, each error naming the key (SEC-016, SEC-018).
 #[tokio::test]
 async fn with_a_public_base_url_every_key_is_required_and_named() {
     let twilio = [TWILIO.as_slice(), &[TOKEN]].concat();
@@ -250,7 +250,7 @@ fn picks(env: &str, extra: &[(&str, &str)], vault: (bool, bool)) -> std::io::Res
     pick_code_keys(&settings, all).map(|k| k.is_some())
 }
 
-/// T246 (D-1516, D-1302): without vault keys dev and CI build no page-pick keys (the page keeps
+/// Without vault keys dev and CI build no page-pick keys (the page keeps
 /// its "Nothing was picked" lines) and the test and live projects refuse to start; with them
 /// the Twilio keys and a strong `ID_SECRET` are required, each error naming the key; the
 /// compiled-in Terms name their version.
@@ -291,7 +291,7 @@ fn senders(env: &str, postal: Option<&str>) -> std::io::Result<bool> {
     super::super::registry_notices::notice_senders(&settings, &id_secret()).map(|s| s.is_some())
 }
 
-/// T356 (D-3149): without `LAFTLY_HOMEOWNER_NUMBER` dev and CI have no homeowner sender and
+/// Without `LAFTLY_HOMEOWNER_NUMBER` dev and CI have no homeowner sender and
 /// the test and live projects refuse to start naming the key; a `+1` ten-digit number is
 /// taken in every project, and any other value is refused naming the key.
 #[test]
@@ -330,7 +330,7 @@ fn the_homeowner_number_is_required_in_test_and_live() {
     }
 }
 
-/// T313 (D-3095, D-1826 (1)): without the postal setting dev and CI build no business-notice
+/// Without the postal setting dev and CI build no business-notice
 /// or receipt sender and the test and live projects refuse to start naming the key; a P.O.
 /// box or private mailbox line builds both; any other line is refused naming the key.
 #[test]
@@ -389,7 +389,7 @@ fn owner_calls(env: &str, omit: &str, main_only: bool) -> std::io::Result<()> {
     )
 }
 
-/// L-1472, OPS-028, OPS-035: incomplete dialers cannot start a deployed worker.
+/// Incomplete dialers cannot start a deployed worker (OPS-028, OPS-035).
 #[test]
 fn owner_calls_require_a_callback_and_a_non_main_caller() {
     for env in ["test", "live"] {
@@ -415,8 +415,8 @@ fn owner_calls_require_a_callback_and_a_non_main_caller() {
     }
 }
 
-/// T377 (D-2761; TXT-013, SEC-016): with a public base URL the texting client asks for status
-/// callbacks at it plus the status route's path; without one it asks for none.
+/// With a public base URL the texting client asks for status callbacks at it plus the status
+/// route's path; without one it asks for none (TXT-013, SEC-016).
 #[test]
 fn the_texting_client_asks_for_status_callbacks_only_with_a_public_base_url() {
     let client = |extra: &[(&str, &str)]| {
@@ -438,7 +438,7 @@ fn the_texting_client_asks_for_status_callbacks_only_with_a_public_base_url() {
     assert!(client(&[]).contains("status_callback: None"));
 }
 
-/// T206 (OPS-013, D-4932): `server replay` takes exactly a plain dump file, an object name and
+/// OPS-013: `server replay` takes exactly a plain dump file, an object name and
 /// an RFC 3339 backup time, and refuses anything else before it reads a setting or a vendor.
 #[tokio::test]
 async fn server_replay_refuses_wrong_arguments() {
@@ -452,7 +452,7 @@ async fn server_replay_refuses_wrong_arguments() {
     }
 }
 
-/// L-0156: isolated Unix child so a crafted process environment cannot leak into other tests.
+/// Isolated Unix child so a crafted process environment cannot leak into other tests.
 const L0156_CASE: &str = "L0156_STARTUP_CASE";
 const L0156_BAD_VALUE: &str = "nope-SECRETVALUE";
 
@@ -531,7 +531,7 @@ fn l0156_startup_child() {
     }
 }
 
-/// L-0156: unrelated non-Unicode names and values must not panic start-up or router construction.
+/// Unrelated non-Unicode names and values must not panic start-up or router construction.
 #[cfg(unix)]
 #[test]
 fn l0156_unrelated_non_unicode_env_does_not_abort_startup() {
@@ -553,7 +553,7 @@ fn l0156_unrelated_non_unicode_env_does_not_abort_startup() {
     assert!(!text.contains('\u{fffd}'), "{text}");
 }
 
-/// L-0156: a recognized sign-up key with a non-Unicode value names the key, never the value.
+/// A recognized sign-up key with a non-Unicode value names the key, never the value.
 #[cfg(unix)]
 #[test]
 fn l0156_non_unicode_recognized_setting_names_the_key() {
@@ -576,7 +576,7 @@ fn l0156_non_unicode_recognized_setting_names_the_key() {
     assert!(!text.contains('\u{fffd}'), "{text}");
 }
 
-/// L-0156: a recognized sign-up key with an invalid number names the key, never the value.
+/// A recognized sign-up key with an invalid number names the key, never the value.
 #[cfg(unix)]
 #[test]
 fn l0156_invalid_recognized_setting_names_the_key() {
@@ -592,7 +592,7 @@ fn l0156_invalid_recognized_setting_names_the_key() {
     assert!(!text.contains(L0156_BAD_VALUE), "{text}");
 }
 
-/// L-1457 (PRIV-024, D-4418): a start-up whose database cannot be reached is refused in this app's
+/// PRIV-024: a start-up whose database cannot be reached is refused in this app's
 /// own words; the driver's error, which can hold the connection's details, is not passed on.
 #[tokio::test]
 async fn an_unreachable_database_is_refused_in_fixed_words() {

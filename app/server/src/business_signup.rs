@@ -1,72 +1,13 @@
-//! The served business sign-up (BIZ-001, BIZ-016, BIZ-021, BIZ-030, CON-019, SEC-014, SEC-015,
-//! SEC-019, SEC-034, SEC-042, SEC-048).
+//! Serves business sign-up: the form, the identity code, the service area and the email check.
 //!
-//! [`ServedSignUp`] holds the sign-up routes `build_router` merges through
-//! `RouterParts::with_sign_up`, each without a session. `GET` [`SIGNUP_ROUTE`] sets the
-//! pre-session `__Host-` cookie (`ensure_pre_session`), puts that cookie's CSRF token in the form
-//! (SEC-042) and seals the form's shown channels for that token with `LAFTLY_ID_SECRET`
-//! (`sealed_signup_page`), so a later post can prove the wording it saw; the E-SIGN box is never
-//! ticked on the served form (CON-019). The category list is the stored switched-on categories,
-//! labelled by the shipped class map (`stored_category_list`, BIZ-021); the fee box comes from the
-//! Confirm window setting (BIZ-030).
-//!
-//! `POST` [`SIGNUP_FORM_ROUTE`] runs, in order: `admit_sign_up`; the cross-site
-//! and CSRF refusal, a `csrf_rejected` security event (SEC-048); the consent from `ChannelPost`
-//! only when its seal verifies, the wording always `consent_wording` (CON-019); the names screened;
-//! the mailbox minted by `mailbox_for`; `submit_stored_signup` (BIZ-001); the names,
-//! the pest attestation and agency license; the ROC number bound once by
-//! `check_license`, or kept until a list exists ([`Form::own_record`]); then `signup_record_pooled` read in this request decides the match and flag
-//! (`record_match`, BIZ-016) and the screen: the masked contact, the saved-sign-up screen for
-//! `NoContact` (needs review), or a bare 503 with `Retry-After` for `Unreadable` and `Unbound`.
-//! The names and licenses are stored in the sign-up's own transaction.
-//! The record is never stored, logged or put in an error, and every answer is `no-store`
-//! (SEC-034). The sign-up is bound to the browser by the [`SIGNUP_COOKIE`] (SEC-019),
-//! checked by [`bound_signup`].
-//!
-//! BIZ-002, BIZ-026, TXT-038: the identity steps ([`Ask`], `Form::step`)
-//! act only for the cookie's sign-up while it is open and `signup_progress` allows the step; the
-//! record contact is read in that request, never stored or logged; codes go through
-//! [`IdentityCodes`].
-//!
-//! BIZ-042, SEC-004, SEC-034, SEC-042: [`INBOX_CHECK_ROUTE`] is served after
-//! activation behind `business_principal`, not the binding cookie; it keeps the Business door, so
-//! no business person gets the 401 sign-in answer. Its `GET` shows `email_check_page` for the
-//! person's own `Acting` and `?app=`; its `POST` (CSRF-checked, cross-site refused, each a
-//! `csrf_rejected` event) sends the sample card or stores the answer. No sample pick step here.
-//!
-//! BIZ-049, BIZ-004, BIZ-007, SEC-004, SEC-034, SEC-042: the capability
-//! step, [`CAPABILITY_ROUTE`], is served beside the inbox check behind `business_principal` for
-//! the owner only (another member is the one 404 with an `authz_denied` event). Its `GET` shows the
-//! T368 checklist (`offer_for`: the license classes, agency licenses, pest attestation, handyman
-//! standing and the stored category switch) with the market's towns, the one-page form unless
-//! `?step=` names a guided screen. A `POST` shows the screen its `?step=` names; the check screen's
-//! form is pointed at `?step=save`, whose post saves through `save_capability` (the after-hours
-//! rule) and answers 303 to [`INBOX_CHECK_ROUTE`]; a tick outside the offer saves nothing and shows
-//! the form again, saying so (422).
-//!
-//! BIZ-016, BIZ-019, BIZ-040, BIZ-058, SEC-014: after the identity
-//! code, [`SERVICE_AREA_ROUTE`] saves the base ZIP and radius and sends the first email code;
-//! [`EMAIL_CHECK_ROUTE`] takes it (`confirm_mailbox`, which settles the sign-up) and
-//! [`EMAIL_RESEND_ROUTE`] sends a new one. Each send is admitted first under `CODE_SENDS_PER_IP`
-//! and [`SIGNUP_EMAIL_CODES_PER_BUSINESS`]; a refused send opens and sends nothing. The code goes
-//! only to the sign-up mailbox through [`SignupMail`] and is never logged or stored here. An
-//! activating code clears the [`SIGNUP_COOKIE`], emails the owner's sign-in link and shows the
-//! done screen; a flagged one shows `Screen::Review` and keeps the cookie.
-//!
-//! WEB-019: `lang=es` serves every step in Spanish (`Asked`, `Form::page`).
-//!
-//! SEC-025, BIZ-040, OPS-038: [`ServedSignUp::from_settings`] builds the
-//! code sender and the sign-in mailer over `crate::email_provider`'s one client and shared daily
-//! limit ([`provider_mail`]); with no provider (dev and CI without the Resend key) nothing is
-//! emailed, as before. [`send_signup_code`] is the one admitted code send both code routes use.
-//!
-//! BIZ-052, SEC-041: after `checked_form` and before the mailbox is minted,
-//! `Form::links` passes the typed Google and Yelp links through `businesses::api::check_links`; a
-//! refusal is the form again on `google_link` or `yelp_link` with every entry kept, nothing stored.
-//! `submit_stored_signup` saves a non-blank checked pair (`save_checked_links`, field-only audit) and
-//! opens the email check in the sign-up's one transaction; a save error is the bare failure with
-//! no cookie and nothing stored. `SignupOpener` is `GuardedOpener` except
-//! in a test-control build in dev or CI, where only the two fixture links open.
+//! No step has a session. A signed cookie ties the browser to its sign-up, and each step acts only
+//! for that sign-up. The form seals the consent wording it showed, so the post can prove what the
+//! person saw. The public license record decides the match but is never stored, logged or shown
+//! unmasked. The inbox check and the job types come after activation, behind the business session.
+//! The "Send a sample pick" step is missing (see `docs/status.md`).
+//! Requirements: BIZ-001, BIZ-002, BIZ-004, BIZ-007, BIZ-016, BIZ-019, BIZ-021, BIZ-026, BIZ-030,
+//! BIZ-040, BIZ-042, BIZ-049, BIZ-052, BIZ-058, CON-019, OPS-038, SEC-004, SEC-014, SEC-015,
+//! SEC-019, SEC-025, SEC-034, SEC-041, SEC-042, SEC-048, TXT-038, WEB-019.
 
 use std::future::Future;
 use std::io;
@@ -157,16 +98,20 @@ use resume::{SignupMailbox, Visit};
 const BUSINESS_NUMBER: &str = "LAFTLY_BUSINESS_NUMBER";
 
 /// SEC-019: the cookie binding a browser to its sign-up: `<sign-up ID>.<salt>.<MAC>`.
+/// The MAC is made with `LAFTLY_ID_SECRET`, so a browser can't name somebody else's sign-up, and the
+/// `__Host-` prefix keeps the cookie to this host over HTTPS. [`bound_signup`] is its only reader.
 pub const SIGNUP_COOKIE: &str = "__Host-laftly-signup";
 
-/// The binding cookie's life: 30 days, so the wait for an identity letter fits.
+/// The binding cookie's life: 30 days, so the wait for an identity letter fits. After it the person
+/// starts the form again.
 const SIGNUP_COOKIE_SECS: i64 = 30 * 24 * 60 * 60;
 
-/// LIC-008: how long a business waits before trying again after an unreadable record.
+/// How long a business waits before trying again after an unreadable record, in seconds. It is the
+/// `Retry-After` value of the 503 from [`try_again`] (LIC-008).
 const TRY_AGAIN_SECS: &str = "30";
 
-/// SEC-014, SEC-025, PICK-055: sign-up email code sends per business, 5 per Arizona day,
-/// counted after `CODE_SENDS_PER_IP`, so the cookie's holder cannot flood the address.
+/// Sign-up email code sends per business, 5 per Arizona day, counted after `CODE_SENDS_PER_IP`, so
+/// the cookie's holder cannot flood the address (SEC-014, SEC-025, PICK-055).
 pub const SIGNUP_EMAIL_CODES_PER_BUSINESS: Limit =
     Limit::daily("signup.email_codes_per_business", 5);
 
@@ -188,7 +133,7 @@ pub struct StartAdapters {
     pub settings: SignupSettings,
     /// TXT-038: the Verify client the identity codes are sent and checked through.
     pub verify: IdentityCodes,
-    /// BIZ-016, BIZ-040: the email code and the owner's sign-in link.
+    /// The email code and the owner's sign-in link (BIZ-016, BIZ-040).
     pub mail: SignupMail,
 }
 
@@ -197,12 +142,14 @@ type Pending<'a, T> = Pin<Box<dyn Future<Output = Result<T, AdapterError>> + Sen
 
 /// [`VerifyAdapter`] in a form that can sit behind `dyn`.
 trait Codes: Send + Sync {
+    /// Sends a code to `to`, once per `key`, and gives the provider's ID for the send.
     fn send<'a>(
         &'a self,
         key: &'a IdempotencyKey,
         to: &'a str,
         by: CodeChannel,
     ) -> Pending<'a, String>;
+    /// Whether `code` is the one last sent to `to`.
     fn check<'a>(&'a self, to: &'a str, code: &'a str) -> Pending<'a, bool>;
 }
 
@@ -221,11 +168,12 @@ impl<V: VerifyAdapter + Send + Sync> Codes for V {
     }
 }
 
-/// BIZ-002, TXT-038: the identity steps' Verify client, whichever one it is: Twilio's, the dev
-/// and CI stand-in `NoVerify` (every send and check fails) or a test's fake. A record
-/// phone reaches it as the record wrote it (e.g. `928-555-0142`), so a US number is put in E.164
-/// (`+1` and ten digits, `privacy::api::normalize_phone`) before each send and check; an email
-/// address or anything else goes as it is.
+/// The identity steps' Verify client, whichever one it is: Twilio's, the dev and CI stand-in
+/// `NoVerify` (every send and check fails) or a test's fake.
+///
+/// A record phone reaches it as the record wrote it (e.g. `928-555-0142`), so a US number is put in
+/// E.164 (`+1` and ten digits, `privacy::api::normalize_phone`) before each send and check; an
+/// email address or anything else goes as it is (BIZ-002, TXT-038).
 pub struct IdentityCodes(Box<dyn Codes>);
 
 impl IdentityCodes {
@@ -258,23 +206,31 @@ fn e164(to: &str) -> String {
 
 /// What the routes read: the pool, the sealing key, the fee box's settings and the adapters.
 struct Form {
+    /// The app's database pool.
     pool: PgPool,
+    /// Seals the shown consent wording and signs the binding cookie.
     secret: IdSecret,
+    /// The confirm window the fee box names.
     confirm: ConfirmSettings,
+    /// The vault and the vendors the form's `POST` calls.
     start: StartAdapters,
+    /// The number business texts would come from; with none, texting counts as off (TXT-035).
     business_number: Option<SendingNumber>,
+    /// What opens a typed review link.
     opener: SignupOpener,
 }
 
-/// BIZ-052, SEC-041: what opens a review link typed at sign-up. Always
-/// [`SignupOpener::Guarded`] (`businesses::api::GuardedOpener`), except in a build carrying the
-/// test-control feature whose validated environment is dev or CI; no request or setting selects it
-/// otherwise, and [`ServedSignUp::new`] is always guarded.
+/// What opens a review link typed at sign-up.
+///
+/// Always [`SignupOpener::Guarded`] (`businesses::api::GuardedOpener`), except in a build carrying
+/// the test-control feature whose validated environment is dev or CI; no request or setting selects
+/// it otherwise, and [`ServedSignUp::new`] is always guarded (BIZ-052, SEC-041).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SignupOpener {
     /// The guarded fetch under the site's policy (SEC-041).
     Guarded,
-    /// Opens only the two synthetic fixture links, never the network (the journey).
+    /// Opens only the two made-up links of the browser test of a sign-up, and never the network.
+    /// No build that serves real people can choose it.
     Fixture,
 }
 
@@ -318,8 +274,8 @@ const ES_YELP_WRONG: &str = "Pegue el enlace de la página de su negocio en Yelp
 /// Draft Spanish for the native-speaker review (WEB-019): a link that did not open.
 const ES_LINK_CLOSED: &str = "No pudimos abrir esa página. Revise el enlace o déjelo en blanco.";
 
-/// BIZ-052, A11Y-030: the refused link's form field and its reason in `language`; the
-/// English reason is `LinkRefusal::reason` unchanged.
+/// The refused link's form field and its reason in `language`; the English reason is
+/// `LinkRefusal::reason` unchanged (BIZ-052, A11Y-030).
 fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, &'static str) {
     let (LinkRefusal::WrongSite(site) | LinkRefusal::DoesNotOpen(site)) = refused;
     let field = match site {
@@ -335,8 +291,38 @@ fn link_problem(refused: LinkRefusal, language: PageLanguage) -> (&'static str, 
     (field, reason)
 }
 
-/// The served sign-up routes (T302: the form page; the form `POST`; the identity
-/// steps; the inbox check behind the business session).
+/// The served sign-up routes. The first nine need no session; the last two need the business's.
+///
+/// 1. `GET` [`SIGNUP_ROUTE`] shows the form. It sets the cookie its CSRF token hangs on, and seals
+///    the consent wording and channels it shows. The consent box is never ticked for the person
+///    (CON-019). The trades listed are the ones switched on now (BIZ-021).
+/// 2. `POST` [`SIGNUP_FORM_ROUTE`] stores the sign-up, in one transaction and in this order: the
+///    limit, the cross-site and CSRF checks, the consent (only when its seal verifies), the names,
+///    the mailbox, the business, then its licenses. It then reads the public license record, which
+///    decides the match and the next screen (BIZ-001, BIZ-016).
+/// 3. `POST` [`CODE_SEND_ROUTE`] sends the identity code to the contact on that record. The
+///    record's contact is read in the request, never stored or logged (BIZ-002, TXT-038).
+/// 4. `POST` [`NUMBER_OLD_ROUTE`] says that the number on the record is out of date (BIZ-026).
+/// 5. `POST` [`LETTER_ROUTE`] asks for a letter with the code instead (BIZ-026).
+/// 6. `POST` [`IDENTITY_CHECK_ROUTE`] checks the identity code (BIZ-002).
+/// 7. `POST` [`SERVICE_AREA_ROUTE`] saves the base ZIP and radius and sends the first email code
+///    (BIZ-058).
+/// 8. `POST` [`EMAIL_CHECK_ROUTE`] takes the email code. The right one settles the sign-up: an
+///    active business gets its owner's sign-in link by email and the cookie is cleared, and a
+///    flagged one waits for the owner's review and keeps the cookie (BIZ-040).
+/// 9. `POST` [`EMAIL_RESEND_ROUTE`] sends a new email code (BIZ-040).
+/// 10. [`INBOX_CHECK_ROUTE`] helps the signed-in person check that job emails reach their inbox:
+///     the page shows steps for their mail app, and the form sends a sample card or stores the
+///     answer (BIZ-042).
+/// 11. [`CAPABILITY_ROUTE`] is where the owner ticks the job types and towns. A tick the license
+///     doesn't cover saves nothing and shows the form again (BIZ-049, BIZ-004).
+///
+/// Steps 3 to 9 act only for the sign-up the browser's [`SIGNUP_COOKIE`] names, and only when that
+/// sign-up is at that step ([`bound_signup`], SEC-019). A code send is counted per address and per
+/// business first, and a refused one sends nothing (SEC-014). Steps 10 and 11 come after
+/// activation, so they read the signed-in person instead of the cookie (SEC-004). There is no
+/// "Send a sample pick" step yet (see `docs/status.md`). Every answer is `no-store`, and `lang=es` serves the pages in Spanish
+/// (WEB-019).
 ///
 /// Review links (BIZ-052): the form `POST` checks the typed Google and Yelp
 /// links before anything is stored (`Form::links`); `submit_stored_signup` saves a non-blank checked
@@ -362,7 +348,8 @@ impl ServedSignUp {
         Self::opening(pool, secret, (confirm, business_number), start, opener)
     }
 
-    /// As [`ServedSignUp::new`], review links opened by `opener`.
+    /// As [`ServedSignUp::new`], review links opened by `opener`. A new sign-up route is added here,
+    /// or in [`inbox_routes`] when it needs the business's session.
     fn opening(
         pool: PgPool,
         secret: IdSecret,
@@ -436,6 +423,8 @@ impl ServedSignUp {
         Self::built(pool, pairs, (Some(IdentityCodes::new(verify)), Some(mail)))
     }
 
+    /// The parts all three builders share. `verify` and `mail` replace the real ones in route tests;
+    /// every other part is read from `pairs`.
     fn built<I>(
         pool: PgPool,
         pairs: I,
@@ -476,8 +465,11 @@ impl ServedSignUp {
     }
 }
 
-/// The form `POST`'s adapters from `pairs`, required in test and live as their own parts require
-/// them.
+/// The form `POST`'s vault, Stripe client, license records and Verify client from `pairs`.
+///
+/// In test and live a missing one stops the start, so a real sign-up never runs without a check. In
+/// dev and CI each may be missing, and the step that needs it then stores nothing, sends nothing
+/// or says to try again.
 fn start_adapters(
     id_secret: SecretString,
     pairs: &[(String, String)],
@@ -511,10 +503,12 @@ fn start_adapters(
     })
 }
 
-/// SEC-025, BIZ-040, OPS-038: the sign-up's code sender and sign-in mailer over
-/// `crate::email_provider`'s one client, email key, postal line and shared daily limit, so code,
-/// sign-in and account emails count against one daily quota; with no provider or no vault (dev and
-/// CI without the Resend key) the code and link are stored but not emailed.
+/// The sign-up's code sender and sign-in mailer over `crate::email_provider`'s one client, email
+/// key, postal line and shared daily limit, so code, sign-in and account emails count against one
+/// daily quota.
+///
+/// With no provider or no vault (dev and CI without the Resend key) the code and link
+/// are stored but not emailed (SEC-025, BIZ-040, OPS-038).
 ///
 /// # Errors
 ///
@@ -534,7 +528,7 @@ pub fn provider_mail(pairs: &[(String, String)]) -> io::Result<SignupMail> {
     Ok(SignupMail::new(vault, code.transpose()?, link))
 }
 
-/// A boxed email send's answer; the error carries no value (R5).
+/// A boxed email send's answer; the error carries no value.
 type Sent<'a> = Pin<Box<dyn Future<Output = Result<(), ()>> + Send + 'a>>;
 
 /// When a sign-in link is made, and the time after which an earlier one makes it needless.
@@ -542,6 +536,8 @@ type LinkTimes = (Timestamp, Timestamp);
 
 /// The two emails sign-up sends, in a form that can sit behind `dyn`.
 trait Mails: Send + Sync {
+    /// The mailbox code, to the mailbox it was opened for. `on` gives the connection back to the
+    /// pool while the provider is called, so a slow provider never holds one.
     fn code<'a>(
         &'a self,
         on: (&'a PgPool, PoolConnection<Postgres>),
@@ -554,8 +550,11 @@ trait Mails: Send + Sync {
 
 /// The vault the code's address is opened in, the code mailer and the sign-in mailer.
 struct Mailers<E> {
+    /// With no vault (dev and CI) no address can be opened, so nothing is sent.
     vault: Option<Arc<Vault>>,
+    /// Sends the mailbox code.
     code: Option<MailboxCodeSender<E>>,
+    /// Sends the owner's sign-in link once the business is active.
     link: SignInMailer<E>,
 }
 
@@ -586,9 +585,9 @@ impl<E: EmailAdapter + Send + Sync + 'static> Mails for Mailers<E> {
     }
 }
 
-/// BIZ-016, BIZ-040, SEC-004: what sign-up emails: the mailbox code, opened under
-/// `AccountEmail` and sent by `MailboxCodeSender` to the sign-up mailbox only, and the owner's
-/// normal sign-in link through `send_sign_in_link_pooled` and the server's [`SignInMailer`].
+/// What sign-up emails: the mailbox code, opened under `AccountEmail` and sent by
+/// `MailboxCodeSender` to the sign-up mailbox only, and the owner's normal sign-in link through
+/// `send_sign_in_link_pooled` and the server's [`SignInMailer`] (BIZ-016, BIZ-040, SEC-004).
 pub struct SignupMail(Box<dyn Mails>);
 
 impl SignupMail {
@@ -605,7 +604,8 @@ impl SignupMail {
 }
 
 /// TXT-038: the Twilio Verify client, or in dev and CI without Twilio settings the
-/// `NoVerify` stand-in, as `ServedSignIn::from_settings` builds its own.
+/// `NoVerify` stand-in, as `ServedSignIn::from_settings` builds its own. The stand-in fails every
+/// send and check, so a missing setting can never let an identity through.
 fn identity_codes(settings: &Settings, pairs: &[(String, String)]) -> io::Result<IdentityCodes> {
     match TwilioConfig::from_settings(settings, pairs.to_vec()) {
         Ok(config) => {
@@ -619,9 +619,9 @@ fn identity_codes(settings: &Settings, pairs: &[(String, String)]) -> io::Result
     }
 }
 
-/// BIZ-021, CON-019, SEC-042: `GET` [`SIGNUP_ROUTE`], the form with the box unticked, the
-/// pre-session cookie and its CSRF token, and the shown channels sealed for that token. Changes
-/// nothing stored; any failure is a bare 500 logged once without values.
+/// `GET` [`SIGNUP_ROUTE`], the form with the box unticked, the pre-session cookie and its CSRF
+/// token, and the shown channels sealed for that token. Changes nothing stored; any failure is a
+/// bare 500 logged once without values (BIZ-021, CON-019, SEC-042).
 async fn form_page(State(form): State<Arc<Form>>, uri: Uri, jar: CookieJar) -> Response {
     let Ok(jar) = ensure_pre_session(jar) else {
         return failure("pre-session cookie");
@@ -640,8 +640,8 @@ async fn form_page(State(form): State<Arc<Form>>, uri: Uri, jar: CookieJar) -> R
     }
 }
 
-/// BIZ-021, LIC-003: the stored switched-on categories in code order, each "Open now" or
-/// "Coming later" by the shipped class map; `None` when the database or the map fails.
+/// The stored switched-on categories in code order, each "Open now" or "Coming later" by the
+/// shipped class map; `None` when the database or the map fails (BIZ-021, LIC-003).
 async fn categories(pool: &PgPool) -> Option<Vec<(String, &'static str)>> {
     let mut conn = pool.acquire().await.ok()?;
     let enabled = stored_enabled(&mut conn).await.ok()?;
@@ -650,10 +650,10 @@ async fn categories(pool: &PgPool) -> Option<Vec<(String, &'static str)>> {
     Some(stored_category_list(map, &enabled, &codes))
 }
 
-/// SEC-014, SEC-015, SEC-042, SEC-048: `POST` [`SIGNUP_FORM_ROUTE`]. `admit_sign_up`
-/// first (a refusal is the bare failure and does nothing else); then a cross-site post or one
-/// whose `csrf` field is not the pre-session cookie's token is a 403 and a `csrf_rejected`
-/// security event, storing nothing else; then [`Form::submit`].
+/// `POST` [`SIGNUP_FORM_ROUTE`]. `admit_sign_up` first (a refusal is the bare failure and does
+/// nothing else); then a cross-site post or one whose `csrf` field is not the pre-session cookie's
+/// token is a 403 and a `csrf_rejected` security event, storing nothing else; then [`Form::submit`]
+/// (SEC-014, SEC-015, SEC-042, SEC-048).
 async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response {
     let now = Timestamp::now();
     let ip = security_event_client(&request);
@@ -671,10 +671,10 @@ async fn start_post(State(form): State<Arc<Form>>, request: Request) -> Response
     }
 }
 
-/// SEC-010, SEC-042, SEC-048: the fields and cookies of a same-site post to `route` whose `csrf`
-/// is the cookie's token; else the 403 and `csrf_rejected` event ([`refuse`]), or a 400 for a body
-/// that is no form, holds a name outside `names` or repeats a single-value name. A cross-site post
-/// is refused before its body is read, so a broken one is recorded too.
+/// The fields and cookies of a same-site post to `route` whose `csrf` is the cookie's token; else
+/// the 403 and `csrf_rejected` event ([`refuse`]), or a 400 for a body that is no form, holds a
+/// name outside `names` or repeats a single-value name. A cross-site post is refused before its
+/// body is read, so a broken one is recorded too (SEC-010, SEC-042, SEC-048).
 async fn same_site(
     pool: &PgPool,
     request: Request,
@@ -754,8 +754,8 @@ impl<'a> Posted<'a> {
 }
 
 impl Form {
-    /// TXT-035, BIZ-036: `asked` with the business-texting switch as stored now, failing
-    /// closed: on only while the stored switch is on and the business number is configured.
+    /// `asked` with the business-texting switch as stored now, failing closed: on only while the
+    /// stored switch is on and the business number is configured (TXT-035, BIZ-036).
     async fn switched<'a>(&self, db: &mut PgConnection, asked: Asked<'a>) -> Asked<'a> {
         let texting_on = business_texting_on(db, self.business_number.as_ref()).await;
         Asked {
@@ -772,11 +772,11 @@ impl Form {
         }
     }
 
-    /// CON-019, BIZ-001: the consent from the verified seal (else the form again
-    /// with `CONSENT_AGAIN`), the names screened (else the form again with the reason), the box
-    /// ticked (else `CONSENT_MISSING`, nothing minted), the text phone, categories and source
-    /// code checked (`checked_form`, nothing minted), the mailbox minted from the typed address,
-    /// then `submit_stored_signup`, unless [`Form::new_only`] answers a form posted again.
+    /// The consent from the verified seal (else the form again with `CONSENT_AGAIN`), the names
+    /// screened (else the form again with the reason), the box ticked (else `CONSENT_MISSING`,
+    /// nothing minted), the text phone, categories and source code checked (`checked_form`, nothing
+    /// minted), the mailbox minted from the typed address, then `submit_stored_signup`, unless
+    /// [`Form::new_only`] answers a form posted again (CON-019, BIZ-001).
     async fn submit(&self, posted: &Posted<'_>, (csrf, jar, now): Visit<'_>) -> Response {
         let channels = ChannelPost::parse(posted.0, csrf.texting_on, (&self.secret, csrf.csrf));
         let (mut entered, ticks) = (channels.entered(), posted.all("category"));
@@ -827,9 +827,9 @@ impl Form {
         }
     }
 
-    /// BIZ-052, SEC-041: the typed Google and Yelp links through `check_links`
-    /// (blank is none, shape before any fetch, Google before Yelp); a refusal is the field and
-    /// reason on the form again with all of `entered`, so nothing is minted or stored.
+    /// The typed Google and Yelp links through `check_links` (blank is none, shape before any
+    /// fetch, Google before Yelp); a refusal is the field and reason on the form again with all of
+    /// `entered`, so nothing is minted or stored (BIZ-052, SEC-041).
     async fn links(
         &self,
         posted: &Posted<'_>,
@@ -860,8 +860,8 @@ impl Form {
         }
     }
 
-    /// CON-019, A11Y-030: a refusal that stored nothing shows the form again (with its message
-    /// when the form can fix it); any other is the bare failure.
+    /// A refusal that stored nothing shows the form again (with its message when the form can fix
+    /// it); any other is the bare failure (CON-019, A11Y-030).
     async fn refused(
         &self,
         refusal: &SignupRefusal,
@@ -948,10 +948,10 @@ impl Form {
         (no_store(), response).into_response()
     }
 
-    /// BIZ-016, LIC-008, LIC-011, LIC-048, SEC-034: one `signup_record_pooled` read
-    /// decides the match, the flag and the screen; nothing from the record is stored, logged or
-    /// put in an error. `Unreadable` and `Unbound` change nothing and answer 503 with
-    /// `Retry-After`. No connection is held during the outside lookup.
+    /// One `signup_record_pooled` read decides the match, the flag and the screen; nothing from the
+    /// record is stored, logged or put in an error. `Unreadable` and `Unbound` change nothing and
+    /// answer 503 with `Retry-After`. No connection is held during the outside lookup (BIZ-016,
+    /// LIC-008, LIC-011, LIC-048, SEC-034).
     async fn contact(&self, business: Uuid, csrf: Asked<'_>, now: Timestamp) -> Response {
         let Ok(record) = self.own_record(business).await else {
             return failure("sign-up record");
@@ -970,9 +970,9 @@ impl Form {
         shown(self.page(screen, csrf))
     }
 
-    /// BIZ-016, LIC-011: records the match and flag `record` gives `business`, in one transaction.
-    /// The match is the stored license check's; with no check a found record passes (a city-list
-    /// business). A record that could not be read records nothing.
+    /// Records the match and flag `record` gives `business`, in one transaction. The match is the
+    /// stored license check's; with no check a found record passes (a city-list business). A record
+    /// that could not be read records nothing (BIZ-016, LIC-011).
     async fn matched(
         &self,
         business: Uuid,
@@ -993,7 +993,7 @@ impl Form {
     }
 }
 
-/// BIZ-002, BIZ-026: the identity step a `POST` asks for, one per route.
+/// The identity step a `POST` asks for, one per route (BIZ-002, BIZ-026).
 #[derive(Debug, Clone, Copy)]
 enum Ask {
     /// "Send the code" and "Send a new code": the chain's next code (TXT-038).
@@ -1038,9 +1038,9 @@ async fn identity_check(State(form): State<Arc<Form>>, request: Request) -> Resp
     step_post(form, request, Ask::Check).await
 }
 
-/// SEC-019, SEC-042, SEC-048: an identity step's `POST`. A cross-site or wrong-CSRF post
-/// is the 403 with its security event; a missing or bad binding cookie is the bare 403; else
-/// [`Form::step`] for the sign-up the cookie names. No posted ID or license number is read.
+/// An identity step's `POST`. A cross-site or wrong-CSRF post is the 403 with its security event; a
+/// missing or bad binding cookie is the bare 403; else [`Form::step`] for the sign-up the cookie
+/// names. No posted ID or license number is read (SEC-019, SEC-042, SEC-048).
 async fn step_post(form: Arc<Form>, request: Request, ask: Ask) -> Response {
     let now = Timestamp::now();
     let (fields, jar) = match same_site(&form.pool, request, ask.post(), now).await {
@@ -1060,16 +1060,16 @@ async fn step_post(form: Arc<Form>, request: Request, ask: Ask) -> Response {
 }
 
 impl Form {
-    /// BIZ-002, BIZ-016, BIZ-026: the business must be `Pending` or
-    /// `NeedsReview` (`takes_identity_code`) and its code not done (else the bare 403); its record is read in this request
-    /// (`signup_record_pooled`, the bound ROC number). `ask` acts only when `signup_progress`'s stored
-    /// step allows it: a code send when the chain's next step is a text or email, the letter when
-    /// it is the letter, the code check once any step was sent (so an early check takes no try);
-    /// "That number is old" any time, then the saved screen. While the sign-up waits on
-    /// a new record (`waiting_on_record`) every other press shows the saved screen and
-    /// sends or checks nothing, so no code reaches the number called old. Any other press shows
-    /// the stored state's screen and changes nothing. A sign-up whose form could not record its
-    /// match has it recorded first.
+    /// The business must be `Pending` or `NeedsReview` (`takes_identity_code`) and its code not
+    /// done (else the bare 403); its record is read in this request (`signup_record_pooled`, the
+    /// bound ROC number). `ask` acts only when `signup_progress`'s stored step allows it: a code
+    /// send when the chain's next step is a text or email, the letter when it is the letter, the
+    /// code check once any step was sent (so an early check takes no try); "That number is old" any
+    /// time, then the saved screen. While the sign-up waits on a new record (`waiting_on_record`)
+    /// every other press shows the saved screen and sends or checks nothing, so no code reaches the
+    /// number called old. Any other press shows the stored state's screen and changes nothing. A
+    /// sign-up whose form could not record its match has it recorded first (BIZ-002, BIZ-016,
+    /// BIZ-026).
     async fn step(
         &self,
         conn: PoolConnection<Postgres>,
@@ -1149,7 +1149,7 @@ impl Form {
         }
     }
 
-    /// BIZ-002, TXT-038: the chain's next code (a letter step is recorded), then its screen.
+    /// The chain's next code (a letter step is recorded), then its screen (BIZ-002, TXT-038).
     async fn send(
         &self,
         (business, at): (Uuid, Option<Step>),
@@ -1163,10 +1163,10 @@ impl Form {
         }
     }
 
-    /// BIZ-002, BIZ-016, A11Y-030: the typed code checked by `check_code_pooled` for the stored step;
-    /// right goes on to the service area (BIZ-058), wrong shows the code screen again with
-    /// `CodeProblem::Refused` (it answers only right or wrong, so an expired code is
-    /// shown as refused).
+    /// The typed code checked by `check_code_pooled` for the stored step; right goes on to the
+    /// service area (BIZ-058), wrong shows the code screen again with `CodeProblem::Refused` (it
+    /// answers only right or wrong, so an expired code is shown as refused) (BIZ-002, BIZ-016,
+    /// A11Y-030).
     async fn check(
         &self,
         (business, at): (Uuid, Step),
@@ -1182,11 +1182,11 @@ impl Form {
         }
     }
 
-    /// BIZ-026, SEC-034: the screen for the stored state, the step from `signup_progress`
-    /// (`code`: a sent step and its problem), never from `RecordFound::masked`: the code screen
-    /// for a sent step; before any, the letter screen (`letter`, or a letter-only record) or the
-    /// contact screen with any landline on the record; the saved screen when the record has no
-    /// contact for the step. Always `no-store`.
+    /// The screen for the stored state, the step from `signup_progress` (`code`: a sent step and
+    /// its problem), never from `RecordFound::masked`: the code screen for a sent step; before any,
+    /// the letter screen (`letter`, or a letter-only record) or the contact screen with any
+    /// landline on the record; the saved screen when the record has no contact for the step. Always
+    /// `no-store` (BIZ-026, SEC-034).
     fn screen(
         &self,
         (found, csrf): (&RecordFound, Asked<'_>),
@@ -1216,7 +1216,7 @@ impl Form {
     }
 }
 
-/// BIZ-040, BIZ-058: a step after the identity code, one per route.
+/// A step after the identity code, one per route (BIZ-040, BIZ-058).
 #[derive(Debug, Clone, Copy)]
 enum Later {
     /// The base ZIP and radius, then the first email code.
@@ -1253,9 +1253,9 @@ async fn email_resend(State(form): State<Arc<Form>>, request: Request) -> Respon
     later_post(form, request, Later::Resend).await
 }
 
-/// SEC-019, SEC-042, SEC-048: a later step's `POST`, as [`step_post`]: the cross-site or
-/// wrong-CSRF 403 with its event, the bare 403 for a missing or bad binding cookie, then
-/// [`Form::later`] for the cookie's sign-up and the client IP (SEC-040).
+/// A later step's `POST`, as [`step_post`]: the cross-site or wrong-CSRF 403 with its event, the
+/// bare 403 for a missing or bad binding cookie, then [`Form::later`] for the cookie's sign-up and
+/// the client IP (SEC-040, SEC-019, SEC-042, SEC-048).
 async fn later_post(form: Arc<Form>, request: Request, later: Later) -> Response {
     let now = Timestamp::now();
     let ip = security_event_client(&request);
@@ -1274,10 +1274,10 @@ async fn later_post(form: Arc<Form>, request: Request, later: Later) -> Response
 }
 
 impl Form {
-    /// BIZ-016, BIZ-058: the business must be `Pending` or `NeedsReview`, its
-    /// identity code done and its email not yet verified (`signup_progress`), else the bare 403.
-    /// The service area is taken once; the email steps only once it is saved (else the 403). The
-    /// right email code posted again shows what it led to ([`Form::email_taken`]).
+    /// The business must be `Pending` or `NeedsReview`, its identity code done and its email not
+    /// yet verified (`signup_progress`), else the bare 403. The service area is taken once; the
+    /// email steps only once it is saved (else the 403). The right email code posted again shows
+    /// what it led to ([`Form::email_taken`]) (BIZ-016, BIZ-058).
     async fn later(
         &self,
         mut conn: PoolConnection<Postgres>,
@@ -1323,8 +1323,8 @@ impl Form {
         }
     }
 
-    /// BIZ-058, BIZ-049, A11Y-030: the base ZIP and radius parsed and saved, then the first
-    /// email code; refused fields show the screen again with what was typed.
+    /// The base ZIP and radius parsed and saved, then the first email code; refused fields show the
+    /// screen again with what was typed (BIZ-058, BIZ-049, A11Y-030).
     async fn area(
         &self,
         db: PoolConnection<Postgres>,
@@ -1352,8 +1352,8 @@ impl Form {
         response
     }
 
-    /// BIZ-040, SEC-014: one email code send ([`send_signup_code`]), then the email code
-    /// screen, the same whether the send was admitted or refused.
+    /// One email code send ([`send_signup_code`]), then the email code screen, the same whether the
+    /// send was admitted or refused (BIZ-040, SEC-014).
     async fn email_code(
         &self,
         db: PoolConnection<Postgres>,
@@ -1380,10 +1380,10 @@ impl Form {
             .map_err(drop)
     }
 
-    /// BIZ-040, BIZ-016, A11Y-030: the typed code through `confirm_mailbox`; a wrong or expired
-    /// code (`confirm` answers only taken or not) shows `CodeProblem::Refused` and changes
-    /// nothing else; a taken one leaves the business `Active` (`receives_cards`,
-    /// [`Form::activated`]) or waiting in `NeedsReview` (`Screen::Review`, the cookie kept).
+    /// The typed code through `confirm_mailbox`; a wrong or expired code (`confirm` answers only
+    /// taken or not) shows `CodeProblem::Refused` and changes nothing else; a taken one leaves the
+    /// business `Active` (`receives_cards`, [`Form::activated`]) or waiting in `NeedsReview`
+    /// (`Screen::Review`, the cookie kept) (BIZ-040, BIZ-016, A11Y-030).
     async fn email_checked(
         &self,
         mut conn: PoolConnection<Postgres>,
@@ -1442,9 +1442,9 @@ impl Form {
         }
     }
 
-    /// BIZ-016, SEC-004: the owner's sign-in link to the sign-up mailbox (a failed send
-    /// is logged once; the owner can ask for one at sign-in) unless one was made since the code
-    /// was `taken`, then [`Form::finished`].
+    /// The owner's sign-in link to the sign-up mailbox (a failed send is logged once; the owner can
+    /// ask for one at sign-in) unless one was made since the code was `taken`, then
+    /// [`Form::finished`] (BIZ-016, SEC-004).
     async fn activated(
         &self,
         (business, mailbox): (Uuid, Uuid),
@@ -1470,8 +1470,8 @@ impl Form {
         self.finished(&mut db, business, csrf).await
     }
 
-    /// BIZ-016, BIZ-031: the done screen and the cleared [`SIGNUP_COOKIE`]; a failed read keeps
-    /// the cookie, so the same code posted again reaches the screen.
+    /// The done screen and the cleared [`SIGNUP_COOKIE`]; a failed read keeps the cookie, so the
+    /// same code posted again reaches the screen (BIZ-016, BIZ-031).
     async fn finished(&self, db: &mut PgConnection, business: Uuid, csrf: Asked<'_>) -> Response {
         let Some(facts) = done(db, business, false).await else {
             return failure("done facts");
@@ -1497,8 +1497,8 @@ async fn done(db: &mut PgConnection, business: Uuid, waiting: bool) -> Option<Do
         .ok()
 }
 
-/// BIZ-026, PRIV-016: the masked record contact `step` goes to; a letter's shows the record
-/// address's town and ZIP, the part after its last comma in licensing's `street, town zip`.
+/// The masked record contact `step` goes to; a letter's shows the record address's town and ZIP,
+/// the part after its last comma in licensing's `street, town zip` (BIZ-026, PRIV-016).
 fn masked_for(found: &RecordFound, step: Step) -> Option<MaskedContact> {
     let address = found.seen().address.map(ExposeSecret::expose_secret);
     let place = address.and_then(|a| a.rsplit_once(", "));
@@ -1527,10 +1527,12 @@ fn not_now(why: &'static str) -> Response {
     (StatusCode::FORBIDDEN, no_store()).into_response()
 }
 
-/// LIC-015, LIC-016, LIC-047: the screened names, a pest business's
-/// complete attestation, the `btr_number` for a home-inspection or alarm category (the BTR's
-/// licenses, stored `typed_unchecked` until a BTR source checks it, LIC-034; never for septic pumping, whose ADEQ license the form has no field for) and
-/// the ROC number bound once by `check_license`, or kept unbound before any ROC list. An incomplete attestation or a blank agency number records nothing for that agency.
+/// The screened names, a pest business's complete attestation, the `btr_number` for a
+/// home-inspection or alarm category (the BTR's licenses, stored `typed_unchecked` until a BTR
+/// source checks it, LIC-034; never for septic pumping, whose ADEQ license the form has no field
+/// for) and the ROC number bound once by `check_license`, or kept unbound before any ROC list. An
+/// incomplete attestation or a blank agency number records nothing for that agency (LIC-015,
+/// LIC-016, LIC-047).
 ///
 /// On the sign-up's transaction, so an error leaves nothing of the sign-up stored.
 async fn licenses(db: &mut PgConnection, business: Uuid, posted: &Posted<'_>) -> Result<(), ()> {
@@ -1580,11 +1582,12 @@ fn typed_licenses<'a>(posted: &Posted<'a>) -> (Option<PestAttestation>, Vec<(Age
     (pest, agencies.filter(btr).filter_map(numbered).collect())
 }
 
-/// CON-019, BIZ-001, BIZ-019, BIZ-053: the form's refusals that `submit_stored_signup` would give
-/// after the mailbox is minted (no channel, a text box with no phone, a category or source code
-/// `check_stored_signup` refuses) and a blank ROC number for a trade that needs one (LIC-006;
-/// not on the waitlist, which stores no license), checked first so a refused form leaves no `privacy.business_mailbox`
-/// row behind. The mailbox is checked with a placeholder; the caller sets the minted one.
+/// The form's refusals that `submit_stored_signup` would give after the mailbox is minted (no
+/// channel, a text box with no phone, a category or source code `check_stored_signup` refuses) and
+/// a blank ROC number for a trade that needs one (LIC-006; not on the waitlist, which stores no
+/// license), checked first so a refused form leaves no `privacy.business_mailbox` row behind. The
+/// mailbox is checked with a placeholder; the caller sets the minted one (CON-019, BIZ-001,
+/// BIZ-019, BIZ-053).
 async fn checked_form(
     posted: &Posted<'_>,
     (pool, map): (&PgPool, &ClassMap),
@@ -1616,9 +1619,9 @@ async fn checked_form(
 }
 
 impl<'a> Posted<'a> {
-    /// A11Y-012, CON-019: keep email, phone, categories, pest attestation, pest license
-    /// number, pest classes and E-SIGN box from this post alone on the form again, never from
-    /// anything stored.
+    /// Keep email, phone, categories, pest attestation, pest license number, pest classes and
+    /// E-SIGN box from this post alone on the form again, never from anything stored (A11Y-012,
+    /// CON-019).
     fn keep<'b>(&self, entered: &mut Entered<'b>, categories: &'b [&'b str])
     where
         'a: 'b,
@@ -1735,8 +1738,8 @@ impl PaymentsAdapter for Customers<'_> {
     }
 }
 
-/// BIZ-042: the inbox check, served after activation behind the business session; a path
-/// under `/b/signup` outside D-3641's nine open step paths, so it keeps the Business door.
+/// The inbox check, served after activation behind the business session. It is not one of the nine
+/// sign-up paths that need no session, so nobody gets here without signing in (BIZ-042).
 pub const INBOX_CHECK_ROUTE: &str = "/b/signup/inbox";
 
 /// The inbox check's state: the pool and the shared web security its CSRF check records through.
@@ -1776,8 +1779,8 @@ impl CsrfField for InboxForm {
     }
 }
 
-/// SEC-034, SEC-042: `GET` and `POST` [`INBOX_CHECK_ROUTE`] and [`CAPABILITY_ROUTE`] over
-/// `pool`, every answer `no-store` and every cross-site `POST` refused with its security event.
+/// `GET` and `POST` [`INBOX_CHECK_ROUTE`] and [`CAPABILITY_ROUTE`] over `pool`, every answer
+/// `no-store` and every cross-site `POST` refused with its security event (SEC-034, SEC-042).
 fn inbox_routes(pool: PgPool) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), clock);
@@ -1794,9 +1797,9 @@ fn inbox_routes(pool: PgPool) -> Router {
         .layer(from_fn(no_store_layer))
 }
 
-/// BIZ-042, SEC-004: `GET` [`INBOX_CHECK_ROUTE`], the signed-in person's own inbox check
-/// with the steps for the mail app `?app=` names; it changes nothing. No business person gets
-/// [`signed_out`].
+/// `GET` [`INBOX_CHECK_ROUTE`], the signed-in person's own inbox check with the steps for the mail
+/// app `?app=` names; it changes nothing. No business person gets [`signed_out`] (BIZ-042,
+/// SEC-004).
 async fn inbox_page(
     State(inbox): State<Inbox>,
     jar: CookieJar,
@@ -1817,10 +1820,9 @@ async fn inbox_page(
     shown(email_check_page(check, app, &csrf).ok())
 }
 
-/// BIZ-042, SEC-042: `POST` [`INBOX_CHECK_ROUTE`] after the CSRF check: sends the
-/// sample card (`step=send_sample`) or stores the person's answer, in one transaction, then
-/// shows the page again (303); anything else is a 422 that changes nothing. There is no sample
-/// pick step here.
+/// `POST` [`INBOX_CHECK_ROUTE`] after the CSRF check: sends the sample card (`step=send_sample`) or
+/// stores the person's answer, in one transaction, then shows the page again (303); anything else
+/// is a 422 that changes nothing. There is no sample pick step here (BIZ-042, SEC-042).
 async fn inbox_post(
     State(inbox): State<Inbox>,
     jar: CookieJar,
@@ -2006,8 +2008,8 @@ impl CsrfField for CapabilityForm {
     }
 }
 
-/// BIZ-001, FEE-036, R11: one warning, naming no value, when the committed
-/// sign-up's Stripe customer was not made; the Confirm press makes it.
+/// One warning, naming no value, when the committed sign-up's Stripe customer was not made; the
+/// Confirm press makes it (BIZ-001, FEE-036).
 fn warn_no_customer(sent: Result<SignedUp, SignupRefusal>) -> Result<SignedUp, SignupRefusal> {
     if sent.as_ref().is_ok_and(|up| !up.customer_ready) {
         tracing::warn!("sign-up stored without its Stripe customer; Confirm retries it");
@@ -2023,9 +2025,9 @@ struct Checklist {
     towns: Vec<(String, String)>,
 }
 
-/// BIZ-049, BIZ-004, BIZ-010, LIC-043: the checklist for `business` (`offer_for` over
-/// its holder, with its own stored names for the city list, and the stored category switch) and
-/// the market's towns; `None` when a read fails. No name is logged or stored.
+/// The checklist for `business` (`offer_for` over its holder, with its own stored names for the
+/// city list, and the stored category switch) and the market's towns; `None` when a read fails. No
+/// name is logged or stored (BIZ-049, BIZ-004, BIZ-010, LIC-043).
 async fn checklist(db: &mut PgConnection, business: Uuid) -> Option<Checklist> {
     let names = business_names(db, business).await.ok()?;
     let city = names.map(|n| CityRecord {
@@ -2051,8 +2053,8 @@ fn step_of(slug: Option<&str>) -> CapabilityStep {
         .unwrap_or(CapabilityStep::All)
 }
 
-/// BIZ-049, BIZ-030: `capability_page` for `step`; a check screen with every answer has
-/// its form pointed at [`SAVE_STEP`], so only its "Save and continue" saves.
+/// `capability_page` for `step`; a check screen with every answer has its form pointed at
+/// [`SAVE_STEP`], so only its "Save and continue" saves (BIZ-049, BIZ-030).
 fn capability_shown(
     list: &Checklist,
     (step, values, problems): (CapabilityStep, &CapabilityValues, &[CapabilityProblem]),
@@ -2078,8 +2080,8 @@ fn capability_shown(
     shown(html)
 }
 
-/// BIZ-049, A11Y-018: the one-page form after a save that covered too much: a 422 saying
-/// nothing was saved, or still the error it is when the page could not be drawn.
+/// The one-page form after a save that covered too much: a 422 saying nothing was saved, or still
+/// the error it is when the page could not be drawn (BIZ-049, A11Y-018).
 fn not_covered(list: &Checklist, values: &CapabilityValues, csrf: &str) -> Response {
     let problems = [CapabilityProblem::NotCovered];
     let mut page = capability_shown(list, (CapabilityStep::All, values, &problems), csrf);
@@ -2089,8 +2091,8 @@ fn not_covered(list: &Checklist, values: &CapabilityValues, csrf: &str) -> Respo
     page
 }
 
-/// BIZ-049, BIZ-004, SEC-004: `GET` [`CAPABILITY_ROUTE`], the owner's checklist with every
-/// job type the license covers ticked; it changes nothing.
+/// `GET` [`CAPABILITY_ROUTE`], the owner's checklist with every job type the license covers ticked;
+/// it changes nothing (BIZ-049, BIZ-004, SEC-004).
 async fn capability_get(
     State(inbox): State<Inbox>,
     Extension(site): Extension<RequestSite>,
@@ -2113,11 +2115,11 @@ async fn capability_get(
     capability_shown(&list, (step, &values, &[]), &csrf)
 }
 
-/// BIZ-049, BIZ-004, BIZ-007, SEC-042: `POST` [`CAPABILITY_ROUTE`] after the CSRF
-/// check. A `?step=` naming a screen shows it with the posted answers; [`SAVE_STEP`] saves them
-/// through `save_capability` (an after-hours "yes" held back while nobody covers) and
-/// answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers show the one-page form again; so does a
-/// tick outside the offer, as a 422 that says nothing was saved (`NotCovered`).
+/// `POST` [`CAPABILITY_ROUTE`] after the CSRF check. A `?step=` naming a screen shows it with the
+/// posted answers; [`SAVE_STEP`] saves them through `save_capability` (an after-hours "yes" held
+/// back while nobody covers) and answers 303 to [`INBOX_CHECK_ROUTE`]. Missing answers show the
+/// one-page form again; so does a tick outside the offer, as a 422 that says nothing was saved
+/// (`NotCovered`) (BIZ-049, BIZ-004, BIZ-007, SEC-042).
 async fn capability_post(
     State(inbox): State<Inbox>,
     Extension(site): Extension<RequestSite>,
@@ -2163,10 +2165,9 @@ async fn capability_post(
     }
 }
 
-/// SEC-004, SEC-019, SEC-048: the signed-in owner's business, else the answer to send: no
-/// business person gets [`signed_out`]; another member gets the one 404 with an `authz_denied`
-/// event naming only the member's record ID, under the per-client cap; a client that hangs up can't
-/// lose it.
+/// The signed-in owner's business, else the answer to send: no business person gets [`signed_out`];
+/// another member gets the one 404 with an `authz_denied` event naming only the member's record ID,
+/// under the per-client cap; a client that hangs up can't lose it (SEC-004, SEC-019, SEC-048).
 async fn owner(pool: &PgPool, jar: &CookieJar, site: RequestSite) -> Result<Uuid, Box<Response>> {
     let Ok(mut db) = pool.acquire().await else {
         return Err(Box::new(failure("connection")));
@@ -2199,7 +2200,7 @@ fn see_other(to: &'static str) -> Response {
     (StatusCode::SEE_OTHER, no_store(), [(LOCATION, to)]).into_response()
 }
 
-/// SEC-004, SEC-006, SEC-024: the signed-in business person as `Acting`, else the answer to send.
+/// The signed-in business person as `Acting`, else the answer to send (SEC-004, SEC-006, SEC-024).
 async fn acting(pool: &PgPool, jar: &CookieJar) -> Result<Acting, Box<Response>> {
     let Ok(mut db) = pool.acquire().await else {
         return Err(Box::new(failure("connection")));
@@ -2269,20 +2270,19 @@ impl<'a> Asked<'a> {
 }
 
 impl<'a> Posted<'a> {
-    /// WEB-019, SEC-042: the posted CSRF token and the language its hidden `lang` field asks for.
+    /// The posted CSRF token and the language its hidden `lang` field asks for (WEB-019, SEC-042).
     fn asked(&self) -> Asked<'a> {
         let es = self.0.iter().any(|(n, v)| n == "lang" && v == "es");
         Asked::new(self.get("csrf"), es)
     }
 }
 
-/// SEC-014, SEC-015, SEC-025, BIZ-040: one sign-up email code send for `business` from `ip`,
-/// admitted first under `CODE_SENDS_PER_IP` then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`], counted on
-/// the route's own connection `db` so the count never waits on a second (a
-/// refusal or counter error opens and sends nothing, so the earlier code still works); then
-/// `signup_check_to_mail` opens the check and `mail` sends the code to the mailbox it was opened
-/// for alone, `db` back in `pool` while the provider is called.
-/// The code is never logged or kept.
+/// One sign-up email code send for `business` from `ip`, admitted first under `CODE_SENDS_PER_IP`
+/// then [`SIGNUP_EMAIL_CODES_PER_BUSINESS`], counted on the route's own connection `db` so the
+/// count never waits on a second (a refusal or counter error opens and sends nothing, so the
+/// earlier code still works); then `signup_check_to_mail` opens the check and `mail` sends the code
+/// to the mailbox it was opened for alone, `db` back in `pool` while the provider is called. The
+/// code is never logged or kept (SEC-014, SEC-015, SEC-025, BIZ-040).
 ///
 /// # Errors
 ///
@@ -2315,8 +2315,8 @@ pub async fn send_signup_code(
 }
 
 impl Form {
-    /// BIZ-058, BIZ-040: only the first insert starts a send, after commit. A competing
-    /// submission gets the same email screen unless the sign-up already moved on.
+    /// Only the first insert starts a send, after commit. A competing submission gets the same
+    /// email screen unless the sign-up already moved on (BIZ-058, BIZ-040).
     async fn save_area(
         &self,
         mut db: PoolConnection<Postgres>,
@@ -2334,7 +2334,7 @@ impl Form {
 }
 
 impl Form {
-    /// BIZ-021, BIZ-031: the waitlist finishes here, before licenses and identity codes.
+    /// The waitlist finishes here, before licenses and identity codes (BIZ-021, BIZ-031).
     async fn waitlist(&self, business: Uuid, csrf: Asked<'_>) -> Response {
         let Ok(mut db) = self.pool.acquire().await else {
             return failure("database");
@@ -2476,8 +2476,8 @@ mod tests {
         assert_eq!(opened, TEST_CONTROL_COMPILED);
     }
 
-    /// BIZ-052, A11Y-030: each refusal names its own field; English keeps the link
-    /// check's reason, Spanish shows its own.
+    /// Each refusal names its own field; English keeps the link check's reason, Spanish shows its
+    /// own (BIZ-052, A11Y-030).
     #[test]
     fn td_biz_32_link_problem_names_the_field_in_each_language() {
         let closed = LinkRefusal::DoesNotOpen(ReviewSite::Yelp);

@@ -13,11 +13,10 @@ use sqlx::types::Uuid;
 use super::picture_media;
 use super::startup_parts::vault_keys;
 
-/// INT-044, SEC-041, PRIV-014: the production
-/// `intake::api::PictureSource`: the photo storage, the seal from `VAULT_KEY` (as
+/// The production `intake::api::PictureSource`: the photo storage, the seal from `VAULT_KEY` (as
 /// `homeowner_portal::PhotoParts::new` builds it), the ID secret,
-/// `picture_media::TwilioPictureMedia` and the configured Twilio account SID, from which alone
-/// each media URL is rebuilt.
+/// `picture_media::TwilioPictureMedia` and the configured Twilio account SID, from which alone each
+/// media URL is rebuilt (INT-044, SEC-041, PRIV-014).
 struct ServerPictures {
     storage: Arc<LocalStorage>,
     seal: laftly_privacy::api::PhotoSeal,
@@ -42,7 +41,7 @@ impl ServerPictures {
 }
 
 impl laftly_intake::api::PictureSource for ServerPictures {
-    /// SEC-041, INT-044: prepare over the rebuilt URL, before the intake write lock.
+    /// Prepare over the rebuilt URL, before the intake write lock (SEC-041, INT-044).
     async fn fetch(
         &self,
         url: &str,
@@ -57,7 +56,7 @@ impl laftly_intake::api::PictureSource for ServerPictures {
             .map(Some)
     }
 
-    /// INT-044, PRIV-014: store only under intake's revalidated request lock.
+    /// Store only under intake's revalidated request lock (INT-044, PRIV-014).
     async fn store(
         &self,
         db: &mut sqlx::PgConnection,
@@ -69,7 +68,7 @@ impl laftly_intake::api::PictureSource for ServerPictures {
         laftly_privacy::api::store_prepared_picture(db, keys, job, prepared, at).await
     }
 
-    /// SEC-018, PRIV-014: normal provider cleanup after the outer commit.
+    /// Normal provider cleanup after the outer commit (SEC-018, PRIV-014).
     async fn delete(&self, job: Uuid, url: &str) -> laftly_privacy::api::MediaState {
         use laftly_privacy::api::{MediaState, delete_picture_text};
         let Some(url) = self.url(url) else {
@@ -78,7 +77,7 @@ impl laftly_intake::api::PictureSource for ServerPictures {
         delete_picture_text(&self.media, &self.id_secret, (job, &url)).await
     }
 
-    /// INT-044, SEC-018: deletes the media at Twilio, keyed on its URL.
+    /// Deletes the media at Twilio, keyed on its URL (INT-044, SEC-018).
     async fn discard(&self, url: &str) -> bool {
         use laftly_privacy::api::PictureTextMedia;
         let Some(url) = self.url(url) else {
@@ -93,8 +92,8 @@ impl laftly_intake::api::PictureSource for ServerPictures {
     }
 }
 
-/// INT-044: `intake.picture_text` and T783's `intake.picture_delete` over
-/// [`ServerPictures`]; with no `VAULT_KEY` (dev and CI only) nothing is registered.
+/// Registers `intake.picture_text`, which fetches a texted photo, and `intake.picture_delete`, over
+/// [`ServerPictures`]. With no `VAULT_KEY` (dev and CI only) nothing is registered (INT-044).
 pub(super) fn register_picture_text(
     registry: &mut Registry,
     (twilio, sms): (&TwilioConfig, TwilioSms),

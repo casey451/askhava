@@ -1,16 +1,15 @@
-//! CARD-023, PICK-022: the job's own intake answers as `quotes::api::PageParts.answers` pairs for
-//! the Quote link's page (`action_links`) and the card's job page (`job_page_route`), T746.
+//! Turns a job's stored intake answers into the question and answer lines on a business's page.
 //!
-//! `quotes` may not call `intake` (`kit/layers.json`), so the composition root reads them here,
-//! through the same mapper the Confirm page uses (`portals::api::bank_answer_pairs`):
-//! `intake::api::job_answers` codes, worded from the job's own category set in the question bank
-//! (`catalog::api`, D-6117 F3). The contact questions are never included (PRIV-001).
+//! `quotes` may not call `intake`, so the server reads them for the quote page and the job page. It
+//! uses the same wording as the confirm page. The contact questions are never included, because a
+//! business sees no contact details before it confirms.
+//! Requirements: CARD-023, PICK-022, PRIV-001.
 
 use laftly_portals::api::{PortalsError, bank_answer_pairs};
 use sqlx::{PgConnection, types::Uuid};
 
-/// CARD-023, PICK-022: `(question, answer)` pairs for `job`, in question-bank order, on the
-/// connection the caller already holds; none for a job no request opened.
+/// `(question, answer)` pairs for `job`, in question-bank order, on the connection the caller
+/// already holds; none for a job no request opened (CARD-023, PICK-022).
 ///
 /// # Errors
 /// [`PortalsError::Database`] when the job, the bank or the answers cannot be read.

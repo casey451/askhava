@@ -1,25 +1,12 @@
-//! `server rotate-keys` and `server retire-index-version <version>`: the vault key rotation run to
-//! the end, for the runbook's rotation step (PRIV-024).
+//! The `server rotate-keys` and `server retire-index-version` commands, for changing the vault keys.
 //!
-//! `rotate-keys` builds the vault from `VAULT_KEY` and `VAULT_INDEX_KEY` as the server does and the
-//! photo keys from `VAULT_KEY`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_ID_SECRET` as
-//! `homeowner_portal::photo_parts` does, then runs `messaging`'s batch that files opt-out events
-//! under the active index version (first: `privacy`'s contact batch removes the digests of a dropped
-//! version), `privacy`'s contact, photo and business batches and `messaging`'s opt-out
-//! re-keying batch, each until it returns 0, printing one count line per
-//! batch: rows moved and rows skipped (the backlog left once the batch returns 0). Without the
-//! photo settings it refuses, before any batch, while a photo sits under an older `VAULT_KEY`
-//! version (dropping that version would strand it). Each loop is capped at its starting backlog
-//! divided by the batch size plus 2 passes. A batch error stops the run with the error's
-//! fixed text; each batch commits per row, so running it again resumes. A skipped row ends the
-//! run non-zero. The owner's authenticator secrets come last, over the migration role's URL when any
-//! needs moving. `retire-index-version` removes an index version's opt-out rows once every one is
-//! listed under the active version; it refuses a version that is not an older one it knows, and any
-//! while a contact, name, staff phone, mailbox or opt-out event still has to be moved, or a text
-//! line or pending `LINK` is known only by an older digest, so no index key still in use is called
-//! droppable.
-//! Neither runs `check_index_keys` first (this is how a refused
-//! start is cleared), and neither prints a key, digest, phone, address or contact ID (PRIV-016).
+//! `rotate-keys` moves every sealed record to the newest key, in batches, and prints counts only.
+//! Each row is committed on its own, so a stopped run can be started again. It exits with an error
+//! when rows were skipped: an old key must stay while anything still needs it.
+//! `retire-index-version` refuses for the same reason. Neither checks the keys first, since a
+//! server that refuses to start over its keys is fixed with these commands. Never print a key,
+//! phone, address or ID.
+//! Requirements: PRIV-016, PRIV-024.
 
 use std::fmt;
 use std::io::{self, Write};

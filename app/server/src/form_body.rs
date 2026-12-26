@@ -1,8 +1,8 @@
-//! One reading of a posted body under a size limit, for the layers that look at a form before its
-//! handler does.
+//! Reads a posted body once, under a size limit, for the layers that check a form first.
 //!
-//! A body over the limit is a 413; one that stops early or cannot be read is a 400, so a dropped
-//! upload is never reported as a file that is too big.
+//! The request checks need a field of the form before its handler runs, so the body is read here and
+//! put back. A body over the limit is a 413. One that stops early or can't be read is a 400, so a
+//! dropped upload is never reported as a file that is too big.
 //! Requirements: SEC-010, SEC-014, SEC-042.
 
 use axum::body::{Body, Bytes};

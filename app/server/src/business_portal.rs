@@ -1,53 +1,12 @@
-//! The served business portal (SEC-004, SEC-009, SEC-024, SEC-034, SEC-042, SEC-048, BIZ-013,
-//! BIZ-015, BIZ-025, BIZ-036, PICK-024, CARD-022).
+//! Serves the signed-in business portal: home, jobs, billing, notices, complaints, job types.
 //!
-//! [`routes`] serves `GET` [`BUSINESS_HOME_ROUTE`], `POST` [`OPEN_CARDS_ROUTE`], `GET`
-//! [`JOB_RELEASE_ROUTE`], `GET` [`BILLING_ROUTE`], `GET` [`STATEMENT_ROUTE`] and `GET` and `POST`
-//! [`NOTICE_SETTINGS_ROUTE`] over `portals`' page functions; `build_router` always merges it.
-//! Every route first reads the person with `portals::api::business_principal`: no business person
-//! (signed out, a homeowner or owner session, a removed member) gets `portals::api::signed_out`,
-//! a 401 linking to `portals::api::SIGNIN_ROUTE` with no record detail; a refusal by a signed-in
-//! person (another business's pick, a missing role, an unknown ID, a non-owner's channel change)
-//! is the one [`not_found`] answer and an `authz_denied` security event (SEC-048). Every response
-//! is `no-store` (SEC-034); both `POST`s pass `refuse_cross_site` and the CSRF form check
-//! (SEC-009, SEC-042).
-//!
-//! The facts come through each module's `api`: the home's open-cards times and inbox switch from
-//! `businesses` and `portals`, its "Your numbers" fee total from `payments::api::business_statement`
-//! for this Arizona month and every other count from `quotes::api::quote_numbers`,
-//! `picks::api::{pick_numbers, connections}` and `jobs::api::{left_connected, finished_counts}`; billing from the same
-//! statement and `payments::api::saved_cards` (brand and last four only, FEE-014), with no fee
-//! limit shown (no `api` reads it yet); the released job's page through `picks::api::released_view` with the session
-//! proof from [`crate::session_minter`] on every load, with the pick's job number from
-//! `jobs::api::job_number` after a "Confirm and billing" check on its `pick_fee`; the notice addresses opened from the
-//! vault here. Business texting is off (TXT-035), so the channel is email.
-//!
-//! OPS-026, BIZ-052: the home also shows the owner's away date
-//! (`ops::api::away_until`) on its review and dispute lines and the saved Google and Yelp links
-//! (`businesses::api::review_links`); `POST` [`REVIEW_LINKS_ROUTE`] stores them through
-//! `portals::api::save_home_links` with `GuardedOpener` (owner only; a link off its site's domain
-//! or that does not open is a 422 with the reason, nothing stored).
-//!
-//! BIZ-007, BIZ-029, BIZ-045, PICK-057: `GET`
-//! [`COMPLAINTS_ROUTE`] and `POST` [`COMPLAINT_REPLY_ROUTE`] (owner or "Confirm and billing"; a
-//! complaint not on the business's own list is the not-found answer; a reply after 5 days is a
-//! 422 that stores nothing), `GET` and `POST` [`EMERGENCY_SWITCH_ROUTE`] (the caller's own person
-//! only, `Acting` from the session; the after-hours step through `post_step`), `GET`
-//! [`NOTICE_LOG_ROUTE`] (the pick's job from `payments::api::pick_fee`, checked before any vault
-//! read) and `POST` [`NOT_A_FIT_ROUTE`] (the session proves the business, a card for the job
-//! proves the job; the path's token is never read, since the job page that offers the choice is
-//! shown after its Quote link was used).
-//!
-//! FEE-031, SEC-019: `GET` [`WHY_CHARGED_ROUTE`] shows
-//! "Why was I charged?" for the caller's own charged pick (owner or "Confirm and billing"): the
-//! receipt from `payments::api::receipt_for`, the job number from `jobs::api::job_number`, the
-//! quote from `quotes::api::accepted_quote` and how the fee was set from `picks::api::fee_shown`,
-//! which the Confirm page reads too. With no known reason the page shows no basis line; a quote
-//! that no longer reads back is the not-found answer. The page reads nothing from the vault.
-//!
-//! BIZ-004, BIZ-049, BIZ-050, SEC-004: `GET` and `POST` [`JOB_TYPES_ROUTE`]
-//! show and save the caller's own business's job-type ticks (owner or "Confirm and billing") over
-//! `offer_for` and `save_job_types`, which lifts a `no_covered_job_type` pause when the rules allow.
+//! Every route reads the signed-in person first. No session is a 401 with a sign-in link; anything
+//! the person may not see is the one not-found page and a security event. Facts come through each
+//! module's `api`, never from its tables. The billing page shows no monthly fee limit, because no
+//! `api` reads it back. The notice page offers texts only while business texting is switched on.
+//! Requirements: BIZ-004, BIZ-007, BIZ-013, BIZ-015, BIZ-025, BIZ-029, BIZ-036, BIZ-045, BIZ-049,
+//! BIZ-050, BIZ-052, CARD-022, FEE-014, FEE-031, OPS-026, PICK-024, PICK-057, SEC-004, SEC-009,
+//! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -111,10 +70,10 @@ use crate::job_page_route::{JOB_PAGE_ROUTE, JOB_PAGE_TOKEN};
 /// and its number, since the door probe fills `{pick}` and no `{job}`).
 pub const NOTICE_LOG_ROUTE: &str = "/b/picks/{pick}/notices";
 
-/// TXT-035, BIZ-036: whether business texting is on, read now and failing closed: the
-/// stored switch (`messaging::api::load_lines`) is on and `number`, the configured business
-/// sending number, is set. The switch off, no number or a failed read is `false`, so the notice
-/// channel is email alone.
+/// Whether business texting is on, read now and failing closed: the stored switch
+/// (`messaging::api::load_lines`) is on and `number`, the configured business sending number, is
+/// set. The switch off, no number or a failed read is `false`, so the notice channel is email alone
+/// (TXT-035, BIZ-036).
 pub(crate) async fn business_texting_on(
     db: &mut PgConnection,
     number: Option<&SendingNumber>,
@@ -275,7 +234,7 @@ pub(crate) fn not_found() -> Response {
     (StatusCode::NOT_FOUND, Html(page)).into_response()
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "business portal page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -304,7 +263,7 @@ async fn event(portal: &Portal, site: &Site, kind: SecurityEventKind, actor: Opt
     record_refusal(&portal.pool, refusal, portal.clock.now()).await;
 }
 
-/// SEC-019, SEC-048: [`not_found`] for `who`, recorded as an `authz_denied` event.
+/// [`not_found`] for `who`, recorded as an `authz_denied` event (SEC-019, SEC-048).
 async fn denied(portal: &Portal, site: &Site, who: &BusinessPrincipal) -> Response {
     event(
         portal,
@@ -316,8 +275,8 @@ async fn denied(portal: &Portal, site: &Site, who: &BusinessPrincipal) -> Respon
     not_found()
 }
 
-/// SEC-004, SEC-006, SEC-024: the signed-in business person, else the answer to send: a session
-/// that is not a current business member's is recorded as an `authz_denied` event.
+/// The signed-in business person, else the answer to send: a session that is not a current business
+/// member's is recorded as an `authz_denied` event (SEC-004, SEC-006, SEC-024).
 async fn signed_in(
     portal: &Portal,
     site: &Site,
@@ -387,8 +346,8 @@ async fn your_numbers(
 /// The links just refused, as sent, and why (BIZ-052).
 type Refused<'a> = Option<(&'a LinksForm, LinkRefusal)>;
 
-/// BIZ-025, CARD-022, BIZ-046, SEC-027, OPS-026, BIZ-052: the home page for `who`; `too_many`
-/// shows the times error and `refused` the links error with the links as sent.
+/// The home page for `who`; `too_many` shows the times error and `refused` the links error with the
+/// links as sent (BIZ-025, CARD-022, BIZ-046, SEC-027, OPS-026, BIZ-052).
 async fn home_html(
     portal: &Portal,
     who: &BusinessPrincipal,
@@ -553,8 +512,8 @@ async fn save_links(
 /// pick, a member without "Confirm and billing" and an unknown or malformed ID are the one
 /// not-found answer, with nothing read from the vault: [`released_number`] checks the pick's
 /// business and role before reading the job number, and `released_view` checks again. The page
-/// shows the real job number; a number that does not read back is the failure answer, never job
-/// 0. The call log stays empty until after launch (BIZ-035).
+/// shows the real job number; one that does not read back is the failure answer, never job 0.
+/// Not connected yet: the page's call log is always empty (BIZ-035; see `docs/status.md`).
 async fn job_page(
     State(portal): State<Portal>,
     Extension(site): Extension<Site>,
@@ -589,10 +548,10 @@ async fn job_page(
     }
 }
 
-/// PICK-024, BIZ-013, SEC-019: the job number of `pick` when it is a pick of a
-/// business `who` may act for with "Confirm and billing" (or as its owner), read through
-/// `own_pick_job`'s `pick_fee` read; `None` for another business's pick, a cards-only member or an
-/// unknown pick, with no job or number read. A number that does not read back is an error.
+/// The job number of `pick` when it is a pick of a business `who` may act for with "Confirm and
+/// billing" (or as its owner), read through `own_pick_job`'s `pick_fee` read; `None` for another
+/// business's pick, a cards-only member or an unknown pick, with no job or number read. A number
+/// that does not read back is an error (PICK-024, BIZ-013, SEC-019).
 async fn released_number(
     portal: &Portal,
     who: &BusinessPrincipal,
@@ -626,7 +585,7 @@ async fn billing_facts(
         .ok_or_else(|| Box::new(failed("statement")))
 }
 
-/// FEE-014, BIZ-015: `business`'s saved cards not removed, brand and last four only.
+/// `business`'s saved cards not removed, brand and last four only (FEE-014, BIZ-015).
 async fn card_methods(portal: &Portal, business: Uuid) -> Option<Vec<PaymentMethod>> {
     let mut db = portal.pool.acquire().await.ok()?;
     let cards = saved_cards(&mut db, business).await.ok()?;
@@ -681,9 +640,9 @@ async fn statement(
     (headers, statement_csv(&statement)).into_response()
 }
 
-/// BIZ-036, BIZ-040, SEC-024: the business's notice addresses (each person's, then any returned
-/// one), each opened from the vault under `AccountEmail` with its verified and returned state; an
-/// address the vault no longer holds is left out.
+/// The business's notice addresses (each person's, then any returned one), each opened from the
+/// vault under `AccountEmail` with its verified and returned state; an address the vault no longer
+/// holds is left out (BIZ-036, BIZ-040, SEC-024).
 async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<Vec<NoticeAddress>> {
     let mut db = portal.pool.acquire().await.ok()?;
     let purpose = NoticePurpose::PicksAndRelease;
@@ -810,8 +769,8 @@ async fn save_channel(
     }
 }
 
-/// BIZ-029, SEC-019: `who`, with the owner or "Confirm and billing" role, and the business's own
-/// complaints, else the answer to send.
+/// `who`, with the owner or "Confirm and billing" role, and the business's own complaints, else the
+/// answer to send (BIZ-029, SEC-019).
 async fn complaint_facts(
     portal: &Portal,
     site: &Site,
@@ -851,7 +810,7 @@ async fn complaints_get(
 }
 
 /// The reply form: its CSRF token and the reply's words (BIZ-029); any other field is refused
-/// (SEC-010). No `Debug`: the words are the business's own (rust-production R6).
+/// (SEC-010). No `Debug`: the words are the business's own.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplyForm {
@@ -913,8 +872,8 @@ fn acting(who: &BusinessPrincipal) -> Acting {
     }
 }
 
-/// BIZ-007, BIZ-042: the switch page for `by` now, with the after-hours box for the owner or a
-/// "Confirm and billing" member.
+/// The switch page for `by` now, with the after-hours box for the owner or a "Confirm and billing"
+/// member (BIZ-007, BIZ-042).
 async fn switch_html(
     db: &mut PgConnection,
     by: Acting,
@@ -1001,8 +960,8 @@ async fn switch_post(
     }
 }
 
-/// BIZ-045, SEC-019: `raw`'s job when it is a pick of `who`'s business (`pick_fee`, as the Confirm
-/// page reads it), else `None`; read before anything from the vault.
+/// `raw`'s job when it is a pick of `who`'s business (`pick_fee`, as the Confirm page reads it),
+/// else `None`; read before anything from the vault (BIZ-045, SEC-019).
 async fn own_pick_job(
     db: &mut PgConnection,
     who: &BusinessPrincipal,
@@ -1017,10 +976,10 @@ async fn own_pick_job(
         .map(|f| f.job))
 }
 
-/// BIZ-045, SEC-024, SEC-047: the notice addresses of `business` (each purpose's and any returned
-/// one) that `entries` name, and no other, by mailbox ID, opened from the vault on the
-/// route's own connection `db`, so the notice log never holds one connection while it waits for
-/// another; an address the vault no longer holds is left out.
+/// The notice addresses of `business` (each purpose's and any returned one) that `entries` name,
+/// and no other, by mailbox ID, opened from the vault on the route's own connection `db`, so the
+/// notice log never holds one connection while it waits for another; an address the vault no longer
+/// holds is left out (BIZ-045, SEC-024, SEC-047).
 async fn log_addresses(
     db: &mut PgConnection,
     vault: &Vault,
@@ -1095,8 +1054,8 @@ async fn notice_log(
     }
 }
 
-/// FEE-031, FEE-003, FEE-004, FEE-044: how the fee `fixed` at `pick` was set, as
-/// [`fee_shown`] works it out, in this page's words; `None` when that is unknown.
+/// How the fee `fixed` at `pick` was set, as [`fee_shown`] works it out, in this page's words;
+/// `None` when that is unknown (FEE-031, FEE-003, FEE-004, FEE-044).
 async fn shown_basis(
     db: &mut PgConnection,
     pick: Uuid,
@@ -1110,9 +1069,9 @@ async fn shown_basis(
     }))
 }
 
-/// FEE-031, SEC-019: the page facts of `raw` when it is a charged pick of `who`'s
-/// business and `who` is its owner or a "Confirm and billing" member, with whether the basis line
-/// shows; `None` for any other pick or a quote that no longer reads back.
+/// The page facts of `raw` when it is a charged pick of `who`'s business and `who` is its owner or
+/// a "Confirm and billing" member, with whether the basis line shows; `None` for any other pick or
+/// a quote that no longer reads back (FEE-031, SEC-019).
 async fn charge_facts(
     db: &mut PgConnection,
     who: &BusinessPrincipal,
@@ -1283,8 +1242,8 @@ async fn not_a_fit(
 static CATALOG: LazyLock<Option<Catalog>> =
     LazyLock::new(|| parse_catalog(include_str!("../../../docs/catalog/categories.yaml")).ok());
 
-/// BIZ-004, SEC-019: `who` when the owner or a "Confirm and billing" member, else the answer to
-/// send (the one not-found answer for a "Cards and quotes" member, a security event).
+/// `who` when the owner or a "Confirm and billing" member, else the answer to send (the one
+/// not-found answer for a "Cards and quotes" member, a security event) (BIZ-004, SEC-019).
 async fn job_types_who(
     portal: &Portal,
     site: &Site,
@@ -1297,8 +1256,8 @@ async fn job_types_who(
     Ok(who)
 }
 
-/// LIC-006, LIC-011: `business`'s own stored names for the city-list match, as the sign-up's
-/// capability step reads them; the outer `None` is a failed read. No name is logged or stored.
+/// `business`'s own stored names for the city-list match, as the sign-up's capability step reads
+/// them; the outer `None` is a failed read. No name is logged or stored (LIC-006, LIC-011).
 async fn city_names(db: &mut PgConnection, business: Uuid) -> Option<Option<CityRecord>> {
     let names = business_names(db, business).await.ok()?;
     Some(names.map(|n| CityRecord {
@@ -1309,9 +1268,9 @@ async fn city_names(db: &mut PgConnection, business: Uuid) -> Option<Option<City
     }))
 }
 
-/// BIZ-004, BIZ-049, BIZ-050, LIC-043: the offer `business`'s page shows (the offer from what it
-/// holds now, so a job type a license change removed is not in it, its recurring rows left out
-/// after a recurring "no") and its stored ticks; `None` when a read fails. Only `business` is read.
+/// The offer `business`'s page shows (the offer from what it holds now, so a job type a license
+/// change removed is not in it, its recurring rows left out after a recurring "no") and its stored
+/// ticks; `None` when a read fails. Only `business` is read (BIZ-004, BIZ-049, BIZ-050, LIC-043).
 async fn job_types_view(
     db: &mut PgConnection,
     business: Uuid,
@@ -1404,9 +1363,9 @@ impl CsrfField for JobTypesForm {
     }
 }
 
-/// BIZ-004, BIZ-050: stores `ticks` for `business` through `save_job_types` (the offer
-/// rebuilt server-side, a `no_covered_job_type` pause lifted in the same transaction when the
-/// rules allow); `NotCovered` stores nothing. `None` on any other failure.
+/// Stores `ticks` for `business` through `save_job_types` (the offer rebuilt server-side, a
+/// `no_covered_job_type` pause lifted in the same transaction when the rules allow); `NotCovered`
+/// stores nothing. `None` on any other failure (BIZ-004, BIZ-050).
 async fn save_ticks(
     db: &mut PgConnection,
     business: Uuid,
@@ -1474,7 +1433,7 @@ async fn job_types_post(
 
 #[cfg(test)]
 mod money_review_edges {
-    //! T896, D-6040; BIZ-015/025; fake data only.
+    //! The home page's numbers and billing facts (BIZ-015, BIZ-025); fake data only.
     use super::{Timestamp, this_month};
 
     /// Arizona's month changes at 07:00 UTC, and the end is the supplied instant.

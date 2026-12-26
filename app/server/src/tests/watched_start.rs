@@ -1,4 +1,4 @@
-//! `web`'s start-up steps beside the liveness check (OPS-049, L-3413, D-7664).
+//! `web`'s start-up steps beside the liveness check (OPS-049).
 //!
 //! A database that never answers ends a start-up step after the liveness limit; a step holding the
 //! pool's only connection is not read as an outage. No data is stored.
@@ -11,7 +11,7 @@ use sqlx::postgres::PgPoolOptions;
 
 use crate::liveness::{LivenessLimit, check_pool, round_trip, watched_start};
 
-/// OPS-049, L-3413: with the database gone, a step that would wait for ever ends with the liveness
+/// OPS-049: with the database gone, a step that would wait for ever ends with the liveness
 /// error, at the limit and not before (the clock is paused, so it runs ahead).
 #[tokio::test(start_paused = true)]
 async fn l3413_a_start_with_no_database_ends_at_the_limit() {
@@ -27,7 +27,7 @@ async fn l3413_a_start_with_no_database_ends_at_the_limit() {
     assert!(began.elapsed() >= Duration::from_secs(180));
 }
 
-/// L-3413: the step's own answer comes back, and while a slow step holds a pool's only connection
+/// The step's own answer comes back, and while a slow step holds a pool's only connection
 /// the check still passes on its own, so the start is not ended by its own watch.
 #[sqlx::test(migrations = false)]
 async fn l3413_a_step_holding_the_only_connection_is_no_outage(pool: PgPool) {

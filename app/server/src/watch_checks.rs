@@ -1,21 +1,10 @@
-//! The hourly vault-read check and the daily
-//! database-volume check (SEC-047, OPS-052).
+//! Runs the hourly check on vault reads and the daily check on database size.
 //!
-//! Two worker tasks, each first queued by `worker.rs`'s `schedule_start` ([`schedule_read_check`],
-//! [`schedule_volume_check`]) under a dedupe key for its hour or UTC day, and each queuing its
-//! next run before it checks, so a restart, a repeat or the start-up seed never doubles one:
-//!
-//! - [`READ_CHECK_KIND`], hourly: `privacy::api::check_read_rates` for the hour in its payload
-//!   (`{"hour": n}`, hours since the epoch), then queues hour n + 1 due when that hour ends, so a
-//!   late run or a worker back from downtime checks every hour in turn and skips none.
-//!   It raises SEC-047's pushed High spike alert once per reader-purpose and hour (an
-//!   unregistered purpose already alerts at the read itself).
-//! - [`VOLUME_CHECK_KIND`], daily: `ops::api::check_volume` with `LAFTLY_DB_VOLUME_BYTES`, Low
-//!   alert from 70%, High from 85% (OPS-052). [`register`] refuses a missing volume setting in
-//!   test and live, naming the key; in dev and Ci the check raises nothing.
-//!
-//! No task logs a value; a failure is a fixed sentence, and the task
-//! retries under `core`'s backoff.
+//! A sudden rise in opened contact details can mean a break-in or a bug, so it raises a High alert.
+//! The hour to check is in the task's payload, so a worker back from an outage checks every hour it
+//! missed. A database volume over 70% full is a Low alert, over 85% a High one. Each run queues the
+//! next before it checks. No task logs a value.
+//! Requirements: OPS-052, SEC-047.
 
 use std::io;
 use std::sync::Arc;
@@ -43,8 +32,8 @@ const DB_FAILED: HandlerError = HandlerError("a watch check could not reach the 
 /// The read check's failure when its payload holds no hour.
 const MALFORMED: HandlerError = HandlerError("a read check task holds no hour");
 
-/// SEC-047, OPS-052: registers both checks. The volume check gets the setting in test and
-/// live, and no volume in dev and Ci, where it raises nothing.
+/// Registers both checks. The volume check gets the setting in test and live, and no volume in dev
+/// and Ci, where it raises nothing (SEC-047, OPS-052).
 ///
 /// # Errors
 ///
@@ -63,9 +52,9 @@ pub fn register(
     Ok(())
 }
 
-/// SEC-047, OPS-052: registers [`READ_CHECK_KIND`] and [`VOLUME_CHECK_KIND`]; `volume` is the
-/// volume's size in bytes, `None` for a volume check that raises nothing; `clock` dates each
-/// volume run (a read run takes its hour from its payload).
+/// Registers [`READ_CHECK_KIND`] and [`VOLUME_CHECK_KIND`]; `volume` is the volume's size in bytes,
+/// `None` for a volume check that raises nothing; `clock` dates each volume run (a read run takes
+/// its hour from its payload) (SEC-047, OPS-052).
 pub fn register_checks(registry: &mut Registry, volume: Option<u64>, clock: &Arc<dyn Clock>) {
     registry.register(READ_CHECK_KIND, move |pool, task| {
         let hour = task.payload["hour"].as_i64().ok_or(MALFORMED);

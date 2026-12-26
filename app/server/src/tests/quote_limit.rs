@@ -1,4 +1,4 @@
-//! L-3435: a quote limit that could not be checked leaves a log line; a full one leaves none.
+//! A quote limit that could not be checked leaves a log line; a full one leaves none.
 
 use std::io;
 use std::sync::{Arc, Mutex, PoisonError};

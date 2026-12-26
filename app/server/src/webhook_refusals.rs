@@ -1,15 +1,10 @@
-//! Webhook refusals as security events (SEC-048, SEC-016).
+//! Records a security event when a webhook's signature or source is refused.
 //!
-//! [`layer`] goes on the Stripe, Twilio text (inbound and status), Twilio voice and Twilio
-//! call-callback (`voice_status`: status and safety key) routers only, as a route layer. On those
-//! routes a 403 means one thing: a source or signature refusal (`adapters::api::refuse`'s
-//! `REJECTED_STATUS`, the only 403 any of their handlers answers; every other failure is 200 or
-//! 500), so the layer reads the status alone, never the body. Each 403 records one
-//! `webhook_signature_failed` event with the route template and request ID and no actor, through
-//! `portals::api::record_refusal`, under the same per-minute cap (`admit_security_event`) the
-//! portals' refusals use, checked before the pool is touched, and stored even when the sender
-//! hangs up first. The refusal's own log line
-//! (vendor and reason) stays the handler's; the 403 is unchanged.
+//! It goes only on the Stripe and Twilio routes. A 403 there means a refused delivery and nothing
+//! else, so this layer reads the status alone and never the body: never answer 403 for another
+//! reason in those handlers. Events are capped per minute, before the database is touched, so a
+//! flood of forged posts can't fill it. An event is kept even when the sender hangs up.
+//! Requirements: SEC-016, SEC-048.
 
 use std::sync::Arc;
 

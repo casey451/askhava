@@ -1,9 +1,9 @@
-//! The production picture-text media at Twilio (INT-044, SEC-018, SEC-032, SEC-041, PRIV-014):
-//! [`TwilioPictureMedia`] is the `privacy::api::PictureTextMedia` the composition
-//! hands to `take_picture_text` (registered by T675). The fetch is `privacy`'s guarded
-//! `fetch_twilio_media` (Twilio's hosts only), except that a stand-in-mode client reads the
-//! stand-in's copy through `TwilioSms::fetch_stand_in_media` or refuses; the delete only delegates to the adapter's
-//! `SmsMediaDelete::delete_media_at`, so the URL parse and its tests live in `adapters`.
+//! Fetches a texted photo from Twilio, and deletes Twilio's copy afterwards.
+//!
+//! [`TwilioPictureMedia`] is what `register_picture_text` hands to the picture tasks. The fetch
+//! goes through `privacy`'s guarded reader, which takes Twilio's own hosts only, so a forged link
+//! can't make the server open another address. Only a stand-in client reads the stand-in's copy.
+//! Requirements: INT-044, PRIV-014, SEC-018, SEC-032, SEC-041.
 
 use laftly_adapters::api::{AdapterError, FetchError, IdempotencyKey, SmsMediaDelete, TwilioSms};
 use laftly_privacy::api::{PictureTextMedia, fetch_twilio_media};
@@ -32,8 +32,8 @@ impl PictureTextMedia for TwilioPictureMedia {
         }
     }
 
-    /// INT-044, PRIV-014, SEC-018, SEC-032: deletes the media at Twilio once stored; a URL of
-    /// another shape or account is `InvalidId` and nothing is sent.
+    /// Deletes the media at Twilio once stored; a URL of another shape or account is `InvalidId`
+    /// and nothing is sent (INT-044, PRIV-014, SEC-018, SEC-032).
     async fn delete_media(
         &self,
         idempotency: &IdempotencyKey,
@@ -43,9 +43,9 @@ impl PictureTextMedia for TwilioPictureMedia {
     }
 }
 
-/// INT-044, SEC-041: the actual composition media against a recording loopback Twilio:
-/// with test control built in, a stand-in client reads the picture from the configured root and
-/// deletes it there; without it, the fetch is refused and nothing is sent. Fake SIDs only.
+/// The actual composition media against a recording loopback Twilio: with test control built in, a
+/// stand-in client reads the picture from the configured root and deletes it there; without it, the
+/// fetch is refused and nothing is sent. Fake SIDs only (INT-044, SEC-041).
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};

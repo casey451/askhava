@@ -1,15 +1,12 @@
 //! The daily purge of short-lived counters, code challenges, web chat sessions and typed numbers.
-//! Requirements: PRIV-010, PRIV-032.
 //!
-//! One worker task, [`SHORT_LIVED_PURGE_KIND`], runs each module's own purge: `calls`' PIN and LINK
-//! counts, `ai`'s call budgets and `intake`'s web chat sessions after 7 days, `portals`' code
-//! challenges after 30. The contacts of typed numbers ([`super::typed_contact_purge`], 48 hours) go
-//! first, while the sessions and codes that keep one are still there. `worker.rs` queues the first
-//! run; each run queues the next day's before it deletes anything, so a run that fails for good
-//! still leaves it. A module's failure does not stop the others; the task then fails, retries, and
-//! on its last attempt raises `privacy.purge_failed`, as the other purges do. The next run is due on
-//! the worker's clock and the rows age on its `real_now()`, so a test-control advance never deletes
-//! a live row.
+//! One worker task runs each module's own purge: 7 days for call counts, AI budgets and chat
+//! sessions, 30 for code challenges. The contacts of typed numbers ([`super::typed_contact_purge`]) go first, while the
+//! sessions and codes that keep one are still there. Each run queues the next before it deletes
+//! anything, so one that fails for good doesn't end the chain. One module's failure doesn't stop
+//! the others, and the last failed attempt raises `privacy.purge_failed`. Rows age on the clock's
+//! `real_now()`, so moving the test clock forward never deletes a live row.
+//! Requirements: PRIV-010, PRIV-032.
 
 use std::sync::Arc;
 

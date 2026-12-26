@@ -1,23 +1,10 @@
-//! The served owner's waiting-phones page (IC-95; BIZ-033, BIZ-038, SEC-038, SEC-004, SEC-009,
-//! SEC-034, SEC-042, SEC-048).
+//! Serves the page where a business owner approves a teammate's phone.
 //!
-//! [`routes`] serves `GET` [`PHONES_ROUTE`] and the two `POST`s [`APPROVE_PHONE_ROUTE`] and
-//! [`REJECT_PHONE_ROUTE`] over `portals`' `phone_approval_page` and `businesses`' `waiting_phones`,
-//! `approve_phone` and `reject_phone`. Every response is `no-store`. A `POST` passes, in this order,
-//! `refuse_cross_site`, the CSRF form check (each refusal a security event), `business_principal`
-//! (none: `signed_out`), the owner check (anyone else, another business's line or an unknown line:
-//! the one not-found answer and an `authz_denied` event, nothing changed), then `require_step_up`
-//! with `SensitiveChange::ApprovePhone` on its own connection before the change's transaction (no
-//! fresh code: a 303 to the step-up page and back to the list). The line and the `number_set_at`
-//! the owner was shown travel in the form body; a number a member changed since is the page again
-//! with the new digits and the changed-number line, nothing changed.
-//!
-//! The member's sign-in address is opened from the vault by the member's `mailbox_id` with
-//! `privacy::api::read_business_mailbox` under `BusinessPurpose::PhoneApproval` on a bare
-//! connection: the vault is `main`'s own (`RouterParts::with_vault`), else the
-//! Twilio webhooks', as `owner_portal` takes it. Without either, or for a removed member
-//! (not in `members`) or an address the vault no longer holds, the page shows one
-//! fixed line in its place. No address, number or token is logged (PRIV-016, R15).
+//! An approved phone can call homeowners for the business, so only the owner decides, with a code
+//! from the last 5 minutes. The form carries when the number was set: if the teammate changed it
+//! since, nothing is approved and the new number is shown. Another business's phone and an unknown
+//! one get the same not-found page. Never log a number or an address.
+//! Requirements: BIZ-033, BIZ-038, PRIV-016, SEC-004, SEC-009, SEC-034, SEC-038, SEC-042, SEC-048.
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -119,7 +106,7 @@ async fn note_client(mut request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// A failed read, render or change: a bare 500, logged once here without values (R5).
+/// A failed read, render or change: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "phone approval failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -145,8 +132,8 @@ async fn signed_in(state: &Phones, jar: &CookieJar) -> Result<BusinessPrincipal,
     }
 }
 
-/// SEC-019, SEC-048: one `authz_denied` event for `who` on `route`, under the per-client cap, and
-/// the one not-found answer; a failure to record is logged once and never changes the answer.
+/// One `authz_denied` event for `who` on `route`, under the per-client cap, and the one not-found
+/// answer; a failure to record is logged once and never changes the answer (SEC-019, SEC-048).
 async fn denied(state: &Phones, (ip, route): (IpAddr, &str), who: &BusinessPrincipal) -> Response {
     let refusal = Refusal {
         kind: SecurityEventKind::AuthzDenied,
@@ -280,8 +267,8 @@ async fn reject(
     pressed(&state, (ip, &jar), &form, Press::Reject).await
 }
 
-/// BIZ-033, SEC-004, SEC-038, SEC-048: after the cross-site and CSRF checks, the
-/// principal, then the owner check, then a step-up in the last 5 minutes, then the change.
+/// After the cross-site and CSRF checks, the principal, then the owner check, then a step-up in the
+/// last 5 minutes, then the change (BIZ-033, SEC-004, SEC-038, SEC-048).
 async fn pressed(
     state: &Phones,
     (ip, jar): (IpAddr, &CookieJar),

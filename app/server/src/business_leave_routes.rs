@@ -1,27 +1,11 @@
-//! The served leave screen and the pause question (BIZ-051, BIZ-054, SEC-038, PICK-047, PICK-046,
-//! PICK-051, SEC-009, SEC-034, SEC-042).
+//! Serves the "Leave" screen, and the question a paused business is asked about why.
 //!
-//! [`routes`] serves `GET` and `POST` [`LEAVE_ROUTE`] and [`PAUSE_REASON_ROUTE`] over `portals`'
-//! `leave_page`, `leave` and `pause_reason`, behind `refuse_cross_site` and `no_store`; every
-//! `POST` passes the CSRF form check first. `business_principal` is read first: no business
-//! person gets `signed_out`. `GET /b/leave` shows the owner the leave screen, with the BIZ-054
-//! question while `businesses::api::reason_asked` is false; anyone else gets a 303 to the home.
-//! `POST /b/leave` from a member who is not the owner is a bare 403, nothing stored
-//! (`LeaveError::NotOwner`); without a code from the last 5 minutes it is a 303 to the step-up
-//! form and back (SEC-038); on success the left screen, with the session cookie cleared because
-//! `leave` already ended every session. Each ended pick's PICK-047 or PICK-046 text was queued by
-//! `picks::api::end_for_leaving` inside `leave` (the sender the ended pending pick uses), so
-//! nothing here queues a second one. A detach failure is counted in `Left::detach_failed` and
-//! logged once by `leave`. The cards stay removed and the worker retries unconfirmed detaches.
-//! `GET /b/pause-reason` shows the question to the owner or a "Confirm and billing" member
-//! while `pause_ask_due` holds, else a 303 to the
-//! home; its `POST` stores the answer through `pause_reason` (which re-checks both) and answers 303
-//! to the home. The answer never changes routing or fees.
-//!
-//! `CardDetach` is `portals`' trait and `adapters` may name no other module, so [`ServedDetach`]
-//! is the server-local wrapper over `adapters::api::StripeCardDetach` (the orphan rule rules out
-//! the impl on the adapter type here); without Stripe settings (dev, CI) every detach is
-//! `NotSent` and counted as failed.
+//! Leaving is for the owner alone and needs a code from the last 5 minutes. `portals::api::leave`
+//! ends every session and queues the texts to homeowners with an ended pick, so queue no second
+//! text here. The business leaves even when its saved card can't be detached at Stripe: the worker
+//! tries again. The answer to the pause question never changes who gets jobs or what they pay.
+//! Requirements: BIZ-051, BIZ-054, PICK-046, PICK-047, PICK-051, SEC-009, SEC-034, SEC-038,
+//! SEC-042.
 
 use std::future::Future;
 use std::io;
@@ -103,10 +87,10 @@ pub(crate) fn register_detach(registry: &mut Registry, detach: ServedDetach) {
     });
 }
 
-/// BIZ-051, SEC-032: the detach from the Stripe settings `release_sink` reads, by its own rules:
-/// the mode (`stripe_mode`), the secret key and the base URL (`stripe_base`). With no key in dev
-/// or CI it is none. Both processes build this one at start, so a mode that is unknown or does
-/// not fit the environment always stops them, key or no key (SEC-002).
+/// The detach from the Stripe settings `release_sink` reads, by its own rules: the mode
+/// (`stripe_mode`), the secret key and the base URL (`stripe_base`). With no key in dev or CI it is
+/// none. Both processes build this one at start, so a mode that is unknown or does not fit the
+/// environment always stops them, key or no key (SEC-002, BIZ-051, SEC-032).
 ///
 /// # Errors
 /// A bad mode, a missing key in test or live, or a bad base URL, named, never a value.
@@ -177,8 +161,8 @@ impl ReasonForm {
     }
 }
 
-/// BIZ-051, BIZ-054, SEC-034, SEC-042: `GET` and `POST` [`LEAVE_ROUTE`] and
-/// [`PAUSE_REASON_ROUTE`] over `pool`, detaching cards through `detach`.
+/// `GET` and `POST` [`LEAVE_ROUTE`] and [`PAUSE_REASON_ROUTE`] over `pool`, detaching cards through
+/// `detach` (BIZ-051, BIZ-054, SEC-034, SEC-042).
 pub fn routes(pool: PgPool, detach: ServedDetach) -> Router {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let security = WebSecurity::new(pool.clone(), Arc::clone(&clock));
@@ -196,7 +180,7 @@ pub fn routes(pool: PgPool, detach: ServedDetach) -> Router {
         .layer(from_fn_with_state(security, refuse_cross_site))
 }
 
-/// A failed read or render: a bare 500, logged once here without values (R5).
+/// A failed read or render: a bare 500, logged once here without values.
 fn failed(what: &'static str) -> Response {
     tracing::warn!(what, "leave page failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -283,8 +267,8 @@ async fn leave_press(
     }
 }
 
-/// BIZ-051, SEC-009: the left screen; every session already ended, so the browser's session
-/// cookie is cleared with the same `__Host-` attributes it was set with.
+/// The left screen; every session already ended, so the browser's session cookie is cleared with
+/// the same `__Host-` attributes it was set with (BIZ-051, SEC-009).
 fn left_screen() -> Response {
     let Ok(html) = leave_page(LeaveScreen::Left, "") else {
         return failed("render");

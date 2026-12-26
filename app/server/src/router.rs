@@ -137,54 +137,29 @@ fn webhook_routes(
     vendor_alerts::layer(routes, pool.clone(), Arc::new(SystemClock))
 }
 
-/// The app's router: every module's routes, merged once here, under
-/// the request-ID and tracing layers, so every request log line carries the
-/// request ID and the matched route template, never the URI (PRIV-016,
-/// PRIV-028), and every request hands its request-log line to a background writer that queues it
-/// for the off-database stream over `pool`, so no response waits on the database (OPS-011).
-/// Call it inside the runtime (it spawns that writer). Merge routes before the layers so
-/// they apply to them. `test_control` is `laftly_core::api::TestControl::router()`, which has no
-/// routes in the release build (SEC-035). The outermost layer sets the SEC-012 security
-/// headers on every response, a 404 included. The parts' served business sign-in
-/// ([`business_signin::ServedSignIn`]) adds the two sign-in routes, always with the
-/// new-device code; its served sign-up ([`business_signup::ServedSignUp`]) the form
-/// page at `/b/signup` and its `POST` at `/b/signup/start`. The business portal
-/// ([`business_portal`]) is always merged; its vault pages read the parts' vault
-/// ([`RouterParts::with_vault`]), else the webhooks'. The homeowner's quote page is `portals`'
-/// (`/q/{token}`); its pick review step posts to the same path (`pick_flow`); the
-/// private feedback page after Done is `/f/{token}` (`feedback`); the check-in answer page
-/// the emailed check-in's buttons open is `/c/{token}/{answer}` ([`checkin`]); the email
-/// action links are `/b/a/{kind}/{object}/{token}` ([`action_links`]). The built
-/// browser files are served at `/static/<crate>/` from the parts' folder ([`static_files`]).
-/// The owner's sign-in, passkey challenge, step-up and sign-out routes are always merged
-/// ([`owner_signin`]), with the passkey relying party on the brand file's domain.
-/// The site's compiled-in stylesheet is at `/static/site/<name>` (`site::api::site_routes`);
-/// the home and how-it-works pages and the old directory paths are `site::api::page_routes`, with
-/// the parts' site settings ([`RouterParts::with_site_pages`]); the services, coverage, help
-/// and ROC complaint pages are `site::api::help_routes`, with the AI switch read in the parts'
-/// environment, `GET /help` behind [`help_forms::guard`]'s pre-session token; the request page and web chat at `/request` are `site::api::chat_routes`
-/// behind [`chat_codes::guard`], with the parts' chat keys ([`RouterParts::with_chat_codes`])
-/// and the webhooks' intake settings (default without them). A path no route serves gets
-/// `site::api::not_found`, the router's one fallback (set on the site pages' router, kept by every
-/// merge): the styled 404 page with `no-store` under every layer below, its banner read at most
-/// once a minute (WEB-027, WEB-007).
-/// `webhooks` ([`webhooks`]) adds Twilio's signature-checked inbound-text and status routes
-/// (`inbound_text`, SEC-016, SEC-039) and the placed calls' status and safety-key routes
-/// (`voice_status`, CALL-022, OPS-028); `None` adds none. `voice` ([`voice_hooks`]) adds the
-/// pool numbers' signature-checked voice webhook (`inbound_voice`, SEC-016, SEC-017) and
-/// the dialed leg's status callbacks (`call_status`,
-/// CALL-008), which applies the refusal layer itself.
-/// `pick_keys` ([`pick_code_keys`])
-/// let the page pick send its code and store the pick; `None` keeps the page's
-/// "Nothing was picked" lines. `stripe` ([`release_sink::stripe_webhook`]) adds `payments`' Stripe
-/// webhook route, whose cleared picks [`release_sink::PickReleaser`] settles, mints and releases
-/// (PICK-022, SEC-039); serve with connect info, so the socket peer is known
-/// (SEC-040). `None` adds none. The business Confirm route (`portals::api::confirm_routes_for_env`)
-/// is merged from the same Stripe hooks, with the parts' Confirm settings
-/// ([`RouterParts::with_confirm_settings`]) and shared-inbox codes
-/// ([`RouterParts::with_confirm_codes`]). Inside the request-ID and security-headers layers, every route
-/// runs under the whole-request time limit (`request_timeout`, 503 with `Retry-After`)
-/// and, innermost, the panic layer (500 naming no panic message).
+/// The app's router: every module's routes, merged once. `docs/architecture.md` section 13 lists
+/// every route.
+///
+/// Merge a new route before the `.layer(...)` calls, or it runs without them. From the inside out
+/// the layers are: the panic answer, the whole-request time limit (`request_timeout`), the request
+/// log for the off-database copy (OPS-011), the trace span, the request ID, and last the security
+/// headers, so every answer has them, a 404 included (SEC-012). A log line names the route
+/// template and never the URI, which can hold a private link (PRIV-016, PRIV-028).
+///
+/// Optional `parts` and what is missing without them (`main` requires them in test and live):
+///
+/// - `webhooks` ([`webhooks`]): Twilio's texts and delivery reports (`inbound_text`, SEC-016,
+///   SEC-039) and the reports on placed calls (`voice_status`, CALL-022, OPS-028).
+/// - `voice` ([`voice_hooks`]): calls to the masked numbers (`inbound_voice`, SEC-017) and the
+///   reports on their second leg (`call_status`, CALL-008).
+/// - `pick_keys` ([`pick_code_keys`]): sending a code and storing a pick from the quote page, which
+///   says "Nothing was picked" without them.
+/// - `stripe` ([`release_sink::stripe_webhook`]): the Stripe webhook, whose cleared picks
+///   [`release_sink::PickReleaser`] releases (PICK-022), and the confirm page's payments.
+///
+/// `test_control` has no routes in the release build (SEC-035). A path no route serves gets
+/// `site::api::not_found` (WEB-007, WEB-027). Call this inside the runtime, since it starts the
+/// request log's writer, and serve with connect info so the socket peer is known (SEC-040).
 pub fn build_router(pool: PgPool, test_control: Router, parts: impl Into<RouterParts>) -> Router {
     let RouterParts {
         hooks,
