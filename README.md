@@ -2,11 +2,13 @@
 
 Laftly (laftly.com) helps homeowners in Lake Havasu City, Arizona get quotes from local businesses without handing out a phone number. A homeowner describes the job once, by text or web chat. Businesses that do that work send quotes, and the homeowner compares them on one page. When a chosen business confirms, it pays an introduction fee of $25, $75 or $199 by job size. Homeowners never pay.
 
-Laftly is not live yet. This repository holds fake data only and no secrets.
+## Where it stands
+
+Laftly is unfinished and has never been live. The main journeys work on one computer against fake versions of every outside service, and automated tests cover them. No real vendor or server has been tried. [docs/status.md](docs/status.md) lists what works, what is missing and the known problems. This repository holds fake data only and no secrets.
 
 ## See it running
 
-You need Docker, Rust ([rustup](https://rustup.rs)), Node 26, Python 3 and `make`.
+You need Docker, Rust ([rustup](https://rustup.rs)), Node 26, Python 3.12 or newer and `make`.
 
 ```bash
 make run
@@ -14,7 +16,24 @@ make run
 
 Open <http://localhost:3000>. The first build takes several minutes. Press Ctrl+C to stop.
 
-Every start gives you an empty database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. The public pages, the request page and the sign-up and sign-in forms open straight away. Account pages ask you to sign in, and a new database has no accounts.
+To run the checks as well, install two Python packages: `python3 -m pip install pytest==9.1.1 PyYAML==6.0.1`. The full check, `make check`, also needs PostgreSQL 16 installed on Debian or Ubuntu with `sudo`, more than an hour, and about 35 GB of disk. [docs/status.md](docs/status.md) says which tests fail there today and why.
+
+Every start gives you an empty database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. The public pages open straight away. A new database has no accounts and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
+
+### Try it
+
+No phone or inbox is needed. The fakes show what was sent:
+
+- **Codes:** `http://localhost:4010/_stand_in/twilio/code?to=%2B19285550142` shows the newest code for +1 928 555 0142. Put any phone (`%2B1` and ten digits) or email address after `to=`.
+- **Emails:** <http://localhost:4010/_stand_in/resend/emails>. Links in them start with `https://laftly.com`. Change that part to `http://localhost:3000`.
+
+1. **Wait for the fake license list.** It loads at the next full hour after you start. Before that, sign-up says it is saved and goes no further.
+2. **Sign up a business** at `/b/signup`: "Example Plumbing Co", ROC license `ROC100001`, any made-up email, and tick "Plumbing repair" and the consent box. The phone code goes to 928-555-0142. The next code comes by email.
+3. **Sign in** at `/b/sign-in` with that email. Open the emailed link, then look up the code by email address. Choose the jobs and tick Lake Havasu City.
+4. **Ask for a quote** at `/request`: "My kitchen faucet is dripping", a made-up number such as 928-555-0177, ZIP 86403. Answer the questions, give a fake name and address, and send `SEND`.
+5. **See the job card** at `/b/jobs/1001` as the business. Its quote form opens only from the job card email, which waits until 8 a.m. Arizona time if you do this at night.
+
+By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. The owner portal has no login in a local run yet. The browser tests in `tests/e2e/` cover both. Code requests are limited, so restart if codes stop coming.
 
 ## How it fits together
 
@@ -42,12 +61,24 @@ The app is written in Rust: one web program, one background worker and one Postg
 
 | You want to | Read |
 |---|---|
+| Know what works and what doesn't | [docs/status.md](docs/status.md) |
+| Decide whether to take it over | [docs/buyers-guide.md](docs/buyers-guide.md) |
 | Find your way around, as a person or an AI agent | [AGENTS.md](AGENTS.md) |
 | Make a change | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Know what the product must do | [docs/spec/index.md](docs/spec/index.md) |
 | See the design in four pictures | [docs/architecture/pictures.md](docs/architecture/pictures.md) |
 | Understand the design in full | [docs/architecture.md](docs/architecture.md) |
-| Run the live service | [docs/owner-guide.md](docs/owner-guide.md), [docs/runbook.md](docs/runbook.md) |
-| Pick up the build where it stopped | [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) |
+| Run the service, once it is live | [docs/owner-guide.md](docs/owner-guide.md), [docs/runbook.md](docs/runbook.md) |
+
+## What is in this repository
+
+AI sessions built Laftly from a written plan, and their working papers are kept here beside the product. You can ignore the second row unless you restart that build.
+
+| | Folders and files |
+|---|---|
+| **The product** | `app/` (the code), `migrations/` (database), `tests/`, `docs/spec/` (requirements), `docs/catalog/` and `docs/legal/` (loaded by the app, so don't move them), `stand_ins/` (fake vendors), `twin/` (a simulation of the business), `dev/`, `perf/`, `schemas/`, `scripts/` (checks) |
+| **How it was built** | `kit/` and `runner/` (task plan and build robot), `sources/` (original documents), `BUILD_BRIEF.md`, `CC_START.md`, `PHONE_SETUP.md`, `docs/decisions.md`, `docs/handoff/`, `docs/reviews/`, `docs/audit/`, `docs/pilot/`, and `tests/test_*.py` (tests of the build robot and the checks) |
+
+The automated build is paused. [docs/CONTINUE-HERE.md](docs/CONTINUE-HERE.md) is its operator's log.
 
 The GitHub repository keeps its old name, `askhava`, for now. It is public only to avoid build costs and becomes private when the build is done.

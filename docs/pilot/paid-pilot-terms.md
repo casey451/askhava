@@ -1,4 +1,4 @@
-# Ask Hava Paid Pilot Terms, version <date>
+# Historical, October 2026, old name, do not send: Ask Hava Paid Pilot Terms, version <date>. For where the product stands now, read [status.md](../status.md)
 
 *For businesses during the hand-run test (D-470). Send this to every signed-up business before the first paid week. A business must accept it on the acceptance form before it gets a job card in a paid week. Replace `<date>`, `<postal address>` and `<help email>` before sending. Keep each accepted version.*
 

@@ -1,4 +1,4 @@
-# Build readiness assessment
+# Historical, October 2026: was the plan ready for the build to start? Not a statement about the product; for that, read [status.md](status.md)
 
 **Issued:** October 28, 2026, pre-build engineering audit (D-479). **Re-issued at:** each stage boundary, the account checkpoint, and before Gate C (`docs/governance.md` section 10).
 

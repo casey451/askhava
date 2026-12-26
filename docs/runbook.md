@@ -12,9 +12,9 @@ Lines stay within 80 characters (`tests/docs/test_runbook.py`).
 
 The app host is Railway Pro if its Postgres Backups tab shows point-in-time
 recovery, otherwise Render (D-024). Check the tab before Gate C and note what
-it showed in `docs/deploy.md`. Either way a restore lands in a new database
-service, and the nightly encrypted export to separate storage stays, since
-host backups fail with the host account (OPS-013).
+it showed in `docs/deploy.md` (not written yet). Either way a restore lands in
+a new database service, and the nightly encrypted export to separate storage
+stays, since host backups fail with the host account (OPS-013).
 
 ## 2. Outages
 

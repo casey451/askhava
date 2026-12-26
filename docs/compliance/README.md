@@ -1,4 +1,4 @@
-# Laftly security readiness (ISO/IEC 27001:2022) — index
+# Historical, November 2026: draft index for ISO/IEC 27001:2022 readiness, not kept current. For where the product stands now, read [status.md](../status.md)
 
 **Status:** draft for owner review (D-2740, November 11, 2026). Nothing here is approved, certified or a legal conclusion. Items that need Casey or counsel say so.
 
