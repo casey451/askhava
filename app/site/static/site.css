@@ -753,6 +753,14 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
 .chat-form > p { margin-block: 8px; }
 .chat-form > p:first-of-type { margin-bottom: 4px; }
 .chat-form > p[id$="-hint"] { margin-top: 4px; }
+/* Keep Send beside the message on wider screens so Tab never lands on a partly visible button. */
+@media (min-width: 768px) {
+  .chat-form:has(#chat-words) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; }
+  .chat-form:has(#chat-words) > * { grid-column: 1 / -1; }
+  .chat-form:has(#chat-words) > p { margin-block: 0; }
+  .chat-form > p:has(#chat-words) { grid-column: 1; margin-bottom: 0; }
+  .chat-form > p:has(#chat-words) + p { grid-column: 2; align-self: end; }
+}
 
 /* The Spanish pages, the legal pages and the data and help pages (WEB-027, WEB-029):
    the Spanish how it works and business pages reuse the English .how-step, .fee-table and
