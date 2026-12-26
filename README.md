@@ -11,18 +11,22 @@ Laftly is unfinished and has never been live. The main journeys work on one comp
 You need Docker, Rust ([rustup](https://rustup.rs)), Node 26, Python 3.12 or newer and `make`.
 
 ```bash
-make run
+make demo
 ```
 
-Open <http://localhost:3000>. The first build takes several minutes. Press Ctrl+C to stop.
+This starts Laftly with made-up people already in it, then prints links to open: a homeowner's request with three quotes, a pick waiting for the business to confirm, a confirmed and paid job, a business's portal and billing, and the owner's pages. Each link signs your browser in as that person. The first build takes several minutes, and filling in the demo takes a minute or two more. Use Chrome, Edge or Firefox (tried only in Chromium so far). Press Ctrl+C to stop.
+
+The script, [dev/demo.py](dev/demo.py), signs up the businesses, asks for the quotes and picks through the real pages. Nothing is written straight into the database.
+
+To start with nothing in it instead, run `make run` and open <http://localhost:3000>.
 
 To run the checks as well, install two Python packages: `python3 -m pip install -r requirements-dev.txt`. The full check, `make check`, works only on Debian or Ubuntu. It needs PostgreSQL 16 installed there, `sudo`, more than an hour and about 35 GB of disk. On any other system use `make test MODULE=<name>` for one module; GitHub runs the full set.
 
-Every start gives you an empty database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. The public pages open straight away. A new database has one account, the owner's, and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
+Both commands start with a new database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. After `make run` the public pages open straight away. That database has one account, the owner's, and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
 
 ### Try it
 
-No phone or inbox is needed. The fakes show what was sent:
+These are the steps by hand, after `make run`. No phone or inbox is needed. The fakes show what was sent:
 
 - **Codes:** `http://localhost:4010/_stand_in/twilio/code?to=%2B19285550142` shows the newest code for +1 928 555 0142. Put any phone (`%2B1` and ten digits) or email address after `to=`.
 - **Emails:** <http://localhost:4010/_stand_in/resend/emails>. Links in them start with `https://laftly.com`. Change that part to `http://localhost:3000`.
@@ -33,7 +37,7 @@ No phone or inbox is needed. The fakes show what was sent:
 4. **See the job card** at `/b/jobs/1001` as the business. "Send a quote" opens the quote form, as the link in the job card email does. That email waits until 8 a.m. Arizona time if you do this at night.
 5. **Open the owner's pages** at `/owner/sign-in`. `make run` prints a new password and an authenticator secret each time it starts. Add the secret to any authenticator app as a setup key, and the app shows the code to type. Then open `/owner/health`, `/owner/money` or `/owner/scorecard`.
 
-By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. The browser tests in `tests/e2e/` cover that step. Code requests are limited, so restart if codes stop coming.
+By hand, the journey stops at payment: the card form comes from Stripe itself and needs real Stripe test keys, which this copy does not have. A job with no fee, like the waiting one in the demo, can be confirmed without a card. For the paid job the demo sends the fake card itself, and the browser tests in `tests/e2e/` cover that step too. Code requests are limited, so restart if codes stop coming.
 
 ## How it fits together
 

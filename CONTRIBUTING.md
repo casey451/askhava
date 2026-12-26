@@ -7,7 +7,7 @@ This is the whole path for a person, or an agent, making a change outside the bu
 3. **Look for a recipe.** Run `grep -n '(change)' app/<module>/NOTES.md`.
 4. **Branch from the latest `main`** as `claude/<short-name>`. **The checks run only on branches whose names start with `claude/`** (and on Dependabot's). A branch with any other name gets no checks, so its pull request can't be merged. The prefix says nothing about who wrote the change. `claude/task/` is only for the build runner.
 5. **Change the code and its test together.** Write comments the way [docs/code-docs.md](docs/code-docs.md) sections 3 and 4 show. Use fake data only. Never weaken a test to make it pass. Change what a test expects only when the rule itself changes, and log that. (The rule about tests you don't own is for numbered build tasks.)
-6. **Check it.** Run `make test MODULE=payments` as you go, then stop `make run` (the checks use its ports) and run `make check` before you push. If you can't run `make check` (the [README](README.md) says what it needs), run `bash scripts/prehandin.sh --quick --base origin/main` and `python3 -m pytest tests/docs -q`, and say in the pull request what did not run.
+6. **Check it.** Run `make test MODULE=payments` as you go, then stop `make run` or `make demo` (the checks use their ports) and run `make check` before you push. If you can't run `make check` (the [README](README.md) says what it needs), run `bash scripts/prehandin.sh --quick --base origin/main` and `python3 -m pytest tests/docs -q`, and say in the pull request what did not run.
 7. **Open a small pull request** that says what changed, why, and what you ran.
 
 ## What needs more care
@@ -24,5 +24,6 @@ This is the whole path for a person, or an agent, making a change outside the bu
 | Command | What it does |
 |---|---|
 | `make run` | Runs Laftly locally with fake vendors, a new database and a new owner login |
+| `make demo` | The same, already filled with fake businesses, quotes and jobs, with links to the pages |
 | `make test MODULE=payments` | Tests one module's own code; safe while `make run` is running |
 | `make check` | Runs most of what GitHub checks; the [README](README.md) says what it needs and how long it takes |

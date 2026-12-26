@@ -33,7 +33,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `schemas/` | JSON schemas for the AI intake reading and writing calls. |
 | `perf/` | Route benchmarks over seeded fake data. |
 | `scripts/` | The checks that smoke and `Ci` run, plus plan tools. |
-| `dev/` | `local.py`, which runs the whole product on your computer (`make run`). |
+| `dev/` | `local.py`, which runs the whole product on your computer (`make run`), and `demo.py`, which then fills it with fake people, quotes and jobs (`make demo`). |
 | `sources/` | The original source documents, read-only. They hold superseded values (old fees, old name). Start from `docs/spec/`, which cites these by line; `CLAUDE.md` gives the order of authority. |
 | `.sqlx/` | Generated offline query data (`cargo sqlx prepare`). Never edit by hand. |
 
