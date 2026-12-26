@@ -14,8 +14,9 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | How is it built? | [Four pictures](architecture/pictures.md), then [the full design](architecture.md) and [every database table](architecture/03-tables.md) |
 | What must it do? | [The requirements](spec/index.md), one numbered line each |
 | Can I run it? | [README](../README.md), "See it running" |
-| How is personal data protected? | [The threat model](threat-model.md) and [the contact vault](architecture/08-contact-vault.md). They describe the design; some controls in them are not built yet. A short overview is not done yet |
+| How is personal data protected? | [Security overview](security-overview.md): one page on what is protected, by what, and what hasn't been done. Behind it are [the contact vault](architecture/08-contact-vault.md) and [the threat model](threat-model.md) |
 | Has an outsider tested its security? | Not done yet |
+| How does someone report a security problem? | [SECURITY.md](../SECURITY.md). A private channel on GitHub is not done yet |
 | How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
 | How do I deploy it? | [Deploy guide](deploy.md): written, never tried on a host. A live start is blocked until file storage is built |
 | How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test, and its command run once by hand on one computer. No rehearsal on a real host yet |
@@ -73,7 +74,7 @@ A full plan for this is not done yet. The [owner guide](owner-guide.md) has a "T
 ## How it was built
 
 - **AI sessions wrote nearly all the code and tests**, from a written specification, starting in October 2026. The owner set the rules and made the business decisions. The commit history shows no outside contributor. GitHub shows most commits under the owner's name, whoever or whatever wrote them.
-- **Which tools had access:** Anthropic's Claude Code, on cloud machines and GitHub Actions, could read and change the repository. Other AI services did research, reviewed designs and read the code for bugs. The project's rules gave no tool a live vendor key, a hosting key or a real person's data, and everything here is fake data.
+- **Which tools had access:** Anthropic's Claude Code, on cloud machines and GitHub Actions, could read and change the repository. Other AI tools (ChatGPT, Codex, Hermes, DeepSeek, Grok, Freebuff and Cursor) did research, reviewed designs, read the code for bugs and wrote some fixes, and some could push branches of their own. The [vendor list](compliance/asset-data-vendor-inventory.md) says what each could do. The project's rules gave no tool a live vendor key, a hosting key or a real person's data, and everything here is fake data.
 - **How a change got in:** a numbered task, a separate AI review, and automated checks before each merge. No review by a human engineer is on record.
 - **Checks run only on branches named `claude/**`** (and Dependabot's). A branch with any other name gets no checks, so it can't be merged. [CONTRIBUTING.md](../CONTRIBUTING.md) has the steps.
 - **Where the build history lives:** `kit/` and `runner/` (task plan and build runner), `sources/` (original documents), `docs/decisions.md` (every decision, to search and not to read), `docs/handoff/`, `docs/reviews/`, `docs/audit/`, [`docs/archive/`](archive/README.md) (old papers) and the branch `claude/kit-state`. You don't need any of it to understand or run the product.

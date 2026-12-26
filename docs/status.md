@@ -81,7 +81,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
 - **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.
-- **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security.
+- **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security. [The security overview](security-overview.md) says what is built and what isn't.
 
 ## Reviews still owed
 

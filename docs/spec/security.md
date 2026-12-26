@@ -1,6 +1,6 @@
 # Spec: Security (OWASP ASVS Level 2)
 
-Prefix: `SEC` · Modules: all · Format and checks: [index.md](index.md)
+Prefix: `SEC` · Modules: all · Format and checks: [index.md](index.md) · **Status, December 26, 2026: these are the rules the product must meet, and not all of them are met yet.** OWASP ASVS was used as a guide; no requirement-by-requirement assessment has been done. Not built or not done yet: Resend and Lob webhooks (SEC-039, SEC-050, SEC-051; T133, T659); the real host, domain, DNS, mail records and separate live project (SEC-003, SEC-025, SEC-050, SEC-052, SEC-053, SEC-054; T135); the scan of a running site (SEC-023; T138); the final audit (SEC-022; T140). Paused since December 19: the nightly comparison with Stripe's published addresses (SEC-049). A few smaller follow-ups are tracked privately with the owner. What is built, with its code and test: [the security overview](../security-overview.md).
 
 - **SEC-001** No key or secret appears in code, logs, fixtures, screenshots, PR text or plain environment variables (the running app reads keys only from the app host's secret variables, as `BUILD_BRIEF.md:64` allows; D-454), and gitleaks fails the build on any hit. Source: `BUILD_BRIEF.md:62`, `BUILD_BRIEF.md:297`, `BUILD_BRIEF.md:298`.
 - **SEC-002** All configuration comes from environment variables validated at startup, and the app refuses to start if a live key appears in a test environment or a test key in live. Source: `BUILD_BRIEF.md:521`.
