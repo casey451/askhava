@@ -14,6 +14,7 @@ use std::net::IpAddr;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::resolve_source_code;
+use laftly_core::api::database_failure as dberr;
 use laftly_messaging::api::{
     CONFIRMATION_TEMPLATE, Detected, Language, RevokeChannel, SendWindow, detect_opt_out, render,
     send_window, suppress_indexed,
@@ -25,8 +26,7 @@ use laftly_privacy::api::{
 };
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
-use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 use thiserror::Error;
 
 use crate::conversation::{BUSINESS_SIGNUP_TEMPLATE, shows_business_intent};
@@ -309,7 +309,7 @@ pub async fn start_chat(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 fn digest(key: &SecretString) -> Vec<u8> {
@@ -383,11 +383,11 @@ pub async fn admit_chat(
         return Ok(ChatAdmit::Refused);
     }
     let proof = Sha256::digest([b"laftly.web_chat.browser\0", browser.proof.as_bytes()].concat());
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let admit = admit_in(&mut tx, key, (browser, &proof), (post, g_code, now)).await;
     match admit {
-        Ok(_) => tx.commit().await.map_err(|_| IntakeError::Database)?,
-        Err(_) => tx.rollback().await.map_err(|_| IntakeError::Database)?,
+        Ok(_) => tx.commit().await.map_err(dberr(IntakeError::Database))?,
+        Err(_) => tx.rollback().await.map_err(dberr(IntakeError::Database))?,
     }
     admit
 }
@@ -413,7 +413,7 @@ async fn admit_in(
         )
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| IntakeError::Database)?
+        .map_err(dberr(IntakeError::Database))?
     {
         return new_session(tx, id, browser, now).await;
     }
@@ -440,7 +440,7 @@ async fn new_session(
     sqlx::query!("DELETE FROM intake.web_chat_session WHERE id = $1", id)
         .execute(tx)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(dberr(IntakeError::Database))?;
     Ok(ChatAdmit::Busy)
 }
 
@@ -465,7 +465,7 @@ async fn bound(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(dberr(IntakeError::Database))?;
     let Some(row) = row else {
         return Ok(match post {
             ChatPost::Screen(_) => ChatAdmit::Go,
@@ -493,7 +493,7 @@ async fn bound(
     )
     .execute(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(dberr(IntakeError::Database))?;
     Ok(ChatAdmit::Go)
 }
 
@@ -506,7 +506,7 @@ async fn session(db: &mut PgConnection, key: &SecretString) -> Result<Session, C
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(dberr(IntakeError::Database))?
     .ok_or(ChatError::UnknownSession)?;
     Ok(Session {
         id: row.id,
@@ -599,7 +599,7 @@ async fn verified_turn(
     settings: Settings,
     (s, contact, request): (Session, Uuid, Uuid),
 ) -> Result<ChatAnswer, ChatError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     if !still_open(&mut tx, contact, request).await? {
         let current = lock_session(&mut tx, key).await?;
         if current.age_stopped {
@@ -610,7 +610,7 @@ async fn verified_turn(
             return Err(ChatError::UnknownSession);
         }
         start_again(&mut tx, s.id, msg).await?;
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(dberr(IntakeError::Database))?;
         return pre_code_turn(db, key, msg, settings).await;
     }
     let current = lock_session(&mut tx, key).await?;
@@ -635,7 +635,7 @@ async fn verified_turn(
     if age_stop(msg.words).is_some() {
         mark_age_stopped(&mut tx, s.id).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(answer)
 }
 
@@ -704,7 +704,7 @@ async fn stopped_turn(
     let (Some(contact), Some(AgeStop::Under13)) = (s.contact, age_stop(msg.words)) else {
         return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let homeowner = lock_homeowner_of(&mut tx, contact).await?;
     let current = lock_session(&mut tx, key).await?;
     if current.age_stopped && current.contact == Some(contact) {
@@ -712,7 +712,7 @@ async fn stopped_turn(
         if let Some(homeowner) = homeowner {
             crate::age_purge::purge_sender(&mut tx, (homeowner, contact), msg.received_at).await?;
         }
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(dberr(IntakeError::Database))?;
     }
     stopped_answer(&current, msg.words, settings).map_err(ChatError::from)
 }
@@ -734,7 +734,7 @@ pub async fn lock_homeowner_of(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// Lock the session and read its current state, never the pre-Verify snapshot.
@@ -745,7 +745,7 @@ async fn lock_session(tx: &mut PgConnection, key: &SecretString) -> Result<Sessi
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(dberr(IntakeError::Database))?
     .ok_or(ChatError::UnknownSession)?;
     session(tx, key).await
 }
@@ -757,7 +757,7 @@ async fn pre_code_turn(
     msg: &ChatIn<'_>,
     settings: Settings,
 ) -> Result<ChatAnswer, ChatError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let s = lock_session(&mut tx, key).await?;
     if s.age_stopped {
         return stopped_answer(&s, msg.words, settings).map_err(ChatError::from);
@@ -771,7 +771,7 @@ async fn pre_code_turn(
         forget_session(&mut tx, s.id).await?;
     }
     let answer = screen(msg.words, settings)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(answer)
 }
 
@@ -932,7 +932,7 @@ pub(crate) async fn forget_session(tx: &mut PgConnection, id: Uuid) -> Result<()
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// INT-038: persist the bar without changing the retained data of a 13–17 stop.
@@ -944,7 +944,7 @@ pub(crate) async fn mark_age_stopped(tx: &mut PgConnection, id: Uuid) -> Result<
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// INT-038, PRIV-007: bars a verified page session for its age stop before the
@@ -972,7 +972,7 @@ async fn opt_out(
     how: Detected,
     now: Timestamp,
 ) -> Result<ChatAnswer, ChatError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let digests = phone_digests(&mut tx, contact)
         .await
         .map_err(|_| ChatError::Vault)?;
@@ -987,7 +987,7 @@ async fn opt_out(
     )
     .await
     .map_err(|_| IntakeError::Outbox)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     let kept = s.language.as_deref().map(language_from_code);
     confirmation(how, kept.unwrap_or(Language::En)).map_err(ChatError::from)
 }
@@ -1041,7 +1041,7 @@ async fn start_again(db: &mut PgConnection, id: Uuid, msg: &ChatIn<'_>) -> Resul
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// The pre-code screen (INT-002, INT-004, INT-020, INT-038, CON-008, CON-010): the stem
@@ -1091,7 +1091,7 @@ async fn first_message(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// CON-025, TXT-038, PRIV-001, SEC-055: the typed `number` goes into the vault (or is found there
@@ -1133,14 +1133,14 @@ pub async fn send_code_pooled<C: CodeStep>(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<bool, ChatError> {
-    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     let claimed = claim_for_send(&mut db, (vault, code), key, number, now).await?;
     drop(db);
     let Some((ids, number, idempotency)) = claimed else {
         return Ok(false);
     };
     let sid = code.send_sid(&verify_to(&number), &idempotency).await?;
-    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     Ok(sent(&mut db, ids, sid.as_deref(), now).await?)
 }
 
@@ -1198,7 +1198,7 @@ async fn claim_send(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<Option<i32>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let Some(row) = sqlx::query!(
         "SELECT code_generation, (contact_id = $2 AND code_sent_at IS NOT NULL \
          AND code_used_at IS NULL AND code_expires_at > $3) IS TRUE AS \"live!\", \
@@ -1212,7 +1212,7 @@ async fn claim_send(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(dberr(IntakeError::Database))?
     else {
         return Ok(None);
     };
@@ -1231,9 +1231,9 @@ async fn claim_send(
         )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| IntakeError::Database)?
+        .map_err(dberr(IntakeError::Database))?
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(Some(generation))
 }
 
@@ -1266,7 +1266,7 @@ async fn sent(
     .execute(db)
     .await
     .map(|done| done.rows_affected() == 1)
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// The number the code step is given, the same `+1` and ten digits the vault indexes.
@@ -1375,14 +1375,14 @@ pub async fn check_code_replay_pooled<C: CodeStep>(
     at: (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
     let parts = (vault, code);
-    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     let (s, to) = match reserve_check(&mut db, parts, key, (number, typed), at).await? {
         Ok(attempt) => attempt,
         Err(done) => return Ok((done, Vec::new())),
     };
     drop(db);
     let answer = code.check(&to, typed.trim()).await;
-    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     finish_check(&mut db, parts, key, (s, answer), (said, true), at).await
 }
 
@@ -1428,7 +1428,7 @@ async fn open_checked<C: CodeStep>(
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
     let raw = capped(said);
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let s = match relock(&mut tx, key, s, (chat.settings, now)).await? {
         Ok(s) => s,
         Err(done) => return rolled_back(tx, done).await,
@@ -1440,26 +1440,26 @@ async fn open_checked<C: CodeStep>(
         && !attaching
         && let Some(done) = replay_stop(&mut tx, &s, raw, chat, now).await?
     {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(dberr(IntakeError::Database))?;
         return Ok((done, Vec::new()));
     }
     require_web(&mut tx, code).await?;
     let (done, fresh) = open_verified(&mut tx, &s, chat, now).await?;
     if !(replay_page && fresh) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(dberr(IntakeError::Database))?;
         return Ok((done, Vec::new()));
     }
     if attaching && (age_stop(raw).is_some() || detect_opt_out(raw).is_some()) {
-        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        tx.rollback().await.map_err(dberr(IntakeError::Database))?;
         return stop_alone(db, &s, raw, (chat, now)).await;
     }
     match replay_fresh(&mut tx, (vault, &s), &done, (raw, now), chat.settings).await? {
         Replay::Page(page) => {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
+            tx.commit().await.map_err(dberr(IntakeError::Database))?;
             Ok((done, page))
         }
         Replay::Age(stop) => {
-            tx.rollback().await.map_err(|_| IntakeError::Database)?;
+            tx.rollback().await.map_err(dberr(IntakeError::Database))?;
             Ok((under_age(db, &s, raw, chat, stop).await?, Vec::new()))
         }
     }
@@ -1470,7 +1470,7 @@ async fn rolled_back(
     tx: sqlx::Transaction<'_, sqlx::Postgres>,
     done: Checked,
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
-    tx.rollback().await.map_err(|_| IntakeError::Database)?;
+    tx.rollback().await.map_err(dberr(IntakeError::Database))?;
     Ok((done, Vec::new()))
 }
 
@@ -1482,9 +1482,9 @@ async fn stop_alone(
     raw: &str,
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let stopped = replay_stop(&mut tx, s, raw, chat, now).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok((stopped.ok_or(IntakeError::Database)?, Vec::new()))
 }
 
@@ -1536,7 +1536,7 @@ async fn live(tx: &mut PgConnection, s: &Session, now: Timestamp) -> Result<bool
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// Whether `open_verified` would attach this session to the contact's open request. The
@@ -1708,7 +1708,7 @@ async fn reserve(db: &mut PgConnection, s: &Session, now: Timestamp) -> Result<b
     .execute(db)
     .await
     .map(|done| done.rows_affected() == 1)
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// SEC-055: the answer when no try could be reserved: an existing result, the cap, or `Wrong`.
@@ -1751,7 +1751,7 @@ async fn wrong_try(db: &mut PgConnection, id: Uuid) -> Result<(), IntakeError> {
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// Whether this session made a new request, needs to join an existing one,
@@ -1779,7 +1779,7 @@ async fn try_open(
     if models::open_conversation(tx, contact).await?.is_some() {
         return Ok(Opening::Existing);
     }
-    let mut attempt = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut attempt = tx.begin().await.map_err(dberr(IntakeError::Database))?;
     let admitted = admit_new_request(&mut *attempt, (contact, ip), now)
         .await
         .map_err(|_| ChatError::Limit)?;
@@ -1787,20 +1787,26 @@ async fn try_open(
         let homeowner = models::homeowner_for(&mut attempt, contact, now).await?;
         let ids = (homeowner, first);
         if let Some(request) = models::open(&mut attempt, ids, names, now).await? {
-            attempt.commit().await.map_err(|_| IntakeError::Database)?;
+            attempt
+                .commit()
+                .await
+                .map_err(dberr(IntakeError::Database))?;
             return Ok(Opening::Fresh { homeowner, request });
         }
     } else if models::open_conversation(&mut attempt, contact)
         .await?
         .is_none()
     {
-        attempt.commit().await.map_err(|_| IntakeError::Database)?;
+        attempt
+            .commit()
+            .await
+            .map_err(dberr(IntakeError::Database))?;
         return Ok(Opening::Refused);
     }
     attempt
         .rollback()
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(dberr(IntakeError::Database))?;
     Ok(Opening::Existing)
 }
 
@@ -1924,7 +1930,7 @@ async fn set_source(tx: &mut PgConnection, id: Uuid, source: &str) -> Result<(),
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// CON-005: one genuine consent presentation per verified session and conversation.
@@ -1952,7 +1958,7 @@ async fn record(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(dberr(IntakeError::Database))?;
     audit_action(tx, Actor::Homeowner(homeowner), "intake.consent_shown", id).await?;
     Ok(())
 }
@@ -1975,7 +1981,7 @@ async fn verified(
     )
     .execute(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(dberr(IntakeError::Database))?;
     if done.rows_affected() != 1 {
         return Err(IntakeError::Database);
     }

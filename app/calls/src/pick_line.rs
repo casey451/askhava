@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -37,5 +38,5 @@ pub async fn pick_has_line(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }

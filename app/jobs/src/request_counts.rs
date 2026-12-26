@@ -8,6 +8,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{HandlerError, NewTask, TaskError, enqueue};
 use laftly_ops::api::record_request_counts;
 use serde_json::json;
@@ -68,7 +69,7 @@ pub async fn report_request_counts(db: &mut PgConnection, now: Timestamp) -> Res
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let counts: Vec<(String, u32)> = rows
         .into_iter()
         .map(|r| (r.trade, u32::try_from(r.requests).unwrap_or(u32::MAX)))

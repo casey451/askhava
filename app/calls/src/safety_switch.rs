@@ -10,6 +10,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -85,7 +86,7 @@ async fn latest(conn: &mut PgConnection) -> Result<Option<Approval>, CallsError>
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row.filter(|r| r.is_on) else {
         return Ok(None);
     };
@@ -161,14 +162,17 @@ async fn store(
     approval: Option<&Approval>,
     now: Timestamp,
 ) -> Result<SwitchChange, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended('calls.safety_switch', 407))) AS lock"#
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let was_on = latest(&mut tx).await?.is_some();
     if was_on == approval.is_some() {
         return Ok(SwitchChange::Unchanged);
@@ -189,7 +193,7 @@ async fn store(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let (from, to) = if was_on { ("on", "off") } else { ("off", "on") };
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
@@ -199,6 +203,8 @@ async fn store(
         change: Change::Status { from, to },
     };
     audit(&mut tx, &entry).await.map_err(|_| CallsError::Ops)?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(SwitchChange::Changed)
 }

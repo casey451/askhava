@@ -9,6 +9,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -116,7 +117,7 @@ pub async fn record_help_keyword(
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// CON-034: whether `contact` texted HELP within [`HELP_ANSWERED_WITHIN`] before `at`.
@@ -139,7 +140,7 @@ pub async fn help_keyword_recent(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// OPS-036, JOB-006: one help message from `asker`, its words kept under `body_ref`, at
@@ -176,7 +177,7 @@ pub async fn open_help_request(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     add_message(db, request, body_ref, (false, at)).await?;
     let show_from = if notify {
         due - SignedDuration::from_hours(24)
@@ -195,14 +196,14 @@ async fn already_kept(db: &mut PgConnection, body_ref: Uuid) -> Result<Option<Uu
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     sqlx::query_scalar!(
         "SELECT request_id FROM ops.help_message WHERE body_ref = $1 AND NOT from_owner LIMIT 1",
         body_ref,
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// The asker's newest open request opened within the join window before `at`.
@@ -227,7 +228,7 @@ async fn joinable(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// The requests notified in `at`'s Arizona day, up to `at`.
@@ -240,7 +241,7 @@ async fn notified_today(db: &mut PgConnection, at: Timestamp) -> Result<i64, Ops
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 async fn add_message(
@@ -260,7 +261,7 @@ async fn add_message(
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// OPS-036: the owner's reply on `request`, its words kept under `body_ref` by the caller.
@@ -289,7 +290,10 @@ pub async fn set_help_closed(
     (closed, at): (bool, Timestamp),
 ) -> Result<bool, OpsError> {
     // Keep both writes together even for the owner portal's bare connection.
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let moved = sqlx::query_scalar!(
         "UPDATE ops.help_request SET closed_at = CASE WHEN $2 THEN $3::timestamptz END \
          WHERE id = $1 AND (closed_at IS NULL) = $2 RETURNING id",
@@ -299,7 +303,7 @@ pub async fn set_help_closed(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if moved.is_some() {
         if closed {
             sqlx::query!(
@@ -311,12 +315,14 @@ pub async fn set_help_closed(
             )
             .execute(&mut *tx)
             .await
-            .map_err(|_| OpsError::Database)?;
+            .map_err(database_failure(OpsError::Database))?;
         } else {
             add_push_item(&mut tx, HELP_PUSH_ITEM, (HELP_PUSH_ITEM, request), at).await?;
         }
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(moved.is_some())
 }
 
@@ -352,7 +358,7 @@ pub async fn open_help_requests(db: &mut PgConnection) -> Result<Vec<(Uuid, Time
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.id, r.due_at.to_jiff()))
@@ -375,7 +381,7 @@ pub async fn help_request(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?
+    .map_err(database_failure(OpsError::Database))?
     else {
         return Ok(None);
     };
@@ -386,7 +392,7 @@ pub async fn help_request(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(Some(HelpRequest {
         id: r.id,
         asker: r.asker,

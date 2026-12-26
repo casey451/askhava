@@ -13,6 +13,7 @@
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
@@ -42,7 +43,7 @@ pub async fn confirm_deadline(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(due.flatten().map(|t| t.to_jiff()))
 }
 

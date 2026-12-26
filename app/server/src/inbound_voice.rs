@@ -25,6 +25,7 @@ use laftly_calls::api::{
     greeting_twiml, hangup_twiml, link_after_dial, pin_prompt_twiml, readback_twiml,
     voice_confirm_reporting, voice_turn_reporting,
 };
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, read_staff_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::pool::PoolConnection;
@@ -191,7 +192,10 @@ pub(crate) struct TurnConn {
 impl TurnConn {
     /// One connection from `pool`, closed on drop unless finished.
     pub(crate) async fn acquire(pool: &PgPool) -> Result<Self, CallsError> {
-        let conn = pool.acquire().await.map_err(|_| CallsError::Database)?;
+        let conn = pool
+            .acquire()
+            .await
+            .map_err(database_failure(CallsError::Database))?;
         Ok(Self {
             conn,
             finished: false,

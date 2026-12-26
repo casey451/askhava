@@ -13,6 +13,7 @@ use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::LicenseSource;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -286,7 +287,10 @@ pub async fn lookup_while_list_fails(
             break;
         };
         if outcome != LookupOutcome::Unknown {
-            let mut conn = pool.acquire().await.map_err(|_| ImportError::Database)?;
+            let mut conn = pool
+                .acquire()
+                .await
+                .map_err(database_failure(ImportError::Database))?;
             let active = outcome == LookupOutcome::Active;
             record_lookup(&mut conn, business, &number, active, at).await?;
         }

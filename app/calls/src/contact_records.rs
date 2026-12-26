@@ -1,6 +1,7 @@
 //! Says whether `calls` still holds a contact, asked before that contact is deleted.
 //! Requirements: CALL-002, PRIV-032.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -19,5 +20,5 @@ pub async fn contact_has_line(db: &mut PgConnection, contact: Uuid) -> Result<bo
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }

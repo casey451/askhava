@@ -12,6 +12,7 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_payments::api::{IntentStripe, ReleaseSink};
 use sqlx::PgConnection;
 
@@ -93,7 +94,7 @@ pub(super) async fn consume_press_code(
                 real,
             )
             .await
-            .map_err(|_| PortalsError::Database),
+            .map_err(database_failure(PortalsError::Database)),
         None => Ok(!confirm_code_needed(tx, mine.who.member(), true).await?),
     }
 }

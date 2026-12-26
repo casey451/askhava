@@ -12,6 +12,7 @@
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, brand};
 use laftly_messaging::api::{RevokeChannel, suppress_logged};
 use laftly_ops::api::{Actor, AuditEntry, Change, acknowledge_alert, audit, audit_once, audited};
@@ -419,7 +420,10 @@ async fn claimed_phone(
     call: &SafetyCall,
     now: Timestamp,
 ) -> Result<Result<SecretString, SafetyOutcome>, VoiceError> {
-    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let gate = (call.contact, AutomatedCall::Safety);
     let gate = automated_call_gate(&mut db, vault, gate, now).await?;
     if gate != CallGate::Dial {
@@ -434,7 +438,10 @@ async fn claimed_phone(
 
 /// Store the provider outcome separately from writing its recoverable audit row.
 async fn log_on(pool: &PgPool, action: &'static str, call: &SafetyCall) -> Result<(), VoiceError> {
-    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     placement::observe(&mut db, call, action).await?;
     Ok(())
 }
@@ -515,9 +522,14 @@ pub async fn safety_call_key(
     now: Timestamp,
 ) -> Result<bool, CallsError> {
     let key = prepare_key(db, vault, call, digits).await?;
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let listed = key.record(&mut tx, vault, call.message, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(listed)
 }
 
@@ -647,12 +659,17 @@ pub async fn safety_key_once(
         return Ok(None);
     }
     let key = prepare_key(db, vault, call, digits).await?;
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     if !mark(&mut tx, SAFETY_KEY_TAKEN_ACTION, call.alert).await? {
         return Ok(None);
     }
     let listed = key.record(&mut tx, vault, call.message, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(listed))
 }
 
@@ -819,12 +836,17 @@ async fn decide(
     let Some(answered) = answer else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     if !mark(&mut tx, SAFETY_DECIDED_ACTION, call.alert).await? {
         return Ok(None);
     }
     let acknowledged = safety_call_answered(&mut tx, call, answered, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(acknowledged))
 }
 

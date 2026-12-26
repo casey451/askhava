@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::contact_created_at;
 use laftly_privacy::api::phone_digests;
 use sqlx::PgConnection;
@@ -54,7 +55,7 @@ pub async fn optout_records(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| OptOutRecord {

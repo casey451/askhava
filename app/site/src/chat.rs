@@ -20,6 +20,7 @@ use axum::routing::{MethodRouter, get};
 use axum::{Extension, Form, Router};
 use jiff::Timestamp;
 use laftly_businesses::api::WEB_SOURCE;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Environment, brand};
 use laftly_intake::api::rules::{
     Settings as IntakeSettings, is_safety_template, language_from_code,
@@ -195,7 +196,10 @@ pub trait ChatKeys: Send + Sync + 'static {
         at: (ChatSettings, Timestamp),
     ) -> impl Future<Output = Result<(Checked, Vec<PageReply>), ChatError>> + Send {
         async move {
-            let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+            let mut db = pool
+                .acquire()
+                .await
+                .map_err(database_failure(IntakeError::Database))?;
             let done = self.check(&mut db, key, (number, typed), at).await?;
             Ok((done, Vec::new()))
         }
@@ -816,7 +820,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| IntakeError::Database)?;
+            .map_err(database_failure(IntakeError::Database))?;
         let texting = match &self.keys {
             Some(keys) => keys.live_number(&mut db).await?.is_some(),
             None => false,
@@ -891,7 +895,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| IntakeError::Database)?;
+            .map_err(database_failure(IntakeError::Database))?;
         let none = SecretString::from(String::new());
         match chat_message(&mut db, &none, &turn.key(), &msg, self.intake).await? {
             ChatAnswer::Shown(_, body) => {
@@ -1334,7 +1338,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| laftly_intake::api::IntakeError::Database)?;
+            .map_err(database_failure(laftly_intake::api::IntakeError::Database))?;
         let Some(number) = keys.live_number(&mut db).await? else {
             return Ok(false);
         };
@@ -1398,7 +1402,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| laftly_intake::api::IntakeError::Database)?;
+            .map_err(database_failure(laftly_intake::api::IntakeError::Database))?;
         let number = if ask != Ask::Live && chat_web_open(&mut db, &turn.key()).await? {
             None
         } else {
@@ -1484,7 +1488,7 @@ impl<C: ChatKeys> Chat<C> {
             .pool
             .acquire()
             .await
-            .map_err(|_| IntakeError::Database)?;
+            .map_err(database_failure(IntakeError::Database))?;
         let (language, line) = chat_existing_text(&mut db, &turn.key(), self.intake).await?;
         Ok((laftly_intake::api::rules::language_code(language), line))
     }

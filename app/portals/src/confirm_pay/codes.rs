@@ -211,7 +211,7 @@ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
     }
     let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmPress, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?
     else {
         return Ok(CodeCheck::Wrong);
     };
@@ -316,7 +316,7 @@ pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
     }
     let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmLink, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?
     else {
         return Ok(CodeCheck::Wrong);
     };
@@ -343,7 +343,7 @@ pub async fn consume_confirm_link_code(
     proof
         .consume(tx, Purpose::ConfirmLink, who, now)
         .await
-        .map_err(|_| PortalsError::Database)
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))
 }
 
 /// Both Confirm flows enforce the same send limits before opening a challenge.
@@ -363,7 +363,7 @@ async fn confirm_send_stop(
     }
     let available = open_confirm_challenge(pool, purpose, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?;
     Ok((!available).then_some(CodeSent::Exhausted))
 }
 

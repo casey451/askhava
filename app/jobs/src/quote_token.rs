@@ -11,6 +11,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{IdSecret, LinkKind, LinkSalt, LinkToken, link_token};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
@@ -45,11 +46,16 @@ pub async fn issue(
     job: Uuid,
     at: Timestamp,
 ) -> Result<LinkToken, TokenError> {
-    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     share_job(&mut tx, job).await?;
     revoke_live(&mut tx, job, at).await?;
     let token = insert(&mut tx, secret, job, at).await?;
-    tx.commit().await.map_err(|_| TokenError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     Ok(token)
 }
 
@@ -81,7 +87,7 @@ pub async fn replace_for(
     )
     .execute(db)
     .await
-    .map_err(|_| TokenError::Database)?;
+    .map_err(database_failure(TokenError::Database))?;
     Ok(true)
 }
 
@@ -108,7 +114,7 @@ pub async fn moved_to(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| TokenError::Database)?;
+    .map_err(database_failure(TokenError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
@@ -159,7 +165,10 @@ async fn issue_after(
     (job, stale): (Uuid, Option<Uuid>),
     at: Timestamp,
 ) -> Result<LinkToken, TokenError> {
-    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     if let Some(row) = stale {
         sqlx::query!(
             "UPDATE jobs.quote_token SET revoked_at = GREATEST($2, issued_at) \
@@ -169,10 +178,12 @@ async fn issue_after(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| TokenError::Database)?;
+        .map_err(database_failure(TokenError::Database))?;
     }
     let token = insert(&mut tx, secret, job, at).await?;
-    tx.commit().await.map_err(|_| TokenError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     Ok(token)
 }
 
@@ -223,15 +234,22 @@ fn insert_error(err: sqlx::Error) -> TokenError {
 ///
 /// [`TokenError::Database`].
 pub async fn revoke(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<bool, TokenError> {
-    let mut tx = db.begin().await.map_err(|_| TokenError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     take_job(&mut tx, job).await?;
     if !revoke_live(&mut tx, job, at).await? {
         // Now, not when the connection is next used: the job's lock must not outlive this call.
-        tx.rollback().await.map_err(|_| TokenError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(TokenError::Database))?;
         return Ok(false);
     }
     record(&mut tx, job, "quote_token_revoked").await?;
-    tx.commit().await.map_err(|_| TokenError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(TokenError::Database))?;
     Ok(true)
 }
 
@@ -249,7 +267,7 @@ pub async fn resolve(db: &mut PgConnection, token: &LinkToken) -> Result<Option<
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| TokenError::Database)
+    .map_err(database_failure(TokenError::Database))
 }
 
 /// Marks `job`'s live token revoked at `at`, or at its `issued_at` if `at` is earlier (clock skew
@@ -264,7 +282,7 @@ async fn revoke_live(db: &mut PgConnection, job: Uuid, at: Timestamp) -> Result<
     )
     .execute(db)
     .await
-    .map_err(|_| TokenError::Database)?;
+    .map_err(database_failure(TokenError::Database))?;
     Ok(done.rows_affected() > 0)
 }
 
@@ -275,7 +293,7 @@ async fn share_job(db: &mut PgConnection, job: Uuid) -> Result<(), TokenError> {
         .fetch_optional(db)
         .await
         .map(drop)
-        .map_err(|_| TokenError::Database)
+        .map_err(database_failure(TokenError::Database))
 }
 
 /// Takes `job`'s row alone, waiting for every sender that shares it, until the transaction ends.
@@ -284,7 +302,7 @@ async fn take_job(db: &mut PgConnection, job: Uuid) -> Result<(), TokenError> {
         .fetch_optional(db)
         .await
         .map(drop)
-        .map_err(|_| TokenError::Database)
+        .map_err(database_failure(TokenError::Database))
 }
 
 /// The audit row for an issue or revoke on `job`, by the system (JOB-005, PRIV-028).
@@ -345,7 +363,7 @@ async fn standing(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| TokenError::Database)?;
+    .map_err(database_failure(TokenError::Database))?;
     let Some(row) = row else {
         return Ok(Standing::Missing);
     };

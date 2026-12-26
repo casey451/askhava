@@ -13,6 +13,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, brand, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::SecretString;
@@ -233,7 +234,7 @@ pub async fn signup_email_waits(
     );
     q.fetch_one(conn)
         .await
-        .map_err(|_| BusinessesError::Database)
+        .map_err(database_failure(BusinessesError::Database))
 }
 
 /// Not connected yet: no member but the owner can be added (see `docs/status.md`). A member's

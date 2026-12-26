@@ -13,6 +13,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -96,7 +97,7 @@ pub async fn fee_terms_in_force(conn: &mut PgConnection) -> Result<FeeTerms, Pic
     let row = sqlx::query!("SELECT mode, authorization_version FROM payments.fee_terms")
         .fetch_one(conn)
         .await
-        .map_err(|_| PickFeeError::Database)?;
+        .map_err(database_failure(PickFeeError::Database))?;
     Ok(FeeTerms::new(
         mode_of(&row.mode)?,
         required_version(row.authorization_version),
@@ -109,7 +110,7 @@ async fn terms_locked(conn: &mut PgConnection) -> Result<FeeTerms, PickFeeError>
     let row = sqlx::query!("SELECT mode, authorization_version FROM payments.fee_terms FOR SHARE")
         .fetch_one(conn)
         .await
-        .map_err(|_| PickFeeError::Database)?;
+        .map_err(database_failure(PickFeeError::Database))?;
     Ok(FeeTerms::new(
         mode_of(&row.mode)?,
         required_version(row.authorization_version),
@@ -155,7 +156,7 @@ pub async fn fix_fee_at_pick(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| PickFeeError::Database)?
+    .map_err(database_failure(PickFeeError::Database))?
     .rows_affected();
     if written == 1 {
         return Ok(true);
@@ -191,7 +192,7 @@ pub async fn pick_fee(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| PickFeeError::Database)?;
+    .map_err(database_failure(PickFeeError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
@@ -230,7 +231,7 @@ pub async fn end_intent_unless_charging(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| PickFeeError::Database)?;
+    .map_err(database_failure(PickFeeError::Database))?;
     if locked.is_none() {
         return Ok(true);
     }
@@ -242,7 +243,7 @@ pub async fn end_intent_unless_charging(
     )
     .fetch_one(&mut *conn)
     .await
-    .map_err(|_| PickFeeError::Database)?;
+    .map_err(database_failure(PickFeeError::Database))?;
     if charging {
         return Ok(false);
     }
@@ -264,7 +265,7 @@ async fn end_intent(
     )
     .execute(&mut *conn)
     .await
-    .map_err(|_| PickFeeError::Database)?;
+    .map_err(database_failure(PickFeeError::Database))?;
     sqlx::query!(
         "UPDATE payments.pay_timer SET ended_at = $2 WHERE pick_id = $1 AND ended_at IS NULL",
         pick,
@@ -272,6 +273,6 @@ async fn end_intent(
     )
     .execute(conn)
     .await
-    .map_err(|_| PickFeeError::Database)
+    .map_err(database_failure(PickFeeError::Database))
     .map(drop)
 }

@@ -14,6 +14,7 @@
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, brand, enqueue};
 use secrecy::SecretString;
 use serde_json::json;
@@ -372,7 +373,10 @@ pub async fn notice_mailboxes(
         business,
         &ids
     );
-    let backups = q.fetch_all(conn).await.map_err(|_| TeamError::Database)?;
+    let backups = q
+        .fetch_all(conn)
+        .await
+        .map_err(database_failure(TeamError::Database))?;
     let with_backup = purpose != NoticePurpose::Account;
     let mut out: Vec<NoticeMailbox> = Vec::new();
     for mailbox in main {

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use laftly_catalog::api::category;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -103,7 +104,7 @@ async fn legacy_rows(
     )
     .fetch_all(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
 }
 
@@ -122,7 +123,7 @@ async fn scope_generation(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 async fn scoped_rows(
@@ -141,7 +142,7 @@ async fn scoped_rows(
     )
     .fetch_all(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows.into_iter().map(|r| (r.trade, r.choice)).collect())
 }
 
@@ -203,7 +204,7 @@ async fn save_scope(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     for (candidate, label) in pairs {
         let question = format!("job_set_pair.{generation}.{candidate}");
         models::insert_plain(tx, id, (&question, &label_code(label)), at).await?;
@@ -355,7 +356,7 @@ pub(super) async fn replace_pairs(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let mut set = pairs.to_vec();
     for other in others {
         let other_pairs = stored_pairs(tx, id, &other).await?;

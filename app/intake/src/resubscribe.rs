@@ -6,6 +6,7 @@
 //! A CANCEL from a number already opted out still pauses the jobs and withdraws a waiting pick.
 //! Requirements: CON-001, CON-005, CON-015, CON-031, INT-005, INT-037.
 
+use laftly_core::api::database_failure;
 use laftly_core::api::sha256_hex;
 use laftly_messaging::api::{NewText, Relation, enqueue, render};
 use laftly_ops::api::Actor;
@@ -42,7 +43,10 @@ pub async fn on_start(
     let Some(id) = models::open_conversation(db, msg.contact).await? else {
         return Ok(StartResult::NoRequest);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !models::lock_homeowner_request(&mut tx, id).await? {
         return Ok(StartResult::Closed);
     }
@@ -79,7 +83,9 @@ pub async fn on_start(
             ask_open_again(&mut tx, secret, (msg, id), settings).await?;
         }
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(StartResult::Restarted(outbox))
 }
 
@@ -100,7 +106,7 @@ async fn zip_reached(tx: &mut PgConnection, conversation: Uuid) -> Result<bool, 
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// A sole-word CANCEL or CANCELAR from a number an earlier opt-out already listed (CON-029):
@@ -123,7 +129,10 @@ pub async fn pause_on_repeat_cancel(
     let Some(conversation) = models::open_conversation(db, msg.contact).await? else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -144,7 +153,9 @@ pub async fn pause_on_repeat_cancel(
     withdraw_paused(&mut tx, &jobs, actor, msg.received_at)
         .await
         .map_err(|err| pick_error(&err))?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(Some(OptOutJobs {
         conversation,
         jobs,

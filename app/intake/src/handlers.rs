@@ -8,6 +8,7 @@
 //! PICK-016, PRIV-030, TXT-031, TXT-034.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR,
     arizona, arizona_time, enqueue as enqueue_task,
@@ -129,12 +130,17 @@ pub(crate) async fn schedule_no_reply(
         step: NoReply::Remind,
         from: row.timer_from,
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let reminder = texting_window(row.timer_from + REMIND_AFTER);
     queue_step(&mut tx, &wait, reminder).await?;
     wait.step = NoReply::Close;
     queue_step(&mut tx, &wait, row.timer_from + CLOSE_AFTER).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }
 
 /// Restarts job `job`'s Intake wait at the homeowner's reply `at` and queues its new pair
@@ -252,14 +258,19 @@ async fn remind(
     wait: &Wait,
     now: Timestamp,
 ) -> Result<Option<Queued>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let open = models::lock_homeowner_request(&mut tx, wait.conversation).await?;
     let job = current(&mut tx, wait.job).await;
     if !open || !waiting(&job.map_err(|_| IntakeError::Job)?, wait.from) {
         return Ok(None);
     }
     let sent = tell_in_window(&mut tx, secret, wait, now).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(sent)
 }
 
@@ -469,7 +480,7 @@ pub(crate) async fn request_of_subject(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(match found.as_slice() {
         [one] => Some(*one),
         _ => None,
@@ -510,7 +521,7 @@ pub async fn page_reply(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     if !web {
         return Err(IntakeError::UnknownRequest);
     }
@@ -761,7 +772,10 @@ pub async fn queue_call_back(
     requested_at: Timestamp,
     days: i64,
 ) -> Result<CallBack, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -796,7 +810,9 @@ pub async fn queue_call_back(
         )
         .await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(CallBack {
         urgent,
         due,
@@ -861,7 +877,7 @@ pub(crate) async fn job_fields(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let Some(row) = row else { return Ok(None) };
     let Some(job) = row.choice.and_then(|c| Uuid::parse_str(&c).ok()) else {
         return Ok(None);
@@ -870,13 +886,21 @@ pub(crate) async fn job_fields(
     fields.urgent = fields.urgent || request_urgent(db, row.conversation_id).await?;
     // OPS-036: an optional quote read must not abort the inbound HELP transaction.
     // Roll back just this savepoint on failure so the owner still gets the notice.
-    let mut read = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut read = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     match help_quote_summary(&mut read, job).await {
         Ok(summary) => {
-            read.commit().await.map_err(|_| IntakeError::Database)?;
+            read.commit()
+                .await
+                .map_err(database_failure(IntakeError::Database))?;
             fields.list_line = Some(summary);
         }
-        Err(_) => read.rollback().await.map_err(|_| IntakeError::Database)?,
+        Err(_) => read
+            .rollback()
+            .await
+            .map_err(database_failure(IntakeError::Database))?,
     }
     (fields.trade, fields.town) = (Some(row.trade), row.town);
     Ok(Some(fields))
@@ -1059,7 +1083,7 @@ pub async fn receive_help_email(
     let inbox = sqlx::query_scalar!("SELECT gen_random_uuid() AS \"id!\"")
         .fetch_one(&mut *db)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(database_failure(IntakeError::Database))?;
     let help = HelpIn {
         asker: Asker::Email,
         inbox,

@@ -13,6 +13,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::EmailError;
@@ -116,7 +117,7 @@ pub async fn text_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<TextFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -167,7 +168,7 @@ pub async fn email_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<EmailFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -205,7 +206,7 @@ pub async fn emails_sent(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-037, OPS-008: the [`NoticeTiming`] of cards and picks first sent in `[from, to)`, with
@@ -230,7 +231,7 @@ pub async fn notice_timing(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(NoticeTiming {
         to_first_open: r.open.map(SignedDuration::from_secs),
         to_quote: r.quote.map(SignedDuration::from_secs),

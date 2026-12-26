@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use laftly_adapters::api::{PaymentIntent, PaymentsAdapter, VerifiedWebhook, WebhookVendor};
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{ReleaseBasis, ReleaseMint, ReleaseProof};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -311,7 +312,7 @@ pub async fn no_fee_release(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| ReleaseError::Database)?;
+    .map_err(database_failure(ReleaseError::Database))?;
     if !decided {
         return Err(ReleaseError::NoFeeDecision);
     }
@@ -360,7 +361,7 @@ impl Releasable {
         )
         .fetch_optional(&mut *conn)
         .await
-        .map_err(|_| ReleaseError::Database)?
+        .map_err(database_failure(ReleaseError::Database))?
         .ok_or(ReleaseError::WrongIntent)?;
         if row.waivable {
             return match own_no_fee(conn, pick).await {
@@ -439,7 +440,7 @@ async fn pick_intent(pool: &PgPool, pick: Uuid) -> Result<(String, i64, bool), R
     )
     .fetch_optional(pool)
     .await
-    .map_err(|_| ReleaseError::Database)?
+    .map_err(database_failure(ReleaseError::Database))?
     .ok_or(ReleaseError::WrongIntent)?;
     Ok((row.stripe_intent_id, row.amount_cents, row.ended))
 }
@@ -463,13 +464,16 @@ pub(crate) async fn names_own_intent(
     )
     .fetch_one(pool)
     .await
-    .map_err(|_| ReleaseError::Database)
+    .map_err(database_failure(ReleaseError::Database))
 }
 
 /// A held pick with no PaymentIntent, or an ended one: [`own_no_fee`] on a pool connection
 /// (FEE-036, OPS-024).
 async fn held_no_fee(pool: &PgPool, pick: Uuid) -> Result<Releasable, ReleaseError> {
-    let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     own_no_fee(&mut conn, pick).await
 }
 
@@ -510,7 +514,10 @@ async fn cleared_paid(
 /// its `payments.pick_intent` row in a transaction that writes nothing, so no `FOR SHARE` lock is
 /// ever upgraded (FEE-026): neither sets `ended_at`, and Stripe still says succeeded.
 async fn refunded_or_disputed(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
-    let mut tx = pool.begin().await.map_err(|_| ReleaseError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     let found = sqlx::query_scalar!(
         r#"SELECT (EXISTS (SELECT 1 FROM payments.refund r WHERE r.pick_id = i.pick_id)
              OR EXISTS (SELECT 1 FROM payments.dispute d WHERE d.pick_id = i.pick_id)) AS "found!"
@@ -519,9 +526,11 @@ async fn refunded_or_disputed(pool: &PgPool, pick: Uuid) -> Result<bool, Release
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ReleaseError::Database)?
+    .map_err(database_failure(ReleaseError::Database))?
     .ok_or(ReleaseError::WrongIntent)?;
-    tx.commit().await.map_err(|_| ReleaseError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     Ok(found)
 }
 
@@ -530,11 +539,16 @@ async fn refunded_or_disputed(pool: &PgPool, pick: Uuid) -> Result<bool, Release
 /// that stored the success when the pick had ended by then; this repeat, which writes nothing
 /// then, covers a pick that ended after that transaction read it.
 async fn ended_late(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ReleaseError> {
-    let mut tx = pool.begin().await.map_err(|_| ReleaseError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     late_success(&mut tx, pick, PickNow::Payable, at)
         .await
         .map_err(|_| ReleaseError::Database)?;
-    tx.commit().await.map_err(|_| ReleaseError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(ReleaseError::Database))
 }
 
 /// Snapshot the attempt before fetching the shared intent. No checkout crosses the call.
@@ -543,7 +557,10 @@ async fn pick_attempt(
     pick: Uuid,
 ) -> Result<((String, i64, bool), Option<i32>), ReleaseError> {
     let intent = pick_intent(pool, pick).await?;
-    let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     let last = latest(&mut conn, pick)
         .await
         .map_err(|_| ReleaseError::Database)?;

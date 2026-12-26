@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
@@ -316,7 +317,7 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
     )
     .fetch_one(&mut conn)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if strays > 0 {
         return Err(RestoreError::Owner);
     }
@@ -330,7 +331,7 @@ async fn check_restored(urls: &RestoreSettings, database: &str) -> Result<(), Re
     )
     .fetch_one(&mut conn)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if open > 0 {
         return Err(RestoreError::Grant);
     }
@@ -399,7 +400,7 @@ async fn export_recorded(pool: &PgPool, now: Timestamp) -> Result<(), RestoreErr
     )
     .fetch_one(pool)
     .await
-    .map_err(|_| RestoreError::Database)?;
+    .map_err(database_failure(RestoreError::Database))?;
     if fresh {
         Ok(())
     } else {
@@ -414,9 +415,11 @@ async fn record(
     (started, finished): (Timestamp, Timestamp),
     result: Result<(), RestoreError>,
 ) -> Result<(), RestoreError> {
-    let db = |_| RestoreError::Database;
     let failure = result.err().map(RestoreError::code);
-    let mut tx = pool.begin().await.map_err(db)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(RestoreError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO recovery.backup_check (kind, ok, failure, started_at, finished_at) \
          VALUES ('restore', $1, $2, $3, $4) RETURNING id",
@@ -427,7 +430,7 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RestoreError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: failure.map_or(RESTORE_PASSED_ACTION, |_| RESTORE_FAILED_ACTION),
@@ -448,7 +451,9 @@ async fn record(
             .await
             .map_err(|_| RestoreError::Database)?;
     }
-    tx.commit().await.map_err(db)
+    tx.commit()
+        .await
+        .map_err(database_failure(RestoreError::Database))
 }
 
 /// Queues one [`RESTORE_KIND`] at `run_at`, at most one per calendar month (its dedupe key).

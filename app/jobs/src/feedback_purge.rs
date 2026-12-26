@@ -7,6 +7,7 @@
 //! Requirements: JOB-017, PRIV-009, PRIV-011.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
@@ -30,7 +31,10 @@ pub async fn purge_feedback(
     job: Uuid,
     actor: Actor,
 ) -> Result<bool, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let blanked = sqlx::query_scalar!(
         "UPDATE jobs.feedback SET body = '', body_purged_at = now() \
          WHERE job_id = $1 AND body_purged_at IS NULL RETURNING id",
@@ -38,7 +42,7 @@ pub async fn purge_feedback(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let Some(id) = blanked else {
         return Ok(false);
     };
@@ -52,7 +56,9 @@ pub async fn purge_feedback(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(true)
 }
 
@@ -103,7 +109,7 @@ pub async fn feedback_text_stage(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     if !unpurged {
         return Ok(FeedbackStage::Nothing);
     }

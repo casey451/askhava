@@ -8,6 +8,7 @@
 
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, Guarded, SystemClock, brand};
 use laftly_licensing::api::{LicenseKind, QuotePrice, QuoteRefusal, QuoteSubmission, check_quote};
 use sqlx::types::Uuid;
@@ -631,7 +632,10 @@ pub async fn submit_quote(
     quote: &Quote,
     now: Timestamp,
 ) -> Result<Submitted, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let Some(sent_at) = models::card_sent_at(&mut tx, job, business).await? else {
         return Ok(Submitted::NoCard);
     };
@@ -658,7 +662,9 @@ pub async fn submit_quote(
         count_update::queue_if_new(&mut tx, (job, business), facts, now).await?;
     }
     crate::handlers::schedule(&mut tx, job).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(Submitted::Saved)
 }
 
@@ -694,7 +700,10 @@ pub async fn confirm_quote_at(
     (job, business): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<Guarded<()>, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let status = lock_job(&mut tx, job).await?;
     if !status.takes_quotes() {
         return Ok(Guarded::MovedOn);
@@ -709,7 +718,9 @@ pub async fn confirm_quote_at(
         first_quote(&mut tx, job, now).await?;
         count_update::queue_if_new(&mut tx, (job, business), (status, was_shown), now).await?;
     }
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(done)
 }
 

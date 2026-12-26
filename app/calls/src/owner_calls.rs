@@ -11,6 +11,7 @@
 
 use laftly_adapters::api::{AdapterError, CallPlan, IdempotencyKey, PoolNumber, VoiceAdapter};
 use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use laftly_messaging::api::alert_contact;
 use laftly_ops::api::{AuditEntry, alert_subject, audit, audit_attempt, audited};
 use laftly_privacy::api::{Field, Purpose, Reader, Vault, read_contact};
@@ -77,7 +78,10 @@ async fn dial_counted(
     dial: impl Future<Output = Result<String, VoiceError>>,
 ) -> Result<OwnerCall, VoiceError> {
     let entry = |action| AuditEntry::system_action(action, (count.subject, id));
-    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let placed = audited(&mut db, count.placed, (count.subject, id)).await;
     if placed.map_err(|_| CallsError::Ops)? {
         return Ok(OwnerCall::AlreadyPlaced);
@@ -250,7 +254,10 @@ async fn ring_bridge<V: VoiceAdapter>(
     safety_words: &str,
 ) -> Result<String, VoiceError> {
     let access = (Reader::Calls, Purpose::BridgeCall);
-    let mut db = pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let details = read_contact(&mut db, vault, access, contact, &[Field::Phone])
         .await
         .map_err(contact_error)?;

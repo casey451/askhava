@@ -25,6 +25,7 @@ use laftly_adapters::api::{
     AdapterError, AdapterMode, Delivery, PaymentsAdapter, VerifiedWebhook, WebhookVendor,
     check_webhook_source, refuse, verify_webhook,
 };
+use laftly_core::api::database_failure;
 use laftly_core::api::{ClientIpPolicy, Clock, NewTask, enqueue};
 use laftly_ops::api::{
     Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert, raise_alert_once,
@@ -393,7 +394,10 @@ async fn alerted(
     if let Some(kind) = refused_alert(&refused)
         && names_own_intent(pool, event, pick).await?
     {
-        let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+        let mut conn = pool
+            .acquire()
+            .await
+            .map_err(database_failure(ReleaseError::Database))?;
         raise_alert_once(&mut conn, kind, Severity::High, (PICK_SUBJECT, pick))
             .await
             .map_err(|_| ReleaseError::Database)?;

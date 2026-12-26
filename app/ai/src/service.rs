@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, StreamEvent, is_code_name, raise_alert, stream_event};
 use laftly_privacy::api::ScrubbedText;
 use serde_json::{Value, json};
@@ -311,7 +312,10 @@ pub(crate) async fn record(
     row: &CallRow<'_>,
     reading: Option<&IntakeReading>,
 ) -> Result<(), AiError> {
-    let mut tx = db.begin().await.map_err(|_| AiError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     let mut alert_id = None;
     if let Some(kind) = row.alert
         && models::claim_alert(&mut tx, kind).await?
@@ -331,7 +335,9 @@ pub(crate) async fn record(
     if let Some(reading) = reading {
         write_reading(&mut tx, row.subject, reading).await?;
     }
-    tx.commit().await.map_err(|_| AiError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(AiError::Database))
 }
 
 /// Stores the reading's confidences and flags in `ai.reading`, which has no text column, and
@@ -356,7 +362,7 @@ async fn write_reading(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     let flag = |on: bool| if on { "true" } else { "false" };
     let fields: Vec<(&'static str, &'static str)> = [
         ("trade", interned(code_of(&reading.trade))),

@@ -7,6 +7,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::{
     JobStatus, LineCloseReason, current, job_number, lock_for_quote_change, move_to,
     queue_line_close,
@@ -110,7 +111,10 @@ async fn answer_close_with<S: Sink>(
             Err(IntakeError::UnknownRequest)
         });
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -138,7 +142,9 @@ async fn answer_close_with<S: Sink>(
         close_when_final(&mut tx, conversation, at).await?;
     }
     let text = say(&mut tx, sink, (msg, conversation), &closing, &open).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok((closing, text))
 }
 
@@ -368,13 +374,18 @@ pub async fn close_from_page(
     job: Uuid,
     at: Timestamp,
 ) -> Result<bool, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let Some((conversation, homeowner)) = models::request_of_job(&mut tx, job).await? else {
         return Ok(false);
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
     let applied = cancel(&mut tx, job, (at, Actor::Homeowner(homeowner))).await?;
     close_when_final(&mut tx, conversation, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(applied)
 }

@@ -11,6 +11,7 @@
 //! Requirements: FEE-005, FEE-016, FEE-017, FEE-021, OPS-034, PICK-046, PICK-047, PICK-050.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Guarded, brand};
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
@@ -53,7 +54,7 @@ pub async fn cant_take_job(
     )
     .fetch_optional(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row)
 }
 

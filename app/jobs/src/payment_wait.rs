@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, NewTask, enqueue, task_has_key};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -62,7 +63,7 @@ pub async fn entered_payment_pending_since(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }
 
 /// JOB-006: the same identity for enqueue, backstop revival and legacy delivery.

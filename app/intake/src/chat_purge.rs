@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgPool;
 
 use crate::models::IntakeError;
@@ -53,7 +54,7 @@ async fn delete_unnamed(pool: &PgPool, now: Timestamp, most: i64) -> Result<u64,
         )
         .execute(pool)
         .await
-        .map_err(|_| IntakeError::Database)?
+        .map_err(database_failure(IntakeError::Database))?
         .rows_affected();
         total += gone;
         if !full(gone, most) {
@@ -76,7 +77,7 @@ async fn clear_named(pool: &PgPool, now: Timestamp, most: i64) -> Result<u64, In
         )
         .execute(pool)
         .await
-        .map_err(|_| IntakeError::Database)?
+        .map_err(database_failure(IntakeError::Database))?
         .rows_affected();
         total += cleared;
         if !full(cleared, most) {

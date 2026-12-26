@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -74,7 +75,7 @@ pub async fn quote_numbers(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(QuoteNumbers {
         cards: count(row.cards),
         cards_without_quote: count(row.ended),
@@ -106,7 +107,7 @@ async fn typical_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let mut by_trade: BTreeMap<String, Vec<u32>> = BTreeMap::new();
     for r in rows {
         by_trade.entry(r.trade).or_default().push(count(r.quotes));

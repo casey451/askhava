@@ -13,6 +13,7 @@ use askama::Template;
 use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure;
 use laftly_messaging::api::{RevokeChannel, suppress, texts_on};
 use laftly_picks::api::rules::parse_code;
 use laftly_privacy::api::{
@@ -127,7 +128,10 @@ async fn contact_on_file(
     vault: &Vault,
     phone: &UsPhone,
 ) -> Result<Option<Uuid>, HomeownerError> {
-    let mut db = pool.acquire().await.map_err(|_| HomeownerError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
     contact_of(&mut db, vault, phone).await
 }
 
@@ -152,7 +156,7 @@ pub async fn send_sign_in_code<V: VerifyAdapter>(
     let subject = (Purpose::HomeownerSignin, contact);
     let challenge = open_challenge(pool, subject, now)
         .await
-        .map_err(|_| HomeownerError::Database)?;
+        .map_err(database_failure(HomeownerError::Database))?;
     let ids = [contact.to_string(), challenge.to_string()];
     let idem = IdempotencyKey::derive(key, "verify.homeowner_signin", &[&ids[0], &ids[1]]);
     verify
@@ -186,7 +190,7 @@ pub async fn finish_sign_in<V: VerifyAdapter>(
     };
     let subject = (Purpose::HomeownerSignin, contact);
     let reserved = reserve_try(pool, subject, now).await;
-    let Some(challenge) = reserved.map_err(|_| HomeownerError::Database)? else {
+    let Some(challenge) = reserved.map_err(database_failure(HomeownerError::Database))? else {
         return Err(refuse(pool, contact, now).await);
     };
     match verify.check_code(phone.e164(), code.digits()).await {
@@ -203,9 +207,14 @@ async fn start(
     (jar, contact, challenge): (CookieJar, Uuid, i64),
     now: Timestamp,
 ) -> Result<CookieJar, HomeownerError> {
-    let db = |_| HomeownerError::Database;
-    let mut tx = pool.begin().await.map_err(db)?;
-    if !use_challenge(&mut tx, challenge, now).await.map_err(db)? {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
+    if !use_challenge(&mut tx, challenge, now)
+        .await
+        .map_err(database_failure(HomeownerError::Database))?
+    {
         return Err(HomeownerError::Refused);
     }
     let login = (Realm::Homeowner, contact);
@@ -216,7 +225,9 @@ async fn start(
     keep_typed_contact(&mut tx, contact)
         .await
         .map_err(|_| HomeownerError::Database)?;
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HomeownerError::Database))?;
     Ok(jar)
 }
 
