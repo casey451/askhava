@@ -73,6 +73,7 @@ mod owner_complaint;
 mod owner_digest_page;
 mod owner_factors;
 mod owner_help;
+mod owner_password;
 mod owner_portal;
 mod owner_recovery;
 mod owner_release;

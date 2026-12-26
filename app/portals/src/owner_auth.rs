@@ -77,6 +77,9 @@ pub enum PasswordProblem {
 /// Why an owner step failed. No variant carries a password, code, token or ID (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum OwnerAuthError {
+    /// The new password is the one in use.
+    #[error("the new owner password is the current one")]
+    SamePassword,
     /// The password or the second factor was wrong; logged as `auth_failed`.
     #[error("the owner sign-in was refused")]
     Refused,
@@ -182,6 +185,12 @@ pub struct OwnerPrincipal {
 }
 
 impl OwnerPrincipal {
+    /// Whether a recovery code started this session and no fresh factor came since (D-7680).
+    #[must_use]
+    pub fn by_recovery(&self, now: Timestamp) -> bool {
+        self.recovered_at.is_some() && !factor_fresh(self.factor_at, now)
+    }
+
     /// Whether a recovery code started this session at most [`RECOVERY_WINDOW`] ago and no fresh
     /// factor came since, so it may add one method with a second code (D-7680).
     #[must_use]
@@ -314,7 +323,7 @@ pub(crate) fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
 
 /// The argon2id PHC string of `password` with a fresh 16-byte salt and the crate's default
 /// (OWASP) parameters (SEC-005).
-fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
+pub(crate) fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
     use argon2::{Argon2, PasswordHasher};
     let salt = random::<16>()?;
     let hash = Argon2::default().hash_password_with_salt(password.as_bytes(), &salt);
@@ -324,7 +333,7 @@ fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
 
 /// The argon2id check, logged (no value) as `owner password checked` so a test can see that a
 /// refused passkey answer ran none (D-4294).
-fn password_matches(password: &str, hash: &str) -> bool {
+pub(crate) fn password_matches(password: &str, hash: &str) -> bool {
     use argon2::{Argon2, PasswordHash, PasswordVerifier};
     tracing::debug!("owner password checked");
     PasswordHash::new(hash).is_ok_and(|parsed| {
@@ -396,12 +405,7 @@ pub async fn bootstrap_owner(
     let owner = db(m::insert_owner(&mut tx, &hash, now).await)?
         .ok_or(OwnerAuthError::AlreadyBootstrapped)?;
     let (_, secret) = new_totp(&mut tx, vault, owner, now).await?;
-    let mut recovery_codes = Vec::with_capacity(RECOVERY_CODE_COUNT);
-    for _ in 0..RECOVERY_CODE_COUNT {
-        let code = hex(&random::<10>()?);
-        db(m::insert_recovery_code(&mut tx, owner, &sha256(&code)).await)?;
-        recovery_codes.push(SecretString::from(code));
-    }
+    let recovery_codes = store_recovery_codes(&mut tx, owner).await?;
     let mut entry = owner_entry(
         owner,
         "portals.owner_bootstrapped",
@@ -415,6 +419,20 @@ pub async fn bootstrap_owner(
         totp_secret,
         recovery_codes,
     })
+}
+
+/// Makes and stores [`RECOVERY_CODE_COUNT`] recovery codes for `owner`, hashed; returns them once.
+pub(crate) async fn store_recovery_codes(
+    tx: &mut PgConnection,
+    owner: Uuid,
+) -> Result<Vec<SecretString>, OwnerAuthError> {
+    let mut codes = Vec::with_capacity(RECOVERY_CODE_COUNT);
+    for _ in 0..RECOVERY_CODE_COUNT {
+        let code = hex(&random::<10>()?);
+        db(m::insert_recovery_code(tx, owner, &sha256(&code)).await)?;
+        codes.push(SecretString::from(code));
+    }
+    Ok(codes)
 }
 
 async fn passkey_ok(
@@ -768,37 +786,6 @@ pub async fn sign_out_everywhere(
     Ok(ended)
 }
 
-/// Changes the owner password (SEC-043): needs a fresh second factor, then [`password_problem`];
-/// stores the new argon2id hash and ends every other owner session (this one stays) with an audit
-/// row, in one transaction.
-///
-/// # Errors
-///
-/// [`OwnerAuthError::NeedsFreshFactor`], [`OwnerAuthError::WeakPassword`], or a hash or
-/// database failure.
-pub async fn change_owner_password(
-    conn: &mut PgConnection,
-    principal: &OwnerPrincipal,
-    (new_password, route): (&str, &str),
-    now: Timestamp,
-) -> Result<(), OwnerAuthError> {
-    require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    if let Some(problem) = password_problem(new_password) {
-        return Err(OwnerAuthError::WeakPassword(problem));
-    }
-    let hash = run_change_hash(new_password, hash_password).await?;
-    let mut tx = db(conn.begin().await)?;
-    db(m::set_owner_password(&mut tx, principal.owner, &hash).await)?;
-    db(m::end_other_owner_sessions(&mut tx, principal.session).await)?;
-    let entry = owner_entry(
-        principal.owner,
-        "portals.owner_password_changed",
-        ("portals.owner", principal.owner),
-    );
-    record(&mut tx, entry).await?;
-    db(tx.commit().await)
-}
-
 /// The stored passkey `factor`, or `None` when its JSON can't be read: logged with the factor's row
 /// ID only, since the passkey button is then gone and nothing else says why (SEC-007, L-0436).
 fn readable(factor: Uuid, json: serde_json::Value) -> Option<Passkey> {
@@ -960,48 +947,6 @@ pub fn owner_signin_page(csrf: &str, passkey: bool, failed: bool) -> Result<Stri
         failed,
     }
     .render()
-}
-
-/// SEC-043, L-0441: bound password change work to one blocking task per process.
-/// The task holds the permit even if the request stops awaiting it.
-async fn run_change_hash(
-    password: &str,
-    hash: impl FnOnce(&str) -> Result<String, OwnerAuthError> + Send + 'static,
-) -> Result<String, OwnerAuthError> {
-    use secrecy::ExposeSecret;
-    static SLOT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
-    let permit = SLOT.acquire().await.map_err(|_| OwnerAuthError::Hash)?;
-    let password = SecretString::from(password);
-    tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        hash(password.expose_secret())
-    })
-    .await
-    .map_err(|_| OwnerAuthError::Hash)?
-}
-
-/// L-0441: a single-thread runtime can keep polling while the hash runs.
-/// The fake computation waits for an unrelated async task to answer.
-#[tokio::test(flavor = "current_thread")]
-async fn password_change_keeps_the_runtime_responsive() {
-    let runtime = std::thread::current().id();
-    let (started, ready) = tokio::sync::oneshot::channel();
-    let (reply, waiting) = std::sync::mpsc::channel();
-    let responder = tokio::spawn(async move {
-        ready.await.expect("hash started");
-        reply.send(()).expect("hash waiting");
-    });
-    let result = run_change_hash("fake input", move |_| {
-        assert_ne!(std::thread::current().id(), runtime);
-        started.send(()).expect("responder");
-        waiting
-            .recv_timeout(std::time::Duration::from_secs(5))
-            .expect("async task made progress");
-        Ok("fake result".to_owned())
-    })
-    .await;
-    responder.await.expect("response");
-    assert_eq!(result.as_deref(), Ok("fake result"));
 }
 
 /// L-0157: an auth without a relying party says so and refuses passkey helpers.

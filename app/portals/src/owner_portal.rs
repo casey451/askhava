@@ -94,7 +94,8 @@ use crate::owner_auth::{OwnerAction, OwnerAuthError, OwnerPrincipal, require_own
 use crate::owner_factors::{
     OWNER_FACTOR_ADDED, OWNER_FACTOR_RECOVERED, OWNER_FACTOR_REMOVED, only_one_factor,
 };
-use crate::owner_recovery::method_waiting;
+use crate::owner_password::OWNER_PASSWORD_CHANGED;
+use crate::owner_recovery::{OWNER_CODES_REPLACED, method_waiting};
 use crate::owner_step_up_page::OWNER_STEP_UP_ROUTE;
 
 /// The owner home page (`GET`).
@@ -572,6 +573,13 @@ fn alert_name(kind: String) -> String {
             "The off-site copy of the audit log has a missing or changed entry".to_owned()
         }
         OWNER_FACTOR_ADDED => "A sign-in method was added to your account".to_owned(),
+        OWNER_PASSWORD_CHANGED => {
+            "Your owner password was changed. If that was not you, sign in and change it now"
+                .to_owned()
+        }
+        OWNER_CODES_REPLACED => {
+            "New recovery codes were made. Your old codes no longer work".to_owned()
+        }
         OWNER_FACTOR_RECOVERED => {
             "A sign-in method was added to your account with recovery codes".to_owned()
         }

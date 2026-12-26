@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
 import { axeScan } from "../a11y/fixtures";
 import { test, expect } from "./fixtures";
 import { keyedUrl, psql } from "./keyed";
-import { ownerCode, signInOwner, totpCode } from "./owner_session";
+import { ownerCode, ownerPassword, signInOwner, totpCode } from "./owner_session";
 
 // Two TOTP steps of waiting at most, plus the pages (D-3878).
 test.setTimeout(150_000);
@@ -169,4 +169,46 @@ test("SEC-007: a paper-code session is offered one new method, in words a screen
   } finally {
     psql("UPDATE portals.owner_session SET recovery = false");
   }
+});
+
+test("SEC-043, D-7686: the owner changes the password; a wrong current password is said beside its field", async ({ page }) => {
+  // Every owner spec shares one session and its 5 step-up tries an hour (SEC-020): this one needs two,
+  // so it starts with none used. The limit itself is proven in owner_factors.rs.
+  psql("DELETE FROM core.rate_limit WHERE bucket LIKE 'portals.owner_step_ups_per_%'");
+  await signInOwner(page);
+  psql("UPDATE portals.owner_session SET factor_at = now()");
+  await page.goto(`${keyedUrl()}${PAGE}`);
+  await page.getByRole("link", { name: "Change your password" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Change your password");
+  await scan(page, "password form");
+  const next = `fake new ${randomBytes(12).toString("hex")}`;
+  const change = async (current: string, again: string): Promise<void> => {
+    await page.getByLabel("Current password").fill(current);
+    await page.getByLabel("New password", { exact: true }).fill(next);
+    await page.getByLabel("Type the new password again").fill(again);
+    await page.getByRole("button", { name: "Change password" }).click();
+  };
+  await change("fake wrong pass phrase", next);
+  await expect(page).toHaveTitle(/^Error: /);
+  await expect(page.locator("#error-summary")).toBeFocused();
+  await page.getByRole("link", { name: "The current password is wrong." }).click();
+  await expect(page.getByLabel("Current password")).toBeFocused();
+  await scan(page, "wrong current password");
+
+  // The other owner specs keep the password owner_session.ts made.
+  const kept = psql("SELECT password_hash FROM portals.owner");
+  try {
+    await change(ownerPassword(), next);
+    await expect(page.locator("#password-status")).toHaveText("Password changed. Every other device was signed out.");
+    await scan(page, "password changed");
+  } finally {
+    psql(`UPDATE portals.owner SET password_hash = '${kept}';
+      UPDATE ops.alert SET resolved_at = now() WHERE kind = 'portals.owner_password_changed' AND resolved_at IS NULL`);
+  }
+  psql("UPDATE portals.owner_session SET recovery = true, factor_at = now() - interval '6 minutes'");
+  await page.goto(`${keyedUrl()}/owner/security/password`);
+  await expect(page.locator("#recovery")).toContainText("You signed in with a recovery code.");
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
+  await scan(page, "password page after a recovery code");
+  psql("UPDATE portals.owner_session SET recovery = false");
 });

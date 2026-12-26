@@ -223,8 +223,8 @@ pub use crate::owner_auth::{
     OWNER_IDLE_LIMIT, OWNER_PASSKEY_ROUTE, OWNER_SESSION_LIFE, OWNER_SIGNIN_ROUTE,
     OWNER_STEP_UP_WINDOW, OwnerAction, OwnerAuth, OwnerAuthError, OwnerEnrolment, OwnerPower,
     OwnerPrincipal, PasswordProblem, RECOVERY_CODE_COUNT, SecondFactor, bootstrap_owner,
-    change_owner_password, clear_session_cookie, factor_fresh, finish_passkey_registration,
-    idle_ended, owner_passkey_sign_in, owner_power, owner_principal, owner_sign_in, owner_sign_out,
+    clear_session_cookie, factor_fresh, finish_passkey_registration, idle_ended,
+    owner_passkey_sign_in, owner_power, owner_principal, owner_sign_in, owner_sign_out,
     owner_signin_page, owner_step_up, passkey_registered, passkey_registration_options,
     passkey_sign_in_options, password_problem, require_owner_step_up, sign_out_everywhere,
 };
@@ -247,6 +247,10 @@ pub use crate::owner_help::{
     OWNER_REPLY_TEMPLATE, ReplyRefusal, owner_help_routes, reply_body, screen_reply,
     send_owner_reply,
 };
+pub use crate::owner_password::{
+    OWNER_PASSWORD_CHANGED, OWNER_PASSWORD_ROUTE, PasswordNote, change_owner_password,
+    new_password_problem, owner_password_page,
+};
 pub use crate::owner_portal::{
     AUDIT_PAGE_ROWS, BridgeForm, ChangeForm, EvidenceForm, OPT_OUT_WEEKS, OWNER_ALERT_ACK_ROUTE,
     OWNER_AUDIT_LOG_ROUTE, OWNER_BANNER_ROUTE, OWNER_BRIDGE_ACTION, OWNER_BRIDGE_ROUTE,
@@ -265,7 +269,8 @@ pub use crate::owner_portal::{
     BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
 };
 pub use crate::owner_recovery::{
-    NewMethod, RECOVERY_ADD_WAIT, RECOVERY_WINDOW, recover_with_method,
+    NewMethod, NewRecoveryCodes, OWNER_CODES_REPLACED, RECOVERY_ADD_WAIT, RECOVERY_WINDOW,
+    owner_by_password, recover_with_method, replace_recovery_codes,
 };
 pub use crate::owner_release::{
     OWNER_RELEASE_ROUTE, ReleaseForm, ReleaseScreen, owner_release_page, owner_release_resend,
