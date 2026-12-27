@@ -1,6 +1,8 @@
 # Coming soon screen for laftly.com
 
-A log is traced, cut and dropped home; then it lifts, light comes through the gap, and the password box is waiting there. The right password drops the log and opens the wall onto the site. A wrong one springs back.
+The end of the film, carried on. The little tradesman pushes the second half of the wooden logo home, then knocks it tight with a mallet. "Laftly" lands on the first knock, "Coming soon" on the second, and the password box opens under them. The right password moves in through the logo to the site; a wrong one shakes the box.
+
+(The first version, a log sliding on code, was dropped: Casey found it fake looking.)
 
 - `soon.html`, `soon.js`: the screen. `o/`: its pictures and fonts.
 - `gate.js`, `sw.js`, `build.py`: the lock. The whole site is encrypted (AES-GCM, key from the password, 600,000 rounds). The password is never in these files and must never be committed.

@@ -1,48 +1,34 @@
 <style>
-#sn{position:fixed;inset:0;z-index:99;overflow:hidden;color:#F4EDDD;background:radial-gradient(120% 70% at 50% 62%,#23483A 0,#122B22 46%,#07130E 100%);font:400 18px/1.5 Hanken,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#sn{position:fixed;inset:0;z-index:99;overflow:hidden;background:#0E211A;color:#FBF6EA;font:400 18px/1.45 Hanken,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;transition:opacity .5s .38s}
 #sn *{box-sizing:border-box}
-#sn svg.st{position:absolute;left:50%;overflow:visible;max-width:none;display:block}
-#sn .vg{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 62% 40% at 50% var(--cy),transparent 30%,rgba(5,14,10,.58) 78%,rgba(5,14,10,.9) 115%),linear-gradient(transparent 82%,rgba(5,14,10,.75))}
-#sn .dk{position:absolute;inset:0;background:#07130E;pointer-events:none;transition:opacity 1.1s ease-out}
-#sn .tx{position:absolute;left:0;right:0;top:var(--ty);padding:0 24px;text-align:center;pointer-events:none}
-#sn .tx>*{opacity:0;transform:translateY(10px);transition:opacity .7s,transform .8s cubic-bezier(.2,.8,.2,1)}
-#sn.on .tx>*{opacity:1;transform:none}#sn.on h1{transition-delay:.16s}#sn.on #snm{transition-delay:.32s}
-#sn .lg{display:block;width:calc(var(--k)*132px);height:auto;margin:0 auto calc(var(--k)*20px);filter:brightness(0) invert(.95) sepia(.12)}
-#sn h1{margin:0;font:400 calc(var(--k)*50px)/1.02 Newsreader,Georgia,serif;letter-spacing:-.025em;color:#FBF6EA}
-#sn #snm{margin:calc(var(--k)*10px) 0 0;font-size:calc(15px + var(--k)*3px);color:#D8CFBA;min-height:1.5em}
-#sn #snm.er{color:#FFD9A0}
-#sn form{position:absolute;left:50%;top:var(--fy);width:min(calc(100vw - 48px),340px);height:58px;margin:-29px 0 0;display:flex;gap:6px;padding:6px;border-radius:16px;background:#FFFCF4;box-shadow:0 0 0 1px rgba(80,45,10,.25),0 10px 30px rgba(30,12,0,.5),0 0 60px rgba(255,190,96,.35);transform:translate(-50%,0) scale(.7,.3);opacity:0;visibility:hidden;transition:transform .5s cubic-bezier(.2,1.25,.35,1),opacity .28s,visibility 0s .5s}
-#sn.ask form{transform:translate(-50%,0);opacity:1;visibility:visible;transition-delay:0s}
+#sn .sg{position:absolute;left:0;top:0;width:1920px;height:3380px;transform-origin:0 0;background:url(@O/plate.webp) 0 0/1920px 3380px no-repeat}
+#sn .zm{position:absolute;inset:0;transition:transform .85s cubic-bezier(.6,0,.9,.5)}
+#sn video{position:absolute;top:1500px;height:1080px;display:block;max-width:none;object-fit:fill;opacity:0;-webkit-mask:linear-gradient(transparent,#000 5%,#000 97%,transparent);mask:linear-gradient(transparent,#000 5%,#000 97%,transparent)}
+#sn .dk{position:absolute;inset:0;background:#0B1813;pointer-events:none;transition:opacity .8s ease-out}
+#sn .tx{position:absolute;text-align:center}
+#sn .tx>*{opacity:0}
+#sn .wm{display:block;width:calc(var(--k)*188px);height:auto;margin:0 auto;fill:#FBF6EA;overflow:visible}
+#sn h1{margin:calc(var(--k)*8px) 0 0;font:400 calc(var(--k)*40px)/1.1 Newsreader,Georgia,serif;letter-spacing:-.02em;color:#FBF6EA}
+#sn #snm{margin:calc(var(--k)*4px) 0 0;min-height:1.45em;font-size:calc(14px + var(--k)*3px);color:#DCE3D3}
+#sn #snm.er{color:#FFD79B;font-weight:600}
+#sn.a .wm,#sn.b h1{animation:snhit .34s cubic-bezier(.2,1.5,.4,1) both}#sn.c #snm{animation:snup .6s ease-out both}
+@keyframes snhit{0%{opacity:0;transform:scale(1.14)}45%{opacity:1}100%{opacity:1;transform:none}}@keyframes snup{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+#sn form{position:relative;display:flex;gap:6px;width:min(100%,max(340px,calc(var(--k)*262px)));height:58px;margin:calc(var(--k)*16px) auto 0;padding:6px;border-radius:16px;background:#FFFCF4;box-shadow:0 0 0 1px rgba(20,40,30,.2),0 14px 34px rgba(0,0,0,.42);visibility:hidden}
+#sn.ask form{visibility:visible;animation:snbox .7s cubic-bezier(.3,1,.3,1) both}
+@keyframes snbox{0%{opacity:0;clip-path:inset(49% 50% 49% 50% round 16px)}30%{opacity:1;clip-path:inset(47% 0 47% 0 round 16px)}100%{opacity:1;clip-path:inset(-60px -60px -60px -60px round 16px)}}
+#sn.no form{animation:snno .5s both}@keyframes snno{0%,100%{transform:none;opacity:1}18%{transform:translateX(-9px)}38%{transform:translateX(8px)}58%{transform:translateX(-6px)}78%{transform:translateX(3px)}}
 #sn label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #sn input{flex:1;min-width:0;border:0;border-radius:11px;padding:0 12px;background:none;color:#1E2926;font:inherit;font-size:18px;outline:0}
 #sn input::placeholder{color:#5D665F;opacity:1}
-#sn form:focus-within{box-shadow:0 0 0 3px #F0B45C,0 10px 30px rgba(30,12,0,.5),0 0 70px rgba(255,190,96,.5)}
+#sn form:focus-within{box-shadow:0 0 0 3px #E9B565,0 14px 34px rgba(0,0,0,.42)}
 #sn button{flex:none;min-width:84px;border:0;border-radius:11px;background:#245849;color:#FBF6EA;font:600 17px/1 Hanken,system-ui,sans-serif;cursor:pointer}
 #sn button:hover{background:#17392F}#sn button:focus-visible{outline:3px solid #1E2926;outline-offset:2px}
-#sn.gone{pointer-events:none;background:none}#sn.gone .vg,#sn.gone .tx{opacity:0;transition:opacity .45s}
-#sn i{position:absolute;border-radius:50%;background:#F1C98A;pointer-events:none;opacity:0}
-@media(prefers-reduced-motion:reduce){#sn *{transition:none!important}}
+#sn.gone{opacity:0;pointer-events:none}#sn.gone .zm{transform:scale(6)}#sn .tx{transition:opacity .25s}#sn.gone .tx{opacity:0}
+@media(prefers-reduced-motion:reduce){#sn *{animation-duration:.01s!important;transition:none!important}#sn.gone .zm{transform:none}}
 </style>
 <div id="sn" role="dialog" aria-modal="true" aria-labelledby="snh">
-<svg class="st" id="sns" viewBox="0 0 400 400" aria-hidden="true"><defs>
-<clipPath id="snc"><circle cx="200" cy="215" r="82"/></clipPath><clipPath id="snd"><path d="M121 133A82 82 0 0 1 279 133Z"/></clipPath>
-<mask id="snk" maskUnits="userSpaceOnUse" x="-2400" y="0" width="5200" height="140"><rect x="-2400" width="5200" height="140" fill="#fff"/><path id="snn" d="M121 140V133A82 82 0 0 1 279 133V140Z" fill="#000"/></mask>
-<clipPath id="sn0"><path d="M100 60H163L178 180H100Z"/></clipPath><clipPath id="sn1"><path d="M172 60H232L232 180H172Z"/></clipPath><clipPath id="sn2"><path d="M232 60H309L294 180H232Z"/></clipPath>
-<radialGradient id="snr"><stop offset=".84" stop-color="#1a0d04" stop-opacity=".6"/><stop offset="1" stop-color="#1a0d04" stop-opacity="0"/></radialGradient>
-<radialGradient id="sni" gradientUnits="userSpaceOnUse" cx="200" cy="219" r="86"><stop offset=".78" stop-color="#2b1a0c" stop-opacity="0"/><stop offset="1" stop-color="#2b1a0c" stop-opacity=".65"/></radialGradient>
-<radialGradient id="sng"><stop stop-color="#FFF1CC"/><stop offset=".3" stop-color="#FFC873"/><stop offset=".62" stop-color="#C97A28" stop-opacity=".75"/><stop offset="1" stop-color="#5b2c08" stop-opacity="0"/></radialGradient>
-<radialGradient id="snt" cx=".5" cy="0" r=".5" gradientTransform="translate(0 0) scale(1 2)"><stop stop-color="#FFD48A" stop-opacity=".85"/><stop offset="1" stop-color="#FFB24A" stop-opacity="0"/></radialGradient>
-<linearGradient id="snb" x2="0" y2="1"><stop stop-color="#1a0d04" stop-opacity=".7"/><stop offset="1" stop-color="#1a0d04" stop-opacity="0"/></linearGradient>
-<radialGradient id="sne" cx=".5" cy=".5" r=".5" gradientTransform="translate(0 -1) scale(1 4)" ><stop stop-color="#FFC46B" stop-opacity=".75"/><stop offset="1" stop-color="#FFB24A" stop-opacity="0"/></radialGradient>
-<linearGradient id="snq" x2="0" y2="1"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="snv" maskUnits="userSpaceOnUse" x="110" y="130" width="180" height="66"><rect x="110" y="130" width="180" height="64" fill="url(#snq)"/></mask>
-</defs>
-<ellipse id="snG" cx="200" cy="170" rx="560" ry="110" fill="url(#sng)" opacity="0"/>
-<g id="snL"><g id="snlow"></g><rect x="-2400" y="193" width="5200" height="18" fill="url(#snb)"/><rect id="snlit" x="-300" y="193" width="1000" height="34" fill="url(#snt)" opacity="0"/>
-<g id="snw" opacity="0"></g><g id="snhalo"><circle cx="203" cy="221" r="98" fill="url(#snr)"/></g><image href="@O/end.webp" x="118" y="133" width="164" height="164" clip-path="url(#snc)"/><g mask="url(#snv)"><path id="snsh" d="M121 193A82 82 0 0 1 279 193Z" fill="url(#sni)" opacity="0"/></g><path id="snrim" d="M121 193A82 82 0 0 1 279 193" fill="none" stroke="#FFD48A" stroke-width="3" opacity="0"/></g>
-<g id="snu"><g mask="url(#snk)"><g id="snup"></g><rect id="snund" x="-300" y="107" width="1000" height="26" fill="url(#sne)" opacity="0"/></g><path id="snp" d="M121 133A82 82 0 0 1 279 133" pathLength="1" fill="none" stroke="#2f2117" stroke-width="2.6" stroke-dasharray="1 1"/></g>
-<path id="snbeam" d="M-2400 193H121A82 82 0 0 1 279 193H2800" fill="none" stroke="#FFE3AE" stroke-width="3" opacity="0"/>
-<image id="snx" href="@O/tool.webp" x="-.2" y="-60.3" width="102.4" height="61.8" opacity="0"/></svg>
-<div class="vg"></div><div class="dk" id="snD"></div>
-<div class="tx"><img class="lg" src="@O/laftly-logo-color.svg" width="382" height="102" alt="Laftly"><h1 id="snh">Coming soon</h1><p id="snm" role="status">Good work starts with a good fit.</p></div>
-<form id="snf" novalidate><label for="snpw">Password</label><input id="snpw" type="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="snm"><button id="sngo">Enter</button></form>
-</div>
+<div class="zm" id="snz"><div class="sg" id="sns"><video id="snv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div></div>
+<div class="tx" id="snt"><svg class="wm" viewBox="119 0 264 102" role="img" aria-label="Laftly"><path transform="translate(119.7 80)" d="M75.9 1.2Q69.6 1.2 65.5 -0.85Q61.4 -2.9 59.45 -6.35Q57.5 -9.8 57.5 -14Q57.5 -18.6 59.85 -22.1Q62.2 -25.6 66.95 -27.6Q71.7 -29.6 78.9 -29.6H91.4Q91.4 -33.3 90.4 -35.75Q89.4 -38.2 87.3 -39.4Q85.2 -40.6 81.7 -40.6Q77.9 -40.6 75.25 -38.95Q72.6 -37.3 72 -33.9H58.9Q59.4 -39.3 62.45 -43.25Q65.5 -47.2 70.55 -49.4Q75.6 -51.6 81.8 -51.6Q88.9 -51.6 94.1 -49.2Q99.3 -46.8 102.1 -42.3Q104.9 -37.8 104.9 -31.2V0H93.5L92 -7.7Q90.9 -5.7 89.4 -4.1Q87.9 -2.5 85.9 -1.3Q83.9 -0.1 81.4 0.55Q78.9 1.2 75.9 1.2ZM217 22 229.2 -5.6H226.2L206 -50.4H220.7L235.1 -17.9L248.1 -50.4H262.4L231.3 22ZM6.9 0V-70H20.4V-10.5H51.1V0ZM116.3 0V-39.1H109.4V-50.4H116.3V-54.9Q116.3 -61.2 118.4 -64.9Q120.5 -68.6 124.45 -70.3Q128.4 -72 133.7 -72H139.9V-60.5H135.7Q132.5 -60.5 131.15 -59.25Q129.8 -58 129.8 -54.9V-50.4H140.7V-39.1H129.8V0ZM170.3 0Q165 0 161.05 -1.65Q157.1 -3.3 154.9 -7.15Q152.7 -11 152.7 -17.7V-39.1H144.1V-50.4H152.7L154.2 -64.1H166.2V-50.4H179.5V-39.1H166.2V-17.5Q166.2 -14.1 167.7 -12.8Q169.2 -11.5 172.8 -11.5H179.4V0ZM187.4 0V-72H200.9V0ZM79.1 -9.2Q81.7 -9.2 83.75 -10.15Q85.8 -11.1 87.3 -12.75Q88.8 -14.4 89.65 -16.55Q90.5 -18.7 90.8 -21.2V-21.3H80.5Q77.4 -21.3 75.45 -20.55Q73.5 -19.8 72.6 -18.4Q71.7 -17 71.7 -15.2Q71.7 -13.2 72.6 -11.9Q73.5 -10.6 75.2 -9.9Q76.9 -9.2 79.1 -9.2Z"/></svg>
+<h1 id="snh">Coming soon</h1><p id="snm" role="status">Good work starts with a good fit.</p>
+<form id="snf" novalidate><label for="snpw">Password</label><input id="snpw" type="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="snm"><button id="sngo">Enter</button></form></div>
+<div class="dk" id="snD"></div></div>
