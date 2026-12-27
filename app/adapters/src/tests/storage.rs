@@ -596,3 +596,41 @@ fn a_retry_compares_in_chunks_and_stops_at_the_first_difference() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// PRIV-009. Count visits before any caller can filter the resulting names.
+#[test]
+fn partial_prefix_visits_only_matching_branches() {
+    let dir = fresh_dir("partial-prefix");
+    for name in [
+        "job-1/nested/a",
+        "job-10/b",
+        "job-2/c",
+        "job-1.bin",
+        "other",
+    ] {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"fake").unwrap();
+    }
+    let visited = |partial: &str| {
+        let mut seen = Vec::new();
+        let mut record = |name| {
+            seen.push(name);
+            Ok(())
+        };
+        crate::storage::list_under(&dir, "photos/", partial, &mut record, None).unwrap();
+        seen.sort();
+        seen
+    };
+    assert_eq!(
+        visited("job-1"),
+        [
+            "photos/job-1.bin",
+            "photos/job-1/nested/a",
+            "photos/job-10/b"
+        ]
+    );
+    assert!(visited("absent").is_empty());
+    assert_eq!(visited("").len(), 5);
+    std::fs::remove_dir_all(dir).unwrap();
+}
