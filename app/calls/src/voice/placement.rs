@@ -17,8 +17,9 @@ use super::{
 pub(super) async fn claim(
     db: &mut PgConnection,
     entry: &AuditEntry,
-    message: Uuid,
+    call: &SafetyCall,
     at: Timestamp,
+    plan_ready: bool,
 ) -> Result<bool, CallsError> {
     let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
     let fresh = audit_once(&mut tx, entry)
@@ -29,13 +30,18 @@ pub(super) async fn claim(
             "INSERT INTO calls.safety_dial (alert_id, message_id, script_version, dialed_at)
              VALUES ($1, $2, $3, $4)",
             entry.subject_id,
-            message,
+            call.message,
             SAFETY_SCRIPT_VERSION,
             at.to_sqlx() as _
         )
         .execute(&mut *tx)
         .await
         .map_err(|_| CallsError::Database)?;
+        // Before any provider request, a bad script is a known non-send.
+        // Its claim cannot stand alone if the refusal audit fails.
+        if !plan_ready {
+            observe(&mut tx, call, SAFETY_UNSENT_ACTION).await?;
+        }
     }
     tx.commit().await.map_err(|_| CallsError::Database)?;
     if !fresh {
