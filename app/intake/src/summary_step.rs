@@ -7,7 +7,7 @@
 //! Requirements: CARD-007, INT-041, PRIV-001.
 
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::database_failure;
+use laftly_core::api::database_failure as db_err;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
@@ -176,10 +176,7 @@ pub async fn show_card(
     let shown = (number.to_string(), p.card.text());
     let (template, body) = preview_text((&shown.0, shown.1), p.link, p.wait, language)?;
     let digest = card_digest(p.card.text());
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if state(&mut tx, p.conversation, p.job)
         .await?
         .1
@@ -204,9 +201,7 @@ pub async fn show_card(
         watch: true,
     };
     queue_timer(&mut tx, &timer).await?;
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(Shown::Texted(queued))
 }
 
@@ -239,10 +234,7 @@ pub async fn answer_card(
     let Some(reply) = reply.filter(|_| !msg.inbound.opt_out && !msg.inbound.help) else {
         return Ok(CardStep::Nothing);
     };
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     let (homeowner, now) = state(&mut tx, conversation, job).await?;
     let Some(digest) = shown_digest(&now) else {
         return Ok(CardStep::Nothing);
@@ -258,9 +250,7 @@ pub async fn answer_card(
         models::insert_answer(&mut tx, row, (&question(job), "edit"), at).await?;
         CardStep::Edit(ask_edit(&mut tx, secret, ids, msg.inbox_id).await?)
     };
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(step)
 }
 
@@ -306,10 +296,7 @@ pub async fn card_timer_step(
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
@@ -321,9 +308,7 @@ pub async fn card_timer_step(
         approve(&mut tx, (t.conversation, t.job), (&t.card, by), now).await?;
         true
     };
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(approved)
 }
 
@@ -625,10 +610,7 @@ pub async fn page_card_timer_step(
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
@@ -652,9 +634,7 @@ pub async fn page_card_timer_step(
         now,
     )
     .await?;
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(true)
 }
 
