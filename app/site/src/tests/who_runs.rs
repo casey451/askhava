@@ -123,6 +123,11 @@ async fn td_web_10_record_link_and_license_follow_their_settings(pool: PgPool) {
                 "{path} record line, set {set}"
             );
             assert_eq!(html.matches(LICENSE).count(), usize::from(set), "{path}");
+            match path {
+                "/" => assert!(block.contains("or someone hurt or trapped")),
+                "/es" => assert!(block.contains("o a alguien herido o atrapado")),
+                _ => {}
+            }
             assert_no_personal_line(block, path);
         }
     }

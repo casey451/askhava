@@ -1006,6 +1006,7 @@ mod tests {
         )));
         assert!(bare.contains("help and charge questions usually within 2 days"));
         assert!(bare.contains(&format!("Don't rely on {name} in an emergency: call 911.")));
+        assert!(bare.contains("a downed power line or someone hurt or trapped"));
         assert!(!bare.contains("Safety texts go out at any hour."));
         for absent in [
             "Mailing address",
@@ -1081,6 +1082,9 @@ mod tests {
             "{name} is a local service. Our texts are automated."
         )));
         assert!(off.contains(&format!("The {name} owner reads HELP messages and flagged messages, usually within 2 days, or within 24 hours if your job is urgent. Messages are not watched around the clock. In an emergency, call 911.")));
+        for html in [&off, &on] {
+            assert!(html.contains("If anyone is hurt, trapped or in danger, call 911."));
+        }
         assert!(!off.contains("a real person reviews anything flagged"));
         assert!(off.contains(&format!(
             "{name} isn't connected to any business with \"{old_name}\" in its name."
@@ -1363,7 +1367,7 @@ mod tests {
         assert!(es.contains(&format!(
             "{name} no es un servicio de emergencias y no evalúa qué requiere una respuesta de \
              emergencia. Si su mensaje menciona gas, humo, fuego, una alarma de monóxido de \
-             carbono sonando o un cable eléctrico caído, le enviamos un recordatorio automático \
+             carbono sonando, un cable eléctrico caído o a alguien herido o atrapado, le enviamos un recordatorio automático \
              para que llame al 911. No dependa de {name} en una emergencia: llame al 911."
         )));
         assert!(es.contains(&format!(
