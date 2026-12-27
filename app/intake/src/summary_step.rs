@@ -154,6 +154,7 @@ pub enum Shown {
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Job`], [`IntakeError::Template`],
 /// [`IntakeError::Outbox`], [`IntakeError::Audit`] or [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn show_card(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -183,6 +184,7 @@ pub async fn show_card(
         return Ok(Shown::AlreadySent);
     }
     let show = next_time(&mut tx, (p.conversation, p.job), p.at).await?;
+    timer_due(show, p.wait)?;
     let choice = shown_choice(&digest, show);
     models::insert_plain(&mut tx, p.conversation, (&question(p.job), &choice), show).await?;
     let subject = [p.job, card_id(&digest), show_id(show)];
@@ -283,6 +285,7 @@ pub struct CardTimer {
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Outbox`], [`IntakeError::Audit`] or
 /// [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn card_timer_step(
     db: &mut PgConnection,
     t: &CardTimer,
@@ -307,6 +310,17 @@ pub async fn card_timer_step(
     Ok(approved)
 }
 
+/// INT-041. The queue stores whole seconds. A shorter wait would turn into
+/// immediate approval, and the wait must still fit when delivery is observed.
+fn timer_due(start: Timestamp, wait: SignedDuration) -> Result<Timestamp, IntakeError> {
+    if wait.as_secs() <= 0 {
+        return Err(IntakeError::InvalidCardWait);
+    }
+    start
+        .checked_add(wait)
+        .map_err(|_| IntakeError::InvalidCardWait)
+}
+
 /// A watching timer's next step: look again, start the wait, or stop.
 async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(), IntakeError> {
     let status = delivery_status(tx, t.outbox)
@@ -315,7 +329,7 @@ async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(
     let Some(watch) = card_text_watch(status) else {
         return Ok(());
     };
-    let due = now + if watch { RECHECK_AFTER } else { t.wait };
+    let due = timer_due(now, if watch { RECHECK_AFTER } else { t.wait })?;
     let next = CardTimer {
         due,
         watch,
@@ -457,13 +471,16 @@ async fn queue_timer(tx: &mut PgConnection, t: &CardTimer) -> Result<(), IntakeE
 /// A [`CardTimer`] from its task payload; `None` when a field is missing or malformed.
 pub(crate) fn parse(p: &Value) -> Option<CardTimer> {
     let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
+    let show = Timestamp::from_microsecond(p["show"].as_i64()?).ok()?;
+    let wait = SignedDuration::from_secs(p["wait"].as_i64()?);
+    timer_due(show, wait).ok()?;
     Some(CardTimer {
         job: id("job")?,
         conversation: id("conversation")?,
         card: p["card"].as_str()?.to_owned(),
-        show: Timestamp::from_microsecond(p["show"].as_i64()?).ok()?,
+        show,
         outbox: id("outbox")?,
-        wait: SignedDuration::from_secs(p["wait"].as_i64()?),
+        wait,
         due: Timestamp::from_microsecond(p["due"].as_i64()?).ok()?,
         watch: p["watch"].as_bool()?,
     })

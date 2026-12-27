@@ -15,6 +15,9 @@ use sqlx::types::Uuid;
 /// can be logged.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum IntakeError {
+    /// The card approval timer needs a positive wait that fits on the clock.
+    #[error("invalid card approval wait")]
+    InvalidCardWait,
     /// A database call failed.
     #[error("intake database call failed")]
     Database,
