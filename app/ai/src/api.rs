@@ -19,6 +19,7 @@ pub use crate::budget::{
 pub use crate::budget_purge::purge_budgets;
 pub use crate::checklist::{
     ChecklistError, PolicyVersion, ProviderTerms, record_policy_version, record_provider_terms,
+    record_terms_submission,
 };
 pub use crate::health_figures::{AiFigures, ai_figures};
 pub use crate::models::{

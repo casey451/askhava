@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM ai.provider_terms\n           WHERE submitted_by = $1 AND submission_id = $2\n           AND terms_url = $3 AND checked_on = $4::text::date\n           AND inputs_not_used_for_training = $5 AND retention_days = $6\n           AND flagged_retention_days IS NOT DISTINCT FROM $7\n           AND spend_limit_cents IS NOT DISTINCT FROM $8\n           AND expected_monthly_cents IS NOT DISTINCT FROM $9\n           AND zero_retention_signed_on IS NOT DISTINCT FROM $10::text::date) AS \"same!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "same!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "278ce0337ce05fd562ed55c8df358a9393f17b46fa7fd4b344a3811af9e2f732"
+}

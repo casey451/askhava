@@ -910,8 +910,10 @@ const OTHER_IDS: [&str; 46] = [
 
 /// ID columns whose name could mean a contact but that never keep one, and why.
 #[rustfmt::skip]
-const NOT_A_KEEPER: [(&str, &str); 20] = [
+const NOT_A_KEEPER: [(&str, &str); 22] = [
     ("ai.call_stat.subject_id", "a message or job"),
+    ("ai.provider_terms.submission_id", "one provider terms form submission"),
+    ("ai.provider_terms.submitted_by", "the owner who reviewed the provider terms"),
     ("ai.reading.subject_id", "a message"),
     ("businesses.team_member.step_up_session", "a business session"),
     ("intake.consent_record.homeowner_id", "a homeowner row, itself asked for"),
