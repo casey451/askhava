@@ -354,7 +354,8 @@ pub async fn earliest_visit(
     (job, business): (Uuid, Uuid),
 ) -> Result<Option<jiff::Timestamp>, QuotesError> {
     let visit = sqlx::query_scalar!(
-        "SELECT earliest_visit::text FROM quotes.quote WHERE job_id = $1 AND business_id = $2",
+        r#"SELECT earliest_visit AS "visit?: jiff_sqlx::Date"
+           FROM quotes.quote WHERE job_id = $1 AND business_id = $2"#,
         job,
         business
     )
@@ -362,8 +363,15 @@ pub async fn earliest_visit(
     .await
     .map_err(database_failure(QuotesError::Database))?
     .flatten();
-    let day = visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
-    Ok(day.and_then(|d| d.in_tz("America/Phoenix").ok().map(|z| z.timestamp())))
+    // Only a missing visit falls back to the release date (JOB-015).
+    visit
+        .map(|d| {
+            d.to_jiff()
+                .in_tz("America/Phoenix")
+                .map(|z| z.timestamp())
+                .map_err(|_| QuotesError::Database)
+        })
+        .transpose()
 }
 
 /// PICK-042: the quote a homeowner accepted, as her email and quote page show it.
@@ -427,7 +435,7 @@ pub async fn accepted_quote(
     (job, business): (Uuid, Uuid),
 ) -> Result<Option<AcceptedQuote>, QuotesError> {
     let row = sqlx::query!(
-        r#"SELECT shown_number AS "number!", original, earliest_visit::text AS "visit?",
+        r#"SELECT shown_number AS "number!", original, earliest_visit AS "visit?: jiff_sqlx::Date",
                   format, amount_cents, low_cents, high_cents, tier_names, tier_cents,
                   period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site
            FROM quotes.quote
@@ -462,7 +470,7 @@ pub async fn accepted_quote(
     Ok(stored.price().map(|price| AcceptedQuote {
         number,
         price,
-        earliest_visit: row.visit.and_then(|day| day.parse().ok()),
+        earliest_visit: row.visit.map(jiff_sqlx::Date::to_jiff),
         original: row.original,
     }))
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT shown_number AS \"number!\", original, earliest_visit::text AS \"visit?\",\n                  format, amount_cents, low_cents, high_cents, tier_names, tier_cents,\n                  period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site\n           FROM quotes.quote\n           WHERE job_id = $1 AND business_id = $2 AND confirmed\n             AND withdrawn_at IS NULL AND shown_number IS NOT NULL",
+  "query": "SELECT shown_number AS \"number!\", original, earliest_visit AS \"visit?: jiff_sqlx::Date\",\n                  format, amount_cents, low_cents, high_cents, tier_names, tier_cents,\n                  period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site\n           FROM quotes.quote\n           WHERE job_id = $1 AND business_id = $2 AND confirmed\n             AND withdrawn_at IS NULL AND shown_number IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -27,9 +27,14 @@
       },
       {
         "ordinal": 2,
-        "name": "visit?",
-        "type_info": "Text",
-        "origin": "Expression"
+        "name": "visit?: jiff_sqlx::Date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "earliest_visit"
+          }
+        }
       },
       {
         "ordinal": 3,
@@ -173,7 +178,7 @@
     "nullable": [
       true,
       false,
-      null,
+      true,
       false,
       true,
       true,
@@ -188,5 +193,5 @@
       false
     ]
   },
-  "hash": "4953c28573ca583d7fce10bbe5c27e9a20f92bec1b0727bf576efee46a8823c2"
+  "hash": "2994c5d507da69b4f3f422ffb8554a1750d20806ca9989ecb27dadffa70ef17f"
 }

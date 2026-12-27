@@ -35,8 +35,9 @@ use laftly_picks::api::{
 };
 use laftly_privacy::api::{NewContact, Vault, store_contact};
 use laftly_quotes::api::{
-    CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, Shape,
-    Submitted, UPDATE_TEXTS, check, parse_quote, scan, send_cards, submit_quote,
+    CardBusiness, CardJob, DayPart, Format, OfferTown, Price, QuoteForm, QuoteRules, QuotesError,
+    Shape, Submitted, UPDATE_TEXTS, check, earliest_visit, parse_quote, scan, send_cards,
+    submit_quote,
 };
 use secrecy::SecretString;
 use serde_json::{Value, json};
@@ -253,6 +254,11 @@ async fn td_job_13_a_release_that_connects_schedules_the_check_ins(pool: PgPool)
     walk(&mut db, job, &path).await;
     for _ in 0..2 {
         let mut tx = pool.begin().await.expect("tx");
+        // L-2911. Session date formatting must not change which day starts the timer.
+        sqlx::query("SET LOCAL DateStyle = 'SQL, DMY'")
+            .execute(&mut *tx)
+            .await
+            .expect("non-ISO dates");
         let queued = check_ins_at_release(&mut tx, (job, business), ts(DAY)).await;
         assert_eq!(queued, Ok(true));
         tx.commit().await.expect("commit");
@@ -271,6 +277,30 @@ async fn td_job_13_a_release_that_connects_schedules_the_check_ins(pool: PgPool)
         ("check_in_day14".to_owned(), days(14)),
     ];
     assert_eq!(check_ins(&mut db, plain).await, expected);
+}
+
+/// JOB-015, L-2911. Only missing dates can fall back to release time.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unreadable_visit_date_is_distinct_from_an_absent_one(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let pair = quoted(&mut db, jiff::civil::date(2026, 11, 7)).await;
+    sqlx::query("UPDATE quotes.quote SET earliest_visit = DATE '12000-01-01' WHERE job_id = $1")
+        .bind(pair.0)
+        .execute(&mut *db)
+        .await
+        .expect("outside the app calendar");
+    assert_eq!(
+        earliest_visit(&mut db, pair).await,
+        Err(QuotesError::Database)
+    );
+    sqlx::query(
+        "UPDATE quotes.quote SET earliest_visit = NULL, visit_part = NULL WHERE job_id = $1",
+    )
+    .bind(pair.0)
+    .execute(&mut *db)
+    .await
+    .expect("no date");
+    assert_eq!(earliest_visit(&mut db, pair).await, Ok(None));
 }
 
 /// The event a `jobs.homeowner_text` task would carry for `template` on `job` now.
