@@ -377,25 +377,12 @@ pub async fn notice_mailboxes(
         .fetch_all(conn)
         .await
         .map_err(database_failure(TeamError::Database))?;
-    let with_backup = purpose != NoticePurpose::Account;
-    let mut out: Vec<NoticeMailbox> = Vec::new();
-    for mailbox in main {
-        let Some(member) = people.iter().find(|m| m.mailbox == mailbox).map(|m| m.id) else {
-            continue;
-        };
-        let mine = backups
-            .iter()
-            .filter(|b| with_backup && b.member_id == member);
-        for id in std::iter::once(mailbox).chain(mine.map(|b| b.mailbox_id)) {
-            if !out.iter().any(|r| r.mailbox == id) {
-                out.push(NoticeMailbox {
-                    mailbox: id,
-                    member,
-                });
-            }
-        }
-    }
-    Ok(out)
+    Ok(pair_addresses(
+        main,
+        people.into_iter().map(|m| (m.mailbox, m.id)),
+        backups.into_iter().map(|b| (b.member_id, b.mailbox_id)),
+        purpose,
+    ))
 }
 
 /// The opaque email IDs a notice of `purpose` goes to: the mailboxes of
@@ -463,4 +450,54 @@ async fn checked_tx(
     log_notice_change(&mut tx, by.business, who, action).await?;
     db(tx.commit().await)?;
     Err(refused)
+}
+
+/// Keep delivery order in the main list. Each member has at most one verified live backup.
+fn pair_addresses(
+    main: Vec<Uuid>,
+    people: impl IntoIterator<Item = (Uuid, Uuid)>,
+    backups: impl IntoIterator<Item = (Uuid, Uuid)>,
+    purpose: NoticePurpose,
+) -> Vec<NoticeMailbox> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut owners = HashMap::new();
+    for (mailbox, member) in people {
+        owners.entry(mailbox).or_insert(member);
+    }
+    let verified: HashMap<_, _> = if purpose == NoticePurpose::Account {
+        HashMap::new()
+    } else {
+        backups.into_iter().collect()
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for address in main {
+        let Some(&member) = owners.get(&address) else {
+            continue;
+        };
+        for mailbox in std::iter::once(address).chain(verified.get(&member).copied()) {
+            if seen.insert(mailbox) {
+                out.push(NoticeMailbox { mailbox, member });
+            }
+        }
+    }
+    out
+}
+
+/// A backup that is also a later main keeps its first owner. The later backup still follows.
+#[test]
+fn shared_addresses_keep_the_first_pair_and_delivery_order() {
+    let [a, b, c, x, y, z, unknown] = [1, 2, 3, 4, 5, 6, 7].map(Uuid::from_u128);
+    let pairs = |purpose| {
+        pair_addresses(
+            vec![a, unknown, a, b],
+            [(a, x), (a, z), (b, y)],
+            [(y, c), (x, b)],
+            purpose,
+        )
+    };
+    let at = |mailbox, member| NoticeMailbox { mailbox, member };
+    assert_eq!(pairs(NoticePurpose::Cards), [at(a, x), at(b, x), at(c, y)]);
+    assert_eq!(pairs(NoticePurpose::Account), [at(a, x), at(b, y)]);
 }
