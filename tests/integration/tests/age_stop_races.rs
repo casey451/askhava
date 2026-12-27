@@ -715,8 +715,8 @@ async fn td_int_65_under_13_payment_pending_on_another_request_at_the_last_retry
     )
     .await;
     assert_eq!(
-        current(&mut db, j).await.expect("job").status,
-        JobStatus::PaymentPending
+        current(&mut db, j).await.expect("job").status.code(),
+        "payment_pending"
     );
     assert_eq!(alerts(&mut db, j).await, 1);
 }
