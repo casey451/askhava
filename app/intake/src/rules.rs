@@ -9,6 +9,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
+use std::collections::HashSet;
 
 use crate::reply_words;
 use crate::safety_text::safety_language;
@@ -409,16 +410,15 @@ const COMMON_WORDS: &[&str] = &[
 /// does not; a message of only common words never joins.
 #[must_use]
 pub fn shares_words(message: &str, description: &str, share_percent: u8) -> bool {
+    // Borrow both sets from their folded strings so each distinct word is counted once.
     let folded_description = fold(description);
-    let known: Vec<&str> = folded_description.split(' ').collect();
+    let known: HashSet<_> = folded_description.split_whitespace().collect();
     let folded = fold(message);
-    let mut words: Vec<&str> = folded
-        .split(' ')
-        .filter(|w| !w.is_empty() && !COMMON_WORDS.contains(w))
+    let words: HashSet<_> = folded
+        .split_whitespace()
+        .filter(|w| !COMMON_WORDS.contains(w))
         .collect();
-    words.sort_unstable();
-    words.dedup();
-    let found = words.iter().filter(|w| known.contains(w)).count();
+    let found = words.intersection(&known).count();
     !words.is_empty() && found * 100 >= words.len() * usize::from(share_percent)
 }
 
