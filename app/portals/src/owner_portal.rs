@@ -460,9 +460,13 @@ impl SettingsView<'_> {
     }
 }
 
-/// A11Y-030: the values typed into the refused opt-out or Stripe-answer form, kept on the page.
+/// A11Y-030: the values typed into the refused settings form, kept on the page.
 #[derive(Default)]
 struct Kept {
+    safety: SafetyCallForm,
+    spanish: SpanishForm,
+    business: BusinessTextingForm,
+    reviewed: bool,
     phone: String,
     answered_on: String,
     reference: String,
@@ -718,6 +722,9 @@ pub async fn owner_settings_page_with(
     settings_page(conn, csrf, done, (error, Kept::default())).await
 }
 
+mod switch_input;
+pub use switch_input::{SwitchInput, owner_switch_refused};
+
 /// A11Y-030, CON-035, PICK-048: the owner settings page after a refused opt-out or
 /// Stripe-answer filing: "Error: " in the title, a focused summary linking the field `error`
 /// names, the message by it and every typed value kept. Nothing here is logged.
@@ -762,6 +769,14 @@ async fn settings_page(
     let spanish = spanish_switch(conn).await.map_err(store)?;
     let versions = spanish_template_versions().map_err(store)?;
     let categories = category_rows(conn).await?;
+    let mut kept = kept;
+    if !kept.reviewed {
+        kept.spanish.versions = versions
+            .iter()
+            .map(|(id, version)| format!("{id} {}", grouped(version)))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
     SettingsView {
         csrf,
         notice: done.filter(|d| !d.refused()).map(SettingsNotice::line),

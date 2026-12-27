@@ -24,11 +24,11 @@ use laftly_portals::api::{
     OWNER_HOME_ROUTE, OWNER_OPT_OUT_ROUTE, OWNER_PAUSE_ROUTE, OWNER_RELEASE_ROUTE,
     OWNER_SAFETY_CALL_ROUTE, OWNER_SETTINGS_ROUTE, OWNER_SPANISH_ROUTE, OWNER_STRIPE_ANSWER_ROUTE,
     OWNER_TEXTING_ROUTE, OptOutForm, OwnerPrincipal, OwnerToolError, ReleaseForm, ReleaseScreen,
-    SafetyCallForm, SettingsError, SettingsNotice, SpanishForm, StripeAnswerForm, WebSecurity,
-    apply_owner_change, csrf_token, no_store, owner_bridge_press, owner_file_stripe_answer,
-    owner_home_page, owner_record_opt_out, owner_release_page, owner_release_resend,
-    owner_safety_call, owner_settings_page_refused, owner_settings_page_with, owner_signed_out,
-    owner_spanish, parse_change, refuse_cross_site,
+    SafetyCallForm, SettingsError, SettingsNotice, SpanishForm, StripeAnswerForm, SwitchInput,
+    WebSecurity, apply_owner_change, csrf_token, no_store, owner_bridge_press,
+    owner_file_stripe_answer, owner_home_page, owner_record_opt_out, owner_release_page,
+    owner_release_resend, owner_safety_call, owner_settings_page_refused, owner_settings_page_with,
+    owner_signed_out, owner_spanish, owner_switch_refused, parse_change, refuse_cross_site,
 };
 use laftly_portals::api::{
     BusinessTextingForm, OWNER_BUSINESS_TEXTING_ROUTE, owner_business_texting,
@@ -172,6 +172,33 @@ struct SafetyBody {
 impl CsrfField for SafetyBody {
     fn csrf(&self) -> &str {
         &self.csrf
+    }
+}
+
+/// Only replay typed values for a validation error, after the owner and factor checks.
+async fn switch_answer(
+    tools: &Tools,
+    jar: &CookieJar,
+    made: Result<SettingsNotice, OwnerToolError>,
+    input: SwitchInput,
+) -> Response {
+    let notice = match made {
+        Ok(done) if done.refused() => Some(done),
+        Ok(done) => {
+            return page_answer(tools, jar, (Page::Settings, Some(done)), StatusCode::OK).await;
+        }
+        Err(OwnerToolError::Refused) => None,
+        Err(error) => return not_made(tools, jar, &error, (Page::Settings, None)).await,
+    };
+    let Some(csrf) = csrf_token(jar) else {
+        return failed("csrf token");
+    };
+    let Ok(mut db) = tools.pool.acquire().await else {
+        return failed("database");
+    };
+    match owner_switch_refused(&mut db, &csrf, notice, input).await {
+        Ok(html) => (StatusCode::BAD_REQUEST, Html(html)).into_response(),
+        Err(_) => failed("owner page"),
     }
 }
 
@@ -581,17 +608,7 @@ async fn safety_call(
     let met = &laftly_calls::api::SAFETY_CONDITIONS;
     let made = owner_safety_call(&mut db, &principal, (&form, met), now).await;
     drop(db);
-    match made {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
+    switch_answer(&tools, &jar, made, SwitchInput::Safety(form)).await
 }
 
 /// The "Spanish conversations" switch press; a refusal naming each missing record is a 400 with the
@@ -620,17 +637,7 @@ async fn spanish(
     };
     let made = owner_spanish(&mut db, &principal, &form, now).await;
     drop(db);
-    match made {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
+    switch_answer(&tools, &jar, made, SwitchInput::Spanish(form)).await
 }
 
 /// The business texting filing or switch press; a refused turn-on is a 400 with the settings page
@@ -658,17 +665,7 @@ async fn business_texting(
     };
     let made = owner_business_texting(&mut db, &principal, &form, now).await;
     drop(db);
-    match made {
-        Ok(notice) => {
-            let status = if notice.refused() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::OK
-            };
-            page_answer(&tools, &jar, (Page::Settings, Some(notice)), status).await
-        }
-        Err(error) => not_made(&tools, &jar, &error, (Page::Settings, None)).await,
-    }
+    switch_answer(&tools, &jar, made, SwitchInput::Business(form)).await
 }
 
 /// The release page for `screen` with `typed` kept, answering 400 for a refusal, else 200.

@@ -30,8 +30,7 @@ use laftly_intake::api::{
     chat_contact, chat_existing_text, chat_message, chat_opt_out, chat_web_open, request_source,
     start_chat, web_chat_consent_text, web_chat_screen,
 };
-use rand::TryRng;
-use rand::rngs::SysRng;
+use rand::{TryRng, rngs::SysRng};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use sqlx::postgres::PgConnection;
@@ -268,6 +267,7 @@ struct Said {
     ours: bool,
     text: String,
     leading_warning: bool,
+    warning: bool,
 }
 
 impl Said {
@@ -370,6 +370,7 @@ impl Turn {
                 ours: true,
                 text: reply.body.replace(['\r', '\n'], " "),
                 leading_warning: index == 0 && is_safety_template(reply.template),
+                warning: is_safety_template(reply.template),
             });
         }
         self.photo = page.photo.clone().map(|form| PhotoView {
@@ -387,11 +388,29 @@ impl Turn {
             .collect()
     }
 
+    /// A leading emergency warning is never a question for the homeowner.
+    fn answering(&self) -> bool {
+        self.said
+            .iter()
+            .rev()
+            .find(|s| !s.leading_warning)
+            .is_some_and(|s| s.ours && !s.warning)
+    }
+
+    /// A warning can also be the only answer before verification. Preserve its position.
+    fn reply(&mut self, template: &str, text: &str) {
+        self.add(true, text);
+        if let Some(last) = self.said.last_mut() {
+            last.warning = is_safety_template(template);
+        }
+    }
+
     fn add(&mut self, ours: bool, text: &str) {
         self.said.push(Said {
             ours,
             text: text.replace(['\r', '\n'], " "),
             leading_warning: false,
+            warning: false,
         });
     }
 }
@@ -622,6 +641,7 @@ fn said_line(line: &str) -> Option<Said> {
         ours,
         text,
         leading_warning: false,
+        warning: false,
     })
 }
 
@@ -1144,21 +1164,18 @@ impl<C: ChatKeys> Chat<C> {
             .keys
             .as_ref()
             .filter(|k| self.page_dispatch || k.has_codes());
-        let read = match keys {
+        let ChatRead { words, go_on } = match keys {
             Some(keys) => keys.read(db, &key, &raw).await?,
             None => ChatRead {
                 words: (self.scrub)(raw.expose_secret()),
                 go_on: true,
             },
         };
-        let words = read.words;
         if words.trim().is_empty() {
             return Ok((Ask::Message, Some(EMPTY)));
         }
         if self.page_dispatch {
-            return self
-                .page_message(db, turn, (id, &words, now), read.go_on)
-                .await;
+            return self.page_message(db, turn, (id, &words, now), go_on).await;
         }
         start_chat(
             db,
@@ -1172,19 +1189,20 @@ impl<C: ChatKeys> Chat<C> {
             words: &words,
             received_at: now,
         };
-        let Some(answer) = self.said(db, &key, (&msg, &raw), read.go_on).await? else {
+        let Some(answer) = self.said(db, &key, (&msg, &raw), go_on).await? else {
             step_failed("message", &ChatError::Vault);
             return Ok((Ask::Message, Some(FAILED)));
         };
         // A11Y-030: only an answered message joins the chat; a failed one is in the box.
         turn.add(false, &words);
-        let bodies = match answer {
-            ChatAnswer::Shown(_, text) => vec![text],
+        match answer {
+            ChatAnswer::Shown(template, text) => turn.reply(template, &text),
             ChatAnswer::AskNumber => return Ok((Ask::Number, None)),
-            ChatAnswer::Page(replies) => replies.into_iter().map(|r| r.body).collect(),
-        };
-        for body in bodies {
-            turn.add(true, &body);
+            ChatAnswer::Page(replies) => {
+                for reply in replies {
+                    turn.reply(reply.template, &reply.body);
+                }
+            }
         }
         Ok((Ask::Message, None))
     }
@@ -1751,6 +1769,24 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn answer_points_to_the_last_question() {
+        let mut page = chat_page(Ask::Message, None);
+        assert!(
+            page.render()
+                .expect("first")
+                .contains("What job do you need done?")
+        );
+        page.turn
+            .reply(laftly_intake::api::rules::SAFETY_TEMPLATE, "Call 911.");
+        assert!(!page.turn.answering());
+        page.turn.add(true, "Where is the leak?");
+        let html = page.render().expect("question");
+        assert!(html.contains(">Your answer</label>"));
+        assert!(tag(&html, "chat-words").contains("chat-question chat-words-hint"));
+        assert_eq!(html.matches("id=\"chat-question\"").count(), 1);
     }
 
     /// The opening tag of the element with `id` in `html`.

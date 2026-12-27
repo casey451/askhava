@@ -64,6 +64,7 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/owner_help.rs`: The owner's help page: open requests, their messages, and a reply box.
 - `src/owner_password.rs`: The owner's "Change your password" page.
 - `src/owner_portal.rs`: The owner portal: home, settings, refunds, disputes, the audit log and the switches.
+- `src/owner_portal/switch_input.rs`: Keep a refused settings form on the response without saving its values.
 - `src/owner_recovery.rs`: For an owner who lost every sign-in method: adding one new method with a paper code.
 - `src/owner_release.rs`: The owner's button that sends a release notice again when a business didn't get it.
 - `src/owner_reset.rs`: Resets a forgotten owner password from the server's command line.

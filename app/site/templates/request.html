@@ -57,7 +57,7 @@
 {%- if live_number.is_empty() %}<h2>Your chat with {{ brand }}</h2>{%- endif %}
 <ol>
 {%- for s in turn.displayed_said() %}
-<li class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.shown() }}{% endif %}</li>
+<li{% if loop.last && turn.answering() %} id="chat-question"{% endif %} class="{% if s.ours %}said-ours{% else %}said-hers{% endif %}">{% if s.ours %}{{ brand }}{% else %}You{% endif %}: {% if s.leading_warning %}{% for part in s.warning_parts() %}{% if !loop.first %}'{% endif %}{{ part }}{% endfor %}{% else %}{{ s.shown() }}{% endif %}</li>
 {%- endfor %}
 </ol>
 {%- endif %}
@@ -71,7 +71,7 @@
 {%- endif %}
 {%- if !live_number.is_empty() || ask == Ask::Live %}
 {%- if verified %}
-<form class="card form-card chat-form" method="post" action="/request">
+<form class="card form-card chat-form" method="post" action="/request" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="message" value="{{ message }}">
@@ -89,10 +89,10 @@
 {%- match ask %}
 {%- when Ask::Message %}
 <input type="hidden" name="step" value="message">
-<p><label for="chat-words">What job do you need done?</label></p>
+<p><label for="chat-words">{% if turn.answering() %}Your answer{% else %}What job do you need done?{% endif %}</label></p>
 <p id="chat-words-hint">Say what's wrong and where in the house. Leave out your name, phone and address.</p>
 <p class="note-911" data-fixed="WEB-009">If anyone is hurt or in danger, call 911 now. <span lang="es">Si alguien está herido o en peligro, llame al 911 ahora.</span></p>
-<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="chat-words-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="{% if turn.answering() %}chat-question {% endif %}chat-words-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
 {{ words }}</textarea></p>
 <p><button class="button" type="submit">Send</button></p>
 {%- when Ask::Number %}
@@ -117,7 +117,7 @@
 {% if !photo.form.path.is_empty() %}
 <p>Businesses will see this photo. Make sure it shows no people, house numbers or license plates.</p>
 <img src="{{ photo.form.path }}" alt="Your photo as businesses will see it" referrerpolicy="no-referrer">
-<form method="post" action="/request/photos" enctype="multipart/form-data">
+<form method="post" action="/request/photos" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="request" value="{{ photo.request }}">
@@ -128,15 +128,15 @@
 <button type="submit" name="answer" value="remove">Take it off</button>
 </form>
 {% endif %}
-<form method="post" action="/request/photos" enctype="multipart/form-data">
+<form method="post" action="/request/photos" enctype="multipart/form-data" novalidate>
 <input type="hidden" name="csrf" value="{{ turn.csrf }}">
 <input type="hidden" name="chat" value="{{ turn.chat }}">
 <input type="hidden" name="request" value="{{ photo.request }}">
 <input type="hidden" name="job" value="{{ photo.form.job }}">
 <input type="hidden" name="message" value="{{ message }}">
 <input type="hidden" name="photo_id" value="{{ photo.form.photo_id }}">
-<label for="chat-photo">Choose a photo (JPEG or PNG)</label>
-<input id="chat-photo" type="file" name="photo" accept="image/jpeg,image/png" required>
+<label for="chat-photo">Choose a photo (JPEG, PNG or WebP)</label>
+<input id="chat-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
 <button type="submit">Upload photo</button>
 </form>
 </section>

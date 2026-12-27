@@ -256,14 +256,14 @@ export async function step1Retries(j: J4): Promise<void> {
   expect((await j.control.setFaults({ twilio: null })).twilio ?? null).toBeNull();
   await run?.checkpoint("pre-release", [...requests, j.later].map((r) => r.job));
 }
-async function say(j: J4, words: string): Promise<void> {
-  await j.drive.type(j.page.getByLabel("What job do you need done?"), words);
+async function say(j: J4, words: string, label = "Your answer"): Promise<void> {
+  await j.drive.type(j.page.getByLabel(label), words);
   await j.drive.press(j.page.getByRole("button", { name: "Send", exact: true }));
 }
 async function chat(j: J4, words: string): Promise<void> {
   await j.page.context().clearCookies();
   await j.page.goto(`${BASE}/request`);
-  await say(j, words);
+  await say(j, words, "What job do you need done?");
 }
 /** TXT-024, INT-003: an emergency in the verified chat `webRequest` opened (the code step is done first, D-6789). */
 async function safety(j: J4, words: string): Promise<void> {
@@ -425,6 +425,7 @@ export async function step4Ai(j: J4): Promise<void> {
   await expect(j.page.locator("main form").locator("textarea, input:not([type=hidden])")).toHaveCount(1);
   const asked = j.page.locator("main ol .said-ours").last(); // INT-021: the fixed bank's questions, each at once
   await expect(asked).toContainText("What's the ZIP code where the work is?", { timeout: 5_000 });
+  await expect(j.page.getByLabel("Your answer")).toHaveAccessibleDescription(/What.s the ZIP code/);
   await say(j, "86403");
   await expect(asked).toContainText("How soon do you need this?", { timeout: 5_000 });
   await expect(j.page.locator("main")).not.toContainText(/we have your message/i);
