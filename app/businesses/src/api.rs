@@ -28,8 +28,8 @@ pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
 pub use crate::backup_address::{
-    BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, notice_addresses,
-    notice_mailboxes, remove_backup, request_backup,
+    BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, member_or_backup,
+    notice_addresses, notice_mailboxes, remove_backup, request_backup,
 };
 pub use crate::call_back_lines::call_back_lines;
 pub use crate::capability::{
