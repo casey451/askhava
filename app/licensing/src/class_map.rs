@@ -7,6 +7,7 @@
 //!
 //! Requirements: LIC-035, LIC-043, LIC-044, LIC-045, LIC-046.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -210,7 +211,8 @@ struct Direct<'a> {
 /// category's opening. Class names are compared upper case with single spaces.
 #[derive(Debug)]
 pub struct ClassMap {
-    covers: BTreeMap<String, BTreeSet<JobTypeKey>>,
+    /// Sorted by (category, job type) for borrowed binary searches.
+    covers: BTreeMap<String, Vec<JobTypeKey>>,
     limits: BTreeMap<String, u64>,
     commercial_only: Vec<String>,
     openings: BTreeMap<String, Opening>,
@@ -275,7 +277,10 @@ impl ClassMap {
         }
         let openings = cats.into_iter().map(|(id, c)| (id, c.opening)).collect();
         Ok(Self {
-            covers,
+            covers: covers
+                .into_iter()
+                .map(|(name, jobs)| (name, jobs.into_iter().collect()))
+                .collect(),
             limits,
             commercial_only,
             openings,
@@ -286,9 +291,16 @@ impl ClassMap {
     /// state record) receives the job type. An unmapped class receives nothing.
     #[must_use]
     pub fn class_covers(&self, class: &str, category: &str, job_type: &str) -> bool {
-        self.covers
-            .get(&norm(class))
-            .is_some_and(|set| set.contains(&(category.to_owned(), job_type.to_owned())))
+        self.covering_class(class, category, job_type).is_some()
+    }
+
+    /// Return the map's normalized name so a limit lookup can use it directly.
+    /// The set resolved at load time sorts its pairs in the same order as these strings.
+    fn covering_class(&self, class: &str, category: &str, job_type: &str) -> Option<&str> {
+        let (name, jobs) = self.covers.get_key_value(class_key(class).as_ref())?;
+        jobs.binary_search_by(|(cat, job)| (cat.as_str(), job.as_str()).cmp(&(category, job_type)))
+            .ok()?;
+        Some(name)
     }
 
     /// LIC-043, CARD-001: whether any of a business's classes receives the job type; this is
@@ -305,7 +317,7 @@ impl ClassMap {
     pub fn job_types(&self, classes: &[&str]) -> BTreeSet<JobTypeKey> {
         classes
             .iter()
-            .filter_map(|class| self.covers.get(&norm(class)))
+            .filter_map(|class| self.covers.get(class_key(class).as_ref()))
             .flatten()
             .cloned()
             .collect()
@@ -348,24 +360,22 @@ impl ClassMap {
         job_type: &str,
         price: QuotePrice,
     ) -> Result<(), ProjectLimitRefusal> {
-        let qualifying: Vec<String> = classes
-            .iter()
-            .filter(|class| self.class_covers(class, category, job_type))
-            .map(|class| norm(class))
-            .collect();
-        if qualifying.is_empty() {
-            return Err(ProjectLimitRefusal::NotCovered);
+        let mut highest = None;
+        for class in classes {
+            let Some(name) = self.covering_class(class, category, job_type) else {
+                continue;
+            };
+            let Some(&limit) = self.limits.get(name) else {
+                // One covering class without a limit lifts the restriction.
+                return Ok(());
+            };
+            highest = Some(highest.unwrap_or(0).max(limit));
         }
-        let limits: Option<Vec<u64>> = qualifying
-            .iter()
-            .map(|class| self.limits.get(class).copied())
-            .collect();
-        let limit = limits.and_then(|all| all.into_iter().max());
-        match (limit, price.top()) {
-            (Some(limit_cents), Some(top)) if top > limit_cents => {
-                Err(ProjectLimitRefusal::OverProjectLimit { limit_cents })
-            }
-            _ => Ok(()),
+        let limit_cents = highest.ok_or(ProjectLimitRefusal::NotCovered)?;
+        if price.top().is_some_and(|top| top > limit_cents) {
+            Err(ProjectLimitRefusal::OverProjectLimit { limit_cents })
+        } else {
+            Ok(())
         }
     }
 
@@ -510,8 +520,23 @@ fn is_commercial(list: &[String], class: &str) -> bool {
     })
 }
 
+/// LIC-006. A single uppercase code already matches the stored spelling.
+fn class_key(class: &str) -> Cow<'_, str> {
+    let trimmed = class.trim();
+    if trimmed
+        .chars()
+        .any(|c| c.is_ascii_lowercase() || c.is_whitespace())
+    {
+        Cow::Owned(norm(trimmed))
+    } else {
+        Cow::Borrowed(trimmed)
+    }
+}
+
 /// A class name upper case with single spaces, as the ROC list writes classes (LIC-006).
 fn norm(class: &str) -> String {
+    #[cfg(test)]
+    NORMALIZATIONS.set(NORMALIZATIONS.get() + 1);
     class
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -557,4 +582,33 @@ fn shipped_scoped_includes_only_name_in_scope_jobs() {
             }
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Normalizations on this test thread after the map loads.
+    static NORMALIZATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Reuse each covering class's key, even with irregular whitespace.
+#[test]
+fn only_one_normalization_for_project_limit() {
+    let map = ClassMap::shipped().expect("resolved map");
+    NORMALIZATIONS.set(0);
+    let result = map.check_project_limit(
+        &[" r-62 "],
+        "handyman",
+        "drywall patch",
+        QuotePrice::Fixed(500_000),
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(NORMALIZATIONS.get(), 1);
+    assert_eq!(class_key(" r-37r  \tPlumbing "), "R-37R PLUMBING");
+    assert!(matches!(class_key("  R-62 "), Cow::Borrowed("R-62")));
+    assert!(map.covers(
+        &["R-11", " r-37r  \tPlumbing "],
+        "plumbing_repair",
+        "leak repair"
+    ));
+    assert!(!map.class_covers("R-37", "handyman", "leak repair"));
 }
