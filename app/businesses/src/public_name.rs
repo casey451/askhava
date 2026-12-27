@@ -43,24 +43,23 @@ pub async fn public_names(
     conn: &mut PgConnection,
     ids: &[Uuid],
 ) -> Result<Vec<(Uuid, String)>, BusinessesError> {
+    // Keep first occurrence order for LIST. Repeated businesses need only
+    // one join, screen and possible alert even across many jobs.
+    let mut seen = std::collections::HashSet::new();
+    let unique: Vec<_> = ids.iter().copied().filter(|id| seen.insert(*id)).collect();
     let rows = sqlx::query!(
         r#"SELECT b.id AS "id!", n.business_name AS "business_name?", n.trade_name
            FROM unnest($1::uuid[]) WITH ORDINALITY AS wanted (id, at)
            JOIN businesses.business b ON b.id = wanted.id
            LEFT JOIN businesses.business_name n ON n.business_id = b.id
            ORDER BY wanted.at"#,
-        ids,
+        &unique[..],
     )
     .fetch_all(&mut *conn)
     .await
     .map_err(database_failure(BusinessesError::Database))?;
     let mut names: Vec<(Uuid, String)> = Vec::with_capacity(rows.len());
-    let mut seen: Vec<Uuid> = Vec::with_capacity(rows.len());
     for row in rows {
-        if seen.contains(&row.id) {
-            continue;
-        }
-        seen.push(row.id);
         let name = row
             .business_name
             .as_deref()

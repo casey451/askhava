@@ -618,12 +618,12 @@ async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIte
         return Ok(Vec::new());
     }
 
-    // One public name per business, even when several of her jobs
-    // have quotes from that business. Keep the quotes in arrival order.
-    let mut ids: Vec<_> = held.iter().map(|q| q.business).collect();
-    ids.sort_unstable();
-    ids.dedup();
-    let names = public_names(db, &ids).await.map_err(|_| "business names")?;
+    // The reader deduplicates businesses across all jobs. Index its
+    // screened names once, then visit the quotes in arrival order.
+    // The lookup order never determines the order of the download.
+    let ids: Vec<_> = held.iter().map(|q| q.business).collect();
+    let screened = public_names(db, &ids).await.map_err(|_| "business names")?;
+    let names: std::collections::HashMap<_, _> = screened.into_iter().collect();
 
     // Use the stored amount, never parse it back out of the words.
     // The name and wording still pass through the full contact mask.
@@ -631,10 +631,10 @@ async fn quote_items(db: &mut PgConnection, contact: Uuid) -> Result<Vec<HeldIte
     let items = held.into_iter().map(|quote| {
         let original = HeldItem::quote_words(quote.original, quote.range);
         let mark = if quote.withdrawn { "Withdrawn: " } else { "" };
+        // Never reuse an unscreened name when the reader omitted a business.
         let name = names
-            .iter()
-            .find(|(id, _)| *id == quote.business)
-            .map_or(CARD_FALLBACK_NAME[0], |(_, name)| name.as_str());
+            .get(&quote.business)
+            .map_or(CARD_FALLBACK_NAME[0], String::as_str);
         let words = format!("{mark}Quote from {name}: {original}");
         item(contact, Section::Quotes, quote.received_at, words)
     });
