@@ -6,8 +6,8 @@
 //! instead. No phone number, link or token goes in a payload or a log.
 //! Requirements: CON-021, CON-028, CON-035, JOB-009, JOB-010, JOB-011, JOB-012, JOB-015, JOB-016,
 //! JOB-017, JOB-025, JOB-027, PICK-016, PICK-035, PICK-045, PICK-046, PICK-047, PRIV-004, QH-001,
-//! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-029, TXT-031, TXT-034, TXT-040,
-//! TXT-042.
+//! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-021, TXT-022, TXT-029, TXT-031,
+//! TXT-034, TXT-040, TXT-042.
 
 use std::sync::Arc;
 
@@ -173,6 +173,8 @@ pub enum JobTextSkip {
     NoRequest,
     /// The job's request has no `sms` consent record of its own (CON-021).
     NoConsent,
+    /// The homeowner line was switched off or suspended (TXT-021, TXT-022).
+    TextingPaused,
     /// Her number is on the suppression list (CON-028).
     OptedOut,
     /// Her number is not one quiet hours can place (QH-003).
@@ -191,12 +193,11 @@ pub enum JobTextStep {
     Queued(Queued),
     /// Quiet hours or a prior linked text: the event was queued again for this instant.
     Held(Timestamp),
-    /// Nothing was sent.
+    /// No text was queued. Some notices can still go by email.
     Skipped(JobTextSkip),
 }
 
-/// [`run_job_text_at`] at the system clock's now, for tests: `server` registers
-/// [`run_job_text_at`] itself.
+/// Runs [`run_job_text_at`] with the system clock for tests.
 ///
 /// # Errors
 ///
@@ -209,9 +210,8 @@ pub async fn run_job_text(
     run_job_text_at(pool, keys, task, SystemClock.now()).await
 }
 
-/// The `jobs.homeowner_text` handler `server` registers: [`job_text_step`] on the
-/// task's payload at `now`, the worker clock's time, so a manual clock drives quiet hours in the
-/// registry tests.
+/// The worker runs [`job_text_step`] on the `jobs.homeowner_text` payload at `now`.
+/// Its clock also drives quiet hours in registry tests.
 ///
 /// # Errors
 ///
@@ -286,14 +286,11 @@ pub(crate) enum Way {
     EmailOnly,
 }
 
-/// How `template` goes to homeowner `contact` of request `conversation` at `now`: by text, by
-/// email, or not at all (the `Err` names the gate that failed).
+/// A paused homeowner line sends check-ins to their email fallback (TXT-021, TXT-022).
 ///
-/// The consent gate reads this request's own `sms` record, never one from another request of the
-/// same person. Only a template in `UPDATE_TEMPLATES` follows the homeowner's update channel.
-/// `Email` goes by email now, whatever the text gates or quiet hours say. `Both` goes as a text
-/// (with its email), held whole in quiet hours, or by email alone when a text gate fails, since
-/// STOP stops texts only. Call it outside a transaction: it reads the vault
+/// Only quote updates follow the update channel. Email goes now. With both channels
+/// selected, quiet hours hold both, but email goes alone when this request lacks
+/// SMS consent or the number cannot be texted. Call outside a transaction for the vault read
 /// (TXT-018, TXT-034, CON-021, CON-028, CON-035, QH-001, QH-003).
 pub(crate) async fn way(
     db: &mut PgConnection,
@@ -301,6 +298,9 @@ pub(crate) async fn way(
     ((conversation, contact), template): ((Uuid, Uuid), &str),
     now: Timestamp,
 ) -> Result<Result<Way, JobTextSkip>, IntakeError> {
+    if matches!(template, CHECK_IN_DAY3 | CHECK_IN_DAY14) && homeowner_line_paused(db).await? {
+        return Ok(Err(JobTextSkip::TextingPaused));
+    }
     let channel = if UPDATE_TEMPLATES.contains(&template) {
         update_channel(db, contact)
             .await
@@ -1144,4 +1144,14 @@ async fn defer_link(
     let attempt = i32::try_from(waits + 1).map_err(|_| IntakeError::Template)?;
     values.insert("link_waits".to_owned(), json!(attempt));
     hold(db, &next, now + laftly_core::api::backoff(attempt)).await
+}
+
+/// TXT-021, TXT-022: read the stored switch and provider state, independent of the
+/// sending number, which the outbox worker supplies at delivery.
+async fn homeowner_line_paused(db: &mut PgConnection) -> Result<bool, IntakeError> {
+    let line = laftly_messaging::api::load_lines(db, (None, None))
+        .await
+        .map_err(|_| IntakeError::Database)?
+        .homeowner;
+    Ok(!line.texting_on || line.state.paused())
 }

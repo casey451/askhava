@@ -97,8 +97,7 @@ pub(crate) async fn answer(
     if !current.awaits_details() {
         return Ok(None);
     }
-    let key = marker(job);
-    let state = models::latest_answer(db, request, &key).await?;
+    let state = models::latest_answer(db, request, &marker(job)).await?;
     let context = (msg, request, job);
     let on = settings.spanish_conversations_on;
     let result = match (template.as_str(), ids.as_slice(), state.as_deref()) {

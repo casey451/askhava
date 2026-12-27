@@ -1,4 +1,4 @@
--- privacy (T947): admission snapshots for delayed writes (PRIV-007, PRIV-009, PRIV-011).
+-- privacy: admission snapshots for delayed writes (PRIV-007, PRIV-009, PRIV-011).
 -- Advance the counter even on an empty delete. Contact deletion preserves the locked
 -- phone row. Photos identify only a job, so each job has its own independent clock.
 ALTER TABLE privacy.contact ADD COLUMN deletion_generation bigint NOT NULL DEFAULT 0;

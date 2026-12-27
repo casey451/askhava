@@ -3,8 +3,8 @@
 //! Each button is
 //! a plain link to an answer page ([`CHECK_IN_PREFIX`], [`check_in_code`]).
 //! Opening it records nothing; only the page's own form does, so a mail scanner
-//! can't answer for someone. A problem has no button: the email asks for a reply
-//! instead.
+//! can't answer for someone. For problems the email links to the help
+//! form, where the homeowner can describe what happened.
 //!
 //! One email is stored per contact, job and day. The address is read from the
 //! vault when it is sent.
@@ -31,7 +31,7 @@ pub const CHECK_IN_EMAIL_TEMPLATE: &str = "check_in_email";
 pub const CHECK_IN_PREFIX: OnDomain = OnDomain("/c/");
 /// The two check-in days (JOB-015).
 pub const CHECK_IN_DAYS: [u8; 2] = [3, 14];
-/// The answers that have a button, in the email's order (JOB-015, JOB-028; PROBLEM by reply).
+/// The answers that have a button, in the email's order (JOB-015, JOB-028; PROBLEM via help).
 pub const CHECK_IN_ANSWERS: [&str; 5] = ["done", "ongoing", "later", "no", "other"];
 /// The homeowner's "Manage email notices" link (SEC-028).
 const MANAGE: OnDomain = OnDomain("/h");
@@ -112,7 +112,7 @@ pub struct CheckInFacts {
 <p>{{ ask }}</p>
 {% for (url, label) in buttons %}<p><a href="{{ url }}" style="display:inline-block;padding:12px 16px;border:1px solid #183F35;border-radius:4px;background:#245849;color:#FFFFFF;text-decoration:none;">{{ label }}</a></p>
 {% endfor %}<p>{{ after }}</p>
-<p>{{ problem }}</p>
+<p>{{ problem }} <a href="{{ help_url }}">{{ help_url }}</a></p>
 {% endblock %}"#
 )]
 struct CheckInView<'a> {
@@ -127,9 +127,10 @@ struct CheckInView<'a> {
     manage_label: &'a str,
     legal: &'a str,
     postal: &'a str,
+    help_url: OnDomain,
 }
 
-/// The subject, question, after-tap line and PROBLEM line in `language` (Spanish is a draft).
+/// The subject, question and instructions in `language` (Spanish is a draft).
 fn words(language: Language, job: i64) -> (String, String, [&'static str; 2]) {
     let short = short_name(language);
     match language {
@@ -140,7 +141,7 @@ fn words(language: Language, job: i64) -> (String, String, [&'static str; 2]) {
             ),
             [
                 "A button only opens a page. You'll see your answer there, and nothing is saved until you press Send.",
-                "If something went wrong, reply to this email and tell us what happened.",
+                "If something went wrong, tell us what happened at",
             ],
         ),
         Language::Es => (
@@ -150,14 +151,13 @@ fn words(language: Language, job: i64) -> (String, String, [&'static str; 2]) {
             ),
             [
                 "Un botón solo abre una página. Ahí verá su respuesta, y no se guarda nada hasta que toque Enviar.",
-                "Si algo salió mal, responda a este correo y cuéntenos qué pasó.",
+                "Si algo salió mal, cuéntenos qué pasó en",
             ],
         ),
     }
 }
 
-/// TXT-034, SEC-026, SEC-028: the check-in email of `facts` in `language` with one button per
-/// answer, each linking `/c/<token>/<code>`; HTML and plain text carry the same lines and links.
+/// TXT-034, SEC-026, SEC-028: both parts carry the same answer links and help form.
 ///
 /// # Errors
 /// [`EmailError::Template`] if the layout fails to render.
@@ -179,7 +179,7 @@ pub fn render_check_in(
         })
         .collect();
     let (why, manage_label) = footer_lines(Audience::Homeowner, language);
-    let (manage, legal) = (MANAGE.to_string(), legal_name(language));
+    let (manage, legal, help_url) = (MANAGE.to_string(), legal_name(language), OnDomain("/help"));
     let view = CheckInView {
         lang: if language == Language::Es { "es" } else { "en" },
         subject: &subject,
@@ -192,11 +192,12 @@ pub fn render_check_in(
         manage_label,
         legal,
         postal: &sender.postal,
+        help_url,
     };
     let html = view.render().map_err(|_| EmailError::Template)?;
     let links: Vec<String> = buttons.iter().map(|(u, l)| format!("{l}: {u}")).collect();
     let plain = format!(
-        "{ask}\n{}\n{after}\n{problem}\n\n--\n{why}\n{manage_label}: {manage}\n{legal}, {}\n",
+        "{ask}\n{}\n{after}\n{problem} {help_url}\n\n--\n{why}\n{manage_label}: {manage}\n{legal}, {}\n",
         links.join("\n"),
         sender.postal
     );
@@ -207,9 +208,8 @@ pub fn render_check_in(
     })
 }
 
-/// Stores the check-in email of `facts` once (TXT-034,
-/// SEC-018), in the caller's transaction (the one that issued `token`); `true` when new. A second
-/// call with the same contact, job number and day stores nothing.
+/// TXT-034, SEC-018: store the email with its token in the caller's transaction.
+/// Return true only for the first email per contact, job number and day.
 ///
 /// # Errors
 /// [`EmailError::Template`] or a database error from the outbox insert.
@@ -280,6 +280,9 @@ mod tests {
             assert_eq!(mail.html.matches("/c/").count(), CHECK_IN_ANSWERS.len());
             assert!(!mail.html.contains("problem\""), "no PROBLEM button");
             assert!(mail.subject.contains("1042"));
+            let help = super::OnDomain("/help").to_string();
+            assert!(mail.html.contains(&format!("href=\"{help}\"")));
+            assert!(mail.plain.contains(&help));
         }
     }
 

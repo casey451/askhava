@@ -162,8 +162,8 @@ pub enum ReplayMatch {
     /// Exactly one listed message is this row's: its SID.
     Matched(String),
     /// More than one could be, one could be but for its sending number, no sending number is set,
-    /// or the recipient cannot be read: listed for the owner. Nothing holds the row yet: the
-    /// ordinary sender takes a `queued` one once the restore's pause ends.
+    /// the recipient cannot be read, or a prior hold remains. Recovery lists the row for the
+    /// owner and holds it across restarts, even after the pause ends.
     Ambiguous,
     /// No listed message is this row's, whatever number it came from.
     Unmatched,

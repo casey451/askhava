@@ -251,7 +251,17 @@ nothing makes a second copy of them yet.
     texting resumes.
 11. If step 6 put v1 back: redo the rotation (section 9, steps 2 to 5),
     then drop v1.
-12. Read the replay's list for the owner (OPS-019), then end the pauses.
+12. Review the run's entries in `recovery.replay_item` with the owner (OPS-019).
+    Match the run ID to the recovery alert. Compare each text marked
+    `text_ambiguous` or `text_refused` with the carrier's sent log. The
+    subject is the outbox row ID. Recovery cannot match business recipients,
+    so those texts also need review. A hold survives a restart and the end of
+    the pause. There is no owner screen or command to release it yet. Leave
+    uncertain deliveries on hold and do not send replacements.
+    Before reopening intake, check for gaps or redactions in the log that
+    could hide request numbers. A number mentioned in the message can also
+    move the next number higher than necessary. You can end the pauses after
+    accounting for gaps and reviewing the list.
     Record the drill or restore in the proof log of `docs/deploy.md`:
     snapshot time, restore time, data-loss window and the no-double-send
     and no-double-charge result.

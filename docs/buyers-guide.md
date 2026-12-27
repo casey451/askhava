@@ -23,7 +23,7 @@ Run the [demo](../README.md#see-it-running) to inspect sample jobs and quotes. C
 | How does someone report a security problem? | [SECURITY.md](../SECURITY.md). A private channel on GitHub is not done yet |
 | How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
 | How do I deploy it? | [Deploy guide](deploy.md): written, never tried on a host. A live start is blocked until file storage is built |
-| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test, and its command run once by hand on one computer. No rehearsal on a real host yet |
+| How do I restore it? | [Runbook section 8](runbook.md). Tested locally. The command ran once by hand. Uncertain text deliveries stay on hold, with no owner control to release them yet. No rehearsal on a real host yet |
 | How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |
 | What would I watch, and what happens if the owner is ill? | [Deploy guide section 7](deploy.md) and [runbook section 12](runbook.md). No outside monitor and no second person yet |
 | Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line, and the [account checklist](account-checklist.md) lists what each must read |

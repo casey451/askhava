@@ -102,6 +102,8 @@ On the [reviewed code](https://github.com/casey451/askhava/commit/2973561080e21c
 
 To reproduce those results, use PostgreSQL 16 client tools as well as a version 16 server. Check `psql --version` and `pg_dump --version` before running recovery tests. For texting hours, Jiff can read the host time-zone database before its bundled copy. The Saskatchewan test failed with host data 2026c and passed with 2026e from the locked Jiff dependency. On a host with older data, point `TZDIR` at an up-to-date zoneinfo directory.
 
+Later local checks covered a separate set of fixes. The English and Spanish quote tests distinguish a firm price with no trip fee from an estimate made on site. The deletion tests covered delayed photos and email writes, including a new upload after deletion. The payment tests used fake disputes and refunds. These checks do not verify the behavior of live accounts.
+
 ## What the tests do not prove
 
 - **That any vendor works.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage are fakes, written by the same AI that wrote the product. Stripe's own mock server is used too, and it is also a fake. If a fake is wrong, the tests agree with it.

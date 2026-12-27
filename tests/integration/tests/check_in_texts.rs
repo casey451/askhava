@@ -26,7 +26,9 @@ use laftly_jobs::api::{
     CHECK_IN_KIND, JobStatus, TEXT_KIND, current, job_number, move_to, schedule_check_ins,
 };
 use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use laftly_messaging::api::{Language, MailboxKind, PostalAddress, RevokeChannel, suppress};
+use laftly_messaging::api::{
+    Audience, Language, MailboxKind, PostalAddress, RevokeChannel, suppress, switch_off,
+};
 use laftly_ops::api::Actor;
 use laftly_payments::api::{Contact, EmailCheck, UnreachableFacts, decide_unreachable};
 use laftly_picks::api::{
@@ -408,6 +410,75 @@ async fn check_in_messages(db: &mut PgConnection) -> Vec<String> {
     .expect("emails")
 }
 
+fn email_keys() -> JobTextKeys {
+    let postal = PostalAddress::new(
+        "PO Box 1234, Lake Havasu City, AZ 86405",
+        MailboxKind::PoBox,
+    )
+    .expect("postal");
+    keys().with_postal(postal)
+}
+
+/// TXT-021, TXT-034: a consented request waits through quiet hours on the default
+/// line. If texting is switched off before the retry, the email goes once instead.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn check_in_held_overnight_uses_email_when_texting_is_switched_off(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let job = connected(&mut db).await;
+    let sender = email_keys();
+    let payload = event(&mut db, job, "check_in_day3").await;
+    let text = parse_job_text(&payload).expect("check-in");
+    let night = days(3) + SignedDuration::from_hours(12);
+    let step = job_text_step(&mut db, &sender, &text, night)
+        .await
+        .expect("night");
+    let JobTextStep::Held(until) = step else {
+        panic!("expected quiet-hours hold, got {step:?}");
+    };
+    assert!(until > night);
+    assert!(check_in_messages(&mut db).await.is_empty());
+    let owner = (Uuid::new_v4(), night + SignedDuration::from_mins(1));
+    assert!(
+        switch_off(&mut db, Audience::Homeowner, owner)
+            .await
+            .expect("off")
+    );
+    for _ in 0..2 {
+        let step = job_text_step(&mut db, &sender, &text, until)
+            .await
+            .expect("retry");
+        assert_eq!(step, JobTextStep::Skipped(JobTextSkip::TextingPaused));
+    }
+    assert_eq!(check_in_messages(&mut db).await.len(), 1);
+    let count: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM messaging.outbox WHERE template_id = 'check_in_day3'",
+    )
+    .fetch_one(&mut *db)
+    .await
+    .expect("texts");
+    assert_eq!(count, 0);
+}
+
+/// TXT-022, TXT-024: provider suspension closes the line even with the switch on.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn suspended_line_sends_the_day_14_check_in_by_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let job = connected(&mut db).await;
+    let owner = (Uuid::new_v4(), days(13));
+    laftly_messaging::api::record_suspension(&mut db, Audience::Homeowner, days(13), owner)
+        .await
+        .expect("suspend");
+    let payload = event(&mut db, job, "check_in_day14").await;
+    let text = parse_job_text(&payload).expect("check-in");
+    let step = job_text_step(&mut db, &email_keys(), &text, days(14))
+        .await
+        .expect("check-in");
+    assert_eq!(step, JobTextStep::Skipped(JobTextSkip::TextingPaused));
+    let mails = check_in_messages(&mut db).await;
+    assert_eq!(mails.len(), 1);
+    assert!(mails[0].contains("/14-done"));
+}
+
 /// F-194, TXT-034, SEC-037: a STOP diverts each due check-in to one email with working
 /// links. Neither a missing footer nor a retry can create an extra message.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -423,12 +494,7 @@ async fn stopped_number_gets_each_check_in_once_by_email(pool: PgPool) {
     )
     .await
     .expect("stop");
-    let postal = PostalAddress::new(
-        "PO Box 1234, Lake Havasu City, AZ 86405",
-        MailboxKind::PoBox,
-    )
-    .expect("postal");
-    let sender = keys().with_postal(postal);
+    let sender = email_keys();
     for day in [3, 14] {
         let payload = event(&mut db, job, &format!("check_in_day{day}")).await;
         let text = parse_job_text(&payload).expect("check-in");

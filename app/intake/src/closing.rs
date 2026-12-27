@@ -136,11 +136,7 @@ async fn answer_close_with<S: Sink>(
     let mut closing = decide(reading, &numbers, number_named(msg.inbound.words, &numbers));
     if open.is_empty()
         && matches!(reading, CloseReading::Intent)
-        && models::lock_conversation(&mut tx, conversation).await?
-        && models::request_jobs(&mut tx, conversation)
-            .await?
-            .is_empty()
-        && models::close_request(&mut tx, conversation, at).await?
+        && withdraw_before_job(&mut tx, conversation, at).await?
     {
         closing = Closing::Withdrew;
     }
@@ -158,6 +154,21 @@ async fn answer_close_with<S: Sink>(
         .await
         .map_err(database_failure(IntakeError::Database))?;
     Ok((closing, text))
+}
+
+/// A request with no open jobs may have finished jobs. Only a request that
+/// never reached a job can be withdrawn here.
+async fn withdraw_before_job(
+    db: &mut PgConnection,
+    request: Uuid,
+    at: Timestamp,
+) -> Result<bool, IntakeError> {
+    if !models::lock_conversation(db, request).await?
+        || !models::request_jobs(db, request).await?.is_empty()
+    {
+        return Ok(false);
+    }
+    models::close_request(db, request, at).await
 }
 
 /// TXT-034, CON-005, CON-021: the page path's check, run in `tx` before any
