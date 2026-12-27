@@ -724,3 +724,105 @@ async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
     assert!(matches!(ran, Ok(Ok(()))), "the check ran on one connection");
     assert_eq!(status(&pool).await, "succeeded");
 }
+
+/// The fake forgot the first request at 24 hours, or lost the replay answer too.
+/// Stripe still has the first refund. Use the real adapter against a loopback-only fixture.
+async fn replay_lost_answer(pool: PgPool, expire: bool, amount: i64) {
+    use axum::{Router, routing::post};
+    use laftly_adapters::api::StripePayments;
+    use std::sync::Arc;
+
+    charged(&pool).await;
+    let state = Arc::new(RefundServer {
+        keys: Mutex::new(Vec::new()),
+        expire,
+        amount,
+    });
+    let app = Router::new()
+        .route("/stripe/v1/refunds", post(refuse_again).get(list_first))
+        .with_state(Arc::clone(&state));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let base = format!("http://{}/stripe", listener.local_addr().expect("address"));
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
+    let stripe = StripePayments::new(&base, SecretString::from("sk_test_fake")).expect("client");
+    let first = request_refund(&pool, &stripe, &secret(), trigger(), at(0)).await;
+    assert_eq!(first, Ok(RefundOutcome::Failed));
+    let task = json!({"pick": PICK, "try": 1});
+    let offset = if expire { DAY + 3600 } else { 3600 };
+    for _ in 0..2 {
+        run_refund_retry(&pool, &stripe, &secret(), &task, at(offset))
+            .await
+            .expect("retry");
+    }
+    server.abort();
+    let keys = state.keys.lock().expect("keys").clone();
+    assert_eq!(keys.len(), if expire { 2 } else { 3 });
+    assert_eq!(keys[0], keys[1]);
+    if !expire {
+        assert_ne!(keys[0], keys[2]);
+    }
+    assert_eq!(alerts(&pool).await, 1);
+    assert_eq!(ledger(&pool, "refund").await, i64::from(amount == 7500));
+    assert_eq!(
+        status(&pool).await,
+        if amount == 7500 {
+            "succeeded"
+        } else {
+            "failed"
+        }
+    );
+}
+
+struct RefundServer {
+    keys: Mutex<Vec<String>>,
+    expire: bool,
+    amount: i64,
+}
+
+async fn refuse_again(
+    axum::extract::State(state): axum::extract::State<std::sync::Arc<RefundServer>>,
+    headers: axum::http::HeaderMap,
+    axum::Form(form): axum::Form<HashMap<String, String>>,
+) -> (axum::http::StatusCode, axum::Json<serde_json::Value>) {
+    use axum::http::StatusCode;
+
+    assert_eq!(form["payment_intent"], INTENT);
+    assert_eq!(form["metadata[pick_id]"], PICK.to_string());
+    let mut keys = state.keys.lock().expect("keys");
+    keys.push(headers["idempotency-key"].to_str().expect("key").to_owned());
+    if keys.len() == 1 || (!state.expire && keys.len() == 2) {
+        return (StatusCode::BAD_GATEWAY, axum::Json(json!({})));
+    }
+    (
+        StatusCode::BAD_REQUEST,
+        axum::Json(json!({"error":{"code":"charge_already_refunded"}})),
+    )
+}
+
+async fn list_first(
+    axum::extract::State(state): axum::extract::State<std::sync::Arc<RefundServer>>,
+    axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>,
+) -> axum::Json<serde_json::Value> {
+    assert_eq!(query["payment_intent"], INTENT);
+    axum::Json(json!({"object":"list","has_more":false,"data":[{
+        "id":"re_FakeRecovered","payment_intent":INTENT,"amount":state.amount,"currency":"usd",
+        "status":"succeeded","metadata":{"pick_id":PICK}
+    }]}))
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn forgotten_refund_key_recovers_the_original_refund_once(pool: PgPool) {
+    replay_lost_answer(pool, true, 7500).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn lost_replay_answer_recovers_after_the_new_key_is_refused(pool: PgPool) {
+    replay_lost_answer(pool, false, 7500).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_partial_refund_cannot_prove_the_full_refund(pool: PgPool) {
+    replay_lost_answer(pool, true, 2000).await;
+}

@@ -65,10 +65,67 @@ impl ListedText {
         &self.sid
     }
 
+    /// Highest numbered job in a sent template, if the provider still has its body.
+    #[must_use]
+    pub fn highest_job_number(&self) -> Option<i64> {
+        highest_number(self.body.as_ref()?.expose_secret())
+    }
+
     fn digest(&self) -> Option<[u8; 32]> {
         let body = self.body.as_ref().map(ExposeSecret::expose_secret);
         body.filter(|b| !b.is_empty()).map(sha256)
     }
+}
+
+// Match the English and Spanish job labels, never bare numbers or LINK codes.
+fn highest_number(body: &str) -> Option<i64> {
+    let mut highest = None;
+    let mut expect_number = false;
+    let mut list = false;
+    for word in body.split_whitespace() {
+        if expect_number {
+            let digits = word.trim_end_matches([',', '.', ':', '?', '!']);
+            if let Ok(n) = digits.parse::<i64>()
+                && (1001..i64::MAX).contains(&n)
+                && digits.bytes().all(|b| b.is_ascii_digit())
+            {
+                highest = highest.max(Some(n));
+                expect_number = list && word.ends_with(',');
+                continue;
+            }
+        }
+        if list && matches!(word, "and" | "y") {
+            expect_number = true;
+            continue;
+        }
+        list = matches!(word, "Requests" | "requests" | "solicitudes");
+        expect_number = list
+            || matches!(
+                word,
+                "Request"
+                    | "request"
+                    | "Job"
+                    | "job"
+                    | "Trabajo"
+                    | "trabajo"
+                    | "solicitud"
+                    | "CLOSE"
+                    | "CERRAR"
+                    | "LIST"
+                    | "LISTA"
+            );
+    }
+    highest
+}
+
+#[test]
+fn only_labelled_job_numbers_count() {
+    assert_eq!(highest_number("LINK 987654. Call 928-555-0112."), None);
+    assert_eq!(
+        highest_number("Requests 1098, 2010 and 3012. Code 555555"),
+        Some(3012)
+    );
+    assert_eq!(highest_number("Trabajo 1042: LISTA 1080."), Some(1080));
 }
 
 /// What [`mark_replayed_sent`] did (OPS-017).
@@ -91,6 +148,8 @@ pub enum ReplayRefusal {
     Closed,
     /// The SID is already stored on another outbox row.
     SidTaken,
+    /// An earlier replay requires an operator decision.
+    Held,
     /// The listed `To` is not the row's recipient, or the recipient cannot be read.
     WrongRecipient,
     /// The listed `From` is not one of Laftly's sending numbers.
@@ -192,6 +251,7 @@ async fn recipient_phone(
 
 /// One unsent row as [`replay_match`] weighs it.
 struct Unsent {
+    held: bool,
     id: Uuid,
     phone: Option<Arc<SecretString>>,
     digest: Option<[u8; 32]>,
@@ -266,7 +326,9 @@ pub async fn replay_match(
                 multiple |= candidate.replace(m.sid.as_str()).is_some();
             }
             let answer = match candidate {
-                _ if row.phone.is_none() || from.is_empty() || multiple => ReplayMatch::Ambiguous,
+                _ if row.held || row.phone.is_none() || from.is_empty() || multiple => {
+                    ReplayMatch::Ambiguous
+                }
                 Some(sid) => ReplayMatch::Matched(sid.to_owned()),
                 None if other.iter().any(|m| row.fits(m)) => ReplayMatch::Ambiguous,
                 None => ReplayMatch::Unmatched,
@@ -292,7 +354,7 @@ async fn unsent_page(
     after: Option<(Timestamp, Uuid)>,
 ) -> Result<Vec<Unsent>, ReplayError> {
     let rows = db(sqlx::query!(
-        "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since \
+        "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since, recovery_hold \
          FROM messaging.outbox WHERE status = ANY($1) \
          AND ($2::timestamptz IS NULL OR (created_at, id) > ($2, $3::uuid)) \
          ORDER BY created_at, id LIMIT 64",
@@ -318,6 +380,7 @@ async fn unsent_page(
             }
         };
         out.push(Unsent {
+            held: r.recovery_hold,
             id: r.id,
             phone,
             digest: r.body.as_deref().map(sha256),
@@ -391,13 +454,16 @@ async fn mark_locked(
     )
     .execute(&mut *tx)
     .await)?;
-    let status = db(sqlx::query_scalar!(
-        "SELECT status FROM messaging.outbox WHERE id = $1 FOR UPDATE",
+    let locked = db(sqlx::query!(
+        "SELECT status, recovery_hold FROM messaging.outbox WHERE id = $1 FOR UPDATE",
         row
     )
     .fetch_one(&mut *tx)
     .await)?;
-    let from = match unsent(&status) {
+    if locked.recovery_hold {
+        return Ok(ReplaySent::Refused(ReplayRefusal::Held));
+    }
+    let from = match unsent(&locked.status) {
         Ok(from) => from,
         Err(done) => return Ok(done),
     };
@@ -426,4 +492,95 @@ async fn mark_locked(
     crate::handlers::catch_up(&mut tx, row, sid, sent_at).await;
     db(tx.commit().await)?;
     Ok(ReplaySent::Marked)
+}
+
+/// Keep a doubtful send off every sender until an operator checks the carrier log.
+/// Repeating replay does not duplicate the audit entry or move a terminal row.
+///
+/// # Errors
+/// [`ReplayError::Database`] if the change and its audit cannot commit together.
+pub async fn hold_for_recovery(conn: &mut PgConnection, row: Uuid) -> Result<(), ReplayError> {
+    set_hold(conn, row, Actor::System, true).await
+}
+
+/// Release a hold only after the owner has confirmed the message was not sent.
+/// This never queues a message or changes consent, timing or delivery status.
+///
+/// # Errors
+/// [`ReplayError::Database`] if the change and its audit cannot commit together.
+pub async fn confirm_not_sent(
+    conn: &mut PgConnection,
+    row: Uuid,
+    owner: Uuid,
+) -> Result<(), ReplayError> {
+    set_hold(conn, row, Actor::Owner(owner), false).await
+}
+
+async fn set_hold(
+    conn: &mut PgConnection,
+    row: Uuid,
+    actor: Actor,
+    held: bool,
+) -> Result<(), ReplayError> {
+    let mut tx = db(conn.begin().await)?;
+    let changed = db(sqlx::query!(
+        "UPDATE messaging.outbox SET recovery_hold = $2 WHERE id = $1 AND recovery_hold <> $2 AND status = ANY($3)",
+        row, held, &UNSENT.map(str::to_owned)[..]
+    ).execute(&mut *tx).await)?;
+    if changed.rows_affected() == 1 {
+        let (before, after) = if held {
+            ("clear", "held")
+        } else {
+            ("held", "clear")
+        };
+        let entry =
+            AuditEntry::status_change(actor, ("messaging.recovery_hold", row), before, after);
+        audit(&mut tx, &entry)
+            .await
+            .map_err(|_| ReplayError::Database)?;
+    }
+    db(tx.commit().await)
+}
+
+/// OPS-017. A later sender must skip held rows even when they would fill the page.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn held_messages_do_not_consume_sender_slots(pool: sqlx::PgPool) {
+    use crate::api::{NewText, Relation, enqueue};
+    use crate::models::{claim, due};
+    let mut conn = pool.acquire().await.expect("connection");
+    let key = SecretString::from("fake-sender-key-for-recovery".to_owned());
+    let mut ids = Vec::new();
+    for n in [1, 2] {
+        let text = NewText {
+            template_id: "first_quote",
+            recipient: Uuid::from_u128(n),
+            relation: Relation::OpenRequest,
+            body: "Fake recovery message",
+            subject: &[Uuid::from_u128(3)],
+        };
+        ids.push(enqueue(&mut conn, &key, &text).await.expect("queue").0);
+    }
+    let row = ids[0];
+    for _ in 0..2 {
+        hold_for_recovery(&mut conn, row).await.expect("hold");
+    }
+    let now = Timestamp::now() + SignedDuration::from_hours(24);
+    let rows = due(&mut conn, now, (1, true)).await.expect("due");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].id, ids[1]);
+    assert!(
+        claim(&mut conn, row, "homeowner", Some(now))
+            .await
+            .expect("held")
+            .is_none()
+    );
+    confirm_not_sent(&mut conn, row, Uuid::from_u128(4))
+        .await
+        .expect("owner release");
+    assert!(
+        claim(&mut conn, row, "homeowner", Some(now))
+            .await
+            .expect("released")
+            .is_some()
+    );
 }

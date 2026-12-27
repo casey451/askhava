@@ -76,6 +76,17 @@ pub trait IntentStripe: PaymentsAdapter {
         std::future::ready(Err(AdapterError::NotSent))
     }
 
+    /// Cancel an unconfirmed intent only after its pick ended (FEE-047).
+    /// Clients without cancellation support must leave the cleanup task pending.
+    fn cancel_intent(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+    ) -> impl Future<Output = Result<(), AdapterError>> + Send {
+        let _ = (key, intent);
+        std::future::ready(Err(AdapterError::NotSent))
+    }
+
     /// Confirms `intent` on-session with `payment_method` under one attempt's key.
     fn confirm_intent(
         &self,

@@ -176,6 +176,11 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     let Some(row) = models::conversation(db, conversation).await? else {
         return Ok(Hold::Discard);
     };
+    if row.closed_at.is_none()
+        && let Some(job) = crate::no_quotes::picture_job(db, conversation, inbox).await?
+    {
+        return Ok(Hold::Take(conversation, job));
+    }
     Ok(match row.job_id {
         _ if row.closed_at.is_some() => Hold::Discard,
         Some(first) => Hold::Take(conversation, photo_job_of(db, conversation, first).await?),
@@ -644,7 +649,17 @@ async fn drive(
         job,
         spanish_on,
     };
-    picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
+    if !crate::no_quotes::show_pictures(
+        &mut tx,
+        secret,
+        (&msg, conversation),
+        (job, spanish_on),
+        steps,
+    )
+    .await?
+    {
+        picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
+    }
     tx.commit()
         .await
         .map_err(database_failure(IntakeError::Database))

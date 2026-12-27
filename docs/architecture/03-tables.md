@@ -119,6 +119,7 @@ A pull request that adds a table adds its line here. `tests/docs/test_architectu
 - `payments.reconcile_open`: charges the nightly check could not settle yet.
 - `payments.reconcile_charge`: Stripe charges the nightly check did not know.
 - `payments.reconcile_checkpoint`: when the last finished nightly check started.
+- `payments.reconcile_partial_alert`: the charges already reported to the owner for a refund shortfall.
 - `payments.reconcile_progress`: where an unfinished nightly check has got to.
 - `payments.expense`: the owner's own expense list. Never in the ledger (FEE-046).
 

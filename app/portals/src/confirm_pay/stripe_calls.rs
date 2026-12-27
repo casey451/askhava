@@ -157,6 +157,15 @@ impl<S: PaymentsAdapter + Sync> PaymentsAdapter for Catching<'_, S> {
         self.stripe.send_refund(key, intent).await
     }
 
+    async fn send_pick_refund(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+        expected: (&str, i64),
+    ) -> Result<StripeRefund, AdapterError> {
+        self.stripe.send_pick_refund(key, intent, expected).await
+    }
+
     async fn read_refund(&self, id: &str) -> Result<StripeRefund, AdapterError> {
         self.stripe.read_refund(id).await
     }
@@ -181,6 +190,10 @@ impl<S: IntentStripe + Sync> IntentStripe for Catching<'_, S> {
         since: Timestamp,
     ) -> Result<Vec<ListedIntent>, AdapterError> {
         self.stripe.customer_intents(customer, since).await
+    }
+
+    async fn cancel_intent(&self, key: &IdempotencyKey, intent: &str) -> Result<(), AdapterError> {
+        self.stripe.cancel_intent(key, intent).await
     }
 
     async fn confirm_intent(

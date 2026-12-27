@@ -183,6 +183,11 @@ pub(crate) struct PageView {
 }
 
 impl PageView {
+    /// The template-only fixture has no pending job card.
+    pub(crate) const fn preview(&self) -> Option<&str> {
+        None
+    }
+
     /// The page alone shows no accepted quote; [`ShownPage`] adds it (PICK-042).
     pub(crate) const fn accepted(&self) -> Option<&Accepted> {
         None
@@ -281,6 +286,7 @@ pub(crate) async fn quote_packages(
 #[template(path = "quote_page.html")]
 pub(crate) struct ShownPage {
     page: PageView,
+    preview: Option<String>,
     accepted_quote: Option<Accepted>,
     /// Each tiers quote's packages by its number, read only while the job takes a pick.
     tiers: Vec<(usize, Vec<(String, u64)>)>,
@@ -301,6 +307,11 @@ pub(crate) struct ShownPage {
 }
 
 impl ShownPage {
+    /// INT-041. The homeowner sees the same gated card as in the approval step.
+    fn preview(&self) -> Option<&str> {
+        self.preview.as_deref()
+    }
+
     /// The accepted quote the template shows above the list, if any (PICK-042).
     const fn accepted(&self) -> Option<&Accepted> {
         self.accepted_quote.as_ref()
@@ -602,6 +613,7 @@ pub(crate) async fn load(
         return Ok(None);
     };
     let is_final = status.is_final();
+    let preview = preview_for(&mut db, job, status).await?;
     let request = job_number(&mut db, job)
         .await
         .map_err(|_| PageError::Read)?;
@@ -634,6 +646,7 @@ pub(crate) async fn load(
     db.commit().await.map_err(|_| PageError::Read)?;
     Ok(Some(ShownPage {
         page: view,
+        preview,
         accepted_quote,
         tiers,
         again: asked.again,
@@ -644,6 +657,20 @@ pub(crate) async fn load(
         closed: false,
         update_section,
     }))
+}
+
+/// INT-041: only a pending intake revision may appear on the quote page.
+async fn preview_for(
+    db: &mut sqlx::PgConnection,
+    job: sqlx::types::Uuid,
+    status: JobStatus,
+) -> Result<Option<String>, PageError> {
+    if !status.in_intake() {
+        return Ok(None);
+    }
+    laftly_intake::api::pending_card(db, job)
+        .await
+        .map_err(|_| PageError::Read)
 }
 
 /// Keep the controls, shown numbers and accepted quote on one snapshot.

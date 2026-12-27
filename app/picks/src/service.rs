@@ -37,7 +37,9 @@ use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
 use laftly_jobs::api::quote_token::live_or_issue;
 use laftly_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
-use laftly_messaging::api::{Language, NewText, Relation, enqueue, render};
+use laftly_messaging::api::{
+    Exemption, Language, NewText, Relation, enqueue, enqueue_exempt, render,
+};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use laftly_payments::api::{
     BusinessId, FeeQuote, JobCodes, JobFeeFacts, Period as FeePeriod, PeriodJob, PickedFee,
@@ -162,6 +164,14 @@ pub async fn text_pick(
     let mut out = Out {
         secret,
         input,
+        job: match &plan {
+            Plan::Terms(job)
+            | Plan::NoQuote(job)
+            | Plan::Pick(job)
+            | Plan::Replace(job)
+            | Plan::Same(job) => Some(*job),
+            Plan::Which(_) | Plan::Paused(_) | Plan::Status => None,
+        },
         texts: Vec::new(),
     };
     let pick = match &plan {
@@ -193,6 +203,8 @@ pub async fn text_pick(
 struct Out<'a, 'b> {
     secret: &'a SecretString,
     input: &'a TextPickIn<'b>,
+    /// The job this reply concerns. A request for clarification has no single job.
+    job: Option<Uuid>,
     texts: Vec<Uuid>,
 }
 
@@ -229,9 +241,22 @@ impl Out<'_, '_> {
             relation: Relation::OpenRequest,
             body: &text.body,
         };
-        let (id, created) = enqueue(tx, self.secret, &new)
-            .await
-            .map_err(|_| PicksError::Outbox)?;
+        // Only the job this text is about can let it go through at night.
+        let emergency = match self.job {
+            Some(job) => {
+                current(tx, job)
+                    .await
+                    .map_err(|_| PicksError::Job)?
+                    .emergency
+            }
+            None => false,
+        };
+        let queued = if emergency {
+            enqueue_exempt(tx, self.secret, &new, Exemption::EmergencyJob).await
+        } else {
+            enqueue(tx, self.secret, &new).await
+        };
+        let (id, created) = queued.map_err(|_| PicksError::Outbox)?;
         self.texts.push(id);
         Ok((
             id,
@@ -775,7 +800,8 @@ pub(crate) fn fee_inputs(
 
 /// REC-002, REC-010: the fee period of a stored quote period; a per-visit price takes its
 /// visit `schedule`'s (weekly visits are weekly, 52 / 12 a month), and has none without one.
-const fn fee_period(period: Period, schedule: Option<VisitSchedule>) -> Option<FeePeriod> {
+#[must_use]
+pub const fn fee_period(period: Period, schedule: Option<VisitSchedule>) -> Option<FeePeriod> {
     match (period, schedule) {
         (Period::Visit, Some(VisitSchedule::Weekly)) | (Period::Week, _) => Some(FeePeriod::Weekly),
         (Period::Visit, Some(VisitSchedule::EveryTwoWeeks)) => Some(FeePeriod::EveryTwoWeeks),
@@ -1081,6 +1107,7 @@ async fn status_reply(
             Stage::Ready | Stage::Waiting | Stage::Final => continue,
         };
         let values = [("job", v.number.to_string())];
+        out.job = Some(v.job);
         out.say(tx, template, &[v.job, inbox], &values).await?;
         said = true;
     }

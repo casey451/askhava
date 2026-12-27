@@ -293,9 +293,8 @@ async fn linked_pairs(
     Ok(rebuilt(trade, &own).job_types)
 }
 
-/// INT-016, INT-017, LIC-046: `job`'s coverage line. For the first job (`first`) a trade
-/// in no open category gets the INT-017 reply through `routing::apply`, else the `trade_check`
-/// marker is written; a second job keeps its own refusal reason. Otherwise the
+/// INT-016, INT-017, LIC-046: `job`'s coverage line. Each job keeps its own
+/// refusal reason. The first reply marks the trade check so linked jobs can proceed. Otherwise the
 /// count, by `quotes::api::pair_coverage` for the stored candidate `pairs`, goes through
 /// `routing::tell_coverage`. LIC-017, LIC-018: `route` reads `words`, the
 /// move reading of `refusal_inputs::move_states` and the candidate job types, so a move leaving
@@ -370,9 +369,15 @@ async fn tell_routed<S: Seam>(
             (told, split)
         }
         outcome => {
-            let linked = (!first).then_some(job);
-            let told = sink.apply(tx, (req, outcome), routing, linked).await?;
-            if first {
+            let target = matches!(outcome, Outcome::NotCovered(_)).then_some(job);
+            let told = sink.apply(tx, (req, outcome), routing, target).await?;
+            if first
+                && target.is_some()
+                && told.is_some()
+                && models::lock_conversation(tx, conversation).await?
+            {
+                models::insert_plain(tx, conversation, (TRADE_CHECK, "told"), at).await?;
+            } else if first {
                 return Ok(told.into_iter().collect());
             }
             (told, false)

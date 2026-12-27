@@ -155,7 +155,7 @@ fn all_found<T>(
     }
 }
 
-/// Not connected yet: the replay after a restore does not call this. It makes every later job
+/// After a restore, replay calls this to make every later job
 /// number higher than `highest_texted`, the highest one found in the vendors' sent messages. The
 /// counter only moves up, so a number texted after the backup would never be issued again
 /// (JOB-024, OPS-015).

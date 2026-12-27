@@ -184,7 +184,10 @@
 <p id="minutes-hint">A rough guess is fine. The homeowner never sees it.</p>
 {% call err(f, "minutes") %}{% endcall %}
 <input type="text" id="minutes" name="minutes" inputmode="numeric" aria-describedby="minutes-hint{% if f.error_for("minutes").is_some() %} minutes-error{% endif %}"{% if f.error_for("minutes").is_some() %} aria-invalid="true"{% endif %} value="{{ f.values.minutes }}">
-<h2>Your fee if picked</h2>
+{% if !f.fee_lines.is_empty() %}
+<input type="hidden" name="reviewed_fee" value="{{ laftly_core::api::sha256_hex(f.fee_lines.join("\n").as_str()) }}">
+{% if f.problems.is_empty() && !price_error && warning.is_none() %}<p id="fee-review" tabindex="-1" autofocus>Your quote hasn't been sent. Check the fee below, then send your quote.</p>
+{% endif %}{% endif %}<h2>Your fee if picked</h2>
 {% if let Some(rule) = fee_rule %}<p id="fee-rule">{{ rule }}</p>
 {% endif %}<ul id="fee-lines">{% for line in f.fee_lines %}<li>{{ line }}</li>{% endfor %}</ul>
 {% if let Some(b) = auto_box %}<fieldset id="auto_confirm-box"><legend>Auto-confirm (optional)</legend>
@@ -195,7 +198,7 @@
 {% endif %}{% if let Some(w) = warning %}{% if f.problems.is_empty() %}<p id="largest-warning" role="alert" tabindex="-1" autofocus>{{ w.text }}</p>
 <input type="hidden" name="over_largest" value="{{ w.cents }}">
 {% endif %}{% endif %}{% if f.same_as_last %}<button type="submit" name="same" value="yes">Same as last time</button>
-{% endif %}<button type="submit">Send quote for job {{ f.job_number }}</button>
+{% endif %}<button type="submit">{% if self.needs_price() %}Review fee{% else %}Send quote{% endif %} for job {{ f.job_number }}</button>
 </form>
 {% else if let Some(s) = area %}
 <h1>Where you take jobs</h1>

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE core.task SET done_at = now() WHERE done_at IS NULL AND kind = 'ops.offdb_stream'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "95c73681b112e6646576bb03e902c15d16be1621a7e57bbbad8e581f6afe04ce"
+}

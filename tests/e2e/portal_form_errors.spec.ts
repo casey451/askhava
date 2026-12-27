@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import type { Page } from "@playwright/test";
 import { axeScan } from "../a11y/fixtures";
 import { test, expect } from "./fixtures";
-import { keyedUrl } from "./keyed";
+import { keyedUrl, psql as readRows } from "./keyed";
 import { signInOwner } from "./owner_session";
 
 /** A documentation address (RFC 5737) the owner tests post from, never the run's 127.0.0.1 (D-5872). */
@@ -127,7 +127,7 @@ test.describe("TD-A11Y-05 A11Y-030: failed portal forms", () => {
     await page.getByLabel("Package 1 price ($)").fill("120");
     await page.getByLabel("Package 3 name").fill("Full detail");
     await answerFacts(page);
-    await page.getByRole("button", { name: /^Send quote for job \d+$/ }).click();
+    await page.getByRole("button", { name: /^Review fee for job \d+$/ }).click();
     await failedPage(page, ["tier3_price"], "quote form, package 3 unpriced");
     await expect(page.locator("#error-summary a")).toHaveAttribute("href", "#tier3_price");
     await expect(page.locator("#tier3_price")).toHaveAttribute("aria-describedby", "tier3_price-error");
@@ -138,8 +138,47 @@ test.describe("TD-A11Y-05 A11Y-030: failed portal forms", () => {
     await page.getByLabel("Low price ($)").fill("3000");
     await page.getByLabel("High price ($)").fill("lots");
     await answerFacts(page);
-    await page.getByRole("button", { name: /^Send quote for job \d+$/ }).click();
+    await page.getByRole("button", { name: /^Review fee for job \d+$/ }).click();
     await failedPage(page, ["high"], "quote form, bad high price");
     await expect(page.locator("#error-summary a")).toHaveAttribute("href", "#high");
+  });
+});
+
+test.describe("PICK-039, TD-PICK-37: fee review before a quote is sent", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("changing a range requires a new review even within the same fee tier", async ({ page }) => {
+    const path = seedQuoteLink("hvac_replacement", "full system replacement");
+    const count = (): string => readRows(`SELECT count(*) FROM quotes.quote WHERE job_id='${path.split("/")[4] ?? ""}'`);
+    await page.goto(keyedUrl() + path);
+    await page.getByLabel("Low price ($)").fill("3000");
+    await page.getByLabel("High price ($)").fill("5000");
+    await page.locator("#minutes").fill("14");
+    await answerFacts(page);
+    await page.getByRole("button", { name: /^Review fee for job/ }).click();
+    await expect(page.locator("#fee-review")).toBeVisible();
+    await expect(page.locator("#fee-lines")).toContainText("fee is $199 (range midpoint $4,000)");
+    expect(count()).toBe("0");
+    await page.getByLabel("High price ($)").fill("6000");
+    const send = page.getByRole("button", { name: /^Send quote for job/ });
+    await send.click();
+    await expect(page.locator("#fee-lines")).toContainText("fee is $199 (range midpoint $4,500)");
+    await expect(page.locator("#minutes")).toHaveValue("14");
+    expect(count()).toBe("0");
+    await send.click();
+    expect(count()).toBe("1");
+  });
+
+  test("a per-visit quote saves the schedule used for its preview", async ({ page }) => {
+    const path = seedQuoteLink("pool_cleaning", "weekly pool service");
+    await page.goto(keyedUrl() + path);
+    await page.locator("#amount").fill("50");
+    await page.locator("#per-visit").check();
+    await page.locator("#schedule-monthly").check();
+    await answerFacts(page);
+    await page.getByRole("button", { name: /^Review fee for job/ }).click();
+    await expect(page.locator("#fee-lines")).toContainText("fee is $25 (4 months of the price $200)");
+    await page.getByRole("button", { name: /^Send quote for job/ }).click();
+    expect(readRows(`SELECT visit_schedule FROM quotes.quote WHERE job_id='${path.split("/")[4] ?? ""}'`)).toBe("monthly");
   });
 });

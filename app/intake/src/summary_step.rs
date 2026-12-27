@@ -383,7 +383,7 @@ pub async fn approved_card(
     Ok(now == Some(format!("sent.{}", card_digest(card.text()))))
 }
 
-fn question(job: Uuid) -> String {
+pub(crate) fn question(job: Uuid) -> String {
     format!("card.{}", job.simple())
 }
 
@@ -707,7 +707,15 @@ pub(crate) async fn answer_page_card(
         )
         .await?;
         let request = (msg, conversation);
-        return crate::order_dispatch::page_steps(tx, session, request, settings, true).await;
+        let mut next =
+            crate::order_dispatch::page_steps(tx, session, request, settings, true).await?;
+        if next.is_empty() {
+            next.push(
+                crate::web_dispatch::approval_receipt(tx, (conversation, session), settings)
+                    .await?,
+            );
+        }
+        return Ok(next);
     }
     let spanish_on = settings.spanish_conversations_on;
     let edited = edit_page_card(tx, (session, conversation, job), msg, spanish_on).await?;

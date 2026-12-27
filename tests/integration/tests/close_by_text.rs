@@ -125,6 +125,52 @@ fn templates(handled: &Handled) -> Vec<&'static str> {
     handled.texts.iter().map(|q| q.template).collect()
 }
 
+/// JOB-019: withdrawing an unfinished request never invents a job or request number.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn withdraw_before_job_in_request_language(mut db: Db) {
+    for (contact, first, intent, expected) in [
+        (
+            0xa105,
+            "I need help",
+            "Never mind",
+            "we closed your request",
+        ),
+        (
+            0xa106,
+            "Necesito ayuda",
+            "Ya no lo necesito",
+            "cerramos su solicitud",
+        ),
+    ] {
+        let mut opening = text(contact, first, 0);
+        opening.inbound.ai_spanish = Some(contact == 0xa106);
+        let settings = Settings {
+            spanish_conversations_on: true,
+            ..Settings::default()
+        };
+        let request = receive_text(&mut db, &secret(), &opening, settings)
+            .await
+            .expect("open")
+            .conversation
+            .expect("request");
+        let Reply::Closed(Closing::Withdrew, Some(line)) =
+            reply(&mut db, &text(contact, intent, 1)).await
+        else {
+            panic!("expected a withdrawal confirmation")
+        };
+        assert_eq!(line.template, "request_withdrawn");
+        assert!(body(&mut db, line.outbox_id).await.contains(expected));
+        let closed: bool = sqlx::query_scalar(
+            "SELECT closed_at IS NOT NULL AND job_id IS NULL FROM intake.conversation WHERE id=$1",
+        )
+        .bind(request)
+        .fetch_one(&mut *db)
+        .await
+        .expect("closed request");
+        assert!(closed);
+    }
+}
+
 /// TD-JOB-05 (JOB-018, JOB-019, JOB-022, D-4051): "CLOSE <number>" closes that open job with its
 /// audit row and texts `job_closed`; so does "please cancel my request" with one open job.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

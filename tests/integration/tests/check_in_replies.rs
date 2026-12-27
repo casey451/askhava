@@ -328,6 +328,34 @@ async fn td_job_12_an_email_day_3_no_queues_the_no_show_step(pool: PgPool) {
     assert!(kept(&pool, job).await.is_empty());
 }
 
+/// F-194, FEE-035: a button NO uses the linked pick's contact choice. Neither an early
+/// day-14 answer nor a repeated day-3 answer can bypass or duplicate the no-show review.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn email_button_no_respects_the_introduction_and_day(pool: PgPool) {
+    use laftly_intake::api::check_in_button_no;
+    use laftly_jobs::api::rules::CheckIn;
+    let mut db = pool.acquire().await.expect("conn");
+    let job = connected_job(&mut db, days_ago(4)).await;
+    let pick = picked(&mut db, job, ContactChoice::Email).await;
+    let now = ts(NOW);
+    let early = check_in_button_no(&mut db, job, CheckIn::Day14, now)
+        .await
+        .expect("early");
+    assert!(early.applied().is_none());
+    for _ in 0..2 {
+        let answer = check_in_button_no(&mut db, job, CheckIn::Day3, now)
+            .await
+            .expect("day 3");
+        assert!(answer.applied().is_some());
+    }
+    drop(db);
+    assert_eq!(
+        steps(&pool, pick).await,
+        [("day3_no".to_owned(), now.as_second())]
+    );
+    assert_eq!(status(&pool, job).await, "connected");
+}
+
 /// TD-JOB-12 (JOB-015): a call-contact day-3 NO closes the job through `answer_check_in` and
 /// queues no step.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

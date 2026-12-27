@@ -7,6 +7,7 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/action_links.rs`: Serves the buttons in business emails: `/b/a/{kind}/{object}/{token}`.
 - `src/address_changes.rs`: Serves the page where a business person changes their notice or backup email address.
 - `src/ai_client.rs`: Builds the web process's one AI client at start-up, from the settings.
+- `src/billing_text.rs`: Answers a business charge question with its latest receipt, only on a billing phone.
 - `src/bin/rules_bridge.rs`: Answers the simulator's questions about the app's pure rules, as JSON lines.
 - `src/bin/worker.rs`: The `worker` process: runs the background tasks in `core.task`.
 - `src/business_contacts.rs`: Keeps a business phone's two records in step, and forgets contacts nothing names any more.

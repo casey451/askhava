@@ -4214,3 +4214,7 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
   - It does not answer illness, such as a heart attack, chest pain or an overdose, or someone writing about suicide, unless the message also says the person is unconscious or not breathing. Tell us if you want a 911 text for those too.
 
 - **D-7703, provider terms.** If a save loses its response, resending that same form records the review once. Open a fresh form for a new review or a correction. This also lets you deliberately record unchanged terms again.
+
+## Disputes with no deadline (D-7708, December 27, 2026)
+
+If Stripe sends a dispute without a deadline, Laftly records it, blocks refunds and leaves the evidence for the owner to submit. The 90-day alert for a dispute still open runs from the date the dispute opened in this case. The alert does not set a submission deadline.

@@ -10,6 +10,9 @@
 //! Requirements: FEE-014, FEE-016, FEE-027, FEE-029, FEE-032, FEE-036, FEE-047, FEE-050, FEE-051,
 //! SEC-018, SEC-032.
 
+mod cancel;
+mod refund_recovery;
+
 use std::future::Future;
 use std::sync::Arc;
 
@@ -314,6 +317,7 @@ struct RawTransaction {
 
 #[derive(serde::Deserialize)]
 struct RawDispute {
+    status: Option<String>,
     id: String,
     amount: i64,
 }
@@ -410,6 +414,17 @@ pub trait PaymentsAdapter {
                 payment_intent: Some(asked),
             })
         }
+    }
+
+    /// Refund the pick's charge. The real client can recover a full refund whose answer was lost.
+    /// Older test adapters keep their scripted refund behavior.
+    fn send_pick_refund(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+        _expected: (&str, i64),
+    ) -> impl Future<Output = Result<StripeRefund, AdapterError>> + Send {
+        self.send_refund(key, intent)
     }
 
     /// FEE-026: re-reads the Refund `re_…` with Stripe's status now. The provided body
@@ -593,11 +608,20 @@ impl StripePayments {
         Ok(raw.listed(dispute))
     }
 
-    /// The first dispute Stripe lists for charge `id`, as its ID and amount (FEE-027).
+    /// The first chargeback Stripe lists for charge `id`, as its ID and amount (FEE-027).
     async fn dispute_of(&self, id: &str) -> Result<Option<(String, i64)>, AdapterError> {
-        let query = [("charge", id), ("limit", "1")];
+        let query = [("charge", id), ("limit", "100")];
         let list: RawList<RawDispute> = self.get_query(&["v1", "disputes"], &query).await?;
-        Ok(list.data.into_iter().next().map(|d| (d.id, d.amount)))
+        let chargeback = list.data.into_iter().find(|d| {
+            !matches!(
+                d.status.as_deref(),
+                Some("warning_needs_response" | "warning_under_review" | "warning_closed")
+            )
+        });
+        if chargeback.is_none() && list.has_more {
+            return Err(AdapterError::Decode);
+        }
+        Ok(chargeback.map(|d| (d.id, d.amount)))
     }
 
     /// FEE-027, FEE-050: sends `evidence` (its `evidence[…]` fields; any other field is
@@ -805,6 +829,15 @@ impl PaymentsAdapter for StripePayments {
         }
         let form = [("payment_intent", payment_intent)];
         self.post("refunds", &form, idempotency).await
+    }
+
+    async fn send_pick_refund(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+        expected: (&str, i64),
+    ) -> Result<StripeRefund, AdapterError> {
+        refund_recovery::send(self, key, intent, expected).await
     }
 
     async fn read_refund(&self, id: &str) -> Result<StripeRefund, AdapterError> {

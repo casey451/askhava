@@ -776,3 +776,20 @@ async fn td_txt_40_real_drain_uses_update_address(pool: PgPool) {
     assert_email(&mut db, r, row, true).await;
     drain_update(&mut db, r).await;
 }
+
+/// A request opened in Spanish gets the English business count when Spanish is off.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn cards_out_email_respects_the_spanish_switch(pool: PgPool) {
+    let (mut db, r, digest) = fixture(&pool, true).await;
+    let row = address(&mut db, r).await;
+    set_update_channel(&mut db, r.her, UpdateChannel::Email, ts(DAY))
+        .await
+        .expect("channel");
+    sqlx::query("UPDATE intake.conversation SET language = 'es' WHERE id = $1")
+        .bind(r.conversation)
+        .execute(&mut db)
+        .await
+        .expect("Spanish request");
+    assert_eq!(run(&mut db, r, &digest).await, 1);
+    assert_email(&mut db, r, row, true).await;
+}

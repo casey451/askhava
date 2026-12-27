@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, template_id, recipient_id, created_at, language, recipient_kind = 'business' AS \"business!\", COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox WHERE status = 'queued' AND (recipient_kind = 'homeowner' OR $3) AND (not_before IS NULL OR not_before <= $1) ORDER BY created_at, template_id NOT IN ('emergency_911', 'emergency_hurt'), template_id <> ALL($4::text[]), id LIMIT $2",
+  "query": "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since, recovery_hold FROM messaging.outbox WHERE status = ANY($1) AND ($2::timestamptz IS NULL OR (created_at, id) > ($2, $3::uuid)) ORDER BY created_at, id LIMIT 64",
   "describe": {
     "columns": [
       {
@@ -16,12 +16,12 @@
       },
       {
         "ordinal": 1,
-        "name": "template_id",
+        "name": "recipient_kind",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "messaging.outbox",
-            "name": "template_id"
+            "name": "recipient_kind"
           }
         }
       },
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "body",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "messaging.outbox",
+            "name": "body"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -48,46 +59,44 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "language",
-        "type_info": "Text",
+        "ordinal": 5,
+        "name": "sending_since",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
             "table": "messaging.outbox",
-            "name": "language"
+            "name": "sending_since"
           }
         }
       },
       {
-        "ordinal": 5,
-        "name": "business!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
         "ordinal": 6,
-        "name": "exempt!",
+        "name": "recovery_hold",
         "type_info": "Bool",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "messaging.outbox",
+            "name": "recovery_hold"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
+        "TextArray",
         "Timestamptz",
-        "Int8",
-        "Bool",
-        "TextArray"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
       false,
       false,
+      true,
       false,
       true,
-      null,
-      null
+      false
     ]
   },
-  "hash": "405b71230602e05ca8284168212ecfaad12f2a4bc49bd1d3e2303524757e6f70"
+  "hash": "faa0ba78202c900bdc20111f657a9f94cacc40503a1cc5bd9c9ba7101601afc9"
 }

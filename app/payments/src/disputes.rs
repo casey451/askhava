@@ -26,7 +26,9 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, EvidenceState, IdempotencyKey};
 use laftly_core::api::{HandlerError, NewTask, enqueue};
-use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
+use laftly_ops::api::{
+    Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert, raise_alert_once,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -95,17 +97,30 @@ pub async fn record_dispute(
     opened: &DisputeOpened<'_>,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
-    let amount_cents = dispute_ledger_amount(opened)?;
+    let fields = (opened.dispute, opened.payment_intent, opened.amount_cents);
+    record_opening(pool, fields, Some(opened.due_at), now).await
+}
+
+/// A verified opening with or without a deadline. The refund block and ledger entry
+/// never depend on a deadline. Only the reminder and evidence sender require one.
+pub(crate) async fn record_opening(
+    pool: &PgPool,
+    (dispute, intent, amount): (&str, &str, i64),
+    due_at: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<bool, MoneyEventError> {
+    let amount_cents = dispute_ledger_amount(dispute, intent, amount)?;
 
     let mut tx = db(pool.begin().await)?;
-    let (pick, business, job) = disputed_charge(&mut tx, opened.payment_intent).await?;
+    let (pick, business, job) = disputed_charge(&mut tx, intent).await?;
+    db(laftly_core::api::lock_retention_source(&mut tx).await)?;
     let inserted = db(sqlx::query_scalar!(
         "INSERT INTO payments.dispute (stripe_dispute_id, pick_id, amount_cents, due_at, opened_at)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT (stripe_dispute_id) DO NOTHING RETURNING id",
-        opened.dispute,
+        dispute,
         pick,
-        opened.amount_cents,
-        opened.due_at.to_sqlx() as _,
+        amount,
+        due_at.map(|at| at.to_sqlx()) as _,
         now.to_sqlx() as _,
     )
     .fetch_optional(&mut *tx)
@@ -113,21 +128,23 @@ pub async fn record_dispute(
     let Some(id) = inserted else {
         return Ok(false);
     };
-    let key = dispute_key("dispute", opened.dispute);
+    let key = dispute_key("dispute", dispute);
     let entry = LedgerEntry::new(NewEntry {
         kind: EntryKind::Dispute,
         business: Some(business),
         job: Some(job),
         amount_cents,
-        stripe_id: Some(opened.dispute),
+        stripe_id: Some(dispute),
         idempotency_key: &key,
     })?;
     ledger_append(&mut tx, &entry).await?;
-    announce(&mut tx, id).await?;
-    let judge = (id, opened.dispute, pick);
+    announce(&mut tx, id, due_at.is_none().then_some(pick)).await?;
+    let judge = (id, dispute, pick);
     queue_opened(&mut tx, judge, now, "").await?;
-    queue_opened(&mut tx, judge, opened.due_at - SUBMIT_BEFORE, ".due").await?;
-    queue_submit(&mut tx, id, opened.due_at - SUBMIT_BEFORE, "").await?;
+    if let Some(due) = due_at {
+        queue_opened(&mut tx, judge, due - SUBMIT_BEFORE, ".due").await?;
+        queue_submit(&mut tx, id, due - SUBMIT_BEFORE, "").await?;
+    }
     db(tx.commit().await)?;
     Ok(true)
 }
@@ -244,7 +261,11 @@ async fn queue_opened(
 }
 
 /// The audit row (the alert's evidence) and the owner's High alert of dispute `id`.
-async fn announce(conn: &mut PgConnection, id: Uuid) -> Result<(), MoneyEventError> {
+async fn announce(
+    conn: &mut PgConnection,
+    id: Uuid,
+    undated: Option<Uuid>,
+) -> Result<(), MoneyEventError> {
     let entry = AuditEntry {
         actor: Actor::System,
         action: DISPUTE_ACTION,
@@ -255,10 +276,17 @@ async fn announce(conn: &mut PgConnection, id: Uuid) -> Result<(), MoneyEventErr
     audit(conn, &entry)
         .await
         .map_err(|_| MoneyEventError::Database)?;
+    let (kind, subject) = match undated {
+        Some(pick) => (
+            "payments.dispute_evidence_date_missing",
+            ("payments.pick_intent", pick),
+        ),
+        None => (DISPUTE_ACTION, (DISPUTE_SUBJECT, id)),
+    };
     let alert = NewAlert {
-        kind: DISPUTE_ACTION,
+        kind,
         severity: Severity::High,
-        subject: Some((DISPUTE_SUBJECT, id)),
+        subject: Some(subject),
     };
     raise_alert(conn, &alert)
         .await
@@ -284,6 +312,7 @@ pub async fn mark_auto_submit(
     let marked = db(sqlx::query!(
         "UPDATE payments.dispute SET auto_submit = true
           WHERE stripe_dispute_id = $1 AND submitted_at IS NULL AND NOT auto_submit
+           AND due_at IS NOT NULL
          RETURNING id, due_at",
         dispute,
     )
@@ -292,7 +321,9 @@ pub async fn mark_auto_submit(
     let Some(row) = marked else {
         return Ok(false);
     };
-    let due = row.due_at.to_jiff();
+    let Some(due) = row.due_at.map(|at| at.to_jiff()) else {
+        return Ok(false);
+    };
     if now < due {
         queue_submit(&mut tx, row.id, now.max(due - SUBMIT_BEFORE), ".marked").await?;
     }
@@ -431,6 +462,31 @@ pub async fn evidence_pack(
     })
 }
 
+/// Never call Stripe after the deadline, even for an earlier task delivered late.
+async fn before_deadline(
+    db: &mut PgConnection,
+    pick: Uuid,
+    due: Option<jiff_sqlx::Timestamp>,
+    now: Timestamp,
+) -> Result<bool, HandlerError> {
+    let Some(due) = due else {
+        return Ok(false);
+    };
+    if now < due.to_jiff() {
+        return Ok(true);
+    }
+    let subject = ("payments.pick_intent", pick);
+    raise_alert_once(
+        db,
+        "payments.dispute_deadline_missed",
+        Severity::High,
+        subject,
+    )
+    .await
+    .map_err(|_| HandlerError("dispute deadline alert failed"))?;
+    Ok(false)
+}
+
 /// The [`SUBMIT_KIND`] handler (FEE-027, FEE-050, JOB-006): a dispute marked for auto-submit and
 /// not yet in has its evidence pack sent, then is marked in with its countering fee; an unmarked
 /// one waits for the owner and one already in is never sent again. Safe to run twice: the Stripe
@@ -453,7 +509,7 @@ pub async fn run_dispute_submit(
     let id = id.ok_or(HandlerError("dispute submit task is malformed"))?;
     let mut conn = pool.acquire().await.map_err(|_| failed)?;
     let row = sqlx::query!(
-        "SELECT stripe_dispute_id, pick_id, submit_until FROM payments.dispute
+        "SELECT stripe_dispute_id, pick_id, submit_until, due_at FROM payments.dispute
           WHERE id = $1 AND auto_submit AND submitted_at IS NULL",
         id,
     )
@@ -463,6 +519,9 @@ pub async fn run_dispute_submit(
     let Some(row) = row else {
         return Ok(());
     };
+    if !before_deadline(&mut conn, row.pick_id, row.due_at, now).await? {
+        return Ok(());
+    }
     let pack = evidence_pack(&mut conn, row.pick_id)
         .await
         .map_err(|_| failed)?;
@@ -543,7 +602,7 @@ pub async fn list_disputes(
     let rows = db(sqlx::query!(
         "SELECT stripe_dispute_id, amount_cents, due_at, auto_submit, submitted_at
            FROM payments.dispute
-          WHERE opened_at >= $1 OR (submitted_at IS NULL AND due_at >= $1)
+          WHERE opened_at >= $1 OR (submitted_at IS NULL AND (due_at IS NULL OR due_at >= $1))
           ORDER BY opened_at, stripe_dispute_id",
         since.to_sqlx() as _,
     )
@@ -554,7 +613,7 @@ pub async fn list_disputes(
         .map(|r| DisputeView {
             dispute: r.stripe_dispute_id,
             amount_cents: r.amount_cents,
-            due_at: r.due_at.to_jiff(),
+            due_at: r.due_at.map(|at| at.to_jiff()),
             auto_submit: r.auto_submit,
             submitted_at: r.submitted_at.map(|t| t.to_jiff()),
             fee_at_stake_cents: DISPUTE_FEE_CENTS,
@@ -586,7 +645,7 @@ pub async fn disputes_of(
         .map(|r| DisputeView {
             dispute: r.stripe_dispute_id,
             amount_cents: r.amount_cents,
-            due_at: r.due_at.to_jiff(),
+            due_at: r.due_at.map(|at| at.to_jiff()),
             auto_submit: r.auto_submit,
             submitted_at: r.submitted_at.map(|t| t.to_jiff()),
             fee_at_stake_cents: DISPUTE_FEE_CENTS,
@@ -595,14 +654,12 @@ pub async fn disputes_of(
 }
 
 /// FEE-027: validate the dispute fields and compute the exact fee-inclusive amount.
-fn dispute_ledger_amount(opened: &DisputeOpened<'_>) -> Result<i64, MoneyEventError> {
-    let ids_ok =
-        vendor_id(opened.dispute, &["dp_", "du_"]) && vendor_id(opened.payment_intent, &["pi_"]);
-    if !ids_ok || opened.amount_cents <= 0 {
+fn dispute_ledger_amount(dispute: &str, intent: &str, amount: i64) -> Result<i64, MoneyEventError> {
+    let ids_ok = vendor_id(dispute, &["dp_", "du_"]) && vendor_id(intent, &["pi_"]);
+    if !ids_ok || amount <= 0 {
         return Err(MoneyEventError::UnknownCharge);
     }
-    opened
-        .amount_cents
+    amount
         .checked_add(DISPUTE_FEE_CENTS)
         .ok_or(MoneyEventError::Ledger(LedgerError::Amount))
 }

@@ -110,7 +110,10 @@ async fn ask_open<S: TimingSink>(
     (settings, open): (Settings, Open),
 ) -> Result<Vec<S::Out>, IntakeError> {
     let (_, conversation) = request;
-    let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
+    let Some(active) = regular_place(tx, conversation, place).await? else {
+        return Ok(Vec::new());
+    };
+    let (Some(trade), Some(town)) = (active.trades.first(), active.town.as_deref()) else {
         return Ok(Vec::new());
     };
     let label = trade_label(trade);
@@ -216,7 +219,10 @@ pub(super) async fn timing_answer<S: TimingSink>(
     settings: Settings,
 ) -> Result<Vec<S::Out>, IntakeError> {
     let (_, conversation) = request;
-    let (Some(trade), Some(town)) = (place.trades.first(), place.town.as_deref()) else {
+    let Some(active) = regular_place(tx, conversation, place).await? else {
+        return Ok(Vec::new());
+    };
+    let (Some(trade), Some(town)) = (active.trades.first(), active.town.as_deref()) else {
         return Ok(Vec::new());
     };
     let label = trade_label(trade);
@@ -235,10 +241,10 @@ pub(super) async fn timing_answer<S: TimingSink>(
         }
         (Open::Day, _) => (Vec::new(), answer_day(tx, request).await?),
         (Open::Choice, soon) => {
-            if let Some(told) = refuse_card(tx, sink, request, place).await? {
+            if let Some(told) = refuse_card(tx, sink, request, &active).await? {
                 return Ok(told);
             }
-            let Some(card) = card_in(tx, conversation, place, soon.as_deref()).await? else {
+            let Some(card) = card_in(tx, conversation, &active, soon.as_deref()).await? else {
                 return Ok(Vec::new());
             };
             let Some(answer) = bounded_answer(tx, request, Open::Choice).await? else {

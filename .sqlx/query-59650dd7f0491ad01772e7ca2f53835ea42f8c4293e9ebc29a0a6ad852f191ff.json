@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE payments.dispute SET auto_submit = true\n          WHERE stripe_dispute_id = $1 AND submitted_at IS NULL AND NOT auto_submit\n         RETURNING id, due_at",
+  "query": "SELECT d.id, COALESCE(d.due_at, d.opened_at) AS \"due_at!: jiff_sqlx::Timestamp\" FROM payments.dispute d\n           JOIN payments.charge_evidence e ON e.pick_id = d.pick_id WHERE e.job_id = $1",
   "describe": {
     "columns": [
       {
@@ -16,25 +16,20 @@
       },
       {
         "ordinal": 1,
-        "name": "due_at",
+        "name": "due_at!: jiff_sqlx::Timestamp",
         "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "payments.dispute",
-            "name": "due_at"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
-      false
+      null
     ]
   },
-  "hash": "a9c1dea4b8f6ce1f4f28f8399d07d6e523fa30af57649911ccb7f504246ea856"
+  "hash": "59650dd7f0491ad01772e7ca2f53835ea42f8c4293e9ebc29a0a6ad852f191ff"
 }

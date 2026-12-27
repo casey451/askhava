@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT stripe_dispute_id, amount_cents, due_at, auto_submit, submitted_at\n           FROM payments.dispute\n          WHERE opened_at >= $1 OR (submitted_at IS NULL AND due_at >= $1)\n          ORDER BY opened_at, stripe_dispute_id",
+  "query": "SELECT stripe_dispute_id, pick_id, submit_until, due_at FROM payments.dispute\n          WHERE id = $1 AND auto_submit AND submitted_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -16,17 +16,28 @@
       },
       {
         "ordinal": 1,
-        "name": "amount_cents",
-        "type_info": "Int8",
+        "name": "pick_id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "payments.dispute",
-            "name": "amount_cents"
+            "name": "pick_id"
           }
         }
       },
       {
         "ordinal": 2,
+        "name": "submit_until",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "submit_until"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "due_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -35,42 +46,19 @@
             "name": "due_at"
           }
         }
-      },
-      {
-        "ordinal": 3,
-        "name": "auto_submit",
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "payments.dispute",
-            "name": "auto_submit"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
-        "name": "submitted_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "payments.dispute",
-            "name": "submitted_at"
-          }
-        }
       }
     ],
     "parameters": {
       "Left": [
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
       false,
       false,
-      false,
-      false,
+      true,
       true
     ]
   },
-  "hash": "a7f29ed038c25e6a11d64bb0fa1fea40f77d2808ed616e69de2b1ce697f818e5"
+  "hash": "e6cbd213389ac01d6c29dc2e0e9fa4898018f9957696fac7186fe15f23db49fb"
 }

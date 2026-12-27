@@ -23,10 +23,11 @@ use laftly_jobs::api::{
     lock_for_quote_change, text_due,
 };
 use laftly_messaging::api::{
-    Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
-    Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
-    homeowner_has_email, queue_email, queue_page_pick_done_email, queue_update_email, render,
-    send_window, spanish_switch, update_channel,
+    Audience, CheckInFacts, CheckInSender, EmailClass, Exemption, Language, NewEmail, NewText,
+    Notice, OnDomain, PostalAddress, Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES,
+    UpdateChannel, enqueue_exempt, homeowner_has_email, queue_check_in_email, queue_email,
+    queue_page_pick_done_email, queue_update_email, render, send_window, spanish_switch,
+    update_channel,
 };
 use laftly_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
@@ -105,7 +106,7 @@ const FAILED: &str = "the jobs homeowner-text step failed";
 
 /// What the sender needs and never logs: the `ID_SECRET` as the link-token key and as the outbox
 /// and email key, the vault `messaging` reads her number and email from (SEC-037, SEC-018,
-/// PRIV-004), and the footer postal line PICK-046's email needs (SEC-028; `None` sends no email).
+/// PRIV-004), and the email footer postal line (SEC-028; `None` sends no email).
 pub struct JobTextKeys {
     link: IdSecret,
     pub(crate) outbox: SecretString,
@@ -126,7 +127,7 @@ impl JobTextKeys {
         }
     }
 
-    /// The same keys with the footer's checked postal line, so PICK-046's email can go when she
+    /// The same keys with the footer's checked postal line, for PICK-046 and TXT-034 when she
     /// can't be texted (SEC-028).
     #[must_use]
     pub fn with_postal(self, postal: PostalAddress) -> Self {
@@ -256,7 +257,9 @@ pub async fn job_text_step(
         Err(skip) => {
             if text.template == "page_pick_done" {
                 done_by_email(db, keys, text, (contact, &language), now).await?;
-            } else {
+            } else if matches!(text.template, CHECK_IN_DAY3 | CHECK_IN_DAY14) {
+                check_in_by_email(db, keys, text, (contact, &language), now).await?;
+            } else if text.template == PICK_LAPSED_TEMPLATE {
                 lapsed_by_email(db, keys, text, (contact, &language), now).await?;
             }
             return Ok(JobTextStep::Skipped(skip));
@@ -438,7 +441,7 @@ pub(crate) async fn first_quote_now(
 /// PICK-046, CON-028, CON-021, PRIV-004: PICK-046's text could not go, so with
 /// the postal line set and an email on file (read before the transaction: the vault refuses one)
 /// one [`PICK_LAPSED_EMAIL`] keyed on the job and the pick, in one transaction with its link
-/// token; an email already stored rolls any new token back. Any other template sends nothing.
+/// token; an email already stored rolls any new token back.
 async fn lapsed_by_email(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -493,20 +496,63 @@ async fn lapsed_by_email(
     Ok(())
 }
 
-/// The footer postal line when PICK-046's email may go: the event is `pick_lapsed`, the line is
-/// set (else a warn log naming only the job) and she has an email on file (PRIV-004; the vault
-/// read, outside any transaction).
+/// TXT-034, JOB-015: only a failed text gate can send a check-in by email. Recheck the job
+/// under lock and commit the link only with a newly queued email (SEC-037).
+async fn check_in_by_email(
+    db: &mut PgConnection,
+    keys: &JobTextKeys,
+    text: &JobText,
+    (contact, language): (Uuid, &str),
+    now: Timestamp,
+) -> Result<(), IntakeError> {
+    let Some(postal) = email_postal(db, keys, text, contact).await? else {
+        return Ok(());
+    };
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
+    let status = lock_for_quote_change(&mut tx, text.job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if !status.takes_check_ins() || !due(&mut tx, text).await? {
+        return Ok(());
+    }
+    let day = if text.template == CHECK_IN_DAY3 {
+        3
+    } else {
+        14
+    };
+    let job_number = job_number(&mut tx, text.job)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    let token = live_or_issue(&mut tx, &keys.link, text.job, now)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    let sender = CheckInSender::from_postal(keys.outbox.clone(), postal);
+    let to = (contact, language_from_code(language));
+    let message = (CheckInFacts { job_number, day }, token.as_str());
+    if queue_check_in_email(&mut tx, &sender, to, message, now)
+        .await
+        .map_err(|_| IntakeError::Outbox)?
+    {
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
+    }
+    Ok(())
+}
+
+/// PICK-046, TXT-034: require a checked footer and a contact email on file
+/// (PRIV-004, vault read outside the transaction).
 async fn email_postal<'k>(
     db: &mut PgConnection,
     keys: &'k JobTextKeys,
     text: &JobText,
     contact: Uuid,
 ) -> Result<Option<&'k PostalAddress>, IntakeError> {
-    if text.template != PICK_LAPSED_TEMPLATE {
-        return Ok(None);
-    }
     let Some(postal) = keys.postal.as_ref() else {
-        tracing::warn!(job = %text.job, "intake: PICK-046's email not sent, no footer postal line set");
+        tracing::warn!(job = %text.job, "intake: job email not sent, no footer postal line set");
         return Ok(None);
     };
     let has = homeowner_has_email(db, &keys.vault, contact)
@@ -1038,7 +1084,10 @@ async fn pending_lapse_link(
     keys: &JobTextKeys,
     text: &JobText,
 ) -> Result<Option<String>, IntakeError> {
-    if text.template != PICK_LAPSED_TEMPLATE {
+    if !matches!(
+        text.template,
+        PICK_LAPSED_TEMPLATE | CHECK_IN_DAY3 | CHECK_IN_DAY14
+    ) {
         return Ok(None);
     }
     let pending =

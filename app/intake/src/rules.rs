@@ -29,7 +29,7 @@ pub fn is_safety_template(template: &str) -> bool {
     matches!(template, SAFETY_TEMPLATE | HURT_TEMPLATE)
 }
 /// The CON-027 line for "who is this?" or "is this a real person?", to go before the next
-/// question. Not connected yet: no reply sends it ([`Then::DiscloseThenAsk`]).
+/// question ([`Then::DiscloseThenAsk`]).
 pub const DISCLOSURE_TEMPLATE: &str = "who_is_this";
 
 /// What `messaging` and the reader found in one inbound text (flags and scrubbed words only).
@@ -83,8 +83,7 @@ pub enum Then {
     FirstQuestion,
     /// A reply in the conversation: an intake answer, or the question asked again.
     IntakeReply,
-    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027). Not
-    /// connected yet: the callers treat this like [`Then::IntakeReply`], and the line never goes.
+    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027).
     DiscloseThenAsk,
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT pick_id, business_id, job_id, stripe_intent_id, ended_at IS NOT NULL AS \"ended!\"\n           FROM payments.pick_intent\n          WHERE stripe_intent_id = $1 OR pick_id = $2\n          ORDER BY (stripe_intent_id = $1) DESC LIMIT 1",
+  "query": "SELECT pick_id, business_id, job_id, stripe_intent_id, ended_at IS NOT NULL AS \"ended!\"\n           FROM payments.pick_intent\n          WHERE stripe_intent_id = $1 OR pick_id = $2\n          ORDER BY (stripe_intent_id = $1) DESC LIMIT 1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -68,5 +68,5 @@
       null
     ]
   },
-  "hash": "55ac1fa6b5e2996fd7918440646a99f8496ce99a716b38f89bf26878462099b0"
+  "hash": "5438c6e16fcf80ccae81f7e8dcf3d04a4b69b8d1656e5009532b7c9a8843cbe3"
 }

@@ -125,6 +125,11 @@ pub enum MailboxKind {
 pub struct PostalAddress(String);
 
 impl PostalAddress {
+    /// The checked footer line for the email templates (SEC-028).
+    pub(crate) fn line(&self) -> &str {
+        &self.0
+    }
+
     /// Checks `line` against `kind`: a `PoBox` line names a box, a `PrivateMailbox` line a PMB,
     /// each as whole words with its number; a bare `#` unit is a street address (SEC-028).
     ///

@@ -543,13 +543,13 @@ async fn td_fee_43_an_unknown_object_changes_nothing(pool: PgPool) {
 }
 
 /// TD-FEE-43 (FEE-027, D-2073): a handled event whose object lacks a field its handler needs (a
-/// dispute with no evidence due date, a refund with a status Stripe never documented) answers 200
+/// dispute with no PaymentIntent, a refund with a status Stripe never documented) answers 200
 /// and raises one High alert per event ID, with no dispute or refund change.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_fee_43_an_unreadable_event_alerts_casey_once(pool: PgPool) {
     charged(&pool, 1, Some("re_FakeR")).await;
     let hooks = hooks(pool.clone(), &[], Sink::default());
-    let no_due = json!({"id": "dp_FakeR", "amount": 7500, "payment_intent": "pi_Fake1",
+    let no_intent = json!({"id": "dp_FakeR", "amount": 7500,
         "evidence_details": {"due_by": null}});
     let odd = json!({"id": "re_FakeR", "status": "done"});
     for _ in 0..3 {
@@ -557,7 +557,7 @@ async fn td_fee_43_an_unreadable_event_alerts_casey_once(pool: PgPool) {
             &hooks,
             "evt_FakeR1",
             "charge.dispute.created",
-            no_due.clone(),
+            no_intent.clone(),
         )
         .await;
         assert_eq!(status, StatusCode::OK);
@@ -772,4 +772,118 @@ async fn failed_sink_is_retried_before_recording_the_event(pool: PgPool) {
     assert_eq!(deliver().await, StatusCode::OK);
     assert_eq!(snapshot(&pool).await, completed);
     assert_eq!(*sink.0.lock().expect("lock"), vec![pick_of(8)]);
+}
+
+/// A missing or unusable deadline cannot hide the dispute from the refund check.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn undated_disputes_block_refunds_without_scheduling_a_deadline(pool: PgPool) {
+    use laftly_payments::api::{
+        charge_disputed, list_disputes, mark_auto_submit, place_dispute_holds,
+    };
+
+    let hooks = hooks(pool.clone(), &[], Sink::default());
+    let at = |seconds| Timestamp::from_second(NOW + seconds).expect("time");
+    let mut db = pool.acquire().await.expect("connection");
+    for (n, due) in (1_u128..).zip([json!(null), json!(0), json!(-1), json!(NOW - 1), json!(NOW)]) {
+        charged(&pool, n, None).await;
+        let dispute = format!("dp_NoDate{n}");
+        let event = format!("evt_NoDate{n}");
+        let body = json!({"id": dispute, "amount": 7500, "payment_intent": format!("pi_Fake{n}"),
+            "evidence_details":{"due_by": due}});
+        for _ in 0..2 {
+            let status = send(&hooks, &event, "charge.dispute.created", body.clone()).await;
+            assert_eq!(status, StatusCode::OK);
+        }
+        assert_eq!(charge_disputed(&mut db, pick_of(n)).await, Ok(true));
+        assert_eq!(mark_auto_submit(&mut db, &dispute, at(1)).await, Ok(false));
+        assert_eq!(
+            place_dispute_holds(&mut db, pick_of(n), at(89 * 86400)).await,
+            Ok(1)
+        );
+        assert_eq!(
+            place_dispute_holds(&mut db, pick_of(n), at(90 * 86400)).await,
+            Ok(0)
+        );
+    }
+    let open = list_disputes(&mut db, at(1)).await.expect("digest");
+    assert_eq!(open.len(), 5);
+    assert!(open.iter().all(|d| d.due_at.is_none() && !d.auto_submit));
+    let rows = snapshot(&pool).await;
+    assert!(has(&rows, "ledger dispute 5"), "{rows:?}");
+    assert!(has(&rows, "task picks.dispute_opened 5"), "{rows:?}");
+    assert!(
+        !rows
+            .iter()
+            .any(|r| r.starts_with("task payments.dispute_submit"))
+    );
+    let flagged = alerts(&pool).await;
+    assert_eq!(flagged.len(), 5);
+    for (kind, level, id) in flagged {
+        assert_eq!(kind, "payments.dispute_evidence_date_missing");
+        assert_eq!(level, "high");
+        assert!(id.is_some());
+    }
+}
+
+/// FEE-027: an inquiry leaves refunds available until the first chargeback event.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn inquiries_only_move_money_on_escalation(pool: PgPool) {
+    use laftly_payments::api::charge_disputed;
+
+    let hooks = hooks(pool.clone(), &[], Sink::default());
+    let mut db = pool.acquire().await.expect("connection");
+    for n in 1_u128..=3 {
+        charged(&pool, n, None).await;
+        let mut body = json!({"id": format!("dp_Query{n}"), "amount": 7500, "payment_intent": format!("pi_Fake{n}"),
+            "status":"warning_needs_response", "evidence_details":{"due_by": NOW + 864_000}});
+        let id = format!("evt_Inquiry{n}");
+        assert_eq!(
+            send(&hooks, &id, "charge.dispute.created", body.clone()).await,
+            StatusCode::OK
+        );
+        body["status"] = json!("warning_under_review");
+        assert_eq!(
+            send(
+                &hooks,
+                &format!("evt_Review{n}"),
+                "charge.dispute.updated",
+                body.clone()
+            )
+            .await,
+            StatusCode::OK
+        );
+        assert_eq!(charge_disputed(&mut db, pick_of(n)).await, Ok(false));
+        if n == 1 {
+            body["status"] = json!("warning_closed");
+            assert_eq!(
+                send(&hooks, "evt_Closed", "charge.dispute.closed", body).await,
+                StatusCode::OK
+            );
+            let rows = snapshot(&pool).await;
+            assert!(
+                has(&rows, "audit payments.card_inquiry_closed 1"),
+                "{rows:?}"
+            );
+            assert!(!rows.iter().any(|s| s.starts_with("ledger dispute")));
+            continue;
+        }
+        body["status"] = json!("needs_response");
+        let mut kinds = ["charge.dispute.updated", "charge.dispute.funds_withdrawn"];
+        if n == 3 {
+            kinds.reverse();
+        }
+        for (i, kind) in kinds.iter().enumerate() {
+            let id = format!("evt_Escalate{n}{i}");
+            assert_eq!(send(&hooks, &id, kind, body.clone()).await, StatusCode::OK);
+            assert_eq!(charge_disputed(&mut db, pick_of(n)).await, Ok(true));
+        }
+    }
+    let rows = snapshot(&pool).await;
+    for line in [
+        "ledger dispute 2",
+        "alert payments.card_inquiry 3",
+        "audit payments.card_inquiry 3",
+    ] {
+        assert!(has(&rows, line), "{rows:?}");
+    }
 }

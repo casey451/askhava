@@ -69,18 +69,6 @@ pub async fn lock_retention_for_purge(db: &mut PgConnection) -> Result<(), Vault
     .map_err(db_err)
 }
 
-/// The same key shared, held by each hold placement or release until it commits.
-async fn lock_retention_shared(db: &mut PgConnection) -> Result<(), VaultError> {
-    sqlx::query_scalar!(
-        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock_shared(
-           hashtextextended('privacy.retention', 274))) AS lock"#
-    )
-    .fetch_one(db)
-    .await
-    .map(|_| ())
-    .map_err(db_err)
-}
-
 /// PRIV-007: holds job `job`'s contact details for `source`'s record `id` from `at`. A record
 /// already held or released is left as it is, so a repeated event changes nothing. Runs in its own
 /// transaction (a savepoint inside the caller's) under the shared retention key.
@@ -95,7 +83,9 @@ pub async fn place_hold(
     at: Timestamp,
 ) -> Result<(), VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
-    lock_retention_shared(&mut tx).await?;
+    laftly_core::api::lock_retention_source(&mut tx)
+        .await
+        .map_err(db_err)?;
     sqlx::query!(
         "INSERT INTO privacy.retention_hold (source, source_id, job_id, placed_at) \
          VALUES ($1, $2, $3, $4) ON CONFLICT (source, source_id) DO NOTHING",
@@ -124,7 +114,9 @@ pub async fn release_hold(
     at: Timestamp,
 ) -> Result<(), VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
-    lock_retention_shared(&mut tx).await?;
+    laftly_core::api::lock_retention_source(&mut tx)
+        .await
+        .map_err(db_err)?;
     sqlx::query!(
         "INSERT INTO privacy.retention_hold (source, source_id, job_id, placed_at, released_at) \
          VALUES ($1, $2, $3, $4, $4) ON CONFLICT (source, source_id) DO UPDATE \

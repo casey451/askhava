@@ -17,6 +17,7 @@ pub use crate::charge::{
     IntentStripe, confirm_and_pay, fee_limit, set_fee_limit,
 };
 pub use crate::charge_rebuild::{Rebuilt, rebuild_charge};
+pub use crate::charge_time::charged_at;
 pub use crate::disputes::DISPUTE_OPENED_KIND;
 pub use crate::disputes::{
     DISPUTE_ACTION, DISPUTE_EARLY_ALERT, DISPUTE_FEE_CENTS, DisputeStripe, EVIDENCE_ACTION,
@@ -63,7 +64,10 @@ pub use crate::off_session::{
     OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session, prior_auto_outcome,
     saved_card_of,
 };
-pub use crate::payment_hold::{PaymentHold, end_pick_intent, payment_held, press_may_charge};
+pub use crate::payment_hold::{
+    CANCEL_UNCONFIRMED_KIND, PaymentHold, cancel_ended_open, end_pick_intent, payment_held,
+    press_may_charge, queue_ended_open,
+};
 pub use crate::pick_fee::end_intent_unless_charging;
 pub use crate::pick_fee::{
     PickFeeError, StoredPickFee, fee_terms_in_force, fix_fee_at_pick, pick_fee,
@@ -71,7 +75,9 @@ pub use crate::pick_fee::{
 pub use crate::purge::{
     DISPUTE_OPEN_AFTER_DUE, place_dispute_holds, run_dispute_holds, run_dispute_holds_at,
 };
-pub use crate::receipts::{ChargeReceipt, RECEIPT_KIND, queue_receipt, receipt_for, tier_of_fee};
+pub use crate::receipts::{
+    ChargeReceipt, RECEIPT_KIND, latest_receipt, queue_receipt, receipt_for, tier_of_fee,
+};
 pub use crate::reclear::reclear_release;
 pub use crate::reconcile::{
     CATCH_UP_MARGIN, CHARGE_FAILED_ALERT, ChargePage, GAP_ALERT_AFTER, LOOKBACK, MISMATCH_ALERT,

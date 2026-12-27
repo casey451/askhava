@@ -136,7 +136,7 @@ pub const UPLOAD_PATH: &str = "/h/requests/{job}/photos";
 
 /// The choices of `conversation`'s `question` rows, oldest first. For photo markers a choice is a
 /// photo's ID as 32 hex digits, never a file name or a link.
-async fn choices(
+pub(crate) async fn choices(
     db: &mut PgConnection,
     conversation: Uuid,
     question: &str,
@@ -179,7 +179,7 @@ pub(crate) async fn photo_queue(
 
 /// INT-044, CARD-013, PRIV-014: shows `photo` as it will appear on the card through a
 /// short-lived `/photos/<token>` link (`privacy::api::issue_link`) and marks it shown.
-async fn show(
+pub(crate) async fn show(
     db: &mut PgConnection,
     secret: &SecretString,
     request: (&TextIn<'_>, Uuid),
@@ -333,7 +333,7 @@ async fn end_photos(
 }
 
 /// Whether her text `msg` is a picture text of `conversation` ([`PHOTO_PENDING`]).
-async fn is_picture_text(
+pub(crate) async fn is_picture_text(
     db: &mut PgConnection,
     (msg, conversation): (&TextIn<'_>, Uuid),
 ) -> Result<bool, IntakeError> {

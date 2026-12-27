@@ -83,6 +83,9 @@ impl ReleaseSink for Sink {
 /// What the fake Stripe was asked: PaymentIntents opened, for how much, and charges confirmed.
 #[derive(Default)]
 struct Counts {
+    end_during_open: Mutex<Option<(PgPool, &'static str)>>,
+    opened: Mutex<Option<PaymentIntent>>,
+    cancel_keys: Mutex<Vec<String>>,
     intents: AtomicUsize,
     amounts: Mutex<Vec<u32>>,
     confirms: AtomicUsize,
@@ -121,7 +124,8 @@ impl PaymentsAdapter for FakeStripe {
     }
 
     async fn fetch_payment_intent(&self, id: &str) -> Result<PaymentIntent, AdapterError> {
-        Ok(intent(id, "succeeded"))
+        let opened = self.0.opened.lock().expect("opened");
+        Ok(opened.clone().unwrap_or_else(|| intent(id, "succeeded")))
     }
 
     async fn create_refund(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
@@ -133,13 +137,70 @@ impl IntentStripe for FakeStripe {
     async fn create_intent(
         &self,
         _: &IdempotencyKey,
-        _: &str,
+        customer: &str,
         amount_cents: u32,
         pick: &str,
     ) -> Result<String, AdapterError> {
         self.0.intents.fetch_add(1, Ordering::SeqCst);
         self.0.amounts.lock().expect("lock").push(amount_cents);
-        Ok(format!("pi_fake{}", pick.replace('-', "")))
+        let id = format!("pi_fake{}", pick.replace('-', ""));
+        let during = self.0.end_during_open.lock().expect("action").take();
+        if let Some((pool, state)) = during {
+            let mut opened = intent(
+                &id,
+                if state == "lost" {
+                    "requires_payment_method"
+                } else {
+                    state
+                },
+            );
+            opened.metadata.pick_id = pick.to_owned();
+            opened.customer = customer.to_owned();
+            opened.amount = i64::from(amount_cents);
+            *self.0.opened.lock().expect("opened") = Some(opened);
+            let update = sqlx::query("UPDATE picks.pick SET status='cancelled', end_reason='paused', ended_at=now() WHERE id=$1")
+                .bind(Uuid::parse_str(pick).expect("pick")).execute(&pool);
+            let changed = tokio::time::timeout(std::time::Duration::from_secs(5), update)
+                .await
+                .expect("no lock across create");
+            assert_eq!(changed.expect("end").rows_affected(), 1);
+            if state == "lost" {
+                return Err(AdapterError::OutcomeUnknown);
+            }
+        }
+        Ok(id)
+    }
+
+    async fn customer_intents(
+        &self,
+        _: &str,
+        _: Timestamp,
+    ) -> Result<Vec<laftly_adapters::api::ListedIntent>, AdapterError> {
+        let opened = self.0.opened.lock().expect("opened");
+        let Some(i) = opened.as_ref() else {
+            return Err(AdapterError::NotSent);
+        };
+        Ok(vec![laftly_adapters::api::ListedIntent {
+            id: i.id.clone(),
+            pick_id: Some(i.metadata.pick_id.clone()),
+            amount: i.amount,
+            currency: i.currency.clone(),
+            status: i.status.clone(),
+        }])
+    }
+
+    async fn cancel_intent(&self, key: &IdempotencyKey, id: &str) -> Result<(), AdapterError> {
+        let mut keys = self.0.cancel_keys.lock().expect("keys");
+        keys.push(key.as_str().to_owned());
+        if keys.len() == 1 {
+            return Err(AdapterError::OutcomeUnknown);
+        }
+        let mut opened = self.0.opened.lock().expect("opened");
+        let current = opened.as_mut().expect("intent");
+        assert_eq!(current.id, id);
+        assert_eq!(current.status, "requires_payment_method");
+        current.status = "canceled".to_owned();
+        Ok(())
     }
 
     async fn confirm_intent(
@@ -836,4 +897,66 @@ async fn a_pick_at_an_old_price_opens_and_charges_its_stored_amount(pool: PgPool
     assert!(pressed.contains("\"waiting\""), "{pressed}");
     assert_eq!(w.confirms(), 1, "charged once");
     assert_eq!(*w.counts.amounts.lock().expect("lock"), vec![4900]);
+}
+
+/// FEE-047: the fake ends the pick while Stripe creates the intent and loses the first
+/// cancellation answer. The committed task retries under the same key without confirming.
+async fn ended_open(pool: &PgPool, state: &'static str) {
+    use laftly_payments::api::CANCEL_UNCONFIRMED_KIND;
+    let p = picked(pool).await;
+    let w = world(pool, p.owner);
+    *w.counts.end_during_open.lock().expect("action") = Some((pool.clone(), state));
+    let (status, body) = page(&w, &p).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(!body.contains("_secret_"));
+    assert_eq!((w.intents(), w.confirms()), (1, 0));
+    let payloads: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM core.task WHERE kind=$1")
+            .bind(CANCEL_UNCONFIRMED_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("queue");
+    assert_eq!(payloads, [serde_json::json!({"pick":p.pick})]);
+    let open: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM payments.pick_intent WHERE pick_id=$1 AND ended_at IS NULL",
+    )
+    .bind(p.pick)
+    .fetch_one(pool)
+    .await
+    .expect("payment status");
+    assert_eq!(open, 0);
+    let stripe = FakeStripe(Arc::clone(&w.counts));
+    let secret = SecretString::from(ID_SECRET);
+    for _ in 0..2 {
+        laftly_picks::api::run_ended_open(pool, &stripe, &secret, &payloads[0])
+            .await
+            .expect("retry");
+    }
+    let keys = w.counts.cancel_keys.lock().expect("keys");
+    if state == "processing" || state == "succeeded" {
+        assert!(keys.is_empty());
+    } else {
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0], keys[1]);
+    }
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_cancels_an_ended_unconfirmed_intent(pool: PgPool) {
+    ended_open(&pool, "requires_payment_method").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_recovers_a_lost_create_for_an_ended_pick(pool: PgPool) {
+    ended_open(&pool, "lost").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_does_not_cancel_a_processing_payment(pool: PgPool) {
+    ended_open(&pool, "processing").await;
+}
+
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn confirm_get_does_not_cancel_a_succeeded_payment(pool: PgPool) {
+    ended_open(&pool, "succeeded").await;
 }

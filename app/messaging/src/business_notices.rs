@@ -11,37 +11,14 @@
 //! CARD-021, PICK-024, PICK-037, PICK-044, PICK-050, PRIV-027, QH-004, QH-005, TXT-014, TXT-035 to
 //! TXT-037, TXT-045, WORD-002, TD-TXT-22.
 
-// Details for whoever changes this file.
-//
-// What a notice holds. The template for the email, and another for the text when
-// the words differ. The business, and the pick or job it is about. The
-// recipients as opaque IDs: `to` for emails, `texts` for a mailbox with its
-// phone when the business chose text. The values to fill in. A job card adds the
-// card's text, the statement under it and the page to open, never an image and
-// never a homeowner detail.
-//
-// Night. A notice due between 8 p.m. and 8 a.m. Arizona time queues itself again
-// for 8 a.m., email and text together. An emergency card goes when it is due,
-// because `quotes` already chose who gets it at night. An emergency pick at
-// night goes by email only, to the people in `night_to` and nobody else. One
-// made by day whose notice runs just after 8 p.m. still goes to everyone, until
-// its `at_once_until`.
-//
-// Times. `{time}` is worked out at the send, never when the notice was queued: a
-// card's window counts from now, and a pick's "Accept by" comes from
-// `SendChecks::accept_by`. With no time, the template's `_untimed` version is
-// used.
-//
-// Links. A pick notice's email opens with the fee line and carries that person's
-// own Confirm link, from `SendChecks::pick_email`. `server` makes it, because
-// `messaging` can't call `portals`. A text keeps its template and its own link
-// (`sign_in_link`). A notice that needs a link and has no job number fails.
-//
-// Counting. `card_notices_accepted` is what `quotes` reads to tell a homeowner
-// how many businesses got the request, so a notice that was never sent must not
-// count.
-//
-// `run_business_notice` is the worker's way in.
+// Notice payloads hold recipient IDs, template names and values. A job card
+// adds its text, statement and page link, never an image or homeowner detail.
+// A notice after 8 p.m. waits until 8 a.m. except an emergency card or pick.
+// An emergency pick at night goes only to night_to by email. A daytime pick
+// running just after 8 p.m. still goes to everyone until at_once_until.
+// Times start at send, using _untimed when unknown. Each pick email has its
+// own Confirm link from server. A text uses sign_in_link instead.
+// Only accepted notices count toward the homeowner's card count.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -134,6 +111,21 @@ pub trait SendChecks: Send + Sync {
         business: Uuid,
         phone: Uuid,
     ) -> impl Future<Output = Result<bool, EmailError>> + Send;
+
+    /// BIZ-032, BIZ-037: check a queued text at delivery. Without a current
+    /// billing-role check the receipt reply cannot be sent.
+    ///
+    /// # Errors
+    /// [`EmailError::Database`] holds the row for a later check.
+    fn queued_role(
+        &self,
+        _conn: &mut PgConnection,
+        _business: Uuid,
+        _phone: Uuid,
+        template: &str,
+    ) -> impl Future<Output = Result<bool, EmailError>> + Send {
+        std::future::ready(Ok(template != crate::receipt_email::CHARGE_REPLY_TEMPLATE))
+    }
 
     /// PICK-019, PICK-044: the "Accept by" of pick `pick` when its notice is sent
     /// at `now`: `picks::api::notice_sent` (which starts the Confirm window there), or `now` plus

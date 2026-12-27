@@ -196,7 +196,7 @@ async fn license_lines(
     let mut lines = HashMap::with_capacity(found.len());
     for (id, facts) in found {
         let own = match facts {
-            CardFacts::Licensed(list) => licensed(&list, language)?,
+            CardFacts::Licensed(list) => licensed(list, language)?,
             CardFacts::NoLicense {
                 mut facts,
                 city_listed,
@@ -228,13 +228,22 @@ fn unlicensed_lines(
 
 /// LIC-026, LIC-034, LIC-037, LIC-047: each license's lines, a pest license led by its attested
 /// line with the Department's search link.
-fn licensed(list: &[LicenseFacts], language: CardLanguage) -> Result<Vec<CardLine>, CardsError> {
+fn licensed(list: Vec<LicenseFacts>, language: CardLanguage) -> Result<Vec<CardLine>, CardsError> {
     let mut lines = Vec::new();
-    for facts in list {
+    for mut facts in list {
+        // LIC-026. The template already supplies the issuer. Keep the state's
+        // full identifier for every lookup and strip ROC only before digits here.
+        if facts.issuer == Issuer::Roc
+            && let Some(digits) = facts.number.strip_prefix("ROC")
+            && !digits.is_empty()
+            && digits.bytes().all(|b| b.is_ascii_digit())
+        {
+            facts.number = digits.to_owned();
+        }
         if facts.issuer == Issuer::Agency(Agency::PestManagement) {
             lines.push(pest_line(&facts.number));
         }
-        lines.extend(licensed_lines(facts, language).map_err(read)?);
+        lines.extend(licensed_lines(&facts, language).map_err(read)?);
     }
     Ok(lines)
 }
@@ -254,4 +263,23 @@ fn pest_line(number: &str) -> CardLine {
         text,
         link: Some(PEST_SEARCH_LINK.to_owned()),
     }
+}
+
+/// LIC-026. ROC supplies the prefix on some records. Preserve leading zeroes
+/// and leave identifiers from other issuers alone.
+#[test]
+fn roc_label_appears_once_on_both_cards() {
+    let mut license = LicenseFacts {
+        issuer: Issuer::Roc,
+        number: "ROC012345".to_owned(),
+        checked_on: jiff::civil::date(2026, 10, 28),
+        since_year: None,
+    };
+    for language in [CardLanguage::English, CardLanguage::Spanish] {
+        let lines = licensed(vec![license.clone()], language).expect("ROC line");
+        assert!(lines[0].text.starts_with("ROC #012345 "));
+    }
+    license.issuer = Issuer::Agency(Agency::SeptageHauler);
+    let lines = licensed(vec![license], CardLanguage::English).expect("agency line");
+    assert!(lines[0].text.contains("#ROC012345 "));
 }

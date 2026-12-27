@@ -47,6 +47,7 @@ One line per source file, copied from the first line of the file's own header.
 - `src/link_shutoff.rs`: Shuts off a homeowner's quote-page links when an address they were sent to is replaced.
 - `src/matching.rs`: Reads the trade and job type from keywords, and asks when they are unclear.
 - `src/models.rs`: Row types and queries of the `intake` database tables.
+- `src/no_quotes.rs`: Handles replies to a sent no-quotes prompt and later additions to the business job page.
 - `src/not_covered_counts.rs`: Counts requests no business could take, by trade, for the owner's weekly digest.
 - `src/opted_out_live.rs`: What happens to a homeowner's open jobs after they opt out of texts.
 - `src/order.rs`: The one order of the intake steps, and the steps that write the job card's facts.
@@ -72,6 +73,7 @@ One line per source file, copied from the first line of the file's own header.
 - `src/quote_updates.rs`: Sends the "you have more quotes" update when a business's new quote is shown.
 - `src/refusal_inputs.rs`: Reads whether a moving job leaves Arizona, from the homeowner's own words.
 - `src/replies.rs`: Decides what a homeowner's text means inside an open request, and who handles it.
+- `src/reply_disclosure.rs`: Answers who is texting before repeating the open question without counting a miss.
 - `src/reply_words.rs`: The word lists and tests every reader of a homeowner's short answer shares.
 - `src/request_wait.rs`: Reminds, then closes, a request that stopped before it had a job.
 - `src/resubscribe.rs`: Handles START, and a second CANCEL, from a homeowner whose request is still open.
@@ -94,6 +96,9 @@ One line per source file, copied from the first line of the file's own header.
 - `src/web_chat.rs`: The web chat's conversation, from the first message to the request it opens.
 - `src/web_chat/code_limits.rs`: The limits on sending and trying phone codes in the web chat.
 - `src/web_dispatch.rs`: Runs a web chat turn through the intake steps once the phone code is right.
+- `src/web_dispatch/caller_notice.rs`: Reads the current caller notice for an authorized web chat.
+- `src/web_dispatch/commands.rs`: Handles CLOSE and questions after HELP in the verified chat, without sending a text.
+- `src/web_dispatch/delivery.rs`: Acknowledges web approval and displays the worker's saved delivery notice without another answer.
 - `src/web_update_choice.rs`: Asks a web homeowner, once per request, how to send quote updates.
 - `src/web_update_store.rs`: Stores a web homeowner's choice of email or text updates, and the email address.
 - `src/zip_step.rs`: The ZIP question: which town the job is in, and whether we serve it.

@@ -30,6 +30,8 @@ use crate::templates::{Audience, Language};
 pub const RECEIPT_EMAIL_KIND: &str = "messaging.charge_receipt";
 /// The receipt email's template ID; with the recipient and pick it makes the email's key.
 pub const RECEIPT_TEMPLATE: &str = "charge_receipt";
+/// The BIZ-032 reply containing a receipt. Recheck the billing role before sending.
+pub const CHARGE_REPLY_TEMPLATE: &str = "business_charge_reply";
 /// The "Why was I charged?" page of a pick is this prefix, the pick ID and nothing else (FEE-031),
 /// on the brand's domain.
 pub const WHY_CHARGED_PREFIX: OnDomain = OnDomain("/b/charges/");

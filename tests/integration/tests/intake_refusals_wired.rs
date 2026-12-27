@@ -20,9 +20,9 @@ use laftly_businesses::api::{
 use laftly_catalog::api::load_embedded;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
-    CARD_EDIT_TEMPLATE, CARD_SHOWN_TEMPLATE, CARDS_APPROVED_KIND, CHOICE_TEMPLATE,
-    COUNT_ONE_TEMPLATE, Handled, NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, Queued, RawReply, Reply,
-    TextIn, keyword_reading, receive_raw_reply,
+    CARD_EDIT_TEMPLATE, CARDS_APPROVED_KIND, CHOICE_TEMPLATE, COUNT_ONE_TEMPLATE, Handled,
+    NOT_COVERED_KIND, NOT_COVERED_TEMPLATE, Queued, RawReply, Reply, TextIn, keyword_reading,
+    receive_raw_reply,
 };
 use laftly_integration::set_app_role;
 use laftly_licensing::api::import_city_list;
@@ -200,6 +200,29 @@ impl Left {
     }
 }
 
+/// INT-041: longer summaries use the same approved preview through a link.
+async fn expected_preview(db: &mut PgConnection, her: Uuid) -> &'static str {
+    let job: Uuid = sqlx::query_scalar(
+        "SELECT c.job_id FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1",
+    ).bind(her).fetch_one(&mut *db).await.expect("job");
+    let number = laftly_jobs::api::job_number(db, job)
+        .await
+        .expect("number")
+        .to_string();
+    let card = laftly_intake::api::pending_card(db, job)
+        .await
+        .expect("preview")
+        .expect("shown");
+    laftly_intake::api::preview_text(
+        (&number, &card),
+        "",
+        laftly_intake::api::AUTO_SEND_AFTER,
+        laftly_messaging::api::Language::En,
+    )
+    .expect("preview")
+    .0
+}
+
 /// Reads [`Left`] for `her` one request.
 async fn left(db: &mut PgConnection, her: Uuid) -> Left {
     let (request, job): (Uuid, Uuid) = sqlx::query_as(
@@ -291,7 +314,11 @@ async fn lic_017_lic_018_words_after_edit_are_refused_before_a_new_card(mut db: 
     for (n, (first, edit)) in (311..).zip(cases) {
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, 4).await;
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         assert!(
             !walked.contains(&NOT_COVERED_TEMPLATE),
             "{first}: {walked:?}"
@@ -344,7 +371,11 @@ async fn lic_017_lic_018_a_reply_to_a_shown_card_is_refused_before_it_is_read(mu
     for (n, (first, extra, reply)) in (341..).zip(cases) {
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, 4).await;
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         add_words(&mut db, her, extra).await;
         let told = walk(&mut db, her, &[reply], 20).await;
         assert_eq!(told, [NOT_COVERED_TEMPLATE], "{extra}: {reply}");
@@ -397,7 +428,11 @@ async fn int_017_in_arizona_texts_still_get_the_coverage_line_and_a_card(mut db:
         let her = homeowner(&mut db, n).await;
         let walked = to_card(&mut db, her, first, options).await;
         assert!(walked.contains(&COUNT_ONE_TEMPLATE), "{first}: {walked:?}");
-        assert_eq!(walked.last(), Some(&CARD_SHOWN_TEMPLATE), "{first}");
+        assert_eq!(
+            walked.last(),
+            Some(&expected_preview(&mut db, her).await),
+            "{first}"
+        );
         assert!(
             !walked.contains(&NOT_COVERED_TEMPLATE),
             "{first}: {walked:?}"
@@ -461,4 +496,28 @@ async fn d_5160_the_keyword_rules_read_the_three_trades(mut db: Db) {
     assert_eq!(keyword_reading("moving an outlet").trades, ["electrical"]);
     let cleaning = keyword_reading("limpieza de mudanza");
     assert!(!cleaning.trades.contains(&"local_moving"), "{cleaning:?}");
+}
+
+/// A request opened in Spanish keeps its language on file even when Spanish is switched off.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn card_refusal_uses_english_when_spanish_is_off(mut db: Db) {
+    setup(&mut db).await;
+    let her = homeowner(&mut db, 341).await;
+    let walked = to_card(&mut db, her, "Need movers next week", 4).await;
+    assert_eq!(walked.last(), Some(&expected_preview(&mut db, her).await));
+    add_words(&mut db, her, "the truck goes to Vegas").await;
+    sqlx::query("UPDATE intake.conversation SET language = 'es'")
+        .execute(&mut *db)
+        .await
+        .expect("Spanish request");
+    let texts = sent(&mut db, her, "SEND", 20).await;
+    assert_eq!(texts.len(), 1);
+    assert_eq!(texts[0].template, NOT_COVERED_TEMPLATE);
+    let body: String = sqlx::query_scalar("SELECT body FROM messaging.outbox WHERE id = $1")
+        .bind(texts[0].outbox_id)
+        .fetch_one(&mut *db)
+        .await
+        .expect("refusal");
+    assert!(body.contains("We don't cover"), "{body}");
+    assert_eq!(left(&mut db, her).await, Left::refused(1));
 }

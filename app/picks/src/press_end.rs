@@ -50,3 +50,66 @@ pub async fn end_intent_if_ended(
     }
     Ok(())
 }
+
+/// After a Confirm GET, even a lost answer, lock the pick before touching the
+/// payment. An ended pick leaves a durable cancellation task before any Stripe read.
+///
+/// # Errors
+/// [`PicksError::Database`] if the transaction fails.
+pub async fn finish_confirm_open(
+    pool: &sqlx::PgPool,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<bool, PicksError> {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
+    let ended = sqlx::query_scalar!(
+        r#"SELECT ended_at IS NOT NULL AS "ended!" FROM picks.pick WHERE id = $1 FOR UPDATE"#,
+        pick
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(database_failure(PicksError::Database))?;
+    if ended {
+        laftly_payments::api::queue_ended_open(&mut tx, pick, at)
+            .await
+            .map_err(|_| PicksError::Database)?;
+    }
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
+    Ok(ended)
+}
+
+/// Retry an ended pick's cleanup. A live pick never reaches the provider.
+///
+/// # Errors
+/// A fixed message on malformed tasks or uncertain provider or database state.
+pub async fn run_ended_open(
+    pool: &sqlx::PgPool,
+    stripe: &impl laftly_payments::api::IntentStripe,
+    secret: &secrecy::SecretString,
+    payload: &serde_json::Value,
+) -> Result<(), laftly_core::api::HandlerError> {
+    use laftly_core::api::HandlerError;
+    let failed = HandlerError("the ended payment could not be checked");
+    let pick: Uuid = payload["pick"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or(failed)?;
+    let ended = sqlx::query_scalar!(
+        r#"SELECT ended_at IS NOT NULL AS "ended!" FROM picks.pick WHERE id = $1"#,
+        pick
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(database_failure(failed))?;
+    if ended {
+        laftly_payments::api::cancel_ended_open(pool, stripe, secret, pick)
+            .await
+            .map_err(|_| failed)?;
+    }
+    Ok(())
+}

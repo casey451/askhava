@@ -86,6 +86,29 @@ impl laftly_messaging::api::SendChecks for NoticeChecks {
         notice_may_text(conn, business, phone).await
     }
 
+    async fn queued_role(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        business: Uuid,
+        phone: Uuid,
+        template: &str,
+    ) -> Result<bool, laftly_messaging::api::EmailError> {
+        use laftly_businesses::api::{
+            AUTO_REPLY_TEMPLATE, NoticeChannel, billing_phone, notice_channel,
+        };
+        use laftly_messaging::api::{CHARGE_REPLY_TEMPLATE, EmailError};
+        match template {
+            CHARGE_REPLY_TEMPLATE => billing_phone(conn, business, phone)
+                .await
+                .map_err(|_| EmailError::Database),
+            AUTO_REPLY_TEMPLATE => notice_channel(conn, business)
+                .await
+                .map(|ch| ch != NoticeChannel::Email)
+                .map_err(|_| EmailError::Database),
+            _ => Ok(true),
+        }
+    }
+
     async fn accept_by(
         &self,
         conn: &mut sqlx::PgConnection,

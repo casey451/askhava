@@ -442,12 +442,13 @@ pub(crate) async fn queue_body_as(
     if !may_queue(db, request, TextKind::Request).await? {
         return Err(IntakeError::NoConsent);
     }
+    let body = crate::reply_disclosure::before_question(recipient, body);
     let text = NewText {
         template_id: template,
         subject,
         recipient,
         relation: Relation::OpenRequest,
-        body,
+        body: &body,
     };
     let queued = match exemption {
         Some(exemption) => enqueue_exempt(db, secret, &text, exemption).await,

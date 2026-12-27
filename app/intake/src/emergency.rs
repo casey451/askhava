@@ -683,6 +683,14 @@ fn names_a_street(words: &str) -> bool {
         return true;
     };
     let all: Vec<&str> = text.words().collect();
+    // A place beside a hazard can say where it is, even with a street suffix
+    // ("400 smoke kitchen dr"). Keep the report for the 911 screen.
+    if all
+        .iter()
+        .any(|w| BURNING_PLACES.contains(w) || BURNING_PLACES_ES.contains(w))
+    {
+        return false;
+    }
     let alone = |w: &str| hazard(&Folded::new(w));
     let matching: Vec<usize> = (0..all.len())
         .filter(|&i| alone(all[i]).is_some())

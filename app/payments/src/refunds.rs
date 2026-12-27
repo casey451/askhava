@@ -331,7 +331,7 @@ async fn finish(
         RefundStep::Nothing if pending => return Ok(RefundOutcome::Failed),
         RefundStep::Nothing => return Ok(RefundOutcome::Unchanged),
     };
-    let answer = send(stripe, secret, (pick, try_no, replay), &charged.intent).await;
+    let answer = send(stripe, secret, (pick, try_no, replay), charged).await;
     let answer = reread_missing(stripe, answer, charged).await;
     let mut tx = db(pool.begin().await)?;
     charged_of(&mut tx, pick).await?;
@@ -429,18 +429,34 @@ async fn send(
     stripe: &impl RefundStripe,
     secret: &SecretString,
     (pick, try_no, replay): (Uuid, i32, bool),
-    intent: &str,
+    charged: &Charged,
 ) -> Result<Refund, AdapterError> {
     let label = refund_label(pick);
     let key = |n: i32| IdempotencyKey::derive(secret, REFUND_ACTION, &[&label, &n.to_string()]);
+    let id = pick.to_string();
+    let expected = (id.as_str(), charged.amount);
+    let intent = &charged.intent;
     if replay && try_no > 1 {
-        let earlier = stripe.refund(&key(try_no - 1), intent).await;
+        let replayed = stripe
+            .send_pick_refund(&key(try_no - 1), intent, expected)
+            .await;
+        // An ambiguous recovery list is never a reason to issue a fresh refund.
+        if matches!(
+            replayed,
+            Err(AdapterError::Decode | AdapterError::InvalidId)
+        ) {
+            return Err(AdapterError::Decode);
+        }
+        let earlier = replayed.and_then(|raw| Refund::checked(raw, Some(intent)));
         let ended = |r: &Refund| matches!(r.state, RefundState::Failed | RefundState::Canceled);
         if earlier.as_ref().is_ok_and(|r| !ended(r)) {
             return earlier;
         }
     }
-    stripe.refund(&key(try_no), intent).await
+    let raw = stripe
+        .send_pick_refund(&key(try_no), intent, expected)
+        .await?;
+    Refund::checked(raw, Some(intent))
 }
 
 /// FEE-026, FEE-028: stores Stripe's `succeeded` for `re_…` (the caller holds the

@@ -11,6 +11,9 @@
 //! OPS-036, PRIV-001, PRIV-016, SEC-014, SEC-015, SEC-016, SEC-039, SEC-041, TXT-012, TXT-021 to
 //! TXT-024, TXT-031, TXT-039, TXT-043, WEB-007, TD-CALL-25.
 
+#[path = "billing_text.rs"]
+mod billing_text;
+
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -21,8 +24,7 @@ use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, refuse, verify_webhook};
 use laftly_businesses::api::{
-    AUTO_REPLY_TEMPLATE, BusinessesError, ConsentError, auto_reply_due, phone_standing,
-    phone_stopped, public_names,
+    BusinessesError, ConsentError, auto_reply_due, phone_standing, phone_stopped, public_names,
 };
 use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
 use laftly_core::api::database_failure;
@@ -45,7 +47,7 @@ use laftly_messaging::api::{
     Language, ModeStateError, NewText, OutboxError, Outcome, PROVIDER_OPT_OUT_WORDS,
     ProviderKeyword, RESUBSCRIBE_WORDS, Relation, SendingNumber, detect_opt_out, emergency_plan,
     enqueue, keyword, listed_by, load_lines, on_received_read, queue_optout_followup,
-    queue_paused_safety, raise_emergency, receive_inbound, receive_status, render, reply_to_help,
+    queue_paused_safety, raise_emergency, receive_inbound, receive_status, reply_to_help,
     sender_line, spanish_switch,
 };
 use laftly_ops::api::{
@@ -1261,16 +1263,15 @@ async fn auto_reply(
     business_help(db, (msg.inbox_id, msg.contact), words, now)
         .await
         .map_err(intake_halt)?;
-    let body = render(AUTO_REPLY_TEMPLATE, Language::En, false, &[])
-        .map_err(|e| Halt::Failed("auto_reply", variant(&e)))?;
     let line = sender_line(db, h.vault, msg.phone)
         .await
         .map_err(outbox_halt)?;
-    let Some((_, line)) = line else {
+    let Some((business, line)) = line.filter(|(id, _)| *id == msg.contact) else {
         return Err(Halt::Ends("business"));
     };
+    let body = billing_text::answer(db, business, line, msg.text).await?;
     let text = NewText {
-        template_id: AUTO_REPLY_TEMPLATE,
+        template_id: &body.id,
         subject: &[msg.inbox_id],
         recipient: line,
         relation: Relation::Business,

@@ -19,6 +19,8 @@ use crate::api::{ALERT_ACKNOWLEDGED_ACTION, audit, raise_alert_once};
 use crate::models::{Actor, AuditEntry, Change, NewAlert, OpsError, Severity, is_code_name};
 use crate::service::raise_alert;
 
+/// FEE-029. The owner must check a refund shortfall found in the Stripe dashboard.
+pub const REFUND_SHORTFALL_ALERT: &str = "payments.reconcile_partial_refund";
 /// The High text-delivery alert kind; at most one is open at a time (OPS-004, OPS-025).
 pub const DELIVERY_ALERT: &str = "ops.delivery_low";
 /// The alert kind of a town, or a trade with a request this month, under 2 businesses (OPS-006).

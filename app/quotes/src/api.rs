@@ -55,8 +55,8 @@ pub use crate::intake_report::{IntakeReportIds, MoreInfoQuote, intake_report_ids
 pub use crate::job_page::{JobPage, PageParts, job_page, job_trade};
 pub use crate::job_text::{
     CardFacts, JobDescription, KeptCard, MAX_DESCRIPTION_TEXTS, StoredCard, card_digest,
-    description, forget_requests, keep_card, keep_description, mark_card_sent, purge_job_text,
-    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
+    description, forget_requests, keep_card, keep_description, later_description, mark_card_sent,
+    purge_job_text, run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
 };
 pub use crate::late_cards::{late_cards, run_became_eligible};
 pub use crate::models::shown_numbers;
@@ -85,7 +85,8 @@ pub use crate::quote_card::{
     review_lines, shown_card, shown_cards, switch_on,
 };
 pub use crate::quote_facts::{
-    last_facts, stored_facts, stored_facts_of, submit_quote_with_facts, trip_code,
+    last_facts, stored_facts, stored_facts_of, submit_quote_with_facts,
+    submit_scheduled_quote_with_facts, trip_code,
 };
 pub use crate::quote_rules::quote_rules;
 pub use crate::scorecard_inputs::{
@@ -289,7 +290,6 @@ pub async fn quoted_prices(
         .collect())
 }
 
-/// Not connected yet: the quote form asks for this number and checks it, but nothing saves it.
 /// Stores the optional "minutes this quote took" on `business`'s quote for `job`, for the pilot
 /// scorecard only, never on a quote card. `false` when there is no such quote. Call it in the
 /// submitting transaction (PICK-040, OPS-047).

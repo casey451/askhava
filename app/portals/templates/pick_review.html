@@ -18,7 +18,7 @@
 {% block main %}
 {% if done %}
 <h1 id="pick-result" tabindex="-1" autofocus>Done. The business has your pick.</h1>
-<p>We'll text you when they accept. You can still pick another quote on <a href="/q/{{ token }}">your quote page</a>.</p>
+<p>{% if texted %}We'll text you when they accept.{% else %}You'll see on your page when they accept.{% endif %} You can still pick another quote on <a href="/q/{{ token }}">your quote page</a>.</p>
 {% if let Some(time) = accept_by %}<p id="accept-by">The business has until {{ time }} to accept.</p>
 {% endif %}{% let brand = laftly_core::api::brand() %}<p><a href="data:text/vcard;charset=utf-8,BEGIN%3AVCARD%0D%0AVERSION%3A3.0%0D%0AFN%3A{{ brand.display_name()|urlencode_strict }}%0D%0AORG%3A{{ brand.legal_name()|urlencode_strict }}%0D%0AURL%3Ahttps%3A%2F%2F{{ brand.domain()|urlencode_strict }}%0D%0AEND%3AVCARD%0D%0A" download="{{ brand.display_name().to_lowercase().replace(' ', "-") }}.vcf">Add {{ brand.display_name() }} to your contacts</a></p>
 <p>Know someone who needs quotes? Send them {{ brand.domain() }}.</p>

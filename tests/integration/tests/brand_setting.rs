@@ -285,6 +285,7 @@ fn td_word_38_quote_card_label_takes_the_fake_brand() {
         }],
         after_hours: false,
         format: Format::Firm,
+        confirm_on_site: false,
         facts: QuoteFacts {
             trip_fee: TripFee::Counts,
             parts: Parts::Included,

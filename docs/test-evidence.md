@@ -1,10 +1,10 @@
 # Test evidence
 
-What is tested, how, and what the tests do not prove. Figures were read from GitHub on December 25, 2026 (Arizona time), and each says which run it comes from. They will drift as the code changes.
+What is tested, how, and what the tests do not prove. The counts below describe a December 25, 2026 GitHub run (Arizona time). The later local checks cover a smaller set of journeys.
 
-**In short.** The last full run passed: about 7,100 different Rust tests, 7,313 Python tests, 348 browser tests and 1,657 accessibility tests. All of it ran against fake vendors on GitHub's machines. No test has met a real vendor or a real server.
+**In short.** The December 25 run passed with about 7,100 different Rust tests, 7,313 Python tests, 348 browser tests and 1,657 accessibility tests. All of it ran against fake vendors on GitHub's machines. No test has met a real vendor or a real server.
 
-## Last full run
+## December 25 baseline
 
 - **Branch checks:** [run 51886083784](https://github.com/casey451/askhava/actions/runs/51886083784), December 25, 2026, 7:47 pm to 8:57 pm, all green. It tested exactly the files `main` got in commit `ca1a49f4`. "The full run" below means this run and its [accessibility run](https://github.com/casey451/askhava/actions/runs/51886083963). The simulation last ran in full an hour earlier, in [run 51877361756](https://github.com/casey451/askhava/actions/runs/51877361756), since the later change touched nothing it reads.
 - **On `main` itself:** [nightly run 50501981437](https://github.com/casey451/askhava/actions/runs/50501981437), December 19, 2026, green, on commit `55153853`. Of the last 15 nightly runs, 10 were green and 5 red.
@@ -77,7 +77,7 @@ Minutes per job, in successful runs that did the heavy steps, December 19 to 25.
 
 ## Tests that fail by chance
 
-Of the last 1,000 `ci` runs (December 9 to 25), 21 failed on a test and then passed on the same commit. In 16 of the 21 it was a browser journey. Fixing them is not done yet.
+Of 1,000 `ci` runs from December 9 to 25, 21 failed on a test and then passed on the same commit. In 16 of the 21 it was a browser journey. Fixing them is not done yet.
 
 | Test | Runs it failed in |
 |---|---|
@@ -90,13 +90,25 @@ Of the last 1,000 `ci` runs (December 9 to 25), 21 failed on a test and then pas
 
 One run failed in two of these, so the list adds up to 22.
 
+## Local checks on December 26 (Arizona time)
+
+With worker processing slowed down, five browser groups each passed 30 completed runs. These covered owner sign-in, the homeowner journey with its privacy checks, the Spanish homeowner journey, the PICK-046 case and the outage journey. The 150 runs contained 240 passing tests. An earlier homeowner run failed because a required message had not been sent. The test now confirms delivery of the call notice before advancing the clock and checks that the queued reminder expires when the homeowner closes the job.
+
+The keyboard-only paid and declined flow passed five times in the Chromium version pinned by Playwright. A separate run in the system browser failed the reverse-tab check during sign-up. This difference still needs investigation. The local checks used fake services.
+
+## Local checks on December 27 (Arizona time)
+
+On the [reviewed code](https://github.com/casey451/askhava/commit/2973561080e21ca8023c4638ee2fc7d15cddc696), all 2,808 library tests passed across 23 packages. Another 575 tests passed across the 20 integration suites affected by the changes. The integration run included manual and automatic payment replays with a fake payment provider. The documentation suite passed 3,326 checks and skipped eight. These are separate runs, so their counts should stay separate from the December 25 baseline.
+
+To reproduce those results, use PostgreSQL 16 client tools as well as a version 16 server. Check `psql --version` and `pg_dump --version` before running recovery tests. For texting hours, Jiff can read the host time-zone database before its bundled copy. The Saskatchewan test failed with host data 2026c and passed with 2026e from the locked Jiff dependency. On a host with older data, point `TZDIR` at an up-to-date zoneinfo directory.
+
 ## What the tests do not prove
 
 - **That any vendor works.** Twilio, Stripe, Resend, Lob, Claude, the license lists and file storage are fakes, written by the same AI that wrote the product. Stripe's own mock server is used too, and it is also a fake. If a fake is wrong, the tests agree with it.
 - **That it runs on a server.** Nothing has been deployed. The restore tests run on one machine.
-- **That it is fast or takes load.** There is no load test. The page-speed test records figures and never fails. The route benchmark did not run on GitHub until December 26, 2026, because Ubuntu's own `perf` module started in its place. It is repaired, and like the page-speed test it only reports: at most 10 users at once, a debug build, and the business portal is measured only at its sign-in refusal.
+- **That it is fast or takes load.** There is no load test. Page timing figures are report-only. Layout checks can fail the build. The route benchmark did not run on GitHub until December 26, 2026, because Ubuntu's own `perf` module started in its place. It is repaired, and like the page-speed test it only reports: at most 10 users at once, a debug build, and the business portal is measured only at its sign-in refusal.
 - **That the payment page works in every case.** The browser tests in `confirm_pay.spec.ts` load the served page and script, then simulate Stripe and the server's payment replies. The tests in `confirm_served.spec.ts` also submit to the server with a Stripe stand-in. A few accessibility checks also load rendered templates, not served pages (`capability_setup.spec.ts`, `emergency_switch_after_hours.spec.ts`).
-- **That a feature is connected.** Some tested code is called by nothing yet: see [status.md](status.md). A few tests only look for a line in the source (`unreachable_steps.rs` has one).
+- **That a feature is connected.** Some tested code is called by nothing yet: see [status.md](status.md). A few tests only look for a line in the source (`short_lived_purge.rs` has one).
 - **Other browsers, phones or screen readers.** Only Chromium is used.
 - **That the words are right.** No lawyer or native Spanish speaker has checked them.
 

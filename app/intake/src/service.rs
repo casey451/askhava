@@ -496,6 +496,7 @@ async fn queue_as(
     let body = render(template, language, spanish_on, values)
         .map_err(|_| IntakeError::Template)?
         .body;
+    let body = crate::reply_disclosure::before_question(step.msg.contact, &body);
     let text = NewText {
         template_id: template,
         subject,
@@ -1455,7 +1456,6 @@ pub(crate) async fn request_language(
     Ok(language_from_code(&row.language))
 }
 
-/// Not connected yet: nothing calls this, so a reply that asks "who is this?" gets no answer to it.
 /// The CON-027 line ("Laftly is a local service. Our texts are automated. ...") that goes before
 /// the next intake question when a reply asks who this is, in the request's language.
 ///

@@ -11,10 +11,11 @@ use std::cmp::Reverse;
 use jiff::Timestamp;
 use laftly_businesses::api::has_safety_word;
 use laftly_core::api::database_failure;
-use laftly_core::api::enqueue;
+use laftly_core::api::{Guarded, enqueue};
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{
-    Answer, Inbound, JobRow, answer_check_in, check_in_times, current_all, record_check_in_answer,
+    Answer, Inbound, JobRow, answer_check_in, check_in_times, current, current_all,
+    lock_for_quote_change, record_check_in_answer,
 };
 use laftly_ops::api::Actor;
 use laftly_picks::api::{Step, UNREACHABLE_STEP_KIND, accepted_pick, contact_choice, step_task};
@@ -58,15 +59,10 @@ pub(crate) async fn check_in_reply(
     let Some(due) = due_check_in(db, msg.contact, msg.received_at).await? else {
         return Ok(None);
     };
-    if let (Answer::No, CheckIn::Day3, Contact::Email, Some(pick)) =
-        (answer, due.check, due.contact, due.pick)
-    {
-        if queue_day_three_no(db, pick, msg.received_at).await? {
-            let actor = Actor::Homeowner(msg.contact);
-            let how = (CheckIn::Day3, Answer::No);
-            let recorded = record_check_in_answer(db, due.job, how, actor).await;
-            recorded.map_err(job_err)?;
-        }
+    if answer == Answer::No {
+        let at = (msg.received_at, Actor::Homeowner(msg.contact));
+        // Even a stale answer belongs to this check-in and must stay out of intake.
+        let _outcome = answer_no(db, &due, at).await?;
         return Ok(Some(due.job));
     }
     let safety = has_safety_word(msg.inbound.words);
@@ -84,6 +80,69 @@ pub(crate) async fn check_in_reply(
     let answered = answer_check_in(db, due.job, how, inbound, (msg.received_at, actor)).await;
     drop(answered.map_err(job_err)?);
     Ok(Some(due.job))
+}
+
+/// JOB-015, FEE-035: a NO from an email button belongs to the linked job, even if another
+/// request has a newer connection. A replaced check-in cannot close the job.
+///
+/// # Errors
+/// Returns an intake error for a failed job, pick or task operation.
+pub async fn check_in_button_no(
+    db: &mut PgConnection,
+    job: Uuid,
+    day: CheckIn,
+    now: Timestamp,
+) -> Result<Guarded<()>, IntakeError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
+    let status = lock_for_quote_change(&mut tx, job).await.map_err(job_err)?;
+    if !status.takes_check_ins() {
+        return Ok(Guarded::MovedOn);
+    }
+    let row = current(&mut tx, job).await.map_err(job_err)?;
+    let Some(due) = check_in_of(&mut tx, job, &row, now).await? else {
+        return Ok(Guarded::MovedOn);
+    };
+    if due.check != day {
+        return Ok(Guarded::MovedOn);
+    }
+    let result = answer_no(&mut tx, &due, (now, Actor::System)).await?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
+    Ok(result)
+}
+
+/// Both channels honor the contact choice at the pick. Only a day-3 NO for an email
+/// introduction needs the no-show decision before the job can close (FEE-035).
+async fn answer_no(
+    db: &mut PgConnection,
+    due: &Due,
+    (now, actor): (Timestamp, Actor),
+) -> Result<Guarded<()>, IntakeError> {
+    if let (CheckIn::Day3, Contact::Email, Some(pick)) = (due.check, due.contact, due.pick) {
+        if queue_day_three_no(db, pick, now).await? {
+            record_check_in_answer(db, due.job, (CheckIn::Day3, Answer::No), actor)
+                .await
+                .map_err(job_err)?;
+        }
+        return Ok(Guarded::Applied(()));
+    }
+    // Only PROBLEM reads the inbound text.
+    let inbound = Inbound {
+        inbox: Uuid::nil(),
+        safety: false,
+    };
+    let how = (Answer::No, due.check, due.contact);
+    let outcome = answer_check_in(db, due.job, how, inbound, (now, actor))
+        .await
+        .map_err(job_err)?;
+    Ok(match outcome {
+        Guarded::Applied(_) => Guarded::Applied(()),
+        Guarded::MovedOn => Guarded::MovedOn,
+    })
 }
 
 /// Scrubs a PROBLEM's words again and keeps them for the job and inbox row (PRIV-006, TXT-020).

@@ -2,8 +2,8 @@
 //!
 //! Every route reads the signed-in person first. No session is a 401 with a sign-in link; anything
 //! the person may not see is the one not-found page and a security event. Facts come through each
-//! module's `api`, never from its tables. The billing page shows no monthly fee limit, because no
-//! `api` reads it back. The notice page offers texts only while business texting is switched on.
+//! module's `api`, never from its tables. The billing page shows the business's saved monthly
+//! fee limit. The notice page offers texts only while business texting is switched on.
 //! Requirements: BIZ-004, BIZ-007, BIZ-013, BIZ-015, BIZ-025, BIZ-029, BIZ-036, BIZ-038, BIZ-045, BIZ-049,
 //! BIZ-050, BIZ-052, CARD-022, FEE-014, FEE-031, OPS-026, PICK-024, PICK-057, SEC-004, SEC-009,
 //! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
@@ -44,7 +44,7 @@ use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, CONFIRM_ROUTE, ChannelChangeError,
     ChannelFacts, CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
-    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobNumbers, JobTypesOutcome, JobTypesPage,
+    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobNumbers, JobTypesOutcome, JobTypesPage,
     LinksChangeError, NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome,
     NotAFitState, NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal,
     RefusedReply, SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep,
@@ -538,7 +538,7 @@ async fn save_links(
 /// not-found answer, with nothing read from the vault: [`released_number`] checks the pick's
 /// business and role before reading the job number, and `released_view` checks again. The page
 /// shows the real job number; one that does not read back is the failure answer, never job 0.
-/// Not connected yet: the page's call log is always empty (BIZ-035; see `docs/status.md`).
+/// The call log is read only for a released pick (BIZ-035).
 async fn job_page(
     State(portal): State<Portal>,
     Extension(site): Extension<Site>,
@@ -560,13 +560,8 @@ async fn job_page(
     let Some(vault) = portal.vault.get() else {
         return failed("no vault");
     };
-    let facts = JobFacts {
-        job_number,
-        pick,
-        calls: &[],
-    };
     let keys = (&portal.pool, vault, crate::session_minter());
-    match job_release_page(keys, &who, facts).await {
+    match job_release_page(keys, &who, (job_number, pick)).await {
         Ok(Some(html)) => Html(html).into_response(),
         Ok(None) => denied(&portal, &site, &who).await,
         Err(_) => failed("job release page"),

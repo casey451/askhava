@@ -199,10 +199,33 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
 #[must_use]
 pub fn asks_smell_kind(option_en: &str) -> bool {
     let folded = fold(option_en);
-    let words: Vec<&str> = folded.split(' ').collect();
-    words.iter().position(|w| *w == "smell").is_some_and(|at| {
-        at == 0 || matches!(words[at - 1], "or" | "a" | "strange" | "odd" | "weird")
-    })
+    // Check every mention in a bank option, including a second, unnamed
+    // smell after a named one. Generic modifiers say nothing about the cause.
+    let mut previous = "";
+    for word in folded.split_whitespace() {
+        if matches!(word, "smell" | "odor" | "odour")
+            && matches!(
+                previous,
+                "" | "or"
+                    | "and"
+                    | "a"
+                    | "an"
+                    | "strange"
+                    | "odd"
+                    | "weird"
+                    | "unusual"
+                    | "funny"
+                    | "unknown"
+                    | "unexplained"
+                    | "strong"
+                    | "bad"
+            )
+        {
+            return true;
+        }
+        previous = word;
+    }
+    false
 }
 
 fn is_smell(q: &Question) -> bool {
@@ -439,8 +462,6 @@ impl<'a> BankRun<'a> {
         Heard::Stored(given)
     }
 
-    /// Not connected yet: only tests call this, and the live card is built with no answers on it
-    /// (`order_dispatch`'s `card_in`).
     /// CARD-007: the card-field answers as (question template, chosen option) in the
     /// conversation's language, skipped ones included; free text never.
     #[must_use]

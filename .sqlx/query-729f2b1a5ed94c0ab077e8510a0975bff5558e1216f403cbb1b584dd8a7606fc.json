@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.business_id, r.contact_id AS \"contact?\"\n             FROM picks.pick p LEFT JOIN picks.release r ON r.pick_id = p.id\n            WHERE p.job_id = $1 AND p.status IN ($2, $3) AND p.ended_at IS NULL\n            ORDER BY p.picked_at DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "business_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "picks.pick",
+            "name": "business_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "contact?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "picks.release",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "729f2b1a5ed94c0ab077e8510a0975bff5558e1216f403cbb1b584dd8a7606fc"
+}

@@ -52,6 +52,8 @@
 // Retries raise no other alert, so a stuck charge doesn't
 // alert every night.
 
+mod dashboard;
+
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -463,11 +465,13 @@ async fn one_charge(
 ) -> Result<(Option<StripeCharge>, Option<OpenWhy>), MoneyEventError> {
     let mut tx = db(pool.begin().await)?;
     let pick = pick_facts(&mut tx, charge).await?;
-    let plan = plan_charge(charge, pick, ledger_facts(&mut tx, charge).await?);
+    let (has_charge, net) = ledger_facts(&mut tx, charge).await?;
+    let plan = plan_charge(charge, pick, (has_charge, net > 0));
     if let Some(facts) = pick {
         for (kind, cents) in &plan.lines {
             append(&mut tx, charge, facts, (*kind, *cents)).await?;
         }
+        dashboard::book(&mut tx, charge, facts, net, now).await?;
         report.auto_matched += usize::from(plan.unknown);
     }
     if plan.unknown && first_seen(&mut tx, charge, pick, plan.refund, now).await? {
@@ -475,7 +479,10 @@ async fn one_charge(
     }
     db(tx.commit().await)?;
     let mut held = charge.clone();
-    let sent = match plan.refund {
+    if net > charge.refunded_cents && pick.is_some_and(|p| p.own_intent) {
+        dashboard::recheck(pool, stripe, charge, now).await?;
+    }
+    let sent = match plan.refund.filter(|_| net == 0) {
         Some(why) => {
             let attempt = (charge, now, retry);
             refund(pool, stripe, id_secret, attempt, (pick, why), report).await?
@@ -516,7 +523,7 @@ async fn pick_facts(
         "SELECT pick_id, business_id, job_id, stripe_intent_id, ended_at IS NOT NULL AS \"ended!\"
            FROM payments.pick_intent
           WHERE stripe_intent_id = $1 OR pick_id = $2
-          ORDER BY (stripe_intent_id = $1) DESC LIMIT 1",
+          ORDER BY (stripe_intent_id = $1) DESC LIMIT 1 FOR UPDATE",
         charge.payment_intent,
         charge.pick,
     )
@@ -531,27 +538,23 @@ async fn pick_facts(
     }))
 }
 
-/// Whether the ledger already holds this charge's `charge` entry and a `refund` of its intent
-/// not reversed since.
+/// Whether the ledger holds this charge, and its net refund in cents.
 async fn ledger_facts(
     conn: &mut PgConnection,
     charge: &StripeCharge,
-) -> Result<(bool, bool), MoneyEventError> {
+) -> Result<(bool, i64), MoneyEventError> {
     let row = db(sqlx::query!(
         "SELECT bool_or(kind = 'charge' AND stripe_id = $1) AS has_charge,
-                count(*) FILTER (WHERE kind = 'refund' AND stripe_id = $2)
-                  > count(*) FILTER (WHERE kind = 'refund-reversal' AND stripe_id = $2)
-                  AS has_refund
+                sum(CASE WHEN kind = 'refund' AND stripe_id = $2 THEN amount_cents
+                         WHEN kind = 'refund-reversal' AND stripe_id = $2 THEN -amount_cents
+                         ELSE 0 END)::bigint AS net
            FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
         charge.id,
         charge.payment_intent,
     )
     .fetch_one(&mut *conn)
     .await)?;
-    Ok((
-        row.has_charge.unwrap_or(false),
-        row.has_refund.unwrap_or(false),
-    ))
+    Ok((row.has_charge.unwrap_or(false), row.net.unwrap_or(0)))
 }
 
 /// The ledger key and Stripe ID of a planned line. A charge or refund on the pick's own intent uses
@@ -693,7 +696,17 @@ async fn own_refund(
         RECONCILE_ACTION,
         &[&charge.id, why.code(), &night],
     );
-    let refund = match stripe.refund(&key, &charge.payment_intent).await {
+    let intent = &charge.payment_intent;
+    let reply = if let Some(facts) = pick {
+        let id = facts.pick.to_string();
+        stripe
+            .send_pick_refund(&key, intent, (&id, charge.amount_cents))
+            .await
+            .and_then(|raw| Refund::checked(raw, Some(intent)))
+    } else {
+        stripe.refund(&key, intent).await
+    };
+    let refund = match reply {
         Ok(r) if r.state == RefundState::Succeeded => r,
         Ok(r) if matches!(r.state, RefundState::Pending | RefundState::RequiresAction) => {
             return Ok(Sent::Open(OpenWhy::RefundPending));

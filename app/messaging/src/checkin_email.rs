@@ -1,6 +1,6 @@
-//! Not connected yet: writes the day-3 and day-14 check-ins as an email with answer buttons.
+//! Writes the day-3 and day-14 check-ins as an email with answer buttons.
 //!
-//! Nothing calls [`queue_check_in_email`] (see `docs/status.md`). Each button is
+//! Each button is
 //! a plain link to an answer page ([`CHECK_IN_PREFIX`], [`check_in_code`]).
 //! Opening it records nothing; only the page's own form does, so a mail scanner
 //! can't answer for someone. A problem has no button: the email asks for a reply
@@ -82,9 +82,17 @@ impl CheckInSender {
     /// # Errors
     /// [`EmailError::PostalAddress`] for a line that is not that kind of mailbox.
     pub fn new(secret: SecretString, postal: &str, kind: MailboxKind) -> Result<Self, EmailError> {
-        PostalAddress::new(postal, kind)?;
-        let postal = postal.trim().to_owned();
-        Ok(Self { secret, postal })
+        let postal = PostalAddress::new(postal, kind)?;
+        Ok(Self::from_postal(secret, &postal))
+    }
+
+    /// Reuses the sender's checked footer line (SEC-028).
+    #[must_use]
+    pub fn from_postal(secret: SecretString, postal: &PostalAddress) -> Self {
+        Self {
+            secret,
+            postal: postal.line().to_owned(),
+        }
     }
 }
 
@@ -199,7 +207,7 @@ pub fn render_check_in(
     })
 }
 
-/// Not connected yet (see `docs/status.md`). Stores the check-in email of `facts` once (TXT-034,
+/// Stores the check-in email of `facts` once (TXT-034,
 /// SEC-018), in the caller's transaction (the one that issued `token`); `true` when new. A second
 /// call with the same contact, job number and day stores nothing.
 ///

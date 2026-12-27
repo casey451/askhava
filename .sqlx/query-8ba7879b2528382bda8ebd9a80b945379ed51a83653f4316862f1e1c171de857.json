@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, sending_since = COALESCE($3, now()) WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 AND (o.not_before IS NULL OR o.not_before <= COALESCE($3, now())) AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) AND c.status IN ('queued', 'sending') AND c.created_at <= o.created_at)) RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body, o.attempts, o.quiet_exempt_until IS NOT NULL AS \"exempt!\", NULLIF(o.quiet_exempt_until, 'infinity') AS deadline",
+  "query": "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, sending_since = COALESCE($3, now()) WHERE o.id = $1 AND o.status = 'queued' AND NOT o.recovery_hold AND o.recipient_kind = $2 AND (o.not_before IS NULL OR o.not_before <= COALESCE($3, now())) AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id AND c.recipient_kind = 'homeowner' AND c.id <> o.id AND c.template_id = ANY($5::text[]) AND c.status IN ('queued', 'sending') AND c.created_at <= o.created_at)) RETURNING o.template_id, o.recipient_id, o.subject_ids, o.body, o.attempts, o.quiet_exempt_until IS NOT NULL AS \"exempt!\", NULLIF(o.quiet_exempt_until, 'infinity') AS deadline",
   "describe": {
     "columns": [
       {
@@ -90,5 +90,5 @@
       null
     ]
   },
-  "hash": "c3e25c9fd8dae989abc5886ee61896524dd2c322c2f7a791c8a22309933162d9"
+  "hash": "8ba7879b2528382bda8ebd9a80b945379ed51a83653f4316862f1e1c171de857"
 }

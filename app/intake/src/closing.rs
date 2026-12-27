@@ -44,6 +44,8 @@ const WHICH_QUESTION: &str = "close_which";
 pub enum Closing {
     /// These request numbers moved to Cancelled.
     Closed(Vec<i64>),
+    /// The homeowner withdrew before any job was opened.
+    Withdrew,
     /// Every selected job became final before cancellation. Consume the command silently.
     AlreadyFinal,
     /// "Close which?" went, listing these numbers; nothing closed (JOB-021).
@@ -78,8 +80,8 @@ pub async fn answer_close(
     answer_close_with(db, (&ToOutbox(secret), None), msg).await
 }
 
-/// Not connected yet: the web chat never calls this, so "CLOSE" typed there closes nothing. The
-/// button on the quote page does work ([`close_from_page`]).
+/// Web intake uses this path for CLOSE and withdrawal before a job exists. The quote page
+/// closes a specific job through [`close_from_page`].
 /// [`answer_close`] for a web chat request (TXT-034, CON-005): the same closes, marks and
 /// transaction, but the reply is returned for the page of chat session `session` and nothing is
 /// queued.
@@ -132,6 +134,16 @@ async fn answer_close_with<S: Sink>(
     let asked: &[i64] = if waiting { &numbers } else { &[] };
     let reading = close_reading(msg.inbound.words, asked);
     let mut closing = decide(reading, &numbers, number_named(msg.inbound.words, &numbers));
+    if open.is_empty()
+        && matches!(reading, CloseReading::Intent)
+        && models::lock_conversation(&mut tx, conversation).await?
+        && models::request_jobs(&mut tx, conversation)
+            .await?
+            .is_empty()
+        && models::close_request(&mut tx, conversation, at).await?
+    {
+        closing = Closing::Withdrew;
+    }
     let mark = which_mark(&closing, waiting, msg.inbound.words);
     if let Some(choice) = mark {
         models::insert_plain(&mut tx, conversation, (WHICH_QUESTION, choice), at).await?;
@@ -174,7 +186,7 @@ async fn page_check(
 /// `close_which` mark is `asked` and less than 24 hours old. One asked 24 hours or more before
 /// (inclusive) is no waiting question: the reply is read as if none was asked, and nothing is
 /// written for the old mark.
-async fn still_waiting(
+pub(crate) async fn still_waiting(
     db: &mut PgConnection,
     conversation: Uuid,
     now: Timestamp,
@@ -289,10 +301,26 @@ async fn cancel(
         // The row is still locked. A failed guard here must roll back the whole reply.
         return Err(IntakeError::Job);
     }
+    refund_on_cancel(db, job, status, at).await?;
     queue_line_close(db, job, LineCloseReason::Cancelled, at)
         .await
         .map_err(|_| IntakeError::Job)?;
     Ok(true)
+}
+
+/// FEE-023, FEE-024: only these stages can have an outstanding charge.
+pub(crate) async fn refund_on_cancel(
+    db: &mut PgConnection,
+    job: Uuid,
+    previous: JobStatus,
+    at: Timestamp,
+) -> Result<(), IntakeError> {
+    if crate::conversation::PAID_STAGES.contains(&previous.code()) {
+        laftly_picks::api::queue_cancel_refund(db, job, at)
+            .await
+            .map_err(|_| IntakeError::Job)?;
+    }
+    Ok(())
 }
 
 /// Closes request `conversation` at `at` once every job it opened is final, so the next text
@@ -321,6 +349,7 @@ async fn say<S: Sink>(
     let language = language_from_code(code.as_deref().unwrap_or("en"));
     let list = |numbers: &[i64]| joined(numbers, language);
     let (template, number) = match closing {
+        Closing::Withdrew => ("request_withdrawn", String::new()),
         Closing::Closed(n) if n.len() == 1 => (JOB_CLOSED_TEMPLATE, list(n)),
         Closing::Closed(n) => (JOBS_CLOSED_TEMPLATE, list(n)),
         Closing::Which(n) => (CLOSE_WHICH_TEMPLATE, list(n)),

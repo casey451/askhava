@@ -1,22 +1,23 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT status FROM messaging.outbox WHERE id = $1 FOR UPDATE",
+  "query": "SELECT words FROM quotes.job_description WHERE job_id=$1 AND message_id=$2",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "status",
+        "name": "words",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "messaging.outbox",
-            "name": "status"
+            "table": "quotes.job_description",
+            "name": "words"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid"
       ]
     },
@@ -24,5 +25,5 @@
       false
     ]
   },
-  "hash": "4e7b6e7e81c38924be9bd81cfb3b7cc8e4a16fefde4775bc4f1baf89f1600025"
+  "hash": "49aa267e3b17c03c1ed1440afeaa91b037665230df3f8167ef96fedb14ee0580"
 }

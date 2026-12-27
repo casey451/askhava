@@ -77,3 +77,25 @@ pub async fn run_complaint_holds_at(
         .await
         .map_err(|_| failed)
 }
+
+/// PRIV-007. Under the caller's exclusive retention key, refresh dispute holds
+/// and read complaint IDs with their current open state. The earlier queue scan
+/// can precede a complaint or dispute which commits before the final handoff.
+///
+/// # Errors
+/// A fixed handler error on any failed source read or hold update.
+pub async fn retention_sources(
+    db: &mut PgConnection,
+    job: Uuid,
+    now: Timestamp,
+) -> Result<Vec<(Uuid, bool)>, HandlerError> {
+    laftly_payments::api::place_dispute_holds(db, job, now).await?;
+    let rows = sqlx::query!(
+        r#"SELECT id, listed_at IS NULL AS "open!" FROM businesses.complaint WHERE job_id = $1"#,
+        job,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| HandlerError("complaint source read failed"))?;
+    Ok(rows.into_iter().map(|row| (row.id, row.open)).collect())
+}

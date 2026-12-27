@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT d.id, d.due_at AS \"due_at: jiff_sqlx::Timestamp\" FROM payments.dispute d\n           JOIN payments.charge_evidence e ON e.pick_id = d.pick_id WHERE e.job_id = $1",
+  "query": "UPDATE payments.dispute SET auto_submit = true\n          WHERE stripe_dispute_id = $1 AND submitted_at IS NULL AND NOT auto_submit\n           AND due_at IS NOT NULL\n         RETURNING id, due_at",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "due_at: jiff_sqlx::Timestamp",
+        "name": "due_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -28,13 +28,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Text"
       ]
     },
     "nullable": [
       false,
-      false
+      true
     ]
   },
-  "hash": "1e85549f824cd5afa25a2c5e7e9ab683ae8b2581133de8ae177c90042c76753e"
+  "hash": "61381a65cf22face794df16b24138b827d45b62492caebb841f7e559f980fa1d"
 }

@@ -114,3 +114,158 @@ pub async fn end_pick_intent(
 ) -> Result<bool, ChargeError> {
     end_pick(tx, pick, EndReason::CardFix, at).await
 }
+
+/// The cleanup task for an unconfirmed payment after a pick ended during a page load.
+pub const CANCEL_UNCONFIRMED_KIND: &str = "payments.cancel_unconfirmed";
+
+/// In the transaction holding the ended pick, stop new attempts and leave a retry even
+/// if the create answer was lost. Attempts already in flight keep their normal lifecycle.
+///
+/// # Errors
+/// [`ChargeError::Database`] if the payment or queue cannot be updated.
+pub async fn queue_ended_open(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<(), ChargeError> {
+    use laftly_core::api::{NewTask, enqueue};
+    if !crate::pick_fee::end_intent_unless_charging(tx, pick, at)
+        .await
+        .map_err(|_| ChargeError::Database)?
+    {
+        return Ok(());
+    }
+    let mut task = NewTask::new(
+        CANCEL_UNCONFIRMED_KIND,
+        serde_json::json!({"pick":pick}),
+        at,
+    );
+    task.dedupe_key = Some(format!("{CANCEL_UNCONFIRMED_KIND}.{pick}"));
+    enqueue(tx, &task)
+        .await
+        .map(drop)
+        .map_err(|_| ChargeError::Database)
+}
+
+/// The intent must be either locally ended or absent after a lost answer. Refuse even
+/// a single attempt, including one whose outcome was uncertain.
+async fn safe_open(pool: &sqlx::PgPool, pick: Uuid) -> Result<bool, ChargeError> {
+    crate::charge::db(sqlx::query_scalar!(
+        r#"SELECT NOT EXISTS (SELECT 1 FROM payments.pick_intent WHERE pick_id=$1 AND ended_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM payments.charge_attempt WHERE pick_id=$1)
+           AND NOT EXISTS (SELECT 1 FROM payments.charge_evidence WHERE pick_id=$1) AS "safe!""#,
+        pick,
+    ).fetch_one(pool).await)
+}
+
+/// Find a lost create answer without ever creating a replacement. A list with
+/// multiple live matches is ambiguous and must be retried for review.
+async fn find_open(
+    stripe: &impl crate::charge::IntentStripe,
+    pick: Uuid,
+    customer: &str,
+    started: Timestamp,
+) -> Result<Option<String>, ChargeError> {
+    let since = started
+        .saturating_sub(jiff::SignedDuration::from_hours(24))
+        .unwrap_or(started);
+    let listed = stripe
+        .customer_intents(customer, since)
+        .await
+        .map_err(|_| ChargeError::Stripe)?;
+    let pick = pick.to_string();
+    let matches = listed
+        .into_iter()
+        .filter(|i| i.pick_id.as_deref() == Some(&pick));
+    let mut found = None;
+    let mut canceled = false;
+    for item in matches {
+        if item.status == "canceled" {
+            canceled = true;
+        } else if found.replace(item.id).is_some() {
+            return Err(ChargeError::Stripe);
+        }
+    }
+    if found.is_none() && !canceled {
+        return Err(ChargeError::Stripe);
+    }
+    Ok(found)
+}
+
+/// FEE-047: after the caller verifies the pick ended, cancel only its unconfirmed
+/// payment. The provider read and cancellation hold no database connections.
+///
+/// # Errors
+/// [`ChargeError`] on a failed read, conflicting facts or an uncertain cancellation.
+pub async fn cancel_ended_open(
+    pool: &sqlx::PgPool,
+    stripe: &impl crate::charge::IntentStripe,
+    secret: &secrecy::SecretString,
+    pick: Uuid,
+) -> Result<(), ChargeError> {
+    use laftly_adapters::api::IdempotencyKey;
+    if !safe_open(pool, pick).await? {
+        return Ok(());
+    }
+    let Some((id, customer, amount)) = open_target(pool, stripe, pick).await? else {
+        return Ok(());
+    };
+    let intent = stripe
+        .fetch_payment_intent(&id)
+        .await
+        .map_err(|_| ChargeError::Stripe)?;
+    let label = pick.to_string();
+    if intent.id != id
+        || intent.metadata.pick_id != label
+        || intent.customer != customer
+        || intent.amount != amount
+        || intent.currency != "usd"
+    {
+        return Err(ChargeError::FeeMismatch);
+    }
+    if intent.latest_charge.is_some()
+        || !matches!(
+            intent.status.as_str(),
+            "requires_payment_method" | "requires_confirmation"
+        )
+    {
+        return Ok(());
+    }
+    if !safe_open(pool, pick).await? {
+        return Ok(());
+    }
+    let key = IdempotencyKey::derive(secret, CANCEL_UNCONFIRMED_KIND, &[&label, &id]);
+    stripe
+        .cancel_intent(&key, &id)
+        .await
+        .map_err(|_| ChargeError::Stripe)
+}
+
+/// Read the stored intent ID or recover the lost answer against this business's customer.
+async fn open_target(
+    pool: &sqlx::PgPool,
+    stripe: &impl crate::charge::IntentStripe,
+    pick: Uuid,
+) -> Result<Option<(String, String, i64)>, ChargeError> {
+    let row = crate::charge::db(
+        sqlx::query!(
+            r#"SELECT f.amount_cents AS "amount_cents!", c.stripe_customer_id AS "stripe_customer_id!", i.stripe_intent_id AS "intent?",
+                  s.started_at AS "started?: jiff_sqlx::Timestamp"
+             FROM payments.pick_fee f
+             JOIN payments.customer c ON c.business_id = f.business_id
+             LEFT JOIN payments.pick_intent i ON i.pick_id = f.pick_id
+             LEFT JOIN payments.intent_start s ON s.pick_id = f.pick_id
+            WHERE f.pick_id = $1 AND f.kind = 'charged'"#,
+            pick
+        )
+        .fetch_one(pool)
+        .await,
+    )?;
+    let customer = &row.stripe_customer_id;
+    let id = match (row.intent, row.started) {
+        (Some(id), _) => Some(id),
+        (None, Some(at)) => find_open(stripe, pick, customer, at.to_jiff()).await?,
+        (None, None) => None,
+    };
+    Ok(id.map(|id| (id, row.stripe_customer_id, row.amount_cents)))
+}

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM quotes.job_description WHERE request_id = $1 OR job_id = $1) AS \"words!\",\n         (SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1) AS \"answers!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "words!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "answers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "0f54850cd508c17a453bf074497921f41424fdf4f7db25ea8cd0714e40921071"
+}

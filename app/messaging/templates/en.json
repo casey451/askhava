@@ -113,6 +113,26 @@
     "segments": 2,
     "text": "{brand_short}: All quotes are in for request {job}: {quoted} of {count} businesses quoted. {link} Reply LIST to see them here, or CLOSE {job} if you don't need it."
   },
+  "details_ask": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: Reply with more details or a photo for request {job}. Leave out contact information."
+  },
+  "details_wait": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: We will keep waiting for quotes on request {job}."
+  },
+  "details_added": {
+    "audience": "homeowner",
+    "segments": 2,
+    "text": "{brand_short}: Thanks, we added your details to request {job}."
+  },
+  "job_details_notice": {
+    "audience": "business",
+    "segments": 2,
+    "text": "{brand_short}: The homeowner added details to job {job}. View the job in your account at {domain}/business."
+  },
   "no_quotes_yet": {
     "audience": "homeowner",
     "segments": 2,
@@ -288,6 +308,16 @@
     "segments": 2,
     "text": "{brand_short}: You can see your quotes here: {link}"
   },
+  "web_help": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Say what you need help with. If anyone is hurt, trapped or in danger, call 911."
+  },
+  "web_help_sent": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: The {brand} owner has your message. In an emergency, call 911."
+  },
   "web_list_none": {
     "audience": "homeowner",
     "segments": 1,
@@ -342,6 +372,16 @@
     "audience": "homeowner",
     "segments": 1,
     "text": "{brand_short}: To close request {job}, reply CLOSE {job}."
+  },
+  "card_approved_web": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Thanks, we received your approval."
+  },
+  "request_withdrawn": {
+    "audience": "homeowner",
+    "segments": 1,
+    "text": "{brand_short}: Okay, we closed your request. You can start a new one any time."
   },
   "job_closed": {
     "audience": "homeowner",
@@ -542,6 +582,11 @@
     "audience": "business",
     "segments": 1,
     "text": "{brand_short}: We couldn't read that as a quote or a reply word. To quote, confirm or change settings, use your portal: https://{domain}/b. Text HELP for help."
+  },
+  "business_charge_reply": {
+    "audience": "business",
+    "segments": 2,
+    "text": "{brand_short}: Job {job}: {fee}. Why was I charged? {link} The {brand} owner gets charge questions right away and usually replies within 2 days. Portal: https://{domain}/b. Text HELP for help."
   },
   "business_no_call_reminder_email": {
     "audience": "business",

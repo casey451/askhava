@@ -80,6 +80,15 @@ impl<S: OffSessionStripe + Sync> PaymentsAdapter for OffSession<'_, S> {
         self.0.send_refund(idempotency, payment_intent)
     }
 
+    async fn send_pick_refund(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+        expected: (&str, i64),
+    ) -> Result<StripeRefund, AdapterError> {
+        self.0.send_pick_refund(key, intent, expected).await
+    }
+
     fn read_refund(
         &self,
         id: &str,

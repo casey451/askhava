@@ -35,7 +35,7 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::quote_token::resolve;
 use laftly_jobs::api::{JobStatus, JobsError, current, job_number, lock_for_quote_change};
-use laftly_messaging::api::{Language, SendWindow, SendingNumber, optout_records, send_window};
+use laftly_messaging::api::{Language, SendWindow, SendingNumber, contact_unlisted, send_window};
 use laftly_ops::api::Actor;
 use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use laftly_picks::api::{
@@ -831,7 +831,7 @@ where
     )
     .await
     {
-        Ok(Start::Same) => done(view.request, bound.number, view.token),
+        Ok(Start::Same) => done(flow, job, (view.request, bound.number), view.token).await,
         Ok(Start::Delivery(line, form, channel)) => {
             view.line = Some(line);
             view.form = form;
@@ -937,18 +937,17 @@ async fn texting_on<V>(
 }
 
 /// PICK-029: whether the review step may say that `job`'s homeowner gets a text: texting is on and
-/// she has not opted out. It reads her opt-out records and never opens her phone number.
+/// she has not opted out. Check current suppression without opening her phone number.
 async fn will_text<V>(
     flow: &PickFlow<V>,
     db: &mut PoolConnection<Postgres>,
     job: Uuid,
 ) -> Option<bool> {
     let (Some(keys), Some(owner)) = (&flow.keys, job_homeowner(db, job).await.ok()?) else {
-        return Some(true);
+        return Some(false);
     };
-    let records = optout_records(db, owner.contact).await.ok()?;
-    let opted_out = records.last().is_some_and(|last| !last.start);
-    Some(!opted_out && texting_on(keys, db, flow.clock.now()).await.ok()?)
+    let clear = contact_unlisted(db, owner.contact).await.ok()?;
+    Some(clear && texting_on(keys, db, flow.clock.now()).await.ok()?)
 }
 
 /// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page. `db` is
@@ -1100,11 +1099,24 @@ fn failed(step: &'static str) -> StatusCode {
 }
 
 /// The result page for quote `quote` of request `request` (PICK-045).
-fn done(request: i64, quote: usize, token: String) -> Response {
-    match result_page(request, quote, token, None) {
-        Ok(html) => page(html),
-        Err(_) => failed("result").into_response(),
-    }
+async fn done<V>(
+    flow: &PickFlow<V>,
+    job: Uuid,
+    (request, quote): (i64, usize),
+    token: String,
+) -> Response {
+    // PICK-045. The pick already committed. If the channel cannot be confirmed,
+    // point to the page without promising a text or reporting a failed pick.
+    let mut view = ReviewView::review(request, quote, token, String::new());
+    view.done = true;
+    view.texted = match flow.pool.acquire().await {
+        Ok(mut db) => {
+            laftly_intake::api::job_sms_consented(&mut db, job).await == Ok(true)
+                && will_text(flow, &mut db, job).await == Some(true)
+        }
+        Err(_) => false,
+    };
+    render(view)
 }
 
 /// `view` as a `noindex` page, or a bare 500 (logged once) when the template fails.
@@ -1760,7 +1772,7 @@ where
         email: (view.reach == "email").then(|| SecretString::from(view.email.trim().to_owned())),
     };
     match store(flow, keys, (job, bound, tier.as_ref()), (owner, &asked)).await {
-        Ok(Stored::Done) => done(request, quote, view.token),
+        Ok(Stored::Done) => done(flow, job, (request, quote), view.token).await,
         Ok(Stored::Taken) => {
             let link = (language, view.token);
             render(CodeView::line_only(request, quote, link, TAKEN))

@@ -374,3 +374,51 @@ async fn td_pick_40_first_quote_then_one_yes_is_terms_first(mut db: Db) {
     assert_eq!(recorded(&mut db, job).await, Vec::new());
     assert_eq!(one_yes(&mut db, (her, job)).await, Plan::Terms(job));
 }
+
+/// At night, check the actual outbox rows for both the Terms line and the pick receipt.
+async fn night_pick(db: &mut Db, emergency: bool) {
+    let (her, _, job, _) = quoted(db, 1).await;
+    sqlx::query("UPDATE jobs.job SET emergency = $2 WHERE id = $1")
+        .bind(job)
+        .bind(emergency)
+        .execute(&mut **db)
+        .await
+        .expect("set the job's emergency choice");
+    for (minute, plan) in [(10, Plan::Terms(job)), (11, Plan::Pick(job))] {
+        let input = TextPickIn {
+            contact: her,
+            inbox: Uuid::new_v4(),
+            words: "1 YES",
+            jobs: &[(job, false)],
+            language: (Language::En, false),
+            actor: Actor::System,
+            at: at(&format!("03T23:{minute}:00")),
+        };
+        let done = text_pick(db, &secret(), &input)
+            .await
+            .expect("reply")
+            .expect("pick");
+        assert_eq!(done.plan, plan);
+        assert_eq!(done.texts.len(), 1);
+        let exempt: Option<bool> = sqlx::query_scalar(
+            "SELECT quiet_exempt_until = 'infinity'::timestamptz FROM messaging.outbox WHERE id = $1",
+        )
+        .bind(done.texts[0])
+        .fetch_one(&mut **db)
+        .await
+        .expect("outbox row");
+        assert_eq!(exempt, emergency.then_some(true));
+    }
+}
+
+/// Only a job the homeowner marked as an emergency permits these texts overnight.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn emergency_pick_replies_go_at_once(mut db: Db) {
+    night_pick(&mut db, true).await;
+}
+
+/// An ordinary job keeps the sender's normal quiet hours.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn regular_pick_replies_keep_quiet_hours(mut db: Db) {
+    night_pick(&mut db, false).await;
+}

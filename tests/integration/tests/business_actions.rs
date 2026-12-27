@@ -122,6 +122,15 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
         Err(FeeError::NeedsPeriod),
         "a per-visit price has no visit schedule, so no guessed weekly fee (D-1957)"
     );
+    assert_eq!(
+        laftly_portals::api::scheduled_fee_lines(
+            &per_visit,
+            recurring,
+            Some(laftly_quotes::api::VisitSchedule::Monthly)
+        )
+        .expect("scheduled visit"),
+        ["If picked, this quote's fee is $25 (4 months of the price $200)."]
+    );
     let free = PeriodJob {
         job: FeeJob {
             fee_free: true,

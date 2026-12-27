@@ -6,6 +6,10 @@ December 26, 2026. For someone deciding whether to take over Laftly, and the eng
 
 Laftly passes a homeowner's repair request to local businesses in Lake Havasu City, Arizona, and charges the chosen business a fixed fee. What exists is the software, its tests and its written rules. There are no customers, no income, no running service, no vendor accounts and no company yet. The product is unfinished: [status.md](status.md) says exactly what works and what doesn't.
 
+## What a buyer can verify today
+
+Run the [demo](../README.md#see-it-running) to inspect sample jobs and quotes. Compare those examples with the [browser tests](test-evidence.md) and the [list of disconnected features](status.md#built-and-tested-but-not-connected-yet). Before relying on the operating costs or recovery plan, ask for a hosted trial, a restore on a second machine and results from the actual providers. None of those trials has happened yet.
+
 ## Where to look
 
 | Question | Answer |

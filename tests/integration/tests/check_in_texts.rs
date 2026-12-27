@@ -18,7 +18,7 @@ use laftly_calls::api::{AnsweredBy, Caller, LoggedCall};
 use laftly_core::api::{IdSecret, LinkToken, brand};
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
-    JOB_TEXT_TEMPLATES, JobStart, JobTextKeys, JobTextStep, Opened, TextIn, begin_job,
+    JOB_TEXT_TEMPLATES, JobStart, JobTextKeys, JobTextSkip, JobTextStep, Opened, TextIn, begin_job,
     job_text_body, job_text_step, parse_job_text, receive_text,
 };
 use laftly_jobs::api::quote_token::resolve;
@@ -26,7 +26,7 @@ use laftly_jobs::api::{
     CHECK_IN_KIND, JobStatus, TEXT_KIND, current, job_number, move_to, schedule_check_ins,
 };
 use laftly_licensing::api::{ClassMap, Holder, Job, LicenseKind};
-use laftly_messaging::api::Language;
+use laftly_messaging::api::{Language, MailboxKind, PostalAddress, RevokeChannel, suppress};
 use laftly_ops::api::Actor;
 use laftly_payments::api::{Contact, EmailCheck, UnreachableFacts, decide_unreachable};
 use laftly_picks::api::{
@@ -102,7 +102,7 @@ async fn her_job(db: &mut PgConnection, phone: &str) -> Uuid {
     let new = NewContact {
         name: None,
         phone: Some(SecretString::from(phone.to_owned())),
-        email: None,
+        email: Some(SecretString::from("homeowner@example.invalid".to_owned())),
         address: None,
         onsite_contact: None,
     };
@@ -394,6 +394,67 @@ async fn td_job_13_the_sender_sends_each_new_template(pool: PgPool) {
             .and_then(|l| l.strip_prefix(&branded("https://{domain}/f/", false)))
             .expect("feedback link");
         let token = LinkToken::parse(token).expect("token");
+        assert_eq!(resolve(&mut db, &token).await.expect("resolve"), Some(job));
+    }
+}
+
+/// TXT-034: only the plain parts of the check-in emails in this test database.
+async fn check_in_messages(db: &mut PgConnection) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT plain FROM messaging.email_outbox WHERE template_id = 'check_in_email'",
+    )
+    .fetch_all(db)
+    .await
+    .expect("emails")
+}
+
+/// F-194, TXT-034, SEC-037: a STOP diverts each due check-in to one email with working
+/// links. Neither a missing footer nor a retry can create an extra message.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn stopped_number_gets_each_check_in_once_by_email(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("conn");
+    let job = connected(&mut db).await;
+    suppress(
+        &mut db,
+        &vault(),
+        PHONE,
+        (RevokeChannel::Portal, "portal"),
+        ts(DAY),
+    )
+    .await
+    .expect("stop");
+    let postal = PostalAddress::new(
+        "PO Box 1234, Lake Havasu City, AZ 86405",
+        MailboxKind::PoBox,
+    )
+    .expect("postal");
+    let sender = keys().with_postal(postal);
+    for day in [3, 14] {
+        let payload = event(&mut db, job, &format!("check_in_day{day}")).await;
+        let text = parse_job_text(&payload).expect("check-in");
+        let before = check_in_messages(&mut db).await;
+        let skipped = JobTextStep::Skipped(JobTextSkip::OptedOut);
+        let step = job_text_step(&mut db, &keys(), &text, days(day))
+            .await
+            .expect("no footer");
+        assert_eq!(step, skipped);
+        assert_eq!(check_in_messages(&mut db).await, before);
+        for _ in 0..2 {
+            let step = job_text_step(&mut db, &sender, &text, days(day))
+                .await
+                .expect("step");
+            assert_eq!(step, skipped);
+        }
+        let after = check_in_messages(&mut db).await;
+        assert_eq!(after.len(), before.len() + 1);
+        let prefix = branded("https://{domain}/c/", false);
+        let suffix = format!("/{day}-done");
+        let raw = after
+            .iter()
+            .flat_map(|body| body.split_whitespace())
+            .find_map(|word| word.strip_prefix(&prefix)?.strip_suffix(&suffix))
+            .expect("done button");
+        let token = LinkToken::parse(raw).expect("token");
         assert_eq!(resolve(&mut db, &token).await.expect("resolve"), Some(job));
     }
 }

@@ -16,6 +16,7 @@ use laftly_jobs::api::job_facts;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::formats::{VisitSchedule, store_schedule};
 use crate::intake::{DayPart, Quote, Submitted, submit_quote};
 use crate::models::QuotesError;
 use crate::quote_card::{Parts, Permit, QuoteFacts, Spanish, TripFee};
@@ -37,6 +38,21 @@ pub async fn submit_quote_with_facts(
     facts: &QuoteFacts,
     now: Timestamp,
 ) -> Result<Submitted, QuotesError> {
+    submit_scheduled_quote_with_facts(db, (job, business), quote, facts, None, now).await
+}
+
+/// PICK-040, REC-010. Save the visit schedule used to show the fee in the same transaction.
+///
+/// # Errors
+/// The errors of [`submit_quote_with_facts`] or a database error saving the schedule.
+pub async fn submit_scheduled_quote_with_facts(
+    db: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+    quote: &Quote,
+    facts: &QuoteFacts,
+    schedule: Option<VisitSchedule>,
+    now: Timestamp,
+) -> Result<Submitted, QuotesError> {
     let mut tx = db
         .begin()
         .await
@@ -44,6 +60,9 @@ pub async fn submit_quote_with_facts(
     let submitted = submit_quote(&mut tx, (job, business), quote, now).await?;
     if submitted != Submitted::Saved {
         return Ok(submitted);
+    }
+    if schedule.is_some() {
+        store_schedule(&mut tx, (job, business), schedule).await?;
     }
     let job_type = job_facts(&mut tx, job)
         .await

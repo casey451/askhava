@@ -962,6 +962,13 @@ async fn td_card_14_only_a_spanish_speaking_business_is_told(pool: PgPool) {
     send_emergency(&mut db, &keys(), r.conversation, ts(DAY))
         .await
         .expect("sent");
+    // The request stays Spanish for matching, but the switch is off for her count text.
+    let texts = cards_out_texts(&mut db, r.her).await;
+    assert_eq!(texts.len(), 1);
+    assert!(
+        texts[0].contains("is out to 3 House cleaning businesses."),
+        "{texts:?}"
+    );
     let told: Vec<(bool, bool)> = notices(&mut db, r.job)
         .await
         .iter()

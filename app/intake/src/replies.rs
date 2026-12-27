@@ -240,7 +240,11 @@ async fn dispatch_reply(
         !answered_elsewhere && stop_after(tx, secret, msg, &mut handled, spanish_on).await?;
     if let Some(conversation) = step_11.filter(|_| !stopped && moves_on(&handled)) {
         let at = (conversation, handled.screened);
-        let texts = reply_step(tx, secret, msg, at, settings).await?;
+        let texts = if handled.then == Then::DiscloseThenAsk {
+            crate::reply_disclosure::answer(tx, secret, (msg, conversation), settings).await?
+        } else {
+            reply_step(tx, secret, msg, at, settings).await?
+        };
         handled.texts.extend(texts);
     } else if open.is_none() && !stopped && !answered_elsewhere {
         first_text(tx, secret, msg, &mut handled, settings).await?;
@@ -377,6 +381,7 @@ async fn in_request(
     {
         return Ok((Some(Reply::Picked(done)), None));
     }
+    let raw = raw.filter(|_| !crate::rules::asks_who(msg.inbound.words));
     if !closes(msg.inbound.words)
         && let Some(raw) = raw.filter(|_| list_ask(msg.inbound.words).is_none())
         && name_address_open(tx, msg.contact).await?
@@ -385,6 +390,14 @@ async fn in_request(
         if let Reply::Handled(handled) = &mut reply {
             stop_after(tx, secret, msg, handled, spanish_on).await?;
         }
+        return Ok((Some(reply), None));
+    }
+    if raw.is_some()
+        && said.is_none()
+        && clear(msg.inbound.words)
+        && let Some(reply) =
+            crate::no_quotes::answer(tx, secret, (msg, conversation), settings).await?
+    {
         return Ok((Some(reply), None));
     }
     Ok((None, said))
@@ -409,15 +422,14 @@ async fn stop_after(
     Ok(stopped)
 }
 
-/// INT-027, INT-038: whether her reply to the open name-and-address question is
-/// taken as her answer, so the route hands every later step `[removed]` for its scrubbed words
-/// (`server`'s `answer_words`) and the 911 screen skips it: raw text `raw` reads as an address
-/// ([`reads_as_address`]) and its scrubbed words `scrubbed` state no age under 18 (`age_stop`).
-/// A stated age keeps the words, so the INT-038 stop reads them ("I'm 15, 21 Sample Dr"); the
-/// age screen therefore reads the same verdict whether or not the reply is taken as her answer.
+/// INT-027, INT-038: the route hands later steps `[removed]` for an address
+/// except when the age screen must read the words ("I'm 15, 21 Sample Dr").
+/// A complete CLOSE command is not a name followed by a house number.
 #[must_use]
 pub fn hides_as_address(raw: &str, scrubbed: &str) -> bool {
-    reads_as_address(raw) && age_stop(scrubbed).is_none()
+    reads_as_address(raw)
+        && age_stop(scrubbed).is_none()
+        && !matches!(close_reading(scrubbed, &[]), CloseReading::Close(_))
 }
 
 /// A clear text about closing goes to `answer_close` inside the reply's transaction (JOB-019 to
@@ -435,7 +447,7 @@ async fn by_text(
     }
     let (closing, text) = answer_close(tx, secret, msg).await?;
     Ok(match closing {
-        Closing::Closed(_) | Closing::AlreadyFinal | Closing::Which(_) => {
+        Closing::Closed(_) | Closing::AlreadyFinal | Closing::Withdrew | Closing::Which(_) => {
             (Some(Reply::Closed(closing, text)), None)
         }
         Closing::Explained(_) | Closing::Nothing => (None, text),
@@ -710,7 +722,7 @@ async fn after_help(
 /// or LISTA, CLOSE or CERRAR alone or with one word, "CLOSE <number>", a lone number or ALL (a
 /// possible answer to "Close which?", which `answer_close` decides), and any text pick
 /// `read_text_pick` reads ("2 yes please"), so after HELP it still picks (PICK-015).
-fn command(words: &str) -> bool {
+pub(crate) fn command(words: &str) -> bool {
     let lone = words.trim().trim_matches(|c: char| !c.is_alphanumeric());
     let asked = [lone.parse::<i64>().unwrap_or(0)];
     if list_ask(words).is_some() || matches!(close_reading(words, &asked), CloseReading::Close(_)) {
@@ -732,7 +744,7 @@ fn command(words: &str) -> bool {
 
 /// The already scrubbed `words` as a `ScrubbedText` for `help_follow_up` (PRIV-030): scrubbing
 /// scrubbed words again changes nothing a first scrub left.
-fn rescrubbed(words: &str) -> ScrubbedText {
+pub(crate) fn rescrubbed(words: &str) -> ScrubbedText {
     let common = CommonWords::default();
     let known = Known {
         common: &common,
@@ -785,7 +797,6 @@ async fn auto_answer<S: Sink>(
     Ok(Some(queued))
 }
 
-/// Not connected yet: nothing calls this, so a HELP question typed in the web chat gets no answer.
 /// CON-034, TXT-034: the auto-answer to `asked` for a web chat request (the page of chat
 /// session `session`; `secret` signs the quote link), with its digest audit row once; nothing is
 /// queued. `None` for the quotes or close question with no job to name.

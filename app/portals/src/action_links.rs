@@ -689,8 +689,10 @@ pub struct EmailReply {
     pub charge_details: bool,
 }
 
-const HELP_WORDS: [&str; 10] = [
+const HELP_WORDS: [&str; 12] = [
     "charge",
+    "charged",
+    "charges",
     "refund",
     "wrong",
     "problem",
@@ -701,8 +703,11 @@ const HELP_WORDS: [&str; 10] = [
     "error",
     "problema",
 ];
-const CHARGE_WORDS: [&str; 7] = [
+const CHARGE_WORDS: [&str; 10] = [
     "charge",
+    "charged",
+    "charges",
+    "fees",
     "fee",
     "refund",
     "cargo",
@@ -715,8 +720,8 @@ const CHARGE_WORDS: [&str; 7] = [
 /// so token inspection stays bounded.
 pub const MAX_EMAIL_REPLY_BYTES: usize = 64 * 1024;
 
-/// Not connected yet: no route receives email, so nothing calls this (see `docs/status.md`). Says
-/// whether an email reply `body` asks for help or about a charge. No word in it, "CONFIRM 1042" or
+/// Classifies business texts and email replies (inbound email is not connected yet).
+/// Says whether the message asks for help or about a charge. No word in it, "CONFIRM 1042" or
 /// "HOLD" included, ever acts. A body over [`MAX_EMAIL_REPLY_BYTES`] sets no flag (BIZ-032,
 /// BIZ-038).
 #[must_use]

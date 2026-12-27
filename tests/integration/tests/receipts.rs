@@ -378,3 +378,30 @@ async fn td_fee_34_the_why_page_shows_job_quote_tier_basis_and_refunds(pool: PgP
     facts.job_number = i64::MAX;
     assert!(why_charged_page(&facts).is_err());
 }
+
+/// BIZ-032. A question about another job or business never gets this receipt.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn charge_answers_are_scoped_to_the_business_and_job(pool: PgPool) {
+    use laftly_payments::api::latest_receipt;
+    let job = charged(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    for filter in [Some(job), None] {
+        let receipt = latest_receipt(&mut db, BUSINESS, filter)
+            .await
+            .expect("read")
+            .expect("receipt");
+        assert_eq!((receipt.pick, receipt.fee_cents), (PICK, 2500));
+        assert_eq!(
+            latest_receipt(&mut db, Uuid::new_v4(), filter)
+                .await
+                .expect("other business"),
+            None
+        );
+    }
+    assert_eq!(
+        latest_receipt(&mut db, BUSINESS, Some(Uuid::new_v4()))
+            .await
+            .expect("other job"),
+        None
+    );
+}
