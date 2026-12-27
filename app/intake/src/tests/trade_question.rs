@@ -176,6 +176,20 @@ fn numbered(range: std::ops::Range<usize>) -> String {
     range.map(|i| format!("w{i}")).collect::<Vec<_>>().join(" ")
 }
 
+/// INT-010. Neither repeating a word nor changing its accents gives it
+/// another vote, even when the shared word occurs in both messages many times.
+#[test]
+fn the_join_share_counts_each_folded_word_once() {
+    let message = "mi cañería, CANERIA y techo techo techo";
+    let description = "la cañería cañería";
+    assert!(shares_words(message, description, 50));
+    assert!(!shares_words(message, description, 51));
+    assert!(!shares_words("mi la y", description, 0));
+    let distinct = numbered(0..1_000);
+    assert!(!shares_words(&distinct, &numbered(510..1_500), 50));
+    assert!(shares_words(&distinct, &numbered(500..1_500), 50));
+}
+
 /// TD-INT-35 (INT-010, D-485): after the window a same-trade message joins only when at least
 /// half of its words, common words left out, are in the description: 5 of 10 joins, 49 of 100
 /// opens a new job; one at exactly 2:00:00 follows that rule, and inside the window anything joins.
