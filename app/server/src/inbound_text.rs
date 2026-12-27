@@ -56,7 +56,7 @@ use laftly_privacy::api::{
     CommonWords, Inbound as Read, InboundWords, Known, NameMemory, NewContact, REMOVED,
     ScrubbedText, Vault, VaultError, find_by_phone, read_inbound, read_inbound_for, store_contact,
 };
-use laftly_quotes::api::{QuotesError, quoted_prices};
+use laftly_quotes::api::{QuotesError, confirmed_businesses};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -979,13 +979,13 @@ async fn admitted(db: &mut PgConnection, contact: Uuid, now: Timestamp) -> Step<
 /// quoted one of `jobs`, for the LIST reply; a business with no usable name is left out, so
 /// `receive_raw_reply` keeps its own wording for one it can't name (TXT-031, PICK-041).
 async fn list_names(db: &mut PgConnection, jobs: &[Uuid]) -> Step<Vec<(Uuid, String)>> {
-    let mut quoted: Vec<Uuid> = Vec::new();
-    for &job in jobs {
-        let prices = quoted_prices(db, job).await.map_err(quotes_halt)?;
-        quoted.extend(prices.iter().map(|p| p.business));
+    if jobs.is_empty() {
+        return Ok(Vec::new());
     }
-    quoted.sort_unstable();
-    quoted.dedup();
+    // LIST needs the names across the request, without reloading the
+    // full price breakdown for each job. The quotes reader keeps the
+    // same ordered set of businesses even when a quote was withdrawn.
+    let quoted = confirmed_businesses(db, jobs).await.map_err(quotes_halt)?;
     public_names(db, &quoted).await.map_err(businesses_halt)
 }
 
