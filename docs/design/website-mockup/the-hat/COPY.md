@@ -14,3 +14,12 @@ Casey asked for the copy to follow evidence on how people read and what moves th
 None of this was tested on Laftly's own visitors. Test the heading with real people before relying on it.
 
 Heading, chosen by Casey December 27: "Measure twice, hire once", with "Free quotes from local businesses." under it. The slogan "Good work starts with a good fit." stays at the bottom. A quick web search found close cousins ("Measure Twice. Fix Once."), not this line. A trademark search has not been done. The phone in the film still shows the old heading.
+
+## December 27, later: selling pass, menu, About us
+
+Casey's direction: this page sells to customers, so hedges came off it ("or none", "Not every business answers", "You owe nothing"). A page for businesses comes later.
+
+- The line saying Laftly doesn't check a business's work, background or insurance now sits where someone picks a business, and in the footer's fine print. A lawyer should confirm that is enough.
+- About us tells one story: laft, the Norwegian craft of notching logs so they lock, is the name and the promise. Facts from Store norske leksikon, Riksantikvaren and Visit Norway. It says buildings from the 1200s still stand, not older.
+- Mission: "To make hiring for your home fit like two notched logs."
+- Four reviewers (sales, ad copy, brand strategy, skeptical customer) all picked this draft. The customer approved it; the other three asked for small edits. All were made except "Local businesses send their quotes within 24 hours", which Laftly can't promise. No second vote was held.
