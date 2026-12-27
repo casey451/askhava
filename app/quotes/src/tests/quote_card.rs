@@ -110,6 +110,23 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
         assert!(d.contains(": "), "{d}");
         assert!(defs.iter().skip(i + 1).all(|o| o != d));
     }
+    check_estimate_labels(&formats);
+    let mut tonight = card(Format::Firm, TripFee::Counts, false);
+    tonight.facts.earliest_visit.1 = DayPart::Tonight;
+    let night = texts(&tonight, CardLanguage::English);
+    assert_eq!(night[8], "Earliest visit: the night of November 3");
+    for language in [CardLanguage::English, CardLanguage::Spanish] {
+        let all = texts(&card(Format::Range, TripFee::None, true), language).join("\n");
+        for banned in [
+            "minutes", "minutos", "★", "stars", "rating", "best", "vetted", "Phone:",
+        ] {
+            assert!(!all.contains(banned), "{banned}");
+        }
+    }
+}
+
+/// Check the label in both languages, including the absence of a trip fee on firm prices.
+fn check_estimate_labels(formats: &[Format]) {
     let free = texts(
         &card(Format::Firm, TripFee::None, false),
         CardLanguage::English,
@@ -119,7 +136,7 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
         (CardLanguage::English, "Free estimate:"),
         (CardLanguage::Spanish, "Cotización gratis:"),
     ] {
-        for format in formats {
+        for &format in formats {
             let mut offer = card(format, TripFee::None, false);
             assert!(!texts(&offer, language).iter().any(|l| l.starts_with(label)));
             offer.confirm_on_site = true;
@@ -136,18 +153,6 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
         CardLanguage::English,
     );
     assert!(!visit.iter().any(|l| l.starts_with("Free estimate")));
-    let mut tonight = card(Format::Firm, TripFee::Counts, false);
-    tonight.facts.earliest_visit.1 = DayPart::Tonight;
-    let night = texts(&tonight, CardLanguage::English);
-    assert_eq!(night[8], "Earliest visit: the night of November 3");
-    for language in [CardLanguage::English, CardLanguage::Spanish] {
-        let all = texts(&card(Format::Range, TripFee::None, true), language).join("\n");
-        for banned in [
-            "minutes", "minutos", "★", "stars", "rating", "best", "vetted", "Phone:",
-        ] {
-            assert!(!all.contains(banned), "{banned}");
-        }
-    }
 }
 
 /// TD-PICK-29: with the setting off no summary is made; once on, a summary that adds a price,
