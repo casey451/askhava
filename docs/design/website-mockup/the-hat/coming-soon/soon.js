@@ -30,7 +30,7 @@ $('snpw').addEventListener('input',function(){if($('snm').className)say('')});
 R.addEventListener('pointerdown',function(e){if(!ended&&!e.target.closest('form'))finish()});document.addEventListener('keydown',function(e){if(!ended&&document.body.contains(R)&&(e.key==='Enter'||e.key===' '||e.key==='Escape')){e.preventDefault();finish()}});
 /* keep the box above the phone's keyboard */
 var vv=window.visualViewport;function up(){var f=$('snf');if(!f)return;f.style.bottom='';if(document.activeElement!==$('snpw'))return;var gap=innerHeight-(vv.offsetTop+vv.height);if(gap>60)f.style.bottom=gap+14+'px'}
-if(vv){vv.addEventListener('resize',up);vv.addEventListener('scroll',up)}$('snpw').addEventListener('blur',function(){$('snf').style.bottom=''});
+if(vv){vv.addEventListener('resize',up);vv.addEventListener('scroll',up)}R.addEventListener('scroll',function(){R.scrollTop=R.scrollLeft=0});$('snpw').addEventListener('blur',function(){$('snf').style.bottom=''});
 addEventListener('resize',function(){if(document.activeElement===$('snpw')&&R.clientWidth===W)return;size()});
 window.SOON.start=function(){var pl=new Promise(function(ok){var g=new Image();g.onload=g.onerror=ok;g.src=O+'plate.webp'}),vd=new Promise(function(ok){if(still||V.readyState>=3)return ok();V.addEventListener('canplay',ok,{once:true});V.addEventListener('error',ok,{once:true});V.load()});
 Promise.race([Promise.all([pl,vd,document.fonts?document.fonts.ready:0]),new Promise(function(ok){setTimeout(ok,5000)})]).then(intro)};
