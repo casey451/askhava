@@ -243,7 +243,7 @@ A customer's own delete removes the rows. A marker keeps a closed account's requ
 | Create, touch, `join`, list (`account.rs`) | T1052 | `join` takes a `SaveProof` or a `StartedHere`. No function takes a phone or email and returns requests |
 | `account_principal()` | T1053 | Someone only when the session is complete |
 | `full_check(db, &AccountPrincipal, now) -> Option<FullCheckProof>` | T1053 | Two different proofs within 10 minutes, each contact past `counts_from`, never while frozen |
-| `laftly_core::api::accounts_open()` | T1053 | The off switch, read once at startup; unset reads true |
+| `laftly_core::api::accounts_open()` | T1070 | The off switch, read once at startup; unset reads false (D-7707) |
 
 `SaveProof` is built only by the save code check (`account.rs`). `StartedHere` is built only by `start_account_request` (`app/intake/src/request_of_job.rs`, crate-private constructor).
 
@@ -268,8 +268,8 @@ The same `message_id` always gives the same request.
 
 | Setting | At first | What it does |
 |---|---|---|
-| `share_phone` (T1032) | true | False: the pick page offers email only, and a text pick is answered with the quote-page link (PICK-058) |
-| `accounts_open` (T1053) | true | False: every `/account` route answers 404 except the freeze link, and the offer and header link are gone (SEC-057) |
+| `share_phone` (T1070), `LAFTLY_SHARE_PHONE` | true | False: the pick page offers email only, and a text pick is answered with the quote-page link (PICK-058) |
+| `accounts_open` (T1070), `LAFTLY_ACCOUNTS_OPEN` | false; the test servers and the test site set it true | False: every `/account` route answers 404 except the freeze link, and the offer and header link are gone (SEC-057) |
 
 ## Limits
 
