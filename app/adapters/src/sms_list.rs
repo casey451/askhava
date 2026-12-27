@@ -190,33 +190,12 @@ mod tests {
 
     /// The idle worker waits on the stop signal between connection attempts.
     fn fake(page: fn(&str) -> String, asked: Arc<Mutex<Vec<String>>>) -> Fake {
-        use std::sync::mpsc::{RecvTimeoutError, channel};
-        use std::time::Duration;
-
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
         listener.set_nonblocking(true).expect("nonblocking");
         let port = listener.local_addr().expect("addr").port();
-        let (stop, signal) = channel();
-        let worker = std::thread::spawn(move || {
-            loop {
-                match listener.accept() {
-                    Ok((stream, _)) => {
-                        let timeout = Some(Duration::from_secs(3));
-                        stream.set_read_timeout(timeout).expect("read timeout");
-                        stream.set_write_timeout(timeout).expect("write timeout");
-                        answer(stream, page, &asked);
-                    }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                        if signal.recv_timeout(Duration::from_millis(2))
-                            != Err(RecvTimeoutError::Timeout)
-                        {
-                            break;
-                        }
-                    }
-                    Err(e) => panic!("accept failed: {e}"),
-                }
-            }
-        });
+        let (stop, signal) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || serve(listener, signal, page, asked));
+
         Fake {
             base: format!("http://127.0.0.1:{port}/twilio"),
             stop,
@@ -232,6 +211,36 @@ mod tests {
         let server = fake(two_pages, Arc::clone(&asked));
         drop(server);
         assert_eq!(Arc::strong_count(&asked), 1);
+    }
+
+    fn serve(
+        listener: TcpListener,
+        signal: std::sync::mpsc::Receiver<()>,
+        page: fn(&str) -> String,
+        asked: Arc<Mutex<Vec<String>>>,
+    ) {
+        use std::sync::mpsc::RecvTimeoutError;
+        use std::time::Duration;
+
+        loop {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let timeout = Some(Duration::from_secs(3));
+                    stream.set_read_timeout(timeout).expect("read timeout");
+                    stream.set_write_timeout(timeout).expect("write timeout");
+                    answer(stream, page, &asked);
+                }
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        && signal.recv_timeout(Duration::from_millis(2))
+                            == Err(RecvTimeoutError::Timeout) =>
+                {
+                    continue;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => panic!("accept failed: {e}"),
+            }
+        }
     }
 
     /// Reads one request's head and answers it with `page(path)`, closing the connection.
