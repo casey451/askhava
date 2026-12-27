@@ -66,7 +66,8 @@ fn quiet(at: Timestamp) -> Timestamp {
 
 /// PICK-037, PICK-043: the reminders of a non-emergency window that started at
 /// `start` and now ends at `due` (after any HOLD or grace), every `reminder_minutes` business
-/// minutes from `start`, strictly before `due`; the final one is last. When `hold_offered`
+/// minutes from `start`, strictly before `due`; the final one is last, unless the 64-reminder
+/// bound cut the list short of `due`, when none is and a warning is logged. When `hold_offered`
 /// ([`crate::confirm::hold_allowed`]), each carries the end a HOLD would give.
 #[must_use]
 pub fn reminders(
@@ -77,9 +78,10 @@ pub fn reminders(
 ) -> Vec<Reminder> {
     let hold_to = hold_offered.then(|| add_business_minutes(due, rules.hold_minutes));
     let every = rules.reminder_minutes;
+    let slot = |k: u32| quiet(add_business_minutes(start, k.saturating_mul(every)));
     let mut out: Vec<Reminder> = (1..=MOST_REMINDERS)
         .take_while(|_| every > 0)
-        .map(|k| quiet(add_business_minutes(start, k.saturating_mul(every))))
+        .map(&slot)
         .take_while(|at| *at < due)
         .map(|at| Reminder {
             at,
@@ -87,7 +89,13 @@ pub fn reminders(
             hold_to,
         })
         .collect();
-    if let Some(final_one) = out.last_mut() {
+    let capped = u32::try_from(out.len()) == Ok(MOST_REMINDERS) && slot(MOST_REMINDERS + 1) < due;
+    if capped {
+        tracing::warn!(
+            reminder_minutes = every,
+            "confirm reminders hit the cap before the window's end; none is marked last"
+        );
+    } else if let Some(final_one) = out.last_mut() {
         final_one.last = true;
     }
     out
