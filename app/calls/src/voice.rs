@@ -90,12 +90,14 @@ pub fn may_code_call(tapped: bool, to: Party) -> bool {
 /// optional `+` and 4 to 15 digits.
 fn spoken(text: &str) -> Option<String> {
     let digits = text.strip_prefix('+').unwrap_or(text);
-    let ok = (4..=15).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit());
+    if !(4..=15).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
     let mut parts: Vec<String> = digits.chars().map(String::from).collect();
     if text.starts_with("+1") && parts.len() == 11 {
         parts.remove(0);
     }
-    ok.then(|| parts.join(", "))
+    Some(parts.join(", "))
 }
 
 /// The main number spoken as the callback in the groups people say ("9 2 8, 5 5 5, 0 1 0 0" for a
@@ -857,6 +859,20 @@ async fn decide(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// CALL-014. Validate the input before building the list of spoken digits.
+    #[test]
+    fn spoken_rejects_invalid_digits_and_keeps_the_local_number() {
+        assert!(spoken(&"9".repeat(100_000)).is_none());
+        for bad in ["123", "+1234567890123456", "123x", "12é3"] {
+            assert!(spoken(bad).is_none());
+        }
+        assert_eq!(spoken("0123").as_deref(), Some("0, 1, 2, 3"));
+        assert_eq!(
+            spoken("+19285550100").as_deref(),
+            Some("9, 2, 8, 5, 5, 5, 0, 1, 0, 0")
+        );
+    }
 
     fn written() -> String {
         let call = SafetyCall {
