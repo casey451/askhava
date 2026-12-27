@@ -48,11 +48,11 @@ const goLab=()=>T(S.how==='text'?'Text it to us':'Send my request'),goNote=()=>T
 const copper=()=>{const a=Math.max(0,Math.min(1,(now()-start())/(24*H)));return `<div><div class="cu" aria-hidden="true"><img src="a/cu0.webp" alt=""><img src="a/cu1.webp" alt="" style="opacity:${(Math.round(a*12)/12).toFixed(2)}"></div><p class="cul"><span>${T(S.goes&&now()<S.goes?'Goes out':'Sent')}<br><b>${clock(start())}</b></span><span>${T('Quotes can come in until')}<br><b>${when(end())}</b></span></p></div>`};
 
 const V={
-ask(){const danger=DANGER.test(S.job),t=S.how==='text';return `<h1 tabindex="-1">${T('A few quick questions')}</h1>${said()}
+ask(){const danger=DANGER.test(S.job),t=S.how==='text';return `<h1 tabindex="-1">${T('Two quick questions')}</h1>${said()}
 ${danger?`<p class="warn">${T('Gas or a burning smell? Smoke, fire, sparks or a shock? Get out, stay clear and call 911 first.')}</p>`:''}
 <fieldset class="opts" data-k="soon"><legend>${T('How soon?')}</legend>${[['urgent','Urgent'],['week','This week'],['any','No rush']].map(([k,l])=>`<label><input type="radio" name="soon" value="${k}" ${S.soon===k?'checked':''}>${T(l)}</label>`).join('')}</fieldset>
 <p class="warn" id="urg" ${S.soon==='urgent'?'':'hidden'}>${T('Quotes can still take 24 hours. In an emergency, call 911.')}</p>
-<fieldset class="opts" data-k="how"><legend>${T('Where should we send news?')}</legend>${[['text','Text me'],['email','Email me']].map(([k,l])=>`<label><input type="radio" name="how" value="${k}" ${S.how===k?'checked':''}>${T(l)}</label>`).join('')}</fieldset>
+<fieldset class="opts" data-k="how"><legend>${T('How should we send your quotes?')}</legend>${[['text','Text me'],['email','Email me']].map(([k,l])=>`<label><input type="radio" name="how" value="${k}" ${S.how===k?'checked':''}>${T(l)}</label>`).join('')}</fieldset>
 <p class="note" style="margin-top:-8px">${T('Only the business you pick gets your contact info.')}</p>
 <input class="mail" id="mail" type="email" autocomplete="email" aria-label="${T('Your email')}" placeholder="${T('Your email')}" value="${esc(S.mail||'')}" ${t?'hidden':''}>
 <p class="er" id="er" role="alert"></p><div class="row"><button class="btn" data-a="next">${goLab()}</button><p class="note" id="hw">${goNote()}</p>
