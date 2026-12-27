@@ -658,13 +658,13 @@ pub(crate) fn strip_addresses(words: &str) -> String {
 /// are one: after a house number only when they can be a street name
 /// ([`names_a_street`]), so "2 lines down hwy 95" keeps its hazard.
 fn street_start(kept: &[&str]) -> Option<usize> {
-    let named = trailing(kept, street_word).min(MAX_STREET_WORDS);
+    let named = trailing(kept, street_word);
     let numbered = kept.len() - named;
     let house = numbered > 0 && kept[numbered - 1].chars().all(|c| c.is_ascii_digit());
     if named > 0 && house && names_a_street(&kept[numbered..].join(" ")) {
         return Some(numbered - 1);
     }
-    let plain = trailing(kept, |w| street_word(w) && !hazard_word(w)).min(MAX_STREET_WORDS);
+    let plain = trailing(kept, |w| street_word(w) && !hazard_word(w));
     let start = kept.len() - plain;
     let after_hazard = start > 0 && hazard_word(kept[start - 1]);
     (plain > 0 && !after_hazard).then_some(start)
@@ -709,9 +709,13 @@ fn street_name_word(word: &str) -> bool {
     })
 }
 
-/// How many words at the end of `kept` pass `test`.
+/// Count matching words from the end, stopping at the longest possible street name.
 fn trailing(kept: &[&str], test: impl Fn(&str) -> bool) -> usize {
-    kept.iter().rev().take_while(|w| test(w)).count()
+    kept.iter()
+        .rev()
+        .take(MAX_STREET_WORDS)
+        .take_while(|w| test(w))
+        .count()
 }
 
 /// Whether a word can be part of a street name, whatever its case: it holds a letter (a
@@ -760,4 +764,29 @@ fn join_lines(kept: Vec<&str>, lines: Vec<usize>) -> String {
         previous = line;
     }
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_STREET_WORDS, street_start, trailing};
+    use std::cell::Cell;
+
+    /// INT-002. A street suffix needs only the last possible name words.
+    #[test]
+    fn street_scan_stops_at_the_name_limit() {
+        let checked = Cell::new(0);
+        let count = trailing(&["Mesa"; 1000], |_| {
+            checked.set(checked.get() + 1);
+            true
+        });
+        assert_eq!(checked.get(), MAX_STREET_WORDS);
+        assert_eq!(count, MAX_STREET_WORDS);
+    }
+
+    /// The hazard just before a full-length name still protects those words.
+    #[test]
+    fn keep_a_hazard_on_the_street_boundary() {
+        assert_eq!(street_start(&["fire", "Red", "Sky", "Hill"]), None);
+        assert_eq!(street_start(&["201", "Red", "Sky", "Hill"]), Some(0));
+    }
 }
