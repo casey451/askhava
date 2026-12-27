@@ -1125,3 +1125,57 @@ async fn td_biz_42_the_owner_changes_the_notice_channel(pool: PgPool) {
     let shown = get(&app, "/b/notices", &x.jar).await;
     assert!(shown.status == 200 && shown.no_store, "{}", shown.status);
 }
+
+/// L-0039, BIZ-052, CARD-022. Losing a dashboard read must not hide a known refusal
+/// or make the owner resubmit unrelated settings.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn invalid_home_forms_keep_their_reason_when_metrics_fail(pool: PgPool) {
+    let x = owner(&pool, "owner@x.example").await;
+    let app = app(&pool);
+    // Isolate the outage to a table only the dashboard needs in this test database.
+    sqlx::query("ALTER TABLE quotes.job_card RENAME TO unavailable_job_card")
+        .execute(&pool)
+        .await
+        .expect("hide the numbers");
+    assert_eq!(get(&app, "/b", &x.jar).await.status, 500);
+    let token = csrf_token(&x.jar).expect("token");
+    for (path, body, reason, button) in [
+        (
+            "/b/open-cards",
+            "&time=8am&time=noon&time=5pm",
+            "Pick two times at most.",
+            "Save times",
+        ),
+        (
+            "/b/review-links",
+            "&google=wrong%22%3Cb%3E&yelp=second",
+            "Paste the link to your Google Business Profile",
+            "Save links",
+        ),
+    ] {
+        let r = answer(
+            &app,
+            request(&Method::POST, path, &x.jar, (Site::Own, body)),
+        )
+        .await;
+        assert_eq!(r.status, 422, "{path}");
+        assert!(r.no_store && r.text.contains(&token));
+        assert!(r.text.contains(reason) && r.text.contains(button));
+        assert!(!r.text.contains("Your numbers this month"));
+        if path == "/b/review-links" {
+            assert!(r.text.contains("wrong") && !r.text.contains("<b>"));
+            assert!(r.text.contains("value=\"second\""));
+            assert!(!r.text.contains("Save times"));
+        } else {
+            assert_eq!(r.text.matches(" checked").count(), 3);
+            assert!(!r.text.contains("Save links"));
+        }
+    }
+    let mut db = pool.acquire().await.expect("db");
+    let times = open_cards_times(&mut db, x.by.member).await.expect("times");
+    assert_eq!(times, OpenCardsTimes::DEFAULT);
+    let links = laftly_businesses::api::review_links(&mut db, x.by.business)
+        .await
+        .expect("links");
+    assert_eq!((links.google(), links.yelp()), (None, None));
+}

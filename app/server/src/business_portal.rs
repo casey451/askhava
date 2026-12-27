@@ -9,9 +9,8 @@
 //! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
 
 use std::collections::BTreeSet;
-use std::io;
-use std::net::IpAddr;
 use std::sync::{Arc, LazyLock};
+use std::{io, net::IpAddr};
 
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, Path, Request, State};
@@ -60,12 +59,13 @@ use laftly_portals::api::{
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use laftly_quotes::api::{accepted_quote, card_holders, quote_numbers};
 use secrecy::ExposeSecret;
-use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, types::Uuid};
 
 use crate::inbound_text::Webhooks;
 use crate::inbound_voice::VoiceHooks;
 use crate::job_page_route::{JOB_PAGE_ROUTE, JOB_PAGE_TOKEN};
+
+mod home_retry;
 
 /// BIZ-045: the job page's notice log, under the caller's own pick (the pick gives the job
 /// and its number, since the door probe fills `{pick}` and no `{job}`).
@@ -377,8 +377,7 @@ async fn home_html(
     (too_many, refused): (bool, Refused<'_>),
     csrf: &str,
 ) -> Option<String> {
-    // One reading of the clock, so every figure is the same month's.
-    let now = portal.clock.now();
+    let now = portal.clock.now(); // One clock reading keeps every figure in the same month.
     let month = this_month(now);
     let statement = month_statement(portal, who.business(), month).await?;
     let mut db = portal.pool.acquire().await.ok()?;
@@ -392,6 +391,7 @@ async fn home_html(
     let saved = review_links(&mut db, who.business()).await.ok()?;
     let waiting = waiting_links(&mut db, who).await?;
     let extras = HomeExtras {
+        retry_only: None,
         away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
@@ -479,7 +479,7 @@ async fn save_times(
             let csrf = csrf_token(&jar).unwrap_or_default();
             match home_html(&portal, &who, (true, None), &csrf).await {
                 Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
-                None => failed("home page"),
+                None => home_retry::render(&form.times, None, &csrf),
             }
         }
         Err(_) => failed("open-cards times"),
@@ -528,7 +528,7 @@ async fn save_links(
     let csrf = csrf_token(&jar).unwrap_or_default();
     match home_html(&portal, &who, (false, Some((&form, refusal))), &csrf).await {
         Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
-        None => failed("home page"),
+        None => home_retry::render(&[], Some((&form, refusal)), &csrf),
     }
 }
 
