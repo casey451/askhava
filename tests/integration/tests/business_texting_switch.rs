@@ -364,3 +364,28 @@ async fn a_failed_switch_read_counts_as_off(pool: PgPool) {
         "readable again: on"
     );
 }
+
+/// L-2900. Postgres holds a table read lock until the transaction ends.
+/// A configured number exercises the same probe as a positive control.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn no_business_number_skips_the_mode_read(pool: PgPool) {
+    let mut tx = pool.begin().await.expect("transaction");
+    let read = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
+                AND relation = 'messaging.mode_state'::regclass
+                AND mode = 'AccessShareLock' AND granted)";
+    assert!(!business_texting_on(&mut tx, None).await);
+    let missing: bool = sqlx::query_scalar(read)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("missing-number locks");
+    assert!(!missing, "no number needs no switch lookup");
+    assert!(!business_texting_on(&mut tx, number(true)).await);
+    let configured: bool = sqlx::query_scalar(read)
+        .fetch_one(&mut *tx)
+        .await
+        .expect("configured-number locks");
+    assert!(
+        configured,
+        "a configured number reads the default-off switch"
+    );
+}

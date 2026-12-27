@@ -20,6 +20,9 @@ pub async fn business_texting_on(
     db: &mut PgConnection,
     business_number: Option<SendingNumber>,
 ) -> bool {
+    if business_number.is_none() {
+        return false;
+    }
     load_lines(db, (None, business_number))
         .await
         .is_ok_and(|lines| lines.business.texting_on && lines.business.number.is_some())
