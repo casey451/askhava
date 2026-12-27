@@ -7,7 +7,7 @@
 //! "Which fits best?" (`matching::Candidates::fit_step`) reads its replies without any of this.
 //! Requirements: INT-012, INT-013, INT-015.
 
-use crate::matching::{TradeAnswer, lone_number, names_trade, not_sure, rule_hits};
+use crate::matching::{Rule, TradeAnswer, lone_number, names_trade, not_sure, rule_hits};
 use crate::reply_words::{self, CLAUSE, NEGATIONS, trade_negated};
 
 /// Words that may stand between a denial or a wish and the option it refuses.
@@ -157,17 +157,31 @@ fn about_what_happens(said: &[Said], naming: Naming) -> bool {
     !said[naming.at].denied && next.is_some_and(|w| w.word == "to")
 }
 
+/// INT-012. All options share the same keywords. Convert the matcher's
+/// byte offsets to word positions once, before checking individual refusals.
+/// A reply containing only option numbers needs no trade keywords.
+fn keywords(folded: &str) -> Vec<(usize, &'static Rule)> {
+    if folded.bytes().all(|b| b.is_ascii_digit() || b == b' ') {
+        return Vec::new();
+    }
+    #[cfg(test)]
+    tests::MATCHES.with(|calls| calls.set(calls.get() + 1));
+    let mut hits = rule_hits(folded);
+    let padded = format!(" {folded} ");
+    for (at, _) in &mut hits {
+        *at = padded[..*at].matches(' ').count();
+    }
+    hits
+}
+
 /// Where the reply names `trade`: each non-generic word of its label, and the first word of each
 /// keyword phrase of the trade (longest phrase first). A trade's own name counts at every place
 /// ("I don't need a plumber tomorrow, I need a plumber today").
-fn namings(words: &[&str], trade: &str) -> Vec<Naming> {
-    let text = words.join(" ");
-    let padded = format!(" {text} ");
+fn namings(words: &[&str], trade: &str, hits: &[(usize, &Rule)]) -> Vec<Naming> {
     let mut found = at_words(words, |w| names_trade(w, trade));
-    let hits = rule_hits(&text).into_iter();
-    for (at, r) in hits.filter(|(_, r)| r.trade == trade) {
+    for &(at, r) in hits.iter().filter(|(_, r)| r.trade == trade) {
         found.push(Naming {
-            at: padded[..at].matches(' ').count(),
+            at,
             own_name: r.job_type.is_none(),
         });
         if r.job_type.is_none() {
@@ -197,7 +211,12 @@ pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
     let said = said(reply);
     let words: Vec<&str> = said.iter().map(|s| s.word.as_str()).collect();
     let folded = words.join(" ");
-    let named = |o: &&String| namings(&words, o).iter().any(|n| !refuses(&said, *n));
+    let matches = keywords(&folded);
+    let named = |o: &&String| {
+        namings(&words, o, &matches)
+            .iter()
+            .any(|n| !refuses(&said, *n))
+    };
     let hits: Vec<&String> = options.iter().filter(named).collect();
     if let Some(trade) = lone_number(&folded, options) {
         // "2 plumbing", where 2 is another option, chooses neither.
@@ -219,9 +238,11 @@ pub(crate) fn read(options: &[String], reply: &str) -> TradeAnswer {
 pub(crate) fn refused(options: &[String], reply: &str) -> Vec<String> {
     let said = said(reply);
     let words: Vec<&str> = said.iter().map(|s| s.word.as_str()).collect();
-    let numbered = lone_number(&words.join(" "), options);
+    let folded = words.join(" ");
+    let numbered = lone_number(&folded, options);
+    let matches = keywords(&folded);
     let only_refused = |option: &&String| {
-        let mut found = namings(&words, option);
+        let mut found = namings(&words, option, &matches);
         found.extend(number(&words).filter(|_| numbered == Some(*option)));
         let others = REFUSED_NAMES.iter().filter(|(t, _)| t == option);
         for (_, names) in others {
@@ -231,4 +252,33 @@ pub(crate) fn refused(options: &[String], reply: &str) -> Vec<String> {
         !found.is_empty() && found.iter().all(refusal)
     };
     options.iter().filter(only_refused).cloned().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TradeAnswer, read, refused};
+    use std::cell::Cell;
+
+    thread_local! {
+        pub(super) static MATCHES: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// INT-015. Checking a third option must never repeat the keyword scan.
+    #[test]
+    fn one_keyword_scan_per_answer_or_refusal() {
+        let options = ["plumbing_repair", "hvac_repair", "handyman"].map(String::from);
+        for (reply, answer, calls) in [
+            ("plumbing or AC", TradeAnswer::Unusable, 1),
+            ("unmatched", TradeAnswer::Unusable, 1),
+            ("2 plumbing", TradeAnswer::Unusable, 1),
+            ("2", TradeAnswer::Trade(options[1].clone()), 0),
+        ] {
+            MATCHES.with(|count| count.set(0));
+            assert_eq!(read(&options, reply), answer, "{reply}");
+            assert_eq!(MATCHES.with(Cell::get), calls, "{reply}");
+        }
+        MATCHES.with(|count| count.set(0));
+        assert_eq!(refused(&options, "not plumbing"), ["plumbing_repair"]);
+        assert_eq!(MATCHES.with(Cell::get), 1);
+    }
 }
