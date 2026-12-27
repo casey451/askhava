@@ -1872,7 +1872,7 @@ mod tests {
 
 #[cfg(test)]
 mod replay_boundary {
-    use super::{MAX_SAID, WORDS_MAX_CHARS, replay_said};
+    use super::{MAX_SAID, SAID_LINE_MAX_CHARS, replay_said};
     use secrecy::ExposeSecret;
 
     #[test]
@@ -1899,8 +1899,17 @@ mod replay_boundary {
             let capped = format!("{first}\n{exactly}");
             assert!(replay_said(&capped).expose_secret().is_empty());
         }
-        let long = format!("you {}", "a".repeat(2 * WORDS_MAX_CHARS + 1));
-        assert!(replay_said(&long).expose_secret().is_empty());
+        // Count characters, including the speaker prefix. A single oversized
+        // line must suppress even the valid lines on either side.
+        let prefix = "you ";
+        let body = "é".repeat(SAID_LINE_MAX_CHARS - prefix.chars().count());
+        let exact = format!("you first\n{prefix}{body}\nyou last");
+        assert_eq!(
+            replay_said(&exact).expose_secret(),
+            format!("first\n{body}\nlast")
+        );
+        let over = format!("you first\n{prefix}{body}é\nyou last");
+        assert!(replay_said(&over).expose_secret().is_empty());
         assert_eq!(
             replay_said("us hello\nyou sink\ninvalid\nyou leaks").expose_secret(),
             "sink\nleaks"
