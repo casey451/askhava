@@ -24,7 +24,7 @@ use laftly_payments::api::{BusinessId, detach_id, remove_saved_cards, removed_ca
 use laftly_picks::api::{Backup, end_for_leaving, waiting_picks_of};
 use laftly_quotes::api::LeavingQuotes;
 use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::business_auth::{BusinessPrincipal, Need};
 use crate::business_portal::{SensitiveChange, StepUpError, require_step_up};
@@ -141,6 +141,16 @@ pub async fn leave<D: CardDetach + Sync>(
     (answer, detach): (Option<&ReasonAnswer>, &D),
     now: Timestamp,
 ) -> Result<Left, LeaveError> {
+    let result = commit_leave(db, principal, answer, now).await?;
+    Ok(detach_cards(result, detach, ConfirmOn::Borrowed(db)).await)
+}
+
+async fn commit_leave(
+    db: &mut PgConnection,
+    principal: &BusinessPrincipal,
+    answer: Option<&ReasonAnswer>,
+    now: Timestamp,
+) -> Result<(Left, Vec<String>), LeaveError> {
     if !principal.owner {
         return Err(LeaveError::NotOwner);
     }
@@ -148,18 +158,7 @@ pub async fn leave<D: CardDetach + Sync>(
     // Only a recorded refusal should prompt for a code. A failed lookup
     // or refusal write must reach the route as a service failure.
     require_step_up(db, principal, step, now).await?;
-    let (mut left, cards) = leave_in_one(db, principal.business, answer, now).await?;
-    for card in &cards {
-        if detach.detach(card).await.is_err() {
-            left.detach_failed += 1;
-        } else if mark_detached(db, detach_id(card)).await.is_err() {
-            tracing::warn!("card detach confirmation pending");
-        }
-    }
-    if left.detach_failed > 0 {
-        tracing::warn!(failed = left.detach_failed, "saved card detach failed");
-    }
-    Ok(left)
+    leave_in_one(db, principal.business, answer, now).await
 }
 
 fn db_err<E>(_: E) -> LeaveError {
@@ -381,4 +380,64 @@ async fn leave_failure(
         }
         _ => LeaveError::Database,
     }
+}
+
+/// The served [`leave`] flow. Return the session checkout after committing
+/// departure, before contacting Stripe. Confirm each success before the
+/// next call so interrupted departures retry only outstanding cards.
+///
+/// # Errors
+///
+/// [`LeaveError`] if the owner cannot leave. After commit, the queued task
+/// recovers any missing detach confirmation.
+pub async fn leave_pooled<D: CardDetach + Sync>(
+    (pool, mut db): (&PgPool, PoolConnection<Postgres>),
+    principal: &BusinessPrincipal,
+    (answer, detach): (Option<&ReasonAnswer>, &D),
+    now: Timestamp,
+) -> Result<Left, LeaveError> {
+    let result = commit_leave(&mut db, principal, answer, now).await?;
+    drop(db);
+    Ok(detach_cards(result, detach, ConfirmOn::Pool(pool)).await)
+}
+
+/// Direct callers lend a connection. The served route checks one out
+/// only for a confirmation, releasing it before the next provider call.
+enum ConfirmOn<'a> {
+    Borrowed(&'a mut PgConnection),
+    Pool(&'a PgPool),
+}
+
+impl ConfirmOn<'_> {
+    async fn record(&mut self, card: Uuid) -> Result<(), HandlerError> {
+        match self {
+            Self::Borrowed(db) => mark_detached(db, card).await,
+            Self::Pool(pool) => {
+                let mut db = pool
+                    .acquire()
+                    .await
+                    .map_err(|_| HandlerError("card detach confirmation failed"))?;
+                mark_detached(&mut db, card).await
+            }
+        }
+    }
+}
+
+/// A failed confirmation leaves the durable retry in place.
+async fn detach_cards<D: CardDetach + Sync>(
+    (mut left, cards): (Left, Vec<String>),
+    detach: &D,
+    mut confirm: ConfirmOn<'_>,
+) -> Left {
+    for card in &cards {
+        if detach.detach(card).await.is_err() {
+            left.detach_failed += 1;
+        } else if confirm.record(detach_id(card)).await.is_err() {
+            tracing::warn!("card detach confirmation pending");
+        }
+    }
+    if left.detach_failed > 0 {
+        tracing::warn!(failed = left.detach_failed, "saved card detach failed");
+    }
+    left
 }
