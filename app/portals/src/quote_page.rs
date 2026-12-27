@@ -621,8 +621,7 @@ pub(crate) async fn load(
     let still_open = !is_final && paused.map_err(|_| PageError::Read)?;
     let quotes = shown_page(&mut db, job).await;
     let quotes = quotes.map_err(|_| PageError::Read)?;
-    let pick_open = status.takes_pick();
-    let tiers = if pick_open {
+    let tiers = if status.takes_pick() {
         quote_packages(&mut db, job, &quotes)
             .await
             .map_err(|_| PageError::Read)?
@@ -638,7 +637,7 @@ pub(crate) async fn load(
         request,
         still_open,
         live: !is_final,
-        pick_open,
+        pick_open: status.takes_pick(),
         csrf: asked.csrf,
         quotes,
     };

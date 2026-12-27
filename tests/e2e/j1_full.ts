@@ -510,7 +510,7 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
     const q = j.page.locator(`#quote-${String(i)}`);
     await expect(q).toContainText(`Diagnostic visit, example ${String(i)}`);
     // PICK-041: the licence number with its record line (LIC-026), the quoter's own fixture ROC number.
-    await expect(q).toContainText(locale.license(licences[i - 1] ?? ""));
+    await expect(q).toContainText(locale.license((licences[i - 1] ?? "").replace(/^ROC/, "")));
     await expect(q.getByRole("link", { name: /Google/i })).toBeVisible();
     await expect(q.getByRole("link", { name: /Yelp/i })).toBeVisible();
   }

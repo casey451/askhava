@@ -43,6 +43,7 @@ One line per source file, copied from the first line of the file's own header.
 - `src/job_language.rs`: Which language a homeowner's page or text about a job is shown in.
 - `src/job_texts.rs`: Sends the texts a job event owes the homeowner, such as first quote and pick lapsed.
 - `src/lib.rs`: Turns a homeowner's text or web chat into a request that businesses can quote.
+- `src/job_texts/check_ins.rs`: Sends check-ins by email when the homeowner cannot receive a text.
 - `src/limits.rs`: Rate limits on new requests, and the shared check every module's limits run through.
 - `src/link_shutoff.rs`: Shuts off a homeowner's quote-page links when an address they were sent to is replaced.
 - `src/matching.rs`: Reads the trade and job type from keywords, and asks when they are unclear.

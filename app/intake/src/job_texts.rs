@@ -9,6 +9,9 @@
 //! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-021, TXT-022, TXT-029, TXT-031,
 //! TXT-034, TXT-040, TXT-042.
 
+mod check_ins;
+
+use check_ins::{check_in_by_email, homeowner_line_paused};
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -23,11 +26,10 @@ use laftly_jobs::api::{
     lock_for_quote_change, text_due,
 };
 use laftly_messaging::api::{
-    Audience, CheckInFacts, CheckInSender, EmailClass, Exemption, Language, NewEmail, NewText,
-    Notice, OnDomain, PostalAddress, Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES,
-    UpdateChannel, enqueue_exempt, homeowner_has_email, queue_check_in_email, queue_email,
-    queue_page_pick_done_email, queue_update_email, render, send_window, spanish_switch,
-    update_channel,
+    Audience, EmailClass, Exemption, Language, NewEmail, NewText, Notice, OnDomain, PostalAddress,
+    Recipient, Registry, Relation, SendWindow, UPDATE_TEMPLATES, UpdateChannel, enqueue_exempt,
+    homeowner_has_email, queue_email, queue_page_pick_done_email, queue_update_email, render,
+    send_window, spanish_switch, update_channel,
 };
 use laftly_picks::api::{
     PICK_LAPSED_TEMPLATE, PICK_MOVED_TEMPLATE, backup_text, ended_businesses, lapse_plan,
@@ -489,53 +491,6 @@ async fn lapsed_by_email(
         .await
         .map_err(|_| IntakeError::Outbox)?;
     if created {
-        tx.commit()
-            .await
-            .map_err(database_failure(IntakeError::Database))?;
-    }
-    Ok(())
-}
-
-/// TXT-034, JOB-015: only a failed text gate can send a check-in by email. Recheck the job
-/// under lock and commit the link only with a newly queued email (SEC-037).
-async fn check_in_by_email(
-    db: &mut PgConnection,
-    keys: &JobTextKeys,
-    text: &JobText,
-    (contact, language): (Uuid, &str),
-    now: Timestamp,
-) -> Result<(), IntakeError> {
-    let Some(postal) = email_postal(db, keys, text, contact).await? else {
-        return Ok(());
-    };
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
-    let status = lock_for_quote_change(&mut tx, text.job)
-        .await
-        .map_err(|_| IntakeError::Job)?;
-    if !status.takes_check_ins() || !due(&mut tx, text).await? {
-        return Ok(());
-    }
-    let day = if text.template == CHECK_IN_DAY3 {
-        3
-    } else {
-        14
-    };
-    let job_number = job_number(&mut tx, text.job)
-        .await
-        .map_err(|_| IntakeError::Job)?;
-    let token = live_or_issue(&mut tx, &keys.link, text.job, now)
-        .await
-        .map_err(|_| IntakeError::Job)?;
-    let sender = CheckInSender::from_postal(keys.outbox.clone(), postal);
-    let to = (contact, language_from_code(language));
-    let message = (CheckInFacts { job_number, day }, token.as_str());
-    if queue_check_in_email(&mut tx, &sender, to, message, now)
-        .await
-        .map_err(|_| IntakeError::Outbox)?
-    {
         tx.commit()
             .await
             .map_err(database_failure(IntakeError::Database))?;
@@ -1144,14 +1099,4 @@ async fn defer_link(
     let attempt = i32::try_from(waits + 1).map_err(|_| IntakeError::Template)?;
     values.insert("link_waits".to_owned(), json!(attempt));
     hold(db, &next, now + laftly_core::api::backoff(attempt)).await
-}
-
-/// TXT-021, TXT-022: read the stored switch and provider state, independent of the
-/// sending number, which the outbox worker supplies at delivery.
-async fn homeowner_line_paused(db: &mut PgConnection) -> Result<bool, IntakeError> {
-    let line = laftly_messaging::api::load_lines(db, (None, None))
-        .await
-        .map_err(|_| IntakeError::Database)?
-        .homeowner;
-    Ok(!line.texting_on || line.state.paused())
 }
