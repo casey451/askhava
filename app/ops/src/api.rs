@@ -506,5 +506,5 @@ pub async fn unmarked_open_alerts(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }

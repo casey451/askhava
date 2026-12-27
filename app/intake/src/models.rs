@@ -563,7 +563,7 @@ pub(crate) async fn keyword_event(db: &mut PgConnection, id: Uuid) -> Result<boo
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The emergency events of request `conversation`, oldest first.

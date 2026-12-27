@@ -524,5 +524,5 @@ pub async fn confirmed_businesses(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }

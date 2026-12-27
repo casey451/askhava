@@ -190,7 +190,10 @@ pub async fn prior_auto_outcome(
     pick: Uuid,
     at: Timestamp,
 ) -> Result<Option<OffSessionOutcome>, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let Some(last) = latest(&mut conn, pick).await? else {
         return Ok(None);
     };
@@ -218,7 +221,10 @@ pub async fn prior_auto_outcome(
 /// PICK-048. The business may have finished a manual press between our first read
 /// and the intent lock. Keep that press's repair window and never confirm again.
 async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     if latest(&mut conn, pick)
         .await?
         .is_some_and(|l| !l.status.undecided())

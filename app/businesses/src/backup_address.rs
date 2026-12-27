@@ -381,7 +381,7 @@ pub async fn member_or_backup(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| TeamError::Database)
+    .map_err(database_failure(TeamError::Database))
 }
 
 /// BIZ-043, PICK-037: each mailbox a notice of `purpose` goes to, paired with its member:

@@ -1541,7 +1541,7 @@ async fn has_consent_record(db: &mut PgConnection, id: Uuid) -> Result<bool, Int
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// Whether vault contact `contact` may be texted as a homeowner: only someone who wrote first and

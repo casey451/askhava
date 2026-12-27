@@ -263,7 +263,7 @@ pub async fn latest_request_language(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// SEC-014, TXT-031: the jobs of the open request of the homeowner whose vault
