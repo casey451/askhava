@@ -248,6 +248,15 @@ async fn td_int_47_no_reply_sends_the_card_after_30_minutes(mut db: Db) {
     .execute(&mut *db)
     .await
     .expect("sent");
+    // L-1919. A malformed wait cannot approve the card or leave another timer.
+    let before = tasks(&mut db, CARD_TIMER_KIND).await;
+    for seconds in [i64::MAX, -1, 0] {
+        let mut invalid = watch.clone();
+        invalid.wait = SignedDuration::from_secs(seconds);
+        assert!(card_timer_step(&mut db, &invalid, watch.due).await.is_err());
+    }
+    assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, before);
+    assert_eq!(tasks(&mut db, CARDS_APPROVED_KIND).await, 0);
     assert_eq!(card_timer_step(&mut db, &watch, watch.due).await, Ok(false));
     let wait = timer(&mut db).await;
     assert_eq!(wait.due, watch.due + AUTO_SEND_AFTER);
