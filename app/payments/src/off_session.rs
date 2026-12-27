@@ -20,7 +20,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::charge::{IntentStripe, confirm_and_pay, latest, press_status, repeat_press};
+use crate::charge::{IntentStripe, confirm_and_pay, intent_of, latest, press_status, repeat_press};
 use crate::models::{BusinessId, ChargeError, ChargeOutcome, PickNow, Press};
 
 /// The off-session confirm a PICK-048 charge needs beyond [`IntentStripe`]: Stripe's confirm with
@@ -167,7 +167,8 @@ pub enum OffSessionOutcome {
     NotFiled,
     /// The card the box was ticked with is not the saved card now: nothing charged (PICK-056).
     CardChanged,
-    /// Stripe says `pi_…` succeeded; the release waits on the verified event (PICK-022).
+    /// The pick's PaymentIntent succeeded through either a manual or an automatic
+    /// confirm. Release still waits on the verified event (PICK-022).
     Charged(String),
     /// Stripe has not decided or could not be reached; the 30-minute check asks it (FEE-019).
     Undecided,
@@ -199,15 +200,14 @@ pub async fn prior_auto_outcome(
     };
     let automatic = press_status(&mut conn, pick, pick).await?;
     drop(conn);
-    if automatic.is_none() && !last.status.undecided() {
+    if automatic.is_none() && !last.status.undecided() && !last.status.paid() {
         return Ok(Some(OffSessionOutcome::FellBack));
     }
-    let status = automatic.unwrap_or(last.status);
-    let answer = repeat_press(pool, stripe, pick, status, at).await?;
+    // A later manual press can supersede an automatic decline. Reconcile
+    // the latest attempt on the pick's one intent, regardless of who paid.
+    let answer = repeat_press(pool, stripe, pick, last.status, at).await?;
     let outcome = match answer {
-        ChargeOutcome::Succeeded(intent) if automatic.is_some() => {
-            OffSessionOutcome::Charged(intent)
-        }
+        ChargeOutcome::Succeeded(intent) => OffSessionOutcome::Charged(intent),
         ChargeOutcome::Pending | ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
         ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) if automatic.is_some() => {
             stop_card_fix(pool, pick, at).await?;
@@ -225,11 +225,16 @@ async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, Ch
         .acquire()
         .await
         .map_err(database_failure(ChargeError::Database))?;
-    if latest(&mut conn, pick)
-        .await?
-        .is_some_and(|l| !l.status.undecided())
-        && press_status(&mut conn, pick, pick).await?.is_none()
-    {
+    let Some(last) = latest(&mut conn, pick).await? else {
+        return Ok(OffSessionOutcome::Undecided);
+    };
+    if last.status.paid() {
+        return intent_of(&mut conn, pick)
+            .await?
+            .map(OffSessionOutcome::Charged)
+            .ok_or(ChargeError::Database);
+    }
+    if !last.status.undecided() && press_status(&mut conn, pick, pick).await?.is_none() {
         return Ok(OffSessionOutcome::FellBack);
     }
     Ok(OffSessionOutcome::Undecided)
@@ -275,7 +280,9 @@ pub async fn charge_off_session(
     let outcome = confirm_and_pay(pool, &OffSession(stripe), secret, &press, at).await?;
     Ok(match outcome {
         ChargeOutcome::Succeeded(intent) => OffSessionOutcome::Charged(intent),
-        ChargeOutcome::Pending => held_outcome(pool, charge.pick).await?,
+        ChargeOutcome::Pending | ChargeOutcome::AlreadyPaid => {
+            held_outcome(pool, charge.pick).await?
+        }
         ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
         ChargeOutcome::OverLimit => OffSessionOutcome::OverLimit,
         ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) => {
@@ -283,7 +290,7 @@ pub async fn charge_off_session(
             OffSessionOutcome::FellBack
         }
         ChargeOutcome::MovedOn => moved_on(pool, charge).await?,
-        ChargeOutcome::Paused | ChargeOutcome::AlreadyPaid => OffSessionOutcome::FellBack,
+        ChargeOutcome::Paused => OffSessionOutcome::FellBack,
     })
 }
 

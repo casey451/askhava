@@ -192,7 +192,7 @@ pub enum AutoConfirmed {
     Skipped(Skip),
     /// The tick was voided and the business told; the normal Confirm step runs.
     Voided(Void),
-    /// The one off-session charge was tried; `payments` says how it went (PICK-048).
+    /// The outcome of an automatic charge or a previously recorded press (PICK-048).
     Tried(OffSessionOutcome),
 }
 

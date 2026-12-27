@@ -100,3 +100,53 @@ async fn pending_manual_confirm_blocks_an_automatic_attempt(pool: PgPool) {
     assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
     assert_eq!(stripe.calls(), calls);
 }
+
+/// A manual success is terminal, even when no automatic attempt was made.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_paid_manual_press_never_falls_back_to_confirm(pool: PgPool) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(|| panic!("a recorded success needs no provider read"));
+    stripe.press = Some(succeeded);
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(55)).await;
+    assert_eq!(
+        manual,
+        Ok(ChargeOutcome::Succeeded("pi_FakeT209".to_owned()))
+    );
+    let calls = stripe.calls();
+    let paid = AutoConfirmed::Tried(OffSessionOutcome::Charged("pi_FakeT209".to_owned()));
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, paid);
+    assert_eq!(stripe.calls(), calls);
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+}
+
+/// A manual attempt can be the first press or follow an automatic decline.
+async fn settle_manual(w: World, mut stripe: FakeStripe) {
+    stripe.press = Some(|| Err(AdapterError::OutcomeUnknown));
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(60)).await;
+    assert_eq!(manual, Ok(ChargeOutcome::Pending));
+    let calls = stripe.calls();
+    stripe.answer = || intent("processing");
+    let pending = AutoConfirmed::Tried(OffSessionOutcome::Undecided);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
+    stripe.answer = succeeded;
+    let paid = AutoConfirmed::Tried(OffSessionOutcome::Charged("pi_FakeT209".to_owned()));
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, paid);
+    stripe.answer = || panic!("a settled payment needs no provider read");
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, paid);
+    assert_eq!(stripe.calls(), calls);
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn replay_recognizes_a_manual_payment_settled_by_stripe(pool: PgPool) {
+    settle_manual(ready(pool).await, FakeStripe::new(succeeded)).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_automatic_decline_cannot_mask_a_newer_manual_payment(pool: PgPool) {
+    let w = ready(pool).await;
+    let stripe = FakeStripe::new(declined);
+    let fallback = AutoConfirmed::Tried(OffSessionOutcome::FellBack);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
+    settle_manual(w, stripe).await;
+}
