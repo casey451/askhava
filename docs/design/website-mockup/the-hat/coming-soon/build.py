@@ -24,4 +24,4 @@ page='''<!doctype html>
 '''
 for f in('index.html','404.html'):open(out+f,'w').write(page)
 for f in('gate.js','sw.js','soon.js'):shutil.copy(H+f,out+f)
-open(out+'.nojekyll','w').close();open(out+'robots.txt','w').write('User-agent: *\nDisallow: /\n');print(len(L),'files locked')
+open(out+'.nojekyll','w').close();open(out+'robots.txt','w').write('User-agent: *\nDisallow: /site/\nDisallow: /v/\n');print(len(L),'files locked')
