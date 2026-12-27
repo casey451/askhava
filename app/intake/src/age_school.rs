@@ -262,6 +262,7 @@ fn is_word(c: char) -> bool {
 fn cut_marks(raw: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let (mut start, mut run) = (0, None);
+    let mut ordinal_start = None;
     for (i, c) in raw.char_indices() {
         if !is_word(c) {
             run = run.or(Some(i));
@@ -269,7 +270,10 @@ fn cut_marks(raw: &str) -> Vec<&str> {
         }
         let Some(r) = run.take() else { continue };
         let joiner = raw[r..i].chars().all(|m| m == '/' || DASHES.contains(&m));
-        if !joiner && !ordinal_dot(raw, r) {
+        let ordinal = raw[r..].starts_with('.')
+            && raw[..r].ends_with(|c: char| c.is_ascii_digit())
+            && r >= *ordinal_start.get_or_insert_with(|| first_ordinal_dot(raw));
+        if !joiner && !ordinal {
             out.push(&raw[start..i]);
             start = i;
         }
@@ -278,17 +282,26 @@ fn cut_marks(raw: &str) -> Vec<&str> {
     out
 }
 
-/// Whether the mark at `i` in `raw` is the `.` of a digit ordinal or number (`6.º`, `6.o`, `1.5`).
-fn ordinal_dot(raw: &str, i: usize) -> bool {
-    if !raw[i..].starts_with('.') {
-        return false;
+/// Earliest byte where a dot after a digit can stay in this token (INT-038).
+/// After the last non-digit letter or number, all remaining words fold to digits.
+/// Otherwise only the final digit can introduce a Spanish ending. Classify it
+/// once so a long dotted number never asks us to fold overlapping suffixes.
+fn first_ordinal_dot(raw: &str) -> usize {
+    let Some(last_other) = raw.rfind(|c: char| c.is_alphanumeric() && !c.is_ascii_digit()) else {
+        return 0;
+    };
+    let Some(digit) = raw.rfind(|c: char| c.is_ascii_digit()) else {
+        return raw.len();
+    };
+    if digit > last_other {
+        return last_other;
     }
-    let after_digit = raw[..i]
-        .chars()
-        .next_back()
-        .is_some_and(|c| c.is_ascii_digit());
-    let rest = fold(&raw[i + 1..]).replace(' ', "").replace('º', "o");
-    after_digit && (rest.chars().all(|c| c.is_ascii_digit()) || ES_ENDINGS.contains(&rest.as_str()))
+    let ending = fold(&raw[digit + 1..]).replace(' ', "").replace('º', "o");
+    if ES_ENDINGS.contains(&ending.as_str()) {
+        digit + 1
+    } else {
+        raw.len()
+    }
 }
 
 /// `raw` cut at each inner `/` and after each dash, so `high-school` and `school/college` read as
@@ -732,4 +745,22 @@ fn pickup_after(w: &[Word], end: usize) -> bool {
             (key(w, end), key(w, end + 1)),
             ("pick", "up") | ("drop", "off")
         ) && !w[end].clause_end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cut_marks;
+
+    /// INT-038. Keep numeric runs intact, and join a Spanish ending
+    /// only to the last digit. Ordinary sentence stops still split the words.
+    #[test]
+    fn dotted_numbers_and_school_ordinals_keep_their_boundaries() {
+        assert_eq!(cut_marks("a.b.1.5"), ["a.", "b.", "1.5"]);
+        assert_eq!(cut_marks("1.6.º"), ["1.", "6.º"]);
+        assert_eq!(cut_marks("3.e.r"), ["3.e.", "r"]);
+        assert_eq!(cut_marks("7.MÓ"), ["7.MÓ"]);
+        assert_eq!(cut_marks("8.grade"), ["8.", "grade"]);
+        let number = "1.".repeat(10_000);
+        assert_eq!(cut_marks(&number), [number.as_str()]);
+    }
 }
