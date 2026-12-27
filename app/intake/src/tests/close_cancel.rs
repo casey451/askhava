@@ -267,3 +267,29 @@ fn polite_cancel_across_a_comma() {
         assert_eq!(close_reading(words, &[]), CloseReading::Mention, "{words}");
     }
 }
+
+/// JOB-019, JOB-020. Long filler runs preserve politeness, including when
+/// the only polite word sits between two runs of ordinary filler.
+#[test]
+fn long_filler_keeps_its_original_intent() {
+    let lead = "ok ".repeat(5_000);
+    let spanish = "hola ".repeat(5_000);
+    for (words, reading) in [
+        (
+            format!("{lead}please {lead}cancel all thanks"),
+            CloseReading::Intent,
+        ),
+        (format!("{lead}cancel"), CloseReading::Mention),
+        (
+            format!("{spanish}por favor {spanish}cancelar gracias"),
+            CloseReading::Intent,
+        ),
+        (
+            format!("{spanish}no quiero cancelar"),
+            CloseReading::Mention,
+        ),
+        (lead, CloseReading::Other),
+    ] {
+        assert_eq!(close_reading(&words, &[]), reading);
+    }
+}
