@@ -55,6 +55,17 @@ def check_paths(
     return problems
 
 
+def transcript_records(lines: Iterable[str]) -> Iterable[dict[str, Any]]:
+    """Yield only decoded objects. Unreadable lines contribute no evidence or usage."""
+    for line in lines:
+        try:
+            record = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(record, dict):
+            yield record
+
+
 def models_in_transcript(lines: Iterable[str]) -> list[str]:
     """Model IDs the session records itself wrote (one JSON object per line).
 
@@ -62,12 +73,8 @@ def models_in_transcript(lines: Iterable[str]) -> list[str]:
     session transcript carries. Synthetic entries (no model call) are ignored.
     """
     found: list[str] = []
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        message = record.get("message") if isinstance(record, dict) else None
+    for record in transcript_records(lines):
+        message = record.get("message")
         model = message.get("model") if isinstance(message, dict) else None
         if isinstance(model, str) and not model.startswith("<"):
             found.append(model)
@@ -133,15 +140,11 @@ def usage_in_transcript(lines: Iterable[str]) -> dict[str, int]:
     Each reply counts once (D-3475): Claude Code writes one line per content block of a reply, each
     repeating its `message.id` and `usage`, so the last such line of each string id gives that reply's
     usage, and a line without a string id counts once on its own. Bad JSON, non-object and usage-less
-    lines count nothing."""
+    lines count nothing. Only nonnegative integer counts are included, excluding booleans."""
     replies: dict[str, dict[str, Any]] = {}
     anonymous: list[dict[str, Any]] = []
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        message = record.get("message") if isinstance(record, dict) else None
+    for record in transcript_records(lines):
+        message = record.get("message")
         usage = message.get("usage") if isinstance(message, dict) else None
         if not isinstance(usage, dict):
             continue
@@ -153,7 +156,7 @@ def usage_in_transcript(lines: Iterable[str]) -> dict[str, int]:
     for usage in [*replies.values(), *anonymous]:
         for key in USAGE_FIELDS:
             value = usage.get(key)
-            totals[key] += value if isinstance(value, int) else 0
+            totals[key] += value if type(value) is int and value >= 0 else 0
     return totals
 
 
@@ -166,12 +169,8 @@ def turns_in_transcript(lines: Iterable[str]) -> int:
     counts once on its own."""
     seen: set[str] = set()
     anonymous = 0
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        message = record.get("message") if isinstance(record, dict) else None
+    for record in transcript_records(lines):
+        message = record.get("message")
         if not isinstance(message, dict) or not isinstance(message.get("usage"), dict):
             continue
         if isinstance(message.get("id"), str):
@@ -268,7 +267,7 @@ def _graph_tasks(tasks_text: str | None) -> list[Any] | None:
     if tasks_text is None:
         return None
     try:
-        tasks = json.loads(tasks_text).get("tasks", [])
-    except (ValueError, AttributeError):
+        tasks = json.loads(tasks_text).get("tasks")
+    except (ValueError, AttributeError, RecursionError):
         return None
     return tasks if isinstance(tasks, list) else None
