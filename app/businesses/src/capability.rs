@@ -33,9 +33,7 @@ use crate::holding::{Known, holding};
 use crate::license_reapply::{lift_no_cover, shipped};
 use crate::models::{self, BusinessesError, db};
 use crate::rules::JobTypeChoice;
-use crate::service::{
-    Ticks, coverage_keys, pause_for_rule, report_edit, set_job_types, set_ticks, set_towns,
-};
+use crate::service::{coverage_keys, pause_for_rule, report_edit, set_job_types, set_towns};
 use crate::status::{AccountStatus, PauseReason};
 
 /// The largest typed amount accepted, in cents ($10,000,000); a larger one does not parse
@@ -391,14 +389,6 @@ pub async fn save_capability(
     let kept = kept_ticks(&offer, answers);
     set_job_types(&mut tx, id, &kept, &choices(&offer), actor).await?;
     set_towns(&mut tx, id, &towns, actor).await?;
-    let b = models::read(&mut tx, id).await?;
-    let ticks = Ticks {
-        overflow_on: b.overflow_on,
-        speaks_spanish: b.speaks_spanish,
-        insurance: b.insurance,
-        after_hours: b.after_hours,
-    };
-    set_ticks(&mut tx, id, ticks, actor).await?;
     let after_hours_held = store_after_hours(&mut tx, id, answers.after_hours, now).await?;
     store(&mut tx, id, answers.capability, now).await?;
     let entry = AuditEntry {
