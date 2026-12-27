@@ -16,7 +16,7 @@ use laftly_businesses::api::members;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_payments::api::{
     BusinessId, JoinDates, OffSessionCharge, OffSessionOutcome, OffSessionStripe, Standing,
-    charge_off_session, fee_due, pick_fee, saved_card_of,
+    charge_off_session, fee_due, pick_fee, prior_auto_outcome, saved_card_of,
 };
 use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of, stripe_answer_filed,
@@ -288,6 +288,12 @@ pub async fn auto_confirm(
     waiver: WaiverFacts<'_>,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
+    if let Some(outcome) = prior_auto_outcome(pool, stripe, pick, at)
+        .await
+        .map_err(|_| PicksError::Database)?
+    {
+        return Ok(AutoConfirmed::Tried(outcome));
+    }
     let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
     let Some(stored) = waiting(&mut db, pick).await? else {
         return Ok(AutoConfirmed::Skipped(Skip::NothingToCharge));

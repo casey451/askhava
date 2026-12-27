@@ -19,7 +19,7 @@ use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::charge::{IntentStripe, confirm_and_pay};
+use crate::charge::{IntentStripe, confirm_and_pay, latest, press_status, repeat_press};
 use crate::models::{BusinessId, ChargeError, ChargeOutcome, PickNow, Press};
 
 /// The off-session confirm a PICK-048 charge needs beyond [`IntentStripe`]: Stripe's confirm with
@@ -177,6 +177,57 @@ pub enum OffSessionOutcome {
     FellBack,
 }
 
+/// Reconcile an existing attempt before checking eligibility for a new automatic
+/// charge (PICK-048, FEE-016). This can read Stripe but never confirms an intent.
+/// Only an automatic attempt can end a legacy automatic repair window.
+///
+/// # Errors
+/// [`ChargeError::Database`] when the attempt or its outcome cannot be read or stored.
+pub async fn prior_auto_outcome(
+    pool: &PgPool,
+    stripe: &impl PaymentsAdapter,
+    pick: Uuid,
+    at: Timestamp,
+) -> Result<Option<OffSessionOutcome>, ChargeError> {
+    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let Some(last) = latest(&mut conn, pick).await? else {
+        return Ok(None);
+    };
+    let automatic = press_status(&mut conn, pick, pick).await?;
+    drop(conn);
+    if automatic.is_none() && !last.status.undecided() {
+        return Ok(Some(OffSessionOutcome::FellBack));
+    }
+    let status = automatic.unwrap_or(last.status);
+    let answer = repeat_press(pool, stripe, pick, status, at).await?;
+    let outcome = match answer {
+        ChargeOutcome::Succeeded(intent) if automatic.is_some() => {
+            OffSessionOutcome::Charged(intent)
+        }
+        ChargeOutcome::Pending | ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
+        ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) if automatic.is_some() => {
+            stop_card_fix(pool, pick, at).await?;
+            OffSessionOutcome::FellBack
+        }
+        _ => OffSessionOutcome::FellBack,
+    };
+    Ok(Some(outcome))
+}
+
+/// PICK-048. The business may have finished a manual press between our first read
+/// and the intent lock. Keep that press's repair window and never confirm again.
+async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, ChargeError> {
+    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    if latest(&mut conn, pick)
+        .await?
+        .is_some_and(|l| !l.status.undecided())
+        && press_status(&mut conn, pick, pick).await?.is_none()
+    {
+        return Ok(OffSessionOutcome::FellBack);
+    }
+    Ok(OffSessionOutcome::Undecided)
+}
+
 /// PICK-048, PICK-056, FEE-014, FEE-016, FEE-041: the one off-session charge of
 /// `charge`'s pick (see the module docs for the order of checks). Never retried here.
 ///
@@ -189,6 +240,9 @@ pub async fn charge_off_session(
     charge: &OffSessionCharge<'_>,
     at: Timestamp,
 ) -> Result<OffSessionOutcome, ChargeError> {
+    if let Some(outcome) = prior_auto_outcome(pool, stripe, charge.pick, at).await? {
+        return Ok(outcome);
+    }
     if !charge.answer_filed {
         return Ok(OffSessionOutcome::NotFiled);
     }
@@ -211,7 +265,8 @@ pub async fn charge_off_session(
     let outcome = confirm_and_pay(pool, &OffSession(stripe), secret, &press, at).await?;
     Ok(match outcome {
         ChargeOutcome::Succeeded(intent) => OffSessionOutcome::Charged(intent),
-        ChargeOutcome::Pending | ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
+        ChargeOutcome::Pending => held_outcome(pool, charge.pick).await?,
+        ChargeOutcome::StripeDown => OffSessionOutcome::Undecided,
         ChargeOutcome::OverLimit => OffSessionOutcome::OverLimit,
         ChargeOutcome::Declined(_) | ChargeOutcome::NeedsApproval(_) => {
             stop_card_fix(pool, charge.pick, at).await?;
