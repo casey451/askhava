@@ -1431,26 +1431,8 @@ async fn send_quote(
             note_returned(links, link, &problems).await?;
             Ok(Sent::Page(again(&form, csrf, posted, &problems)))
         }
-        Checked::Ready(quote, facts, minutes, schedule) => {
-            let stored = submit_scheduled_quote_with_facts(
-                &mut tx,
-                (job, business),
-                &quote,
-                &facts,
-                schedule,
-                now,
-            );
-            if stored.await.map_err(failed)? != Submitted::Saved {
-                return Err(Stop::NotFound);
-            }
-            // PICK-040. Only a saved quote can contribute to the pilot scorecard.
-            if let Some(minutes) = minutes
-                && !record_quote_minutes(&mut tx, (job, business), minutes)
-                    .await
-                    .map_err(failed)?
-            {
-                return Err(Stop::Failed);
-            }
+        Checked::Ready(ready) => {
+            save_quote(&mut tx, link, &ready, now).await?;
             let action = not_a_fit_action(job, token);
             let choice = NotAFitChoice {
                 action: &action,
@@ -1485,14 +1467,40 @@ struct Problems {
     warning: Option<LargestWarning>,
 }
 
+/// The quote and optional pilot timing from the same checked form (PICK-040).
+struct ReadyQuote {
+    quote: laftly_quotes::api::Quote,
+    facts: laftly_quotes::api::QuoteFacts,
+    minutes: Option<i32>,
+    schedule: Option<VisitSchedule>,
+}
+
+/// PICK-040: keep the timing in the link transaction, only for a saved quote.
+async fn save_quote(
+    tx: &mut PgConnection,
+    link: JobLink,
+    ready: &ReadyQuote,
+    now: Timestamp,
+) -> Result<(), Stop> {
+    let ids = (link.job, link.business);
+    let stored =
+        submit_scheduled_quote_with_facts(tx, ids, &ready.quote, &ready.facts, ready.schedule, now);
+    if stored.await.map_err(failed)? != Submitted::Saved {
+        return Err(Stop::NotFound);
+    }
+    if let Some(minutes) = ready.minutes
+        && !record_quote_minutes(tx, ids, minutes)
+            .await
+            .map_err(failed)?
+    {
+        return Err(Stop::Failed);
+    }
+    Ok(())
+}
+
 /// A checked post: ready to store, or the form again.
 enum Checked {
-    Ready(
-        laftly_quotes::api::Quote,
-        laftly_quotes::api::QuoteFacts,
-        Option<i32>,
-        Option<VisitSchedule>,
-    ),
+    Ready(ReadyQuote),
     Again(Problems),
 }
 
@@ -1540,7 +1548,12 @@ async fn checked(
             {
                 return Ok(Checked::Again(Problems::default()));
             }
-            Checked::Ready(quote, *facts, *minutes, *schedule)
+            Checked::Ready(ReadyQuote {
+                quote,
+                facts: *facts,
+                minutes: *minutes,
+                schedule: *schedule,
+            })
         }
         Err(bounce) => Checked::Again(bounced(bounce)),
     })

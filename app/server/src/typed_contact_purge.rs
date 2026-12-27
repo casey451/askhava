@@ -1,6 +1,6 @@
-//! The daily delete of contacts made from a typed number that nobody proved.
+//! The daily delete of unused contacts made from numbers typed in web chat.
 //!
-//! The web chat stores a typed number before its code is checked. After 48 hours it goes, unless a
+//! The web chat stores a typed number before its code is checked. After 48 hours from typing or verification it goes, unless a
 //! module holds a record of it ([`held`]). The order of the steps keeps a contact somebody is about
 //! to use: `privacy` locks the contact and its mark, then `messaging` locks the number's opt-outs
 //! and messages, and only then is each module asked, one statement at a time, so a row committed
@@ -29,9 +29,9 @@ enum Held {
     Nothing,
 }
 
-/// PRIV-032: deletes every contact made from a typed number at least 48 hours before `now` that has
-/// no verified code, request, job, consent record, opt-out event, stated name or any other record,
-/// and is not in use; reads `most` at a time and returns how many went. One that fails does not
+/// PRIV-032: deletes unused web contacts 48 hours after typing or the latest verification,
+/// provided no request, job, consent record, opt-out event, stated name or other record keeps them.
+/// Reads `most` at a time and returns how many went. One that fails does not
 /// stop the others. Safe to run twice.
 ///
 /// # Errors

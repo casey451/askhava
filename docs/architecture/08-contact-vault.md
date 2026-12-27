@@ -76,7 +76,7 @@ These are the only ways to open a homeowner's details. The list is `GRANTS` in `
 | Phone | Kept sealed with the texting-permission records until 5 years after the last message |
 | Words in `message_body` | 30 days after they were stored |
 | The texting provider's copy of a text | 31 days, deleted through its interface |
-| A typed number never proven or used | 48 hours |
+| Unused number typed in web chat | Eligible for daily deletion 48 hours after entry or the latest successful web chat verification. Active chats, holds and linked records protect it. |
 | Cleaned job text | 3 years after the job closes |
 
 - **"Delete my data"** in the homeowner's portal removes contact details, photos, job text and feedback at once. It leaves the answers and property records until the timed clean-up. [Status](../status.md) lists this as work to finish before launch.

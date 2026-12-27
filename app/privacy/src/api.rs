@@ -82,6 +82,7 @@ pub use crate::suppression_phone::phone_for_index;
 pub use crate::typed_contact::{
     DueContact, IN_USE, TYPED_CONTACT_DELETED, TYPED_CONTACT_LIFE, claim_typed_contact,
     delete_typed_contact, keep_typed_contact, store_typed_contact, typed_contacts_due,
+    verify_web_contact,
 };
 pub use crate::update_email::{
     UPDATE_EMAIL_BOUNCED, UPDATE_EMAIL_CONFIRMED, UPDATE_EMAIL_STORED, UpdateAddress, UpdateEmail,

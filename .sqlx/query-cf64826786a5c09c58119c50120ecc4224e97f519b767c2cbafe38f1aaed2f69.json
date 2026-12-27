@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.contact_id FROM privacy.typed_contact t JOIN privacy.contact c ON c.id = t.contact_id WHERE t.contact_id > $1 AND c.created_at <= $2 AND t.last_found_at <= $3 ORDER BY t.contact_id LIMIT $4",
+  "query": "SELECT t.contact_id FROM privacy.typed_contact t JOIN privacy.contact c ON c.id = t.contact_id WHERE t.contact_id > $1 AND GREATEST(c.created_at, t.web_verified_at) <= $2 AND t.last_found_at <= $3 ORDER BY t.contact_id LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -27,5 +27,5 @@
       false
     ]
   },
-  "hash": "c3ef9c9e150d34d14b6e083900367ee6633ab9f981e3d9dde3964a5686c31bab"
+  "hash": "cf64826786a5c09c58119c50120ecc4224e97f519b767c2cbafe38f1aaed2f69"
 }

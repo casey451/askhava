@@ -108,7 +108,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - **Vendors may say no.** Twilio has not approved the texting campaign, and Stripe has not confirmed the fee model.
 - **Rare payment cases.** If a pick ends while its confirmation page loads, Laftly now queues cancellation of an unpaid payment (T953). It does not check older payments for this problem. Cancellation, refund recovery and card inquiries still need Stripe test-mode verification.
 - **Missed emergencies.** A report such as "400 smoke kitchen dr" now triggers the 911 warning. A smoke word in a numbered street name can still be mistaken for part of the address when the message gives no other sign of danger.
-- **Phone numbers kept too long.** A number proven with a code in the web chat, with no request after it, has no delete date yet.
+- **Unused web chat numbers.** The daily cleanup checks unused numbers 48 hours after entry or the latest successful verification. Active chats, recent use, pending work, holds and linked records can delay or prevent deletion. Previously verified numbers that lost their tracking record cannot be dated safely. The privacy policy still needs review.
 - **One person.** The app allows one owner, and nobody covers for them. An owner whose only sign-in method is a passkey can't reset a forgotten password, so they need an authenticator app too.
 - **Checks on `main`.** Each change is tested on its branch before merging. The nightly full run on `main` has been off since December 19.
 - **Security.** A few security follow-ups are tracked privately with the owner. No outside person has tested its security. [The security overview](security-overview.md) says what is built and what isn't.
