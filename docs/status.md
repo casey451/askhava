@@ -95,10 +95,10 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - The pick page promises a text only when texting is available. Otherwise it directs the homeowner to the page for updates.
 - Confirmed deletion now covers answers and properties. A hold can delay deletion. Laftly checks for a deletion before saving a delayed photo or conversation email (T947).
 
-- Web chat acknowledges SEND right away. If the worker finishes within three seconds the page also shows the business count. Otherwise it can appear on the next turn.
+- Web chat records SEND immediately. The page waits about three seconds for a business count before falling back to an acknowledgment. A later count can appear on the next turn.
 - For web-only picks, the private chat shows the caller and callback number on the next turn while the masked line is active. The number stays out of conversation history.
 - If several jobs could match a no-quote reply, a single digit cannot select one. A homeowner can still close a specific request with CLOSE and its number.
-- A business reviews a price-dependent fee before sending a quote. Changing the price requires another review. A firm price with no trip fee no longer implies an on-site estimate.
+- A business reviews a price-dependent fee before sending a quote. A change to the displayed fee or its basis requires another review. A firm price with no trip fee no longer implies an on-site estimate.
 - A later request in the same trade can open a second job. At the two-hour mark, Laftly checks how many words match the earlier description. Fewer than half starts a new job, even if the homeowner meant the same problem (INT-009, INT-010).
 - If a business enters a texting number already in use, the general error protects the other business’s privacy (D-7682).
 - Recovery reserves job numbers visible in the carrier’s sent texts. Redacted messages or missing records can hide a number. Before resuming intake, check any gaps in the log. A text with an uncertain match stays on hold, even after a restart. Recovery cannot match business recipients. There is no owner screen or command to release held texts yet. See [restore step 12](runbook.md).
@@ -134,7 +134,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
 
-- **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
+- **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. The timing calculation and the full overload exercise then became separate tasks (T297 and T1071, D-7709). Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
 - **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 11 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
 - **Then, in order:** open test accounts (the owner's step, T127), connect each real vendor in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1070), run the test site and rehearse a restore on it (T135 to T139), simulated bad days (T234 to T243), final review (T140 to T142), the owner's walk-through (T144), going live (T145) and the first real charge (T146).
