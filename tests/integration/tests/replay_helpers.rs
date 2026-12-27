@@ -535,3 +535,36 @@ async fn a_lost_charge_is_rebuilt_once_and_the_rest_are_answered(pool: PgPool) {
     }
     assert_eq!(counts(&pool).await, (1, 1, 1));
 }
+
+/// L-2250, OPS-017. The same SID fits rows on both sides of the page boundary.
+/// The shared timestamp also checks that paging uses the row ID to break ties.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn replay_keeps_shared_sids_ambiguous_across_pages(pool: PgPool) {
+    let (vault, lines) = (vault(), lines());
+    let her = contact(&pool, &vault, HER).await;
+    let mut ids = Vec::new();
+    for n in 1..=65 {
+        ids.push(row(&pool, (her, n), "queued", None).await);
+    }
+    ids.sort();
+    let mut db = pool.acquire().await.expect("connection");
+    let reads = "SELECT count(*) FROM ops.audit_log WHERE action LIKE 'vault_read.%'";
+    let before: i64 = sqlx::query_scalar(reads)
+        .fetch_one(&mut *db)
+        .await
+        .expect("before");
+    let log = [listed(1, (HER, FROM), Some(BODY), 1)];
+    let found = replay_match(&mut db, (&vault, &lines), &log)
+        .await
+        .expect("match");
+    let expected: Vec<_> = ids
+        .into_iter()
+        .map(|id| (id, ReplayMatch::Ambiguous))
+        .collect();
+    assert_eq!(found, expected);
+    let after: i64 = sqlx::query_scalar(reads)
+        .fetch_one(&mut *db)
+        .await
+        .expect("after");
+    assert_eq!(after - before, 2, "one audited read per page");
+}

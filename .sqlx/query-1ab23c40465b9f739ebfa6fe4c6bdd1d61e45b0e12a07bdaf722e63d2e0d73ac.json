@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since FROM messaging.outbox WHERE status = ANY($1) ORDER BY created_at, id",
+  "query": "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since FROM messaging.outbox WHERE status = ANY($1) AND ($2::timestamptz IS NULL OR (created_at, id) > ($2, $3::uuid)) ORDER BY created_at, id LIMIT 64",
   "describe": {
     "columns": [
       {
@@ -72,7 +72,9 @@
     ],
     "parameters": {
       "Left": [
-        "TextArray"
+        "TextArray",
+        "Timestamptz",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -84,5 +86,5 @@
       true
     ]
   },
-  "hash": "ad2035e780efe1314abee13c473d89d5effec03b02950ce96071a803e4f68dca"
+  "hash": "1ab23c40465b9f739ebfa6fe4c6bdd1d61e45b0e12a07bdaf722e63d2e0d73ac"
 }

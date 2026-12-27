@@ -8,7 +8,8 @@
 //! row as unsent, or the homeowner could get the text twice. Nothing here sends.
 //! Requirements: OPS-016, OPS-017.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, hash_map::Entry};
+use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
@@ -192,7 +193,7 @@ async fn recipient_phone(
 /// One unsent row as [`replay_match`] weighs it.
 struct Unsent {
     id: Uuid,
-    phone: Option<SecretString>,
+    phone: Option<Arc<SecretString>>,
     digest: Option<[u8; 32]>,
     queued: Timestamp,
     claimed: Timestamp,
@@ -201,7 +202,7 @@ struct Unsent {
 impl Unsent {
     /// Whether `m` could be this row's text, whatever number it came from.
     fn fits(&self, m: &ListedText) -> bool {
-        let to = self.phone.as_ref().map(ExposeSecret::expose_secret);
+        let to = self.phone.as_deref().map(ExposeSecret::expose_secret);
         let after = self
             .queued
             .saturating_sub(CLOCK_SKEW)
@@ -248,41 +249,77 @@ pub async fn replay_match(
         .iter()
         .filter(|m| !taken.contains(&m.sid))
         .partition(|m| from.contains(&m.from));
-    let rows = unsent_rows(conn, vault).await?;
-    let fits = |r: &Unsent| -> Vec<&str> {
-        let found = open.iter().filter(|m| r.fits(m));
-        found.map(|m| m.sid.as_str()).collect()
-    };
-    let all: Vec<Vec<&str>> = rows.iter().map(fits).collect();
-    let shared = |sid: &str| all.iter().filter(|f| f.contains(&sid)).count() > 1;
-    Ok(rows
-        .iter()
-        .zip(&all)
-        .map(|(r, f)| match f.as_slice() {
-            _ if r.phone.is_none() || from.is_empty() => (r.id, ReplayMatch::Ambiguous),
-            [] if other.iter().any(|m| r.fits(m)) => (r.id, ReplayMatch::Ambiguous),
-            [] => (r.id, ReplayMatch::Unmatched),
-            [sid] if !shared(sid) => (r.id, ReplayMatch::Matched((*sid).to_owned())),
-            _ => (r.id, ReplayMatch::Ambiguous),
-        })
-        .collect())
+    let mut answers = Vec::new();
+    let mut counts = HashMap::<&str, usize>::new();
+    let mut after = None;
+    loop {
+        let page = unsent_page(conn, vault, after).await?;
+        let Some(last) = page.last() else { break };
+        after = Some((last.queued, last.id));
+        for row in page {
+            let mut candidate = None;
+            let mut multiple = false;
+            // Count even the candidates of an ambiguous row. They cannot
+            // safely be given to another row on an earlier or later page.
+            for m in open.iter().filter(|m| row.fits(m)) {
+                *counts.entry(m.sid.as_str()).or_default() += 1;
+                multiple |= candidate.replace(m.sid.as_str()).is_some();
+            }
+            let answer = match candidate {
+                _ if row.phone.is_none() || from.is_empty() || multiple => ReplayMatch::Ambiguous,
+                Some(sid) => ReplayMatch::Matched(sid.to_owned()),
+                None if other.iter().any(|m| row.fits(m)) => ReplayMatch::Ambiguous,
+                None => ReplayMatch::Unmatched,
+            };
+            answers.push((row.id, answer));
+        }
+    }
+    for (_, answer) in &mut answers {
+        if let ReplayMatch::Matched(sid) = answer
+            && counts.get(sid.as_str()) != Some(&1)
+        {
+            *answer = ReplayMatch::Ambiguous;
+        }
+    }
+    Ok(answers)
 }
 
-/// The unsent rows, each with its recipient's phone read under the send grant.
-async fn unsent_rows(conn: &mut PgConnection, vault: &Vault) -> Result<Vec<Unsent>, ReplayError> {
+/// Keep at most one page of message bodies. Only the answers and SID counts
+/// survive the page, so a phone is opened and audited once per homeowner on it.
+async fn unsent_page(
+    conn: &mut PgConnection,
+    vault: &Vault,
+    after: Option<(Timestamp, Uuid)>,
+) -> Result<Vec<Unsent>, ReplayError> {
     let rows = db(sqlx::query!(
         "SELECT id, recipient_kind, recipient_id, body, created_at, sending_since \
-         FROM messaging.outbox WHERE status = ANY($1) ORDER BY created_at, id",
-        &UNSENT.map(str::to_owned)[..]
+         FROM messaging.outbox WHERE status = ANY($1) \
+         AND ($2::timestamptz IS NULL OR (created_at, id) > ($2, $3::uuid)) \
+         ORDER BY created_at, id LIMIT 64",
+        &UNSENT.map(str::to_owned)[..],
+        after.map(|(at, _)| at.to_sqlx()) as _,
+        after.map(|(_, id)| id)
     )
     .fetch_all(&mut *conn)
     .await)?;
+    let mut phones: HashMap<_, Option<Arc<SecretString>>> = HashMap::new();
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
         let queued = r.created_at.to_jiff();
+        let key = (r.recipient_kind, r.recipient_id);
+        let phone = match phones.entry(key) {
+            Entry::Occupied(entry) => entry.get().clone(),
+            Entry::Vacant(entry) => {
+                let (kind, id) = entry.key();
+                let phone = recipient_phone(conn, vault, (kind, *id))
+                    .await?
+                    .map(Arc::new);
+                entry.insert(phone).clone()
+            }
+        };
         out.push(Unsent {
             id: r.id,
-            phone: recipient_phone(conn, vault, (&r.recipient_kind, r.recipient_id)).await?,
+            phone,
             digest: r.body.as_deref().map(sha256),
             queued,
             claimed: r.sending_since.map_or(queued, |t| t.to_jiff()),
