@@ -335,9 +335,11 @@ fn skip_hedges(w: &[Word], mut j: usize) -> usize {
     for _ in 0..2 {
         let len = HEDGES
             .iter()
-            .map(|(h, _)| h.split(' ').collect::<Vec<_>>())
-            .filter(|p| p.iter().enumerate().all(|(n, s)| key(w, j + n) == *s))
-            .map(|p| p.len())
+            .filter_map(|(hedge, _)| {
+                hedge
+                    .split(' ')
+                    .try_fold(0, |n, word| (key(w, j + n) == word).then_some(n + 1))
+            })
             .max();
         let Some(len) = len else { break };
         j += len;
