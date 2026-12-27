@@ -21,7 +21,7 @@
 <h2>There is a problem</h2>
 <p><a href="#link-{{ field }}">{{ reason }}</a></p>
 </div>
-{% endif %}{% if !waiting.is_empty() %}<ul id="waiting-confirms">
+{% endif %}{% if !retry_only %}{% if !waiting.is_empty() %}<ul id="waiting-confirms">
 {% for (number, to) in waiting %}<li><a href="{{ to }}">Confirm job {{ number }}</a></li>
 {% endfor %}</ul>
 {% endif %}<h2>Your numbers this month</h2>
@@ -37,7 +37,7 @@
 <p id="dispute-line">If you asked about a charge, we'll reply by {{ date }}.</p>
 {% else %}<p id="review-line">If you asked us to look again at a homeowner's feedback, one of us reads it and replies, oldest first.</p>
 <p id="dispute-line">If you asked about a charge, one of us reads it and replies, oldest first.</p>
-{% endif %}<h2>Emails about job requests you haven't quoted</h2>
+{% endif %}{% endif %}{% if !retry_only || too_many %}<h2>Emails about job requests you haven't quoted</h2>
 <form method="post" action="/b/open-cards" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <fieldset><legend>When should we email you the job requests you haven't quoted?</legend>
@@ -47,7 +47,7 @@
 {% endfor %}</fieldset>
 <button type="submit">Save times</button>
 </form>
-<h2 id="calls-card">Calls from homeowners</h2>
+{% endif %}{% if !retry_only %}<h2 id="calls-card">Calls from homeowners</h2>
 <p>{{ card_note }}</p>
 <ul id="pool-numbers">
 {% for n in card %}<li>{{ n }}</li>
@@ -65,16 +65,19 @@
 {% else %}<p id="shared-needs-phone">To mark it shared, first add a mobile number that gets texts. A code sent by email would land in the shared inbox, where others could see it.</p>
 {% endif %}<h2 id="where-you-work">Where you take jobs</h2>
 <p><a href="{{ crate::business_actions::SERVICE_AREA_SETTINGS_ROUTE }}">Service area</a>: set your base ZIP code and how far you'll travel. The job cards we send you go by these two.</p>
-<h2 id="review-links">Put your Google and Yelp pages on your quotes</h2>
+{% endif %}
+{% if !retry_only || link_error.is_some() %}<h2 id="review-links">Put your Google and Yelp pages on your quotes</h2>
 <form method="post" action="{{ crate::business_portal::REVIEW_LINKS_ROUTE }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <p id="links-hint">Homeowners see these links on every quote you send. Both are optional. Leave a box empty to take a link off. We only save a link that opens.</p>
 {% for (field, label, value) in link_fields %}<p><label for="link-{{ field }}">{{ label }}</label>
 {% if let Some((bad, reason)) = link_error %}{% if bad == field %}<span id="link-{{ field }}-error">Error: {{ reason }}</span>
-{% endif %}{% endif %}<input type="url" id="link-{{ field }}" name="{{ field }}" value="{{ value }}" autocomplete="url" aria-describedby="links-hint{% if let Some((bad, _)) = link_error %}{% if bad == field %} link-{{ field }}-error{% endif %}{% endif %}"></p>
+{% endif %}{% endif %}<input type="url" id="link-{{ field }}" name="{{ field }}" value="{{ value.unwrap_or_default() }}" autocomplete="url" aria-describedby="links-hint{% if let Some((bad, _)) = link_error %}{% if bad == field %} link-{{ field }}-error{% endif %}{% endif %}"></p>
 {% endfor %}<button type="submit">Save links</button>
 </form>
-<h2 id="pause-or-leave">Paused or leaving {{ laftly_core::api::brand().display_name() }}</h2>
+{% endif %}
+{% if !retry_only %}<h2 id="pause-or-leave">Paused or leaving {{ laftly_core::api::brand().display_name() }}</h2>
 <p><a href="{{ crate::business_left::PAUSE_REASON_ROUTE }}">Paused over 2 weeks? Answer one optional question</a></p>
 <p><a href="{{ crate::business_left::LEAVE_ROUTE }}">Leave {{ laftly_core::api::brand().display_name() }}</a>: see what leaving does before you choose.</p>
+{% endif %}
 {% endblock %}

@@ -13,6 +13,7 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/business_guarded_changes.rs`: Serves the business changes that need a fresh code: member roles, removals and the fee limit.
 - `src/business_leave_routes.rs`: Serves the "Leave" screen, and the question a paused business is asked about why.
 - `src/business_portal.rs`: Serves the signed-in business portal: home, jobs, billing, notices, complaints, job types.
+- `src/business_portal/home_retry.rs`: Shows just the refused form when the business dashboard cannot load
 - `src/business_settings_routes.rs`: Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
 - `src/business_signin.rs`: Serves the business sign-in pages: ask for an emailed link, then open it.
 - `src/business_signup/resume.rs`: Handles the sign-up form posted again by the browser that made the sign-up.
