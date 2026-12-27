@@ -931,26 +931,26 @@ fn shows_intent(words: &str) -> bool {
 /// was a polite one.
 fn trimmed(words: &str) -> (String, bool) {
     let folded = fold_intent(words);
-    let mut t: Vec<&str> = folded.split(' ').filter(|w| !w.is_empty()).collect();
-    let mut polite = false;
-    while let Some(first) = t.first().copied()
-        && LEAD_FILLER.contains(&first)
+    let tokens: Vec<_> = folded.split_whitespace().collect();
+    let (mut t, mut polite) = (tokens.as_slice(), false);
+    while let [first, rest @ ..] = t
+        && LEAD_FILLER.contains(first)
     {
-        polite |= POLITE.contains(&first);
-        t.remove(0);
+        polite |= POLITE.contains(first);
+        t = rest;
     }
     // JOB-019: keep polite commands ("please cancel all") as intent. A quantity
     // after a need phrase may instead narrow the work still requested.
     let command = t
         .first()
         .is_some_and(|word| CANCEL_ALONE.contains(word) || matches!(*word, "close" | "cerrar"));
-    while let Some(last) = t.last().copied() {
+    while let [rest @ .., last] = t {
         // Only the pair "after all" is ordinary filler.
-        if t.ends_with(&["after", "all"]) {
-            t.truncate(t.len() - 2);
-        } else if TAIL_FILLER.contains(&last) || (command && last == "all") {
-            polite |= POLITE.contains(&last);
-            t.pop();
+        if let Some(core) = t.strip_suffix(&["after", "all"]) {
+            t = core;
+        } else if TAIL_FILLER.contains(last) || (command && *last == "all") {
+            polite |= POLITE.contains(last);
+            t = rest;
         } else {
             break;
         }
