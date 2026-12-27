@@ -23,7 +23,7 @@
 #sn button:hover{background:rgba(251,246,234,.14)}#sn button:focus-visible{outline:2px solid #FBF6EA;outline-offset:-4px}
 #snm{position:absolute;left:50%;bottom:52px;width:300px;margin:0 0 0 -150px;text-align:center;font-size:16px;line-height:1.35;color:#FBF6EA;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none}
 #snm.er{color:#FFD79B;font-weight:600}
-#sn form{transition:opacity .25s,bottom .2s}#sn.gone form{opacity:0}
+#sn form{transition:opacity .25s,bottom .2s}#sn .tx{transition:opacity .25s}#sn.gone{opacity:0;pointer-events:none}#sn.gone .zm{transform:scale(6)}#sn.gone .tx,#sn.gone form,#sn.gone #snm{opacity:0}
 @media(prefers-reduced-motion:reduce){#sn *{animation-duration:.01s!important;transition:none!important}#sn.gone .zm{transform:none}}
 </style>
 <div id="sn" role="dialog" aria-modal="true" aria-labelledby="snh">
