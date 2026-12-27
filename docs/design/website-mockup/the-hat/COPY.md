@@ -33,3 +33,15 @@ Casey said the first About page was fine but could be significantly better. This
 - "Only the one you pick ever gets your contact info" is now on the first screen.
 - Mission: "To help people hire the way log builders build, one good fit at a time."
 - Second round: all six asked for changes. Third round: all six approved. They judged still frames, not live motion.
+
+## December 27, midday: whole-site copy pass, About us leads with the business
+
+Casey: the name and its origin matter but aren't the focus. Lead with what the business is, how it helps everybody and how we see things, then the name. He doesn't like the log graphic, so it is gone, and so is the log photo.
+
+- About us order: the problem and what Laftly does, "Good for both sides of the door", "How we see it", mission, then a short note on the name beside the logo.
+- Mission: "To make hiring local help as easy as asking a neighbor." This replaces the log builder line.
+- "24 hours, not weeks" is now "You're not left waiting".
+- "What you get" is now "Why use Laftly". How it works and the quote sample were reworded in plainer words.
+- The business side says what they get. It does not mention a fee, since this site is for customers.
+- Scrolling: no snapping, no layout work while idle, first screen height fixed, pictures fetched early, Back returns to the same spot.
+- The Spanish lines are new too and still need a native reader.
