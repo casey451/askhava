@@ -11,6 +11,7 @@
 //! Requirements: CON-008 to CON-011, CON-013, CON-030, QH-001 to QH-009, TXT-025.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, LazyLock};
 
 use jiff::{SignedDuration, Timestamp, Zoned, civil::Date, tz::TimeZone};
 use laftly_core::api::{TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR};
@@ -27,7 +28,7 @@ const REPLY_MINUTES: i64 = 15;
 const SEARCH_DAYS: i64 = 3;
 
 /// Why quiet hours could not decide, or refused a number. Carries no number (R6, PRIV-016).
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum QuietHoursError {
     /// Not a +1 number with ten digits after it: never texted.
     #[error("number is not a North American number")]
@@ -51,9 +52,9 @@ impl From<jiff::Error> for QuietHoursError {
 
 /// The area-code table: every code has one or more zones; a code spanning zones is judged in all of
 /// them, so the stricter one rules (QH-001, QH-003).
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct AreaCodes {
-    zones: HashMap<String, Vec<String>>,
+    zones: Arc<HashMap<String, Vec<String>>>,
 }
 
 impl AreaCodes {
@@ -74,7 +75,9 @@ impl AreaCodes {
                 add_code(&mut zones, code, &zone)?;
             }
         }
-        Ok(Self { zones })
+        Ok(Self {
+            zones: Arc::new(zones),
+        })
     }
 
     /// The compiled-in table (`area_codes.json`, US, territories and Canada only).
@@ -83,7 +86,11 @@ impl AreaCodes {
     ///
     /// [`QuietHoursError::InvalidTable`] if the compiled-in file is broken.
     pub fn embedded() -> Result<Self, QuietHoursError> {
-        Self::parse(include_str!("../area_codes.json"))
+        // The bundled data cannot change between sends. Share the validated zones or
+        // the parse failure for the life of this process (QH-003).
+        static TABLE: LazyLock<Result<AreaCodes, QuietHoursError>> =
+            LazyLock::new(|| AreaCodes::parse(include_str!("../area_codes.json")));
+        (*TABLE).clone()
     }
 
     /// Every (area code, zone) pair in the table, sorted so tests are reproducible.
