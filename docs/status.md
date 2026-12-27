@@ -1,6 +1,6 @@
 # Where Laftly stands
 
-December 26, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
+December 27, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
 **In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (`make demo` shows it with fake people in it; see "See it running" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
@@ -73,6 +73,8 @@ Nothing in the running product calls these. The last column is the queued build 
 
 ## Not built yet
 
+- **Contact sharing (T1031 to T1044, T1063, T1064, T1066, T1068, T1069).** Planned on December 27, 2026 (D-7705): the picked business will get the customer's phone number or an email, whichever the customer chooses, in place of the masked call line, and refunds will no longer depend on call records. None of it is built. Today every pick still opens a masked line and the phone number stays hidden, so the rules in `docs/spec/` are ahead of the code here.
+- **Customer accounts, and a second sign-in step for businesses (T1045 to T1062, T1065, T1067).** Planned on December 27, 2026 (D-7706). A customer has no account today: each request opens by its own link, and the guest page at `/h` lists requests by phone number. The build spec is [accounts/README.md](accounts/README.md).
 - **Real file storage (T134).** Backups, photos and the off-database audit copy go to a local folder. The live settings refuse a local folder, so **the live worker program can't start today**, and there is no off-site backup.
 - **Incoming email (T133, T740, T742).** Nothing receives a reply, a help request or an opt-out sent by email. The owner's help reply goes out by text only.
 - **Real license lists (T134).** The state and city lists are read from test files. No list or lookup is planned for the agencies that license septic pumpers, alarm installers and home inspectors.
@@ -87,7 +89,7 @@ Nothing in the running product calls these. The last column is the queued build 
 
 The words below are on draft pages. Each must be made true, or changed, before a real person uses the service.
 
-- **Refund on cancel.** The business terms promise an automatic refund when the homeowner cancels before talking to the business. The rule is written but not connected (T680). The owner can refund by hand.
+- **Refund on cancel.** The business terms promise an automatic refund when the homeowner cancels before talking to the business. The rule is written but not connected (T680), and D-7705 replaces it with one that asks the customer (T1036). The owner can refund by hand.
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
 - **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
@@ -99,7 +101,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - After SEND, the web chat answers nothing. The written message that says how many businesses the request went to is stored, but it shows only with the next message the homeowner sends in that chat.
 - A firm quote with no trip fee also says "Free estimate: the business comes out and prices the job on site." Open question: PICK-040 can mean that line for a free visit only.
 - A quote's license line reads "ROC #ROC100001" when the state list puts "ROC" before the number.
-- The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept.
+- The business's page for a paid job always says "No calls yet", even after calls. The call records themselves are kept. T1037 replaces that list.
 - On an emergency job, the texts about the homeowner's pick wait until 8 a.m. if they are written at night. They should go at once (T402).
 - A homeowner who used only the web chat gets no message saying which business will call and from what number. That message has no email version.
 - If the first job in a request is one Laftly can't take, the whole request closes, and the homeowner hears nothing about the other jobs in it.
@@ -147,10 +149,10 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
 
-- **118 of the 1,019 tasks in `kit/tasks.json` are not done.** 51 of them build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
+- **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 39 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
 - **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 11 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
-- **Then, in order:** open test accounts (the owner's step, T127), connect each real vendor in test mode (T129 to T134), run the test site and rehearse a restore on it (T135 to T139), simulated bad days (T234 to T243), final review (T140 to T142), the owner's walk-through (T144), going live (T145) and the first real charge (T146).
+- **Then, in order:** open test accounts (the owner's step, T127), connect each real vendor in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1069), run the test site and rehearse a restore on it (T135 to T139), simulated bad days (T234 to T243), final review (T140 to T142), the owner's walk-through (T144), going live (T145) and the first real charge (T146).
 - **Outside the code:** form the company, get the legal and Spanish reviews, buy licensed photos to replace the AI-made ones, and choose a host.
 
 The cost of finishing is not recorded anywhere here.

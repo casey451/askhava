@@ -2,6 +2,27 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Contact sharing and customer accounts: seven things only you can decide or do (D-7705, D-7706, December 27, 2026)
+
+You asked for both. The plan is written and nothing is built. The 39 new steps wait behind your account checkpoint, so nothing changes until you restart the build. The whole plan is in `docs/accounts/README.md`.
+
+**In short.** When a customer picks a business and it accepts and pays, the business gets one real way to reach them, in place of the masked call line. A customer can also save a request to a free account. Business people set up a second sign-in step before they can accept a job.
+
+1. **Restarting the build.** It stays paused until you say so.
+2. **The question for Twilio.** Don't send the old one. It said a business never gets the customer's number, and that is no longer the plan. Send the corrected one, `docs/handoff/Twilio_question.md`, once this change is merged, and save their answer. If they say no, customers share an email instead of a phone number. The masked line does not come back.
+3. **One contact, not both. Please confirm.** You leaned toward sharing both the phone and the email. The board chose one, picked by the customer, with phone listed first. It shares less, and the business can still reach them. If you want both, say so and it becomes a later step.
+4. **What customers are told about money. Please confirm.** Customer pages, texts and emails say only "Free for you." The customer terms, the privacy policy and the texting terms each say once: "Businesses pay Laftly when a customer picks them. You pay Laftly nothing." No amounts.
+5. **A security test by an outside company.** Pay for one before launch, or decide to start with a small pilot without one. Either way, your choice gets written down. Accounts hold home addresses, so this matters more than it did before.
+6. **A lawyer.** You said none for now (D-367). Two new points are worth asking about: giving a business a number the customer gave for texting, and the wording about who pays. Launch needs your written decision either way.
+7. **Phone numbers to buy at launch: 1, not 10.** The other nine were for masked calls. The one left is for safety calls and calls to you.
+
+**Decided for you, so you know:**
+
+- **Refunds.** The business presses "I couldn't reach them" within 72 hours, and we ask the customer. If the customer doesn't say they talked, the fee comes back 96 hours after the job was released. You are asked only when a business has a third refund or more in 90 days and those are over a quarter of its paid jobs. If you don't answer in 7 days, it is paid.
+- **Nobody can unlock an account, not even you.** Someone who loses everything makes a new one. This stops a caller from talking anyone into opening it.
+- **Unused accounts are deleted after 18 months.** The step that does it comes later and must be in place within 12 months of the first real account (R-53 in `docs/risk-register.md`).
+- **Accounts are in English at launch.**
+
 ## Garage doors are on at launch (D-7629, December 23, 2026)
 
 You asked for this. Fable worked out the license rule. Nothing below waits for you.
