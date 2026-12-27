@@ -575,7 +575,12 @@ fn unnamed_smell_variants_require_an_explicit_safety_answer() {
 #[test]
 fn every_unnamed_smell_in_a_numbered_option_counts() {
     for option in [
+        "Strange noise or smell",
+        "Unusual odor",
         "Unusual smell",
+        "Persistent odor",
+        "Faint smell",
+        "Smell of fuel",
         "Noise, then a funny smell",
         "Odd odour",
         "Fuel smell or unusual smell",
@@ -586,7 +591,10 @@ fn every_unnamed_smell_in_a_numbered_option_counts() {
     for option in [
         "Fuel smell",
         "Burning smell",
+        "Gas smell",
+        "Gas or rotten egg",
         "Rotten egg odor",
+        "Without odor",
         "No smell",
         "Odorless",
     ] {

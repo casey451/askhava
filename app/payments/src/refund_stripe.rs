@@ -12,7 +12,10 @@
 
 use std::future::Future;
 
-use laftly_adapters::api::{AdapterError, IdempotencyKey, PaymentsAdapter, StripeRefund};
+use laftly_adapters::api::{
+    AdapterError, IdempotencyKey, PaymentsAdapter, StripePayments, StripeRefund,
+};
+use secrecy::SecretString;
 
 /// Stripe's status of a refund (FEE-026).
 ///
@@ -127,6 +130,18 @@ impl Refund {
     pub fn succeeded_against(&self, charged: i64) -> Option<RefundAmount> {
         (self.state == RefundState::Succeeded).then(|| self.amount_against(charged))
     }
+}
+
+/// Only for refund integration tests. Keep the concrete payments adapter inside
+/// this crate (FEE-032). The fixture supplies only its local listening port.
+///
+/// # Errors
+///
+/// [`AdapterError::BadConfig`] if the loopback client cannot be built.
+#[doc(hidden)]
+pub fn loopback_refund_client(port: u16) -> Result<impl RefundStripe, AdapterError> {
+    let base = format!("http://127.0.0.1:{port}/stripe");
+    StripePayments::new(&base, SecretString::from("sk_test_fake"))
 }
 
 /// The typed refund calls `refunds`, `late` and `reconcile` take (FEE-026, FEE-029).

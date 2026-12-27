@@ -53,7 +53,10 @@ async function openReview(page: Page, quote: number): Promise<string> {
 test("TD-PICK-08 TD-PICK-24 PICK-017: the review step holds the code step, both PICK-017 lines and or reply 1 YES; Go back returns to the card", async ({ page }) => {
   const path = await openReview(page, 1);
   const main = page.locator("main");
-  await expect(main).toContainText("After you press Pick, we text a 6-digit code to your phone.");
+  // PICK-029. This job has no linked homeowner, so the review cannot promise a text.
+  await expect(main).toContainText("After you press Pick, we send you a 6-digit code. Type it on the next page to finish.");
+  await expect(main).not.toContainText("we text a 6-digit code to your phone");
+  await expect(main).toContainText("We'll pass your pick to the business and tell you when it's accepted.");
   await expect(main).toContainText("You're picking one business for this request. If it falls through, you can pick another quote.");
   await expect(main).toContainText(`You hire the business directly. ${BRAND.display_name} isn't part of your agreement with it.`);
   await expect(main).toContainText("or reply 1 YES");

@@ -729,7 +729,7 @@ async fn the_refund_check_finishes_on_a_pool_of_one(pool: PgPool) {
 /// Stripe still has the first refund. Use the real adapter against a loopback-only fixture.
 async fn replay_lost_answer(pool: PgPool, expire: bool, amount: i64) {
     use axum::{Router, routing::post};
-    use laftly_adapters::api::StripePayments;
+    use laftly_payments::api::loopback_refund_client;
     use std::sync::Arc;
 
     charged(&pool).await;
@@ -744,9 +744,9 @@ async fn replay_lost_answer(pool: PgPool, expire: bool, amount: i64) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");
-    let base = format!("http://{}/stripe", listener.local_addr().expect("address"));
+    let port = listener.local_addr().expect("address").port();
     let server = tokio::spawn(async move { axum::serve(listener, app).await.expect("serve") });
-    let stripe = StripePayments::new(&base, SecretString::from("sk_test_fake")).expect("client");
+    let stripe = loopback_refund_client(port).expect("client");
     let first = request_refund(&pool, &stripe, &secret(), trigger(), at(0)).await;
     assert_eq!(first, Ok(RefundOutcome::Failed));
     let task = json!({"pick": PICK, "try": 1});

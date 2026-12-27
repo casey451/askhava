@@ -92,7 +92,9 @@ pub use crate::refund_rules::{
     decide_cancel, decide_unreachable, no_show, refund_label, talked,
 };
 pub use crate::refund_state::{PickRefundState, refund_state};
-pub use crate::refund_stripe::{REFUND_CURRENCY, Refund, RefundAmount, RefundState, RefundStripe};
+pub use crate::refund_stripe::{
+    REFUND_CURRENCY, Refund, RefundAmount, RefundState, RefundStripe, loopback_refund_client,
+};
 pub use crate::refunds::{
     FRAUD_WARNING_ALERT, REFUND_ACTION, REFUND_BLOCKED_ALERT, REFUND_CHECK_EVERY,
     REFUND_CHECK_KIND, REFUND_FAILED_ALERT, REFUND_MISMATCH_ALERT, REFUND_UNCONFIRMED_ALERT,

@@ -194,32 +194,40 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     found
 }
 
-/// INT-039: a numbered answer that names a smell without naming its kind ("Strange noise
-/// or smell"); "Fuel smell" names its kind and gets nothing extra (TD-INT-24).
+/// A kind immediately before a smell word makes the follow-up redundant (TD-INT-24).
+const SMELL_KINDS: &[&str] = &[
+    "gas",
+    "fuel",
+    "propane",
+    "burning",
+    "burnt",
+    "burned",
+    "smoke",
+    "smoky",
+    "electrical",
+    "sewer",
+    "sewage",
+    "rotten",
+    "egg",
+    "eggs",
+    "musty",
+    "mold",
+    "moldy",
+    "mildew",
+    "chemical",
+    "exhaust",
+];
+
+/// INT-039: check each mention in a numbered answer. "Fuel smell" names its kind,
+/// but a new modifier like "persistent" should still bring the safety question.
 #[must_use]
 pub fn asks_smell_kind(option_en: &str) -> bool {
     let folded = fold(option_en);
-    // Check every mention in a bank option, including a second, unnamed
-    // smell after a named one. Generic modifiers say nothing about the cause.
     let mut previous = "";
     for word in folded.split_whitespace() {
         if matches!(word, "smell" | "odor" | "odour")
-            && matches!(
-                previous,
-                "" | "or"
-                    | "and"
-                    | "a"
-                    | "an"
-                    | "strange"
-                    | "odd"
-                    | "weird"
-                    | "unusual"
-                    | "funny"
-                    | "unknown"
-                    | "unexplained"
-                    | "strong"
-                    | "bad"
-            )
+            && !matches!(previous, "no" | "without")
+            && !SMELL_KINDS.contains(&previous)
         {
             return true;
         }
