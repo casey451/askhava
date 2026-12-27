@@ -6,6 +6,7 @@
 //! left over.
 //! Requirements: OPS-038, PRIV-016, SEC-018.
 
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -19,7 +20,10 @@ const MISSED_PER_RUN: i64 = 20;
 /// Raises refused row `id`'s one [`REFUSED_ALERT`], unless it was raised already. The mark
 /// and the alert commit together, so a failed alert stays due and two callers at once raise one.
 pub(super) async fn raise_refusal(db: &mut PgConnection, id: Uuid) -> Result<(), EmailError> {
-    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     let due = sqlx::query!(
         "UPDATE messaging.email_outbox SET refusal = 'alerted' \
          WHERE id = $1 AND refusal = 'alert_due'",
@@ -27,7 +31,7 @@ pub(super) async fn raise_refusal(db: &mut PgConnection, id: Uuid) -> Result<(),
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     if due.rows_affected() == 0 {
         return Ok(());
     }
@@ -39,7 +43,9 @@ pub(super) async fn raise_refusal(db: &mut PgConnection, id: Uuid) -> Result<(),
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| EmailError::Database)?;
-    tx.commit().await.map_err(|_| EmailError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(EmailError::Database))
 }
 
 /// Raises the alert of each refused row that still has none, oldest first. A failure is
@@ -58,7 +64,7 @@ async fn raise_due(db: &mut PgConnection) -> Result<(), EmailError> {
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut all = Ok(());
     for id in due {
         all = raise_refusal(db, id).await.and(all);

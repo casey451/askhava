@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 /// Why a health-figure read failed. No variant carries a value (R5, R6).
@@ -60,7 +61,7 @@ pub async fn payment_errors(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| HealthFigureError::Database)?;
+    .map_err(database_failure(HealthFigureError::Database))?;
     Ok(PaymentErrors {
         failed_charges: r.failed,
         undecided_charges: r.undecided,

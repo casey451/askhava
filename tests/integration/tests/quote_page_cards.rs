@@ -389,6 +389,7 @@ async fn td_pick_62_spanish_page_gives_spanish_lines(pool: PgPool) {
     sql(&mut db, "INSERT INTO licensing.list_import (id, source, list_date, rows_recorded, rows_skipped) VALUES ($1, 'city', '2026-11-01', 1, 0)", &[list]).await;
     sql(&mut db, "INSERT INTO licensing.city_license_entry (import_id, source, list_date, business_name, issued_on) VALUES ($1, 'city', '2026-11-01', 'SAMPLE LAKE CLEANERS', '2019-06-01')", &[list]).await;
     let body = page(&pool, &mut db, job, "?lang=es").await;
+    assert_eq!(body.matches("esta traducción todavía.").count(), 1);
     let card = item(&body, 1);
     assert!(
         card.contains("<ul class=\"card-lines\" lang=\"es\">"),

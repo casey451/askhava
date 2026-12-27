@@ -7,6 +7,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::HandlerError;
+use laftly_core::api::database_failure as dberr;
 use laftly_ops::api::{Severity, raise_kind_once};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -54,7 +55,7 @@ pub(crate) async fn known(db: &mut PgConnection, id: Uuid) -> Result<bool, Outbo
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(dberr(OutboxError::Database))
 }
 
 async fn locked(db: &mut PgConnection, id: Uuid) -> Result<Option<i32>, OutboxError> {
@@ -64,7 +65,7 @@ async fn locked(db: &mut PgConnection, id: Uuid) -> Result<Option<i32>, OutboxEr
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(dberr(OutboxError::Database))
 }
 
 /// Retry once without ever releasing another attempt. A durable marker
@@ -90,7 +91,7 @@ async fn finish_once(
     (id, attempt): Key,
     how: Cleanup,
 ) -> Result<(), OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OutboxError::Database))?;
     if locked(&mut tx, id).await? != Some(attempt) {
         return Err(OutboxError::NotFound);
     }
@@ -102,7 +103,7 @@ async fn finish_once(
             models::hold(&mut tx, id, until).await?;
         }
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit().await.map_err(dberr(OutboxError::Database))
 }
 
 /// A failed suppression write is still a known carrier block. Its separate
@@ -166,7 +167,7 @@ async fn recover<C, G, P>(
     sender: &OutboxSender<C, G, P>,
     (id, attempt): Key,
 ) -> Result<(), OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OutboxError::Database))?;
     let current = locked(&mut tx, id).await?;
     let pending = sqlx::query!(
         "DELETE FROM messaging.send_cleanup WHERE outbox_id=$1 AND attempt=$2 RETURNING disposition,held_until",
@@ -174,9 +175,9 @@ async fn recover<C, G, P>(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(dberr(OutboxError::Database))?;
     let Some(pending) = pending.filter(|_| current == Some(attempt)) else {
-        return tx.commit().await.map_err(|_| OutboxError::Database);
+        return tx.commit().await.map_err(dberr(OutboxError::Database));
     };
     let r = sqlx::query!(
         r#"SELECT recipient_kind='business' AS "business!", recipient_id, template_id,created_at,language,sending_since AS "since!" FROM messaging.outbox WHERE id=$1"#,
@@ -184,7 +185,7 @@ async fn recover<C, G, P>(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(dberr(OutboxError::Database))?;
     let at = r.since.to_jiff();
     let row = Due {
         id,
@@ -200,9 +201,9 @@ async fn recover<C, G, P>(
         pending.held_until.map(|t| t.to_jiff()),
     );
     if apply(&mut tx, &row, how, at, sender.postal.is_some()).await? {
-        return tx.commit().await.map_err(|_| OutboxError::Database);
+        return tx.commit().await.map_err(dberr(OutboxError::Database));
     }
-    tx.rollback().await.map_err(|_| OutboxError::Database)?;
+    tx.rollback().await.map_err(dberr(OutboxError::Database))?;
     outbox_sender::refused(db, sender, &row, at).await
 }
 

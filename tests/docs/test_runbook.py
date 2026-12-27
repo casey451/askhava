@@ -145,6 +145,12 @@ def test_d_4932_restore_is_the_operators_off_the_host() -> None:
     assert "`LAFTLY_MIGRATION_DATABASE_URL`" in section("8. Restore")
 
 
+def test_restore_diagnostics_distinguish_the_worker_from_manual_replay() -> None:
+    restore = section("8. Restore")
+    assert not has_all(restore, ["missing restore setting", "`LAFTLY_RESTORE_ADMIN_URL`", "monthly restore test",
+                                 "manual replay below uses `LAFTLY_MIGRATION_DATABASE_URL`"])
+
+
 def test_d_3889_inbound_mail_retention_is_recorded() -> None:
     assert not has_all(section("11. Inbound mail"), ["deletes each", "7 days or less", "D-4914"])
 
@@ -157,7 +163,11 @@ def test_d_5412_1_key_format() -> None:
 
 def test_d_5412_2_start_check_refusals() -> None:
     body = section("Key format")
-    assert not has_all(body, ["`check_index_keys`", "app/server/src/main.rs:117",
+    source = (ROOT / "app/server/src/main.rs").read_text(encoding="utf-8")
+    calls = [n for n, line in enumerate(source.splitlines(), 1)
+             if line.strip().startswith("laftly_server::check_index_keys(")]
+    assert len(calls) == 1
+    assert not has_all(body, ["`check_index_keys`", f"app/server/src/main.rs:{calls[0]}",
                               "app/server/src/bin/worker.rs:48", "app/privacy/src/vault/index.rs:167",
                               "app/messaging/src/suppression_versions.rs:39"])
 

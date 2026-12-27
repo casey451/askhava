@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure;
 use laftly_intake::api::Admission;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -47,7 +48,10 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
     /// their inbox is not marked shared. `None` for an empty address or a shared inbox, so nothing
     /// is sent. The connection is given back before Verify is asked (SEC-004, SEC-027).
     async fn link_to(&self, pool: &PgPool, person: Uuid) -> Result<Option<CodeTo>, PortalsError> {
-        let mut conn = pool.acquire().await.map_err(|_| PortalsError::Database)?;
+        let mut conn = pool
+            .acquire()
+            .await
+            .map_err(database_failure(PortalsError::Database))?;
         let to = self.to.code_to(&mut conn, person).await?;
         if matches!(&to, CodeTo::Email(address) if address.expose_secret().is_empty()) {
             return Ok(None);
@@ -62,7 +66,10 @@ impl<V: VerifyAdapter + Send + Sync> ConfirmCodes<V> {
 
     /// The person's own linked phone that takes texts; none for an email-only person.
     async fn phone(&self, pool: &PgPool, person: Uuid) -> Result<Option<String>, PortalsError> {
-        let mut conn = pool.acquire().await.map_err(|_| PortalsError::Database)?;
+        let mut conn = pool
+            .acquire()
+            .await
+            .map_err(database_failure(PortalsError::Database))?;
         Ok(match self.to.code_to(&mut conn, person).await? {
             CodeTo::Phone(phone) => Some(phone.expose_secret().to_owned()),
             CodeTo::Email(_) => None,
@@ -204,7 +211,7 @@ pub async fn check_confirm_code<V: VerifyAdapter + Send + Sync>(
     }
     let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmPress, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?
     else {
         return Ok(CodeCheck::Wrong);
     };
@@ -309,7 +316,7 @@ pub async fn check_link_code<V: VerifyAdapter + Send + Sync>(
     }
     let Some(id) = reserve_confirm_try(pool, Purpose::ConfirmLink, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?
     else {
         return Ok(CodeCheck::Wrong);
     };
@@ -336,7 +343,7 @@ pub async fn consume_confirm_link_code(
     proof
         .consume(tx, Purpose::ConfirmLink, who, now)
         .await
-        .map_err(|_| PortalsError::Database)
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))
 }
 
 /// Both Confirm flows enforce the same send limits before opening a challenge.
@@ -356,7 +363,7 @@ async fn confirm_send_stop(
     }
     let available = open_confirm_challenge(pool, purpose, (pick, person), now)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(laftly_core::api::database_failure(PortalsError::Database))?;
     Ok((!available).then_some(CodeSent::Exhausted))
 }
 

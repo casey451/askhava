@@ -10,6 +10,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx as _;
 use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -279,5 +280,5 @@ pub async fn answered_within(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }

@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -31,7 +32,7 @@ pub async fn banner_shown(db: &mut PgConnection) -> Result<bool, OpsError> {
     let shown = sqlx::query_scalar!("SELECT shown FROM ops.status_banner ORDER BY id DESC LIMIT 1")
         .fetch_optional(db)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     Ok(shown.unwrap_or(false))
 }
 
@@ -80,13 +81,16 @@ async fn change(
         BannerBy::System(kind, id) => ("system", None, Some(kind), Some(id)),
         BannerBy::Owner(id) => ("owner", Some(id), None, None),
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended('ops.status_banner', 0))) AS lock"#
     )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     let row = sqlx::query_scalar!(
         "INSERT INTO ops.status_banner (shown, actor_kind, actor_id, cause_kind, cause_id, \
          changed_at) SELECT $1, $2, $3, $4, $5, $6 WHERE $1 IS DISTINCT FROM COALESCE((SELECT \
@@ -100,7 +104,9 @@ async fn change(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(row.is_some())
 }

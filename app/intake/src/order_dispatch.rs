@@ -12,6 +12,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::arizona;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::create;
 use laftly_ops::api::Actor;
 use laftly_quotes::api::description;
@@ -167,7 +168,7 @@ pub(crate) async fn place(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Locks the request's homeowner and reads its [`Place`]; `None` for a closed or unknown request.
@@ -491,7 +492,7 @@ async fn answered_beep(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Asks the open question again after SAFE, an answer to the alarm question, or START.
@@ -579,7 +580,7 @@ pub(crate) async fn asked(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// How many requests nobody could cover so far this Arizona month, this one included (OPS-041).
@@ -601,7 +602,7 @@ pub(crate) async fn demand_month_count(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 #[cfg(test)]

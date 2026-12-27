@@ -16,6 +16,7 @@ use laftly_adapters::api::MaskedPool;
 use laftly_calls::api::{
     CallsError, Connected, assign_number, hold_line_assignments, job_line, pick_has_line,
 };
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::lock_for_quote_change;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -116,7 +117,7 @@ pub async fn settle_at(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let Some(row) = row else {
         return Ok(Settled::Left);
     };
@@ -140,7 +141,7 @@ pub async fn settle_at(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: settle_action(cleared.basis()),
@@ -215,7 +216,7 @@ pub async fn accepted_pick(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| AcceptedPick {
         pick: r.id,
         business: r.business_id,
@@ -244,7 +245,7 @@ pub async fn calling_release(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| laftly_calls::api::CallsError::Database)?;
+    .map_err(database_failure(laftly_calls::api::CallsError::Database))?;
     Ok(released.map(|at| at.to_jiff()))
 }
 
@@ -336,7 +337,9 @@ pub(crate) async fn assign_pick_line(
         Err(CallsError::NoFreePin) => Err(PicksError::Database),
         _ => return Err(PicksError::Database),
     };
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     outcome
 }
 

@@ -10,6 +10,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -32,7 +33,10 @@ pub async fn tick_share(
     let Some(quote) = shown_number(db, job, business).await? else {
         return Ok(());
     };
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     models::lock_final_pick(&mut tx, job, browser).await?;
     if !ticked(&mut tx, (job, quote), browser).await? {
         sqlx::query!(
@@ -45,9 +49,11 @@ pub async fn tick_share(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     }
-    tx.commit().await.map_err(|_| PicksError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))
 }
 
 /// PICK-049: whether `browser` ticked the share box with a final Pick of `business`'s quote
@@ -82,7 +88,7 @@ async fn ticked(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// PICK-049: inside the transaction that stores (or keeps) waiting pick `pick` after her code
@@ -116,6 +122,6 @@ pub async fn bind_share(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(())
 }

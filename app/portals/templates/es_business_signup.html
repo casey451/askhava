@@ -15,7 +15,7 @@
 {% block main %}
 <link rel="stylesheet" href="/static/portals/forms.css">
 <h1>{{ title }}</h1>
-<p id="draft-mark">Este texto en español es un borrador. Una persona que habla español como lengua materna todavía lo va a revisar.</p>
+<p id="draft-mark">Este texto en español es un borrador. Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</p>
 <p id="notice-line"{% if notice_lang != "en" %} lang="{{ notice_lang }}"{% endif %}>{{ notice }}</p>
 <p id="someone-else">{{ someone_else }}</p>
 {% for line in lines %}<p class="signup-line">{{ line }}</p>

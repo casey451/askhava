@@ -3,6 +3,7 @@
 //! Requirements: INT-010, INT-022, INT-032, INT-043, PRIV-008, PRIV-028.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::current;
 use secrecy::SecretString;
 use sqlx::PgConnection;
@@ -60,7 +61,7 @@ async fn prior_job(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     for row in rows {
         let Ok(job) = Uuid::parse_str(&row.job) else {
             continue;

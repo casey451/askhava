@@ -6,6 +6,7 @@
 //! a crash included, is never taken back and so stays counted.
 //! Requirements: JOB-006, OPS-028, OPS-035.
 
+use laftly_core::api::database_failure;
 use sqlx::{Connection, PgConnection};
 
 use crate::api::audit;
@@ -25,7 +26,10 @@ pub async fn audit_attempt(
     most: i64,
 ) -> Result<bool, OpsError> {
     entry.check()?;
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!(
         "{}:{}:{}",
         entry.action, entry.subject_kind, entry.subject_id
@@ -36,7 +40,7 @@ pub async fn audit_attempt(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let open = sqlx::query_scalar!(
         r#"SELECT count(*) FILTER (WHERE action = $3) - count(*) FILTER (WHERE action = $4) AS "open!" FROM ops.audit_log WHERE subject_kind = $1 AND subject_id = $2 AND action IN ($3, $4)"#,
         entry.subject_kind,
@@ -46,11 +50,13 @@ pub async fn audit_attempt(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if open >= most {
         return Ok(false);
     }
     audit(&mut tx, entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }

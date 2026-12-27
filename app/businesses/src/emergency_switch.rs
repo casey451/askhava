@@ -60,8 +60,9 @@ pub enum SwitchError {
     NotAllowed,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, SwitchError> {
-    r.map_err(|_| SwitchError::Database)
+    r.map_err(laftly_core::api::database_failure(SwitchError::Database))
 }
 
 /// BIZ-042: the test emergency email's subject and body, in English or the Spanish draft.

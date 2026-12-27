@@ -7,6 +7,7 @@
 //! `picks` must never read safe mode or the charging switch: it asks here.
 //! Requirements: FEE-018, FEE-020, FEE-021, FEE-038, JOB-014, OPS-001, OPS-024, PICK-022.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -61,7 +62,7 @@ pub async fn payment_held(conn: &mut PgConnection, pick: Uuid) -> Result<Payment
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| ChargeError::Database)?;
+    .map_err(database_failure(ChargeError::Database))?;
     if let Some(r) = row.as_ref().filter(|r| r.paid) {
         return Ok(if r.refunded {
             PaymentHold::Held

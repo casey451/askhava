@@ -10,6 +10,7 @@
 //! Requirements: INT-023, QH-008, TXT-014, TXT-015.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use laftly_privacy::api::Vault;
 use secrecy::SecretString;
@@ -163,7 +164,10 @@ pub async fn give_up(
         return Ok(None);
     };
     let on_file = email_on_file(db, reach, recipient).await?;
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     let Some(text) = models::fail_text(&mut tx, id).await? else {
         return Ok(None);
     };
@@ -196,7 +200,9 @@ pub async fn give_up(
     if outcome == GaveUp::Failed {
         models::end_retry(&mut tx, id, ("failed", None)).await?;
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(Some(outcome))
 }
 
@@ -214,7 +220,7 @@ async fn retry_recipient(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     match row {
         Some(row) if row.recipient_kind != kind => Err(OutboxError::RecipientKind),
         Some(row) => Ok(Some(row.recipient_id)),

@@ -10,6 +10,7 @@
 use jiff::{SignedDuration, Timestamp};
 use laftly_ai::api::WriteSources;
 use laftly_catalog::api::question_bank;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::{FactsError, Recorded as Facts, record_job_facts};
 use laftly_messaging::api::Language;
 use laftly_privacy::api::{CommonWords, Known, NameMemory, ScrubbedText, scrub};
@@ -203,12 +204,17 @@ pub async fn answer_narrowing(
     answer: &Answer<'_>,
     (job, category, candidates): (Uuid, &str, &[String]),
 ) -> Result<Recorded, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let recorded = record_answer(&mut tx, answer).await?;
     if matches!(recorded, Recorded::Stored(_)) {
         narrow(&mut tx, job, (category, candidates)).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(recorded)
 }
 
@@ -311,14 +317,19 @@ async fn ask_last_with<S: Sink>(
     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let state = models::release_state(&mut tx, conversation).await?;
     if !state.consented || state.waiting_safe || !due_to_ask(&mut tx, conversation).await? {
         return Ok(None);
     }
     let asked = ask_name_address_with(&mut tx, sink, msg, conversation, spanish_on).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(asked)
 }
 
@@ -339,7 +350,7 @@ async fn due_to_ask(db: &mut PgConnection, conversation: Uuid) -> Result<bool, I
     .fetch_optional(db)
     .await
     .map(|due| due.unwrap_or(false))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-041, CARD-007: step 12. Builds and stores the card, then `show_card` shows it, in
@@ -355,7 +366,10 @@ pub async fn show_built_card(
     card: &CardIn,
     (link, wait, at): (&str, SignedDuration, Timestamp),
 ) -> Result<Shown, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let built = build_and_keep(&mut tx, card, false, at).await?;
     let preview = Preview {
         conversation: card.conversation,
@@ -367,7 +381,9 @@ pub async fn show_built_card(
     };
     let shown = show_card(&mut tx, secret, &preview).await?;
     if matches!(shown, Shown::Texted(_)) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(shown)
 }
@@ -383,7 +399,10 @@ pub async fn show_built_card_for_page(
     card: &CardIn,
     at: Timestamp,
 ) -> Result<Option<JobCard>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let id = card.conversation;
     crate::web_dispatch::lock_page_turn(&mut tx, (session, id), contact).await?;
     if !models::request_jobs(&mut tx, id).await?.contains(&card.job) {
@@ -394,7 +413,9 @@ pub async fn show_built_card_for_page(
         return Ok(None);
     }
     let built = build_and_keep(&mut tx, card, false, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(Some(built))
 }
 
@@ -410,13 +431,18 @@ pub async fn choose_with_card(
     msg: &TextIn<'_>,
     card: &CardIn,
 ) -> Result<Answered, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if let Some(chosen) = choice(msg.inbound.words) {
         let emergency = chosen == Choice::Emergency;
         build_and_keep(&mut tx, card, emergency, msg.received_at).await?;
     }
     let answered = answer_choice(&mut tx, msg, card.conversation).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(answered)
 }
 

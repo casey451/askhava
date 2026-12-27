@@ -573,16 +573,8 @@ async fn a_no_trade_answer_is_a_call_and_not_an_error_in_the_week(pool: PgPool) 
     assert_eq!((week.calls, week.ended), (3, 1));
 }
 
-/// The production `notice_timing` SQL, read from the messaging source so the plan check tracks it.
-fn notice_timing_sql() -> String {
-    let src = include_str!("../../../app/messaging/src/health_figures.rs");
-    let fn_at = src
-        .find("pub async fn notice_timing")
-        .expect("notice_timing");
-    let start = src[fn_at..].find("r#\"").expect("sql") + fn_at + 3;
-    let end = src[start..].find("\"#").expect("sql end") + start;
-    src[start..end].to_owned()
-}
+/// The same SQL the production query compiles, including every bind parameter.
+const NOTICE_TIMING_SQL: &str = include_str!("../../../app/messaging/src/notice_timing.sql");
 
 /// Walks an EXPLAIN JSON plan for the first-send grouping node's input row count.
 fn timing_aggregate_input(plan: &serde_json::Value) -> Option<i64> {
@@ -663,7 +655,7 @@ async fn l_2143_historical_groups_do_not_expand_aggregate_input(pool: PgPool) {
     let (from, to) = week();
     let history = candidate_history_rows(&mut db, from, to).await;
     assert_eq!(history, 4);
-    let explain = format!("EXPLAIN (ANALYZE, FORMAT JSON) {}", notice_timing_sql());
+    let explain = format!("EXPLAIN (ANALYZE, FORMAT JSON) {NOTICE_TIMING_SQL}");
     let plan: serde_json::Value = sqlx::query_scalar(sqlx::AssertSqlSafe(explain.as_str()))
         .bind(from.to_sqlx())
         .bind(to.to_sqlx())

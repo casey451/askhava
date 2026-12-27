@@ -2,6 +2,27 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Contact sharing and customer accounts: what is decided and what is yours to do (D-7705 to D-7707, December 27, 2026)
+
+You asked for both. The plan is written and nothing is built. The 40 new steps wait behind your account checkpoint, so nothing changes until you restart the build. The whole plan is in `docs/accounts/README.md`.
+
+**In short.** When a customer picks a business and it accepts and pays, the business gets one real way to reach them, in place of the masked call line. A customer can also save a request to a free account. Business people set up a second sign-in step before they can accept a job.
+
+1. **Restarting the build.** It stays paused until you say so.
+2. **The question for Twilio.** Don't send the old one. It said a business never gets the customer's number, and that is no longer the plan. Send the corrected one, `docs/handoff/Twilio_question.md`, once this change is merged, and save their answer. If they say no, customers share an email instead of a phone number. The masked line does not come back.
+3. **One contact, not both. Decided (D-7707).** You asked for Fable to answer this and the next three. The customer picks phone or email, with phone listed first. If businesses can't reach people on more than 15% of jobs in the pilot, sharing both comes back as an extra box the customer can tick.
+4. **What customers are told about money. Decided: keep it (D-7707).** Customer pages, texts and emails say only "Free for you." The customer terms, the privacy policy and the texting terms each say once: "Businesses pay Laftly when a customer picks them. You pay Laftly nothing." No amounts.
+5. **A security test by an outside company. Decided: a small pilot first (D-7707).** Start in one town, with no paid ads and accounts switched off, and don't pay for a test yet. Look at the pilot scorecard at 50 requests or 60 days. Pay for the test before you switch accounts on, and in any case before a second area, 200 requests or the end of the pilot. **Yours to do then:** choose, pay and sign with a tester. Ask for about five days on the test site, with the source code and fake data only, covering customer and business sign-in, account pages, the guest page, who can see a customer's details, the owner portal, and the Twilio and Stripe messages. Ask for a written report and a retest of anything serious.
+6. **A lawyer. Decided: one paid review, before accounts are switched on or the pilot ends (D-7707).** It doesn't hold up the pilot. Until then, launch rests on Twilio's written yes and your own recorded decision. If Twilio says no or isn't clear, launch with email only, which costs nothing. **Yours to do then:** find, pay and sign with the lawyer, and send everything in `docs/legal/`. Ask about giving a business a number the customer gave for texting, whether the pick page is enough for the business to call or text, the wording about who pays, the refund terms, and the promise to delete unused accounts after 18 months.
+7. **Phone numbers to buy at launch: 1, not 10.** The other nine were for masked calls. The one left is for safety calls and calls to you.
+
+**Decided for you, so you know:**
+
+- **Refunds.** The business presses "I couldn't reach them" within 72 hours, and we ask the customer. If the customer doesn't say they talked, the fee comes back 96 hours after the job was released. You are asked only when a business has a third refund or more in 90 days and those are over a quarter of its paid jobs. If you don't answer in 7 days, it is paid.
+- **Nobody can unlock an account, not even you.** Someone who loses everything makes a new one. This stops a caller from talking anyone into opening it.
+- **Unused accounts are deleted after 18 months.** The step that does it comes later and must be in place within 12 months of the first real account (R-53 in `docs/risk-register.md`).
+- **Accounts are in English at launch.**
+
 ## Garage doors are on at launch (D-7629, December 23, 2026)
 
 You asked for this. Fable worked out the license rule. Nothing below waits for you.
@@ -497,7 +518,7 @@ Casey asked Fable to decide these; nothing needs you now.
 
 ## How legal, tax and insurance items are handled now (October 28, 2026)
 
-You've decided not to hire a lawyer, a CPA or an insurance broker for now, to rely on AI research instead, and to accept that risk yourself. So, throughout this file (D-367):
+You've decided not to hire a lawyer, a CPA or an insurance broker for now, to rely on AI research instead, and to accept that risk yourself. So, throughout this file (D-367; D-7707 later added one paid lawyer's review before accounts are switched on or the pilot ends):
 
 - **Every "ask a lawyer", "TCPA attorney", "CPA" or "trademark attorney" item** now reads "AI legal-research memo + your decision". The four memos are finished and are in `/home/claude/hhq/outputs/legal/` (Memo 1 contractor status and consumer law; Memo 2 messaging, privacy and data; Memo 3 business setup, tax and trademark; Memo 4, an attack review of the other three, which wins where they disagree). Older items below still say "(in progress)"; read that as "finished". They are research, not legal advice, and no lawyer checked them.
 - **Fix round 12 (D-371 to D-388) put the memos' must-fix items into the spec.** What's left for you is in the fix round 12 section at the end of this file.

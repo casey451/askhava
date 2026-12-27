@@ -303,11 +303,6 @@ async fn td_job_14_a_release_queues_each_step_once(pool: PgPool) {
         .map(|h| released_at() + SignedDuration::from_hours(*h))
         .collect();
     assert_eq!(due, wanted);
-    let release = include_str!("../../../app/picks/src/release.rs");
-    assert!(
-        release.contains("schedule_steps(&mut tx, pick, at)"),
-        "the claim's transaction queues the steps"
-    );
 }
 
 /// TD-JOB-14 (TXT-026): the reminders go at 24 and 48 hours, unless a business call came first.

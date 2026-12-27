@@ -144,6 +144,7 @@ async fn held_try(
     })
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
-    result.map_err(|_| ChargeError::Database)
+    result.map_err(laftly_core::api::database_failure(ChargeError::Database))
 }

@@ -15,6 +15,7 @@ use jiff::Timestamp;
 use laftly_adapters::api::MaskedPool;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
 use laftly_calls::api::{Connected, WhosCalling, queue_whos_calling};
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_jobs::api::{
     current, job_number, lock_for_quote_change, restart_timer, schedule_check_ins,
@@ -344,7 +345,7 @@ async fn open_line(
     (pick, contact, basis): (Uuid, Uuid, ReleaseBasis),
     at: Timestamp,
 ) -> Result<(), PicksError> {
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool.acquire().await.map_err(dberr(PicksError::Database))?;
     let target = models::release_target(&mut conn, pick, release_status(basis)).await?;
     let target = target.ok_or(PicksError::Database)?;
     let job = Connected {
@@ -352,7 +353,7 @@ async fn open_line(
         homeowner: contact,
         business: target.business,
     };
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(PicksError::Database))?;
     if line_job_final(&mut tx, target.job).await? {
         Ok(())
     } else {
@@ -412,7 +413,7 @@ async fn show(
     at: Timestamp,
 ) -> Result<Released, PicksError> {
     let pick = proof.pick_id();
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool.acquire().await.map_err(dberr(PicksError::Database))?;
     let Some(target) =
         models::release_target(&mut conn, pick, release_status(proof.basis())).await?
     else {
@@ -506,7 +507,7 @@ async fn ask_again(
     (pick, job): (Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), PicksError> {
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(PicksError::Database))?;
     if models::insert_address_wait(&mut tx, (pick, job), at).await? {
         let mut task = NewTask::new(ADDRESS_NEEDED_KIND, json!({"job": job, "pick": pick}), at);
         task.dedupe_key = Some(format!("{ADDRESS_NEEDED_KIND}.{pick}"));
@@ -514,7 +515,7 @@ async fn ask_again(
             .await
             .map_err(|_| PicksError::Database)?;
     }
-    tx.commit().await.map_err(|_| PicksError::Database)
+    tx.commit().await.map_err(dberr(PicksError::Database))
 }
 
 /// JOB-015: when job `job` is Connected, queues its day-3 and day-14
@@ -579,7 +580,7 @@ pub async fn claim_still_open(
     let locked = sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR UPDATE", pick)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(dberr(PicksError::Database))?;
     if locked.is_none() {
         return Ok(false);
     }
@@ -592,7 +593,7 @@ pub async fn claim_still_open(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(dberr(PicksError::Database))
 }
 
 /// Stores the one release row, bound to the proof's contact and the homeowner's email choice,
@@ -613,7 +614,7 @@ async fn record(
         ReleaseBasis::NoFeeDue => "no_fee",
     };
     let (job, business) = (target.job, target.business);
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(PicksError::Database))?;
     if !claim_still_open(&mut tx, pick, release_status(basis)).await?
         || !claim_unchallenged(&mut tx, pick, job).await?
     {
@@ -626,7 +627,7 @@ async fn record(
     check_ins_at_release(&mut tx, (job, business), at).await?;
     schedule_steps(&mut tx, pick, at).await?;
     notify_business(&mut tx, (pick, job, business), at).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit().await.map_err(dberr(PicksError::Database))?;
     Ok(Claim::Claimed)
 }
 

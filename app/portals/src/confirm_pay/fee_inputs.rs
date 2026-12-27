@@ -9,6 +9,7 @@ use laftly_payments::api::{PickNow, Press, StoredPickFee, tier_of_fee};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
+use super::ConfirmFailure;
 use super::access::Mine;
 use super::page_view::PageFee;
 use crate::confirm_moves::Pressed;
@@ -30,11 +31,19 @@ pub(super) fn shown_fee(fee: &StoredPickFee) -> PageFee {
 
 /// The other jobs of the homeowner who made the pick, so a repeat customer is found. Empty when no
 /// open request led to the job. Jobs added by an ALSO reply count too (FEE-013, INT-032).
-pub(super) async fn her_jobs(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, ()> {
-    let Some(her) = job_homeowner(conn, job).await.map_err(|_| ())? else {
+pub(super) async fn her_jobs(
+    conn: &mut PgConnection,
+    job: Uuid,
+) -> Result<Vec<Uuid>, ConfirmFailure> {
+    let Some(her) = job_homeowner(conn, job)
+        .await
+        .map_err(|_| ConfirmFailure::Pick)?
+    else {
         return Ok(Vec::new());
     };
-    jobs_of_contact(conn, her.contact).await.map_err(|_| ())
+    jobs_of_contact(conn, her.contact)
+        .await
+        .map_err(|_| ConfirmFailure::Pick)
 }
 
 /// FEE-013: the pick for `confirm_waiver`: its own business, job and stored fee, and `jobs`, the

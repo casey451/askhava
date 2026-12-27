@@ -9,6 +9,7 @@
 //!
 //! Requirements: CON-013, CON-035, PRIV-024.
 
+use laftly_core::api::database_failure;
 use laftly_privacy::api::Vault;
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -46,7 +47,7 @@ pub async fn check_suppression_versions(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| SuppressionVersionsError::Database)?;
+    .map_err(database_failure(SuppressionVersionsError::Database))?;
     let configured = vault.index_versions();
     let missing: Vec<u16> = held
         .into_iter()

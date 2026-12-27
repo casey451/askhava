@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit, audit_subjects};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -141,7 +142,7 @@ async fn connections(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let rows = audit_subjects(db, CHECK_IN_ANSWER, from, Timestamp::MAX)
         .await
         .map_err(|_| JobsError::Database)?;

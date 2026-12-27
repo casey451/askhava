@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{current, job_number, lock_for_quote_change};
 use laftly_messaging::api::{
@@ -108,7 +109,10 @@ pub async fn quote_update_step(
         Ok(way) => way,
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     // The told count is stored on the request, so its row is locked before the job's. Every writer
     // takes the homeowner's side first; the other way round two of them could deadlock.
     if !models::lock_homeowner_request(&mut tx, her.conversation).await? {
@@ -141,7 +145,9 @@ pub async fn quote_update_step(
         Notice::Nothing | Notice::First => QuoteUpdateStep::Nothing,
     };
     if matches!(step, QuoteUpdateStep::Queued(_) | QuoteUpdateStep::Held(_)) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(step)
 }
@@ -170,7 +176,10 @@ async fn first_now(
         Ok(opens) => opens,
         Err(skip) => return Ok(QuoteUpdateStep::Skipped(skip)),
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if let Some(stop) = fallback_stop(&mut tx, her, job, now).await? {
         return Ok(stop);
     }
@@ -183,7 +192,9 @@ async fn first_now(
     if !retry {
         first_held(&mut tx, job, opens).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(step)
 }
 

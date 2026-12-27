@@ -19,8 +19,9 @@ use crate::imports::{self, CityRow, ImportError, ParsedList, RocRow};
 use crate::models::{CityListStanding, CityRecord};
 use crate::rules::city_list_standing;
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ImportError> {
-    r.map_err(|_| ImportError::Database)
+    r.map_err(laftly_core::api::database_failure(ImportError::Database))
 }
 
 /// What one list import did.

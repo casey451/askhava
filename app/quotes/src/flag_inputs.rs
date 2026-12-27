@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -46,7 +47,7 @@ pub async fn month_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let jobs = i64::try_from(counts.len()).map_err(|_| QuotesError::Database)?;
     let confirmed_quotes = counts.iter().sum();
     let per_job = counts

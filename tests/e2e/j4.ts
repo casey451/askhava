@@ -287,6 +287,18 @@ async function webRequest(j: J4, phone: string, words: string): Promise<void> {
   await j.drive.press(j.page.getByRole("button", { name: "Check the code" }));
   await expect(j.page.locator("#chat-notice")).toContainText("we've got your request");
 }
+/**
+ * A minute job may already have scheduled its successor while its batch is still running.
+ * Require both a future run and no unfinished work through the clock jump.
+ */
+async function minuteSettled(kind: "messaging.send_due" | "payments.pause_watch", through: string, pick?: string): Promise<void> {
+  const scope = pick === undefined ? "" : ` OR (kind IN ('payments.charge_check','payments.pay_timer') AND payload->>'pick'='${pick}')`;
+  await expect.poll(() => psql(`SELECT
+      count(*) FILTER (WHERE kind = '${kind}' AND run_at > '${through}') > 0
+      AND count(*) FILTER (WHERE run_at <= '${through}') = 0
+    FROM core.task WHERE (kind = '${kind}'${scope}) AND done_at IS NULL AND dead_at IS NULL`),
+  { timeout: 30_000, message: `${kind} finished through ${through}` }).toBe("t");
+}
 export async function step2Suspension(j: J4): Promise<void> {
   await ownerHome(j.page, j.drive);
   j.textsAtSuspension = (await j.control.sentTexts()).length;
@@ -294,8 +306,7 @@ export async function step2Suspension(j: J4): Promise<void> {
   expect(modeState()).toMatch(/\|suspended$/);
   if (j.later === undefined) throw new Error("missing later homeowner");
   const later = await firstQuote(j, j.later);
-  await j.control.advanceClock(10 * MINUTE);
-  await j.page.waitForTimeout(5_000);
+  await minuteSettled("messaging.send_due", await j.control.advanceClock(10 * MINUTE));
   expect(psql(`SELECT status || '|' || attempts FROM messaging.outbox WHERE id = '${later.outbox}'`)).toMatch(/^(queued|expired)\|0$/);
   expect(psql(`SELECT count(*) FROM messaging.text_retry WHERE outbox_id = '${later.outbox}'`)).toBe("0");
   expect((await j.control.sentTexts()).filter((m) => m.body === later.body)).toEqual([]);
@@ -377,8 +388,8 @@ async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
 }
 async function fourHourRelease(j: J4, seeded: Seeded): Promise<void> {
   const due = Number(psql(`SELECT extract(epoch FROM due_at)::bigint FROM payments.pay_timer WHERE pick_id = '${seeded.pick}' AND kind = 'stripe-down'`));
-  await j.control.advanceClock(due - Math.floor(Date.parse(await j.control.now()) / 1000) - 30);
-  await j.page.waitForTimeout(5_000);
+  const beforeDue = await j.control.advanceClock(due - Math.floor(Date.parse(await j.control.now()) / 1000) - 30);
+  await minuteSettled("payments.pause_watch", beforeDue, seeded.pick);
   expect(intentEnded(seeded.pick), "not ended before its due time").toBe("f");
   await j.control.advanceClock(60);
   await expect.poll(() => intentEnded(seeded.pick), { timeout: 90_000 }).toBe("t");

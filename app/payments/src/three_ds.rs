@@ -12,6 +12,7 @@
 use std::future::Future;
 
 use laftly_adapters::api::{AdapterError, StripePayments, ThreeDs};
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
@@ -68,7 +69,7 @@ pub async fn record_three_ds_pool(
         let mut conn = pool
             .acquire()
             .await
-            .map_err(|_| MoneyEventError::Database)?;
+            .map_err(database_failure(MoneyEventError::Database))?;
         intent_to_ask(&mut conn, pick).await?
     };
     let Some(intent) = intent else {
@@ -78,7 +79,7 @@ pub async fn record_three_ds_pool(
     let mut conn = pool
         .acquire()
         .await
-        .map_err(|_| MoneyEventError::Database)?;
+        .map_err(database_failure(MoneyEventError::Database))?;
     store_three_ds(&mut conn, pick, read).await
 }
 
@@ -96,7 +97,7 @@ async fn intent_to_ask(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?
+    .map_err(database_failure(MoneyEventError::Database))?
     .ok_or(MoneyEventError::NothingCharged)?;
     Ok((!row.recorded).then_some(row.stripe_intent_id))
 }
@@ -123,7 +124,7 @@ async fn store_three_ds(
     )
     .execute(conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     Ok(())
 }
 
@@ -142,6 +143,6 @@ pub async fn three_ds_authenticated(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     Ok(stored == Some(true))
 }

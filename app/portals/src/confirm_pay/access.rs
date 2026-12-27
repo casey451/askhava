@@ -19,6 +19,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::press_reply::PORTAL_LINK;
 use super::routes::CONFIRM_ROUTE;
+use super::{ConfirmFailure, database};
 use crate::action_links::{ActionKind, fresh_code_needed};
 use crate::business_auth::{BusinessPrincipal, Need, SIGNIN_ROUTE, business_principal};
 use crate::business_portal::inbox_shared;
@@ -111,11 +112,15 @@ pub(super) async fn mine(
 ) -> Result<Mine, Box<Response>> {
     // Real time, so moving a test clock never ends a session.
     let real = clock.real_now();
-    let mut db = pool.acquire().await.map_err(|_| Box::new(failed()))?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database())
+        .map_err(|reason| Box::new(failed(reason)))?;
     let who = match business_principal(&mut db, jar, real).await {
         Ok(Some(who)) => who,
         Ok(None) => return Err(Box::new(signed_out())),
-        Err(_) => return Err(Box::new(failed())),
+        Err(_) => return Err(Box::new(failed(ConfirmFailure::Session))),
     };
     let Ok(pick) = Uuid::try_parse(pick) else {
         drop(db);
@@ -123,7 +128,7 @@ pub(super) async fn mine(
     };
     let fee = pick_fee(&mut db, pick)
         .await
-        .map_err(|_| Box::new(failed()))?;
+        .map_err(|_| Box::new(failed(ConfirmFailure::Pick)))?;
     drop(db);
     // Someone else's pick and an unknown one get the same answer, so nobody learns which exist.
     match fee.filter(|f| may_confirm(Some(&who), f.business.0)) {
@@ -171,8 +176,8 @@ fn not_found() -> Response {
     (StatusCode::NOT_FOUND, Html(page)).into_response()
 }
 
-/// A failed read or write: a bare 500, logged once without values (R5).
-pub(super) fn failed() -> Response {
-    tracing::warn!("confirm route failed");
+/// A failed read or write: a bare 500, logged without values (R5).
+pub(super) fn failed(reason: ConfirmFailure) -> Response {
+    tracing::warn!(?reason, "confirm route failed");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }

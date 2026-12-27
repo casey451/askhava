@@ -51,8 +51,8 @@ pub enum TaskError {
     LeaseLost,
 }
 
-fn db_error(_: sqlx::Error) -> TaskError {
-    TaskError::Db
+fn db_error(error: sqlx::Error) -> TaskError {
+    crate::logging::database_failure(TaskError::Db)(error)
 }
 
 /// A handler's failure: a fixed sentence, so no personal detail can reach `last_error`.

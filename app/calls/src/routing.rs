@@ -11,6 +11,7 @@
 
 use laftly_businesses::api::phone_standing;
 use laftly_core::api::SettingsError;
+use laftly_core::api::database_failure;
 use laftly_messaging::api::{OutboxError, sender_line};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use laftly_privacy::api::{Readback, Vault, find_by_phone, read_for_readback};
@@ -496,7 +497,7 @@ pub(crate) async fn open_line_on(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(row.map(|r| RoutedLine {
         line: r.id,
         homeowner: r.homeowner_id,
@@ -517,7 +518,7 @@ pub(crate) async fn lines_on(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| {

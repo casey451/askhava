@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::{JobStatus, current, restart_timer};
 use laftly_messaging::api::{Language, short_name};
 use laftly_ops::api::Actor;
@@ -171,7 +172,10 @@ pub async fn store_backup(
     browser: &Browser,
     at: Timestamp,
 ) -> Result<(), PicksError> {
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     models::lock_final_pick(&mut tx, want.job, browser).await?;
     if asked(&mut tx, (want.job, want.picked), browser).await? != Some(want.backup) {
         sqlx::query!(
@@ -185,9 +189,11 @@ pub async fn store_backup(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     }
-    tx.commit().await.map_err(|_| PicksError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))
 }
 
 /// The latest backup `browser` asked for with the final Pick of shown quote `quote` on `job`: `None`
@@ -206,7 +212,7 @@ async fn asked(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| r.backup_quote))
 }
 
@@ -226,7 +232,7 @@ async fn bound(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.and_then(|r| r.backup_quote))
 }
 
@@ -266,7 +272,7 @@ pub async fn bind_backup(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(backup.and_then(|n| usize::try_from(n).ok()))
 }
 
@@ -381,7 +387,7 @@ async fn ended_pick(tx: &mut PgConnection, pick: Uuid) -> Result<Option<(Uuid, U
     )
     .fetch_optional(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| (r.job_id, r.business_id)))
 }
 
@@ -434,7 +440,7 @@ async fn record(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     match done.rows_affected() {
         1 => Ok(()),
         _ => Err(PicksError::MovedOn),

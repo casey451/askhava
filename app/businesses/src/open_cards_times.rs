@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -103,7 +104,7 @@ pub async fn open_cards_times(
     let row = q
         .fetch_optional(conn)
         .await
-        .map_err(|_| BusinessesError::Database)?;
+        .map_err(database_failure(BusinessesError::Database))?;
     Ok(row.map_or(OpenCardsTimes::DEFAULT, |r| {
         OpenCardsTimes([r.at_8am, r.at_noon, r.at_5pm])
     }))
@@ -140,7 +141,7 @@ pub async fn set_open_cards_times(
     let done = q
         .execute(conn)
         .await
-        .map_err(|_| BusinessesError::Database)?;
+        .map_err(database_failure(BusinessesError::Database))?;
     if done.rows_affected() == 1 {
         Ok(())
     } else {

@@ -6,6 +6,7 @@
 //! Requirements: WEB-028.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::QuotesError;
@@ -55,7 +56,7 @@ pub async fn home_numbers(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let requests = u32::try_from(r.requests).unwrap_or(u32::MAX);
     let (Some(jobs), Some(from), Some(to)) = (r.jobs, r.from, r.to) else {
         return Ok(None);

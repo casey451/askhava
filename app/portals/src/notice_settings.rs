@@ -12,6 +12,7 @@ use jiff::Timestamp;
 use laftly_businesses::api::{
     ChannelError, NoticeChannel, log_notice_change, returned_line, set_notice_channel,
 };
+use laftly_core::api::database_failure;
 use sqlx::{Connection, PgConnection};
 
 use crate::business_auth::BusinessPrincipal;
@@ -151,8 +152,10 @@ pub async fn change_channel(
     facts: ChannelFacts,
     now: Timestamp,
 ) -> Result<(), ChannelChangeError> {
-    let fail = |_| ChannelChangeError::Database;
-    let mut tx = db.begin().await.map_err(fail)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ChannelChangeError::Database))?;
     let (business, member) = (principal.business, principal.member);
     let owner = principal.owner;
     let action = if owner {
@@ -171,7 +174,9 @@ pub async fn change_channel(
     log_notice_change(&mut tx, business, (member, member), (action, "channel"))
         .await
         .map_err(|_| ChannelChangeError::Database)?;
-    tx.commit().await.map_err(fail)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ChannelChangeError::Database))?;
     if owner {
         Ok(())
     } else {

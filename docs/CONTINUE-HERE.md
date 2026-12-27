@@ -5,7 +5,7 @@ For whoever restarts or runs the automated build. If you want to know what the p
 ## 1. Where the build stands (December 25, 2026)
 
 - **The build is paused, and only the owner restarts it**, in their own words or with their own click in GitHub Actions. It has been paused since December 20, 2026, so that reported bugs could be fixed first. That fix phase finished on December 25 with #2445.
-- 915 tasks are done, 111 are queued, 1 is blocked (T511) and 1 waits for the owner (T127, the accounts). The last build task to merge was T1000 (#2234, December 20).
+- 915 tasks are done, 112 are queued, 1 is blocked (T511) and 1 waits for the owner (T127, the accounts). The last build task to merge was T1000 (#2234, December 20). On December 27, 40 tasks for contact sharing and customer accounts (T1031 to T1070) joined stage 6 and T403 was retired (D-7705, D-7706; start at `docs/accounts/README.md`).
 - Work since then is ordinary pull requests, each merged with its checks green: first the fixes, now making the repository readable for an outside engineer.
 - When it runs, the build runs on GitHub Actions: the `backup-runner` workflow claims a task per free lane, a worker builds it, a separate reviewer checks it, the runner tests it and merges it. `nightly-main` runs the nightly suite on `main`; it is off during the pause and last ran on December 19. State lives on branch `claude/kit-state` and is written only by the runner (`python3 -m runner ...`).
 - How it was paused (Fable's ruling, checked against the runner code): the `backup-runner` and `nightly-main` workflows were disabled in GitHub Actions after T1000's PR had auto-merge on, and T1000 then merged and was marked DONE with `python3 -m runner --resolve-merges` (which never claims or smokes). There is no in-repo pause switch: `lanes` below 1 is read as 1 (`runner/__main__.py:413`), `build_hold` is only Gate P's and holds only T### tasks, and the `backup_runner` flag lives in kit-state with no CLI.
@@ -64,7 +64,7 @@ The owner paused the build so that reported bugs could be checked and fixed firs
 4. The overseer watches the first cycle; then the held items in section 4.
 5. ROC list imported on the test site before anyone tries the business sign-up there (`licensing.list_import` holds a row with source `roc`). Until then every sign-up in a licensed trade answers 503, its number kept and bound at that browser's next step once a list exists (D-7682).
 
-Two late tasks measured over their context limit on December 23: T507 (48% of 45%) and T625 (73% of 65%), because the crate notes grew. The runner holds them by itself; split each by crate when it is next in line, not before, since the notes will have changed again. T511 is BLOCKED on purpose: it waits for stage 6's proof.
+Two late tasks measured over their context limit on December 23: T507 (48% of 45%) and T625 (73% of 65%), because the crate notes grew. The runner holds them by itself; split each by crate when it is next in line, not before, since the notes will have changed again. T511 is BLOCKED on purpose: it waits for stage 6's proof, and since D-7704 only T143 waits for it.
 
 ## 8. Never (without Casey's explicit go)
 

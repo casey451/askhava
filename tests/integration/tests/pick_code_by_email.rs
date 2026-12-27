@@ -823,7 +823,7 @@ async fn a11y_004_the_call_path_marks_its_spanish(pool: PgPool) {
     page.clock.advance(jiff::SignedDuration::from_mins(2));
     let (_, down) = page.post("/code", &call).await;
     assert!(
-        down.contains("/help\" lang=\"es\">Pida ayuda</a>"),
+        down.contains("/help\" lang=\"es\" hreflang=\"en\">Pida ayuda (en inglés)</a>"),
         "{down}"
     );
 }
