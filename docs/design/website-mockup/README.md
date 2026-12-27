@@ -3,6 +3,8 @@
 **New session: start with [HANDOFF.md](HANDOFF.md).**
 
 Design work in progress, saved here for safekeeping. It is not the live site and nothing here is built or deployed.
+**Newest: [the-hat/](the-hat/README.md), the finished film, ad and new site preview (December 27, 2026).**
+
 
 - `site/`: the mock-up (eight pages, English and Spanish). Source in `site/build/src`, built by `python3 build/build.py`. `PLAN.md` records every design and wording decision; `RULE_CHANGE.md` lists the repo rules that would have to change before the wording goes live.
 - `reviews/`: scores and notes from fresh readers and the design critic.

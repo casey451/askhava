@@ -2,6 +2,8 @@
 
 Casey is not an engineer. Final message of each turn: plain, short, Arizona times. Merges are pre-approved. Read this, then the file a task needs.
 
+**Newest work (December 27): [the-hat/](the-hat/README.md)**, the finished film "The Hat", its 30-second ad and the new site preview. The film replaces v20. The preview is the proposed new design; ask Casey before building it into the app. The app and laftly.com have not been changed.
+
 ## What is where
 | Thing | Where |
 |---|---|
@@ -21,7 +23,7 @@ Casey is not an engineer. Final message of each turn: plain, short, Arizona time
 - laftly.com changes only when he says so. Never create accounts or enter passwords for him.
 
 ## Open work
-1. Film: rethink the story before making anything. Follow [FILM_BRIEF.md](FILM_BRIEF.md) (Dec 26).
+1. Film: done December 27, see [the-hat/](the-hat/README.md). Left: `the-hat/reviews/`, "Before it goes public".
 2. laftly.com live: he signs in at GoDaddy; A records @ to 185.199.108.153, .109.153, .110.153, .111.153; www CNAME casey451.github.io; then `gate/golive.sh`.
 3. New design into the app (`app/site`). Done: templates, styles and pictures converted. Not done: Rust wiring, the page script (put it in `app/portals/static/`, which compiles TypeScript), video with byte ranges for iPhone, ZIP carried into the chat, tests, plan-lock and decision entry (rule changes in `site/RULE_CHANGE.md`; WEB-030 bans scripts today). Merge `main` first: PR 2414 changed the same pages.
 4. Before launch: native Spanish reader, real iPhone and Android, lawyer list, Help page.
