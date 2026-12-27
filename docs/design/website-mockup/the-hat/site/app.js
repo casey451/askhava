@@ -130,7 +130,8 @@ const ROOMS=[[40.5,21,20,27,0],[14,53,29,30,1],[14,21,25,28,2],[62,21,25,28,3],[
 const start1=j=>{fill(j?T(j[2]):'');scrollTo({top:0});(j?$('zip'):$('job')).focus({preventScroll:true})};
 $('rooms').addEventListener('click',e=>{const b=e.target.closest('button');if(b)start1(JOBS[b.dataset.i])});
 // The question stays on one line, even when the phone's text size is turned up.
-const one=()=>{const h=$('f').querySelector('h1');h.style.fontSize='';if(getComputedStyle(h).whiteSpace!=='nowrap')return;const w=h.clientWidth,n=h.scrollWidth;if(n>w)h.style.fontSize=parseFloat(getComputedStyle(h).fontSize)*w/n*.985+'px'};
+// Phones multiply any size set here, so it measures the result each time instead of trusting the number.
+const one=()=>{const h=$('f').querySelector('h1');h.style.fontSize=h.style.whiteSpace='';if(getComputedStyle(h).whiteSpace!=='nowrap')return;let px=parseFloat(getComputedStyle(h).fontSize);for(let i=0;i<6&&h.scrollWidth>h.clientWidth;i++){px*=i?h.clientWidth/h.scrollWidth*.985:.985;h.style.fontSize=px+'px'}if(h.scrollWidth>h.clientWidth)h.style.whiteSpace='normal'};
 one();document.fonts?.ready.then(one);addEventListener('resize',one);new MutationObserver(one).observe($('f').querySelector('h1'),{childList:true,characterData:true,subtree:true});
 {const s=$('hs'),c=()=>{s.scrollLeft=(s.scrollWidth-s.clientWidth)*.5};c();addEventListener('resize',c)}
 // The little handyman pushes the logo together once it is in view, and again on a tap.

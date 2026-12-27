@@ -8,7 +8,7 @@ common:new Set('el la los las un una unos unas de del que en mi mis se está est
 jobs:[/fuga|gote|plomer|tuber|inodoro|lavabo|calentador de agua|desag/i,/aire|clima|calefac/i,/\bluz|luces|el[eé]ctric|enchufe|apagador/i,/pint/i,/limp/i,/jard|pasto|c[eé]sped|[aá]rbol|seto|patio/i,/garaje|cochera/i,/arregl|puerta|port[oó]n|repis|colgar/i],
 text:{
 'Laftly, home':'Laftly, inicio',
-'What do you need done?':'¿Qué trabajo necesita?','Fix it, or finally do it. Free to ask.':'Arreglarlo o por fin hacerlo. Preguntar es gratis.','A leak, a new AC, a room to paint':'Una fuga, un aire nuevo, un cuarto por pintar','ZIP':'ZIP','Get quotes':'Cotizar',
+'What’s the job?':'¿Qué trabajo necesita?','Fix it, or finally do it. Free to ask.':'Arreglarlo o por fin hacerlo. Preguntar es gratis.','A leak, a new AC, a room to paint':'Una fuga, un aire nuevo, un cuarto por pintar','ZIP':'ZIP','Get quotes':'Cotizar',
 'We’re opening one area at a time. Enter your ZIP to check.':'Abrimos una zona a la vez. Escriba su código postal para ver.','Yes, we’re in {z}.':'Sí, estamos en {z}.','We’re not in {z} yet.':'Todavía no estamos en {z}.','We’re opening one area at a time.':'Abrimos una zona a la vez.',
 
 'Only the business you pick gets your contact info.':'Solo el negocio que elija recibe sus datos de contacto.','Get free quotes':'Cotizar gratis','Tell us what you need done first.':'Primero díganos qué necesita.','Add your 5-digit ZIP.':'Agregue su código postal de 5 dígitos.',
