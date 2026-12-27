@@ -240,6 +240,10 @@ pub(crate) async fn homeowner_for(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<Uuid, IntakeError> {
+    // Keep the turn lock without rewriting the row. The upsert still covers two first contacts.
+    if let Some(id) = crate::web_chat::lock_homeowner_of(db, contact).await? {
+        return Ok(id);
+    }
     sqlx::query_scalar!(
         "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $2) \
          ON CONFLICT (contact_id) DO UPDATE SET contact_id = EXCLUDED.contact_id RETURNING id",
