@@ -1032,3 +1032,6 @@ async fn td_fee_30_a_pause_closes_a_declined_auto_confirm(pool: PgPool) {
 async fn td_fee_30_another_pick_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Replaced).await;
 }
+
+#[path = "auto_confirm/replay.rs"]
+mod replay;

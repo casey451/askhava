@@ -1,0 +1,102 @@
+//! A recorded attempt takes precedence over eligibility for a new one (PICK-048, FEE-016).
+use super::*;
+
+async fn ready(pool: PgPool) -> World {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    w
+}
+
+async fn change_card(w: &World) {
+    let mut db = w.pool.acquire().await.expect("db");
+    save(&mut db, w.who.business, "pm_FakeT209New", at(90)).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn decline_is_repaired_after_the_answer_is_withdrawn(pool: PgPool) {
+    let w = ready(pool).await;
+    let stripe = FakeStripe::new(declined);
+    let fallback = AutoConfirmed::Tried(OffSessionOutcome::FellBack);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
+    let calls = stripe.calls();
+    sqlx::query(
+        "UPDATE payments.pay_timer SET ended_at = NULL WHERE pick_id = $1 AND kind = 'card-fix'",
+    )
+    .bind(w.pick)
+    .execute(&w.pool)
+    .await
+    .expect("legacy timer");
+    file_answer(&w.pool, false, at(50)).await;
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
+    let mut db = w.pool.acquire().await.expect("db");
+    assert_eq!(
+        card_fix_window(&mut db, w.pick).await.expect("window"),
+        CardFixWindow::Closed
+    );
+    assert_eq!(stripe.calls(), calls);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn saved_success_survives_a_card_change(pool: PgPool) {
+    let w = ready(pool).await;
+    let stripe = FakeStripe::new(succeeded);
+    let paid = AutoConfirmed::Tried(OffSessionOutcome::Charged("pi_FakeT209".to_owned()));
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, paid);
+    let calls = stripe.calls();
+    change_card(&w).await;
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, paid);
+    assert_eq!(stripe.calls(), calls);
+    assert_eq!(w.void_notices().await, 0);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn manual_decline_keeps_its_window_and_blocks_an_automatic_attempt(pool: PgPool) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(succeeded);
+    stripe.press = Some(declined);
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(55)).await;
+    assert!(matches!(manual, Ok(ChargeOutcome::Declined(_))));
+    let calls = stripe.calls();
+    let again = w.run(&stripe, PickProof::PageCode).await;
+    assert_eq!(again, AutoConfirmed::Tried(OffSessionOutcome::FellBack));
+    assert_eq!(stripe.calls(), calls);
+    let mut db = w.pool.acquire().await.expect("db");
+    assert!(matches!(
+        card_fix_window(&mut db, w.pick).await,
+        Ok(CardFixWindow::Running(_))
+    ));
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pending_attempt_is_read_without_reconfirming_after_a_card_change(pool: PgPool) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(|| Err(AdapterError::OutcomeUnknown));
+    let pending = AutoConfirmed::Tried(OffSessionOutcome::Undecided);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
+    let calls = stripe.calls();
+    change_card(&w).await;
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
+    stripe.answer = succeeded;
+    let settled = w.run(&stripe, PickProof::PageCode).await;
+    assert_eq!(
+        settled,
+        AutoConfirmed::Tried(OffSessionOutcome::Charged("pi_FakeT209".to_owned()))
+    );
+    assert_eq!(stripe.calls(), calls);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn pending_manual_confirm_blocks_an_automatic_attempt(pool: PgPool) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(|| Err(AdapterError::OutcomeUnknown));
+    stripe.press = Some(|| Err(AdapterError::OutcomeUnknown));
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(55)).await;
+    assert_eq!(manual, Ok(ChargeOutcome::Pending));
+    let calls = stripe.calls();
+    let pending = AutoConfirmed::Tried(OffSessionOutcome::Undecided);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
+    stripe.answer = || intent("processing");
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, pending);
+    assert_eq!(stripe.calls(), calls);
+}

@@ -60,7 +60,8 @@ pub use crate::money_view::{
     add_owner_expense, money_view_csv, owner_money_view,
 };
 pub use crate::off_session::{
-    OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session, saved_card_of,
+    OffSessionCharge, OffSessionOutcome, OffSessionStripe, charge_off_session, prior_auto_outcome,
+    saved_card_of,
 };
 pub use crate::payment_hold::{PaymentHold, end_pick_intent, payment_held, press_may_charge};
 pub use crate::pick_fee::end_intent_unless_charging;
