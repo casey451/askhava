@@ -258,7 +258,13 @@ pub fn check(text: &str, shape: Shape) -> Vec<Problem> {
     if !text.contains("{link}") && !links_page(text) {
         found.push(Problem::NoLink);
     }
-    if text.contains('$') || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p)) {
+    if text
+        .contains('$')
+        || text.contains('\u{FF04}') // fullwidth dollar sign
+        || text.contains('\u{FE59}') // small dollar sign
+        || text.contains('\u{FE69}') // small fullwidth dollar sign
+        || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p))
+    {
         found.push(Problem::Details);
     }
     found
