@@ -711,3 +711,30 @@ fn dont_forget_it_is_no_cancellation() {
         assert!(!opens_job(words, true), "{words}");
     }
 }
+
+/// INT-023, INT-037. With no timing answer, an emergency keyword shortens
+/// the call-back deadline even when a beep question is the latest event.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn callback_urgency_uses_any_non_beep_event(mut db: Db) {
+    use crate::handlers::request_urgent;
+    use crate::models::insert_event;
+
+    let (id, _) = open_request(&mut db, 0x402, "The kitchen tap needs a new washer").await;
+    assert_eq!(request_urgent(&mut db, id).await, Ok(false));
+    for (minute, matched, urgent) in [
+        (1, "beep_question", false),
+        (2, "gas", true),
+        (3, "beep_question", true),
+    ] {
+        insert_event(
+            &mut db,
+            (id, Uuid::from_u128(0x800 + minute as u128)),
+            matched,
+            None,
+            at(minute),
+        )
+        .await
+        .expect("event");
+        assert_eq!(request_urgent(&mut db, id).await, Ok(urgent));
+    }
+}
