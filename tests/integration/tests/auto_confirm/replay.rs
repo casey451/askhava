@@ -150,3 +150,35 @@ async fn an_automatic_decline_cannot_mask_a_newer_manual_payment(pool: PgPool) {
     assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
     settle_manual(w, stripe).await;
 }
+
+/// PICK-048, FEE-016. Both callers saw no attempt. The first gets its create response
+/// only after the second has found the same intent, confirmed it and recorded the decline.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_decline_before_the_intent_lock_falls_back_for_both_callers(pool: PgPool) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(declined);
+    stripe.delayed = Some(DelayedIntent {
+        pick: w.pick,
+        created: tokio::sync::Notify::new(),
+        release: tokio::sync::Notify::new(),
+    });
+    let delay = stripe.delayed.as_ref().expect("delayed create");
+    let first = w.run(&stripe, PickProof::PageCode);
+    tokio::pin!(first);
+    tokio::select! {
+        () = delay.created.notified() => {},
+        _ = &mut first => panic!("first caller never reached intent creation"),
+    }
+    let fallback = AutoConfirmed::Tried(OffSessionOutcome::FellBack);
+    assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
+    delay.release.notify_one();
+    assert_eq!(first.await, fallback);
+    assert_eq!(
+        stripe.calls(),
+        [
+            "create 7500".to_owned(),
+            format!("off_session {} pi_FakeT209 {CARD}", key(w.pick, 1))
+        ]
+    );
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+}

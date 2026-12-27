@@ -218,8 +218,8 @@ pub async fn prior_auto_outcome(
     Ok(Some(outcome))
 }
 
-/// PICK-048. The business may have finished a manual press between our first read
-/// and the intent lock. Keep that press's repair window and never confirm again.
+/// PICK-048. Another caller may have finished a manual or automatic press between
+/// our first read and the intent lock. Report its result without changing any repair window.
 async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, ChargeError> {
     let mut conn = pool
         .acquire()
@@ -234,7 +234,9 @@ async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, Ch
             .map(OffSessionOutcome::Charged)
             .ok_or(ChargeError::Database);
     }
-    if !last.status.undecided() && press_status(&mut conn, pick, pick).await?.is_none() {
+    if last.status.needs_card_fix()
+        || (!last.status.undecided() && press_status(&mut conn, pick, pick).await?.is_none())
+    {
         return Ok(OffSessionOutcome::FellBack);
     }
     Ok(OffSessionOutcome::Undecided)

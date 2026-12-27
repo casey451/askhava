@@ -15,7 +15,8 @@ use std::sync::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
-    AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
+    AdapterError, Charge, IdempotencyKey, IntentMetadata, ListedIntent, PaymentIntent,
+    PaymentsAdapter,
 };
 use laftly_businesses::api::{
     Acting, Checks, Event, add_owner, apply, create, record_session_step_up,
@@ -56,6 +57,13 @@ fn secret() -> SecretString {
     SecretString::from("fake-id-secret-t209".to_owned())
 }
 
+/// Hold the create response while another caller sees the same intent on Stripe's list.
+struct DelayedIntent {
+    pick: Uuid,
+    created: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
 /// A fake Stripe: the off-session confirm answers `answer` and is recorded; the on-session
 /// confirm answers `press` and is recorded, and panics when no press is expected (FEE-014: only
 /// the business's press charges on-session).
@@ -63,6 +71,7 @@ struct FakeStripe {
     calls: Mutex<Vec<String>>,
     answer: fn() -> Answer,
     press: Option<fn() -> Answer>,
+    delayed: Option<DelayedIntent>,
 }
 
 impl FakeStripe {
@@ -71,6 +80,7 @@ impl FakeStripe {
             calls: Mutex::new(Vec::new()),
             answer,
             press: None,
+            delayed: None,
         }
     }
 
@@ -139,7 +149,31 @@ impl IntentStripe for FakeStripe {
             .lock()
             .expect("lock")
             .push(format!("create {cents}"));
+        if let Some(delay) = &self.delayed {
+            assert_eq!(
+                self.calls().len(),
+                1,
+                "only the first caller creates an intent"
+            );
+            delay.created.notify_one();
+            delay.release.notified().await;
+        }
         Ok("pi_FakeT209".to_owned())
+    }
+
+    async fn customer_intents(
+        &self,
+        _: &str,
+        _: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        let delay = self.delayed.as_ref().ok_or(AdapterError::NotSent)?;
+        Ok(vec![ListedIntent {
+            id: "pi_FakeT209".to_owned(),
+            status: "requires_payment_method".to_owned(),
+            amount: 7500,
+            currency: "usd".to_owned(),
+            pick_id: Some(delay.pick.to_string()),
+        }])
     }
 
     async fn confirm_intent(&self, key: &IdempotencyKey, intent: &str, pm: &str) -> Answer {
