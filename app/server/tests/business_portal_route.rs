@@ -1126,18 +1126,35 @@ async fn td_biz_42_the_owner_changes_the_notice_channel(pool: PgPool) {
     assert!(shown.status == 200 && shown.no_store, "{}", shown.status);
 }
 
+/// The first checkout reads the session. Later checkouts use a role that
+/// cannot read the dashboard, as in the safe-mode read failure test.
+fn unavailable_home(pool: &PgPool) -> Router {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let first = AtomicBool::new(true);
+    let limited = sqlx::postgres::PgPoolOptions::new()
+        .before_acquire(|_, _| Box::pin(async { Ok(false) }))
+        .after_connect(move |conn, _| {
+            let session = first.swap(false, Ordering::SeqCst);
+            Box::pin(async move {
+                if !session {
+                    sqlx::query!("SET ROLE pg_monitor").execute(conn).await?;
+                }
+                Ok(())
+            })
+        })
+        .connect_lazy_with(pool.connect_options().as_ref().clone());
+    app(&limited)
+}
+
 /// L-0039, BIZ-052, CARD-022. Losing a dashboard read must not hide a known refusal
 /// or make the owner resubmit unrelated settings.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn invalid_home_forms_keep_their_reason_when_metrics_fail(pool: PgPool) {
     let x = owner(&pool, "owner@x.example").await;
-    let app = app(&pool);
-    // Isolate the outage to a table only the dashboard needs in this test database.
-    sqlx::query("ALTER TABLE quotes.job_card RENAME TO unavailable_job_card")
-        .execute(&pool)
-        .await
-        .expect("hide the numbers");
-    assert_eq!(get(&app, "/b", &x.jar).await.status, 500);
+    assert_eq!(
+        get(&unavailable_home(&pool), "/b", &x.jar).await.status,
+        500
+    );
     let token = csrf_token(&x.jar).expect("token");
     for (path, body, reason, button) in [
         (
@@ -1154,7 +1171,7 @@ async fn invalid_home_forms_keep_their_reason_when_metrics_fail(pool: PgPool) {
         ),
     ] {
         let r = answer(
-            &app,
+            &unavailable_home(&pool),
             request(&Method::POST, path, &x.jar, (Site::Own, body)),
         )
         .await;
