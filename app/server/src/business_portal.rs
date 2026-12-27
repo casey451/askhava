@@ -691,17 +691,10 @@ async fn statement(
 async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<Vec<NoticeAddress>> {
     let mut db = portal.pool.acquire().await.ok()?;
     let purpose = NoticePurpose::PicksAndRelease;
-    let mut ids = notice_addresses(&mut db, business, purpose).await.ok()?;
+    let ids = notice_addresses(&mut db, business, purpose).await.ok()?;
     let returned = returned_mailboxes(&mut db, business).await.ok()?;
-    ids.extend(
-        returned
-            .iter()
-            .filter(|id| !ids.contains(id))
-            .copied()
-            .collect::<Vec<_>>(),
-    );
     let mut list = Vec::with_capacity(ids.len());
-    for id in ids {
+    for (id, returned) in notice_ids(ids, returned) {
         let verified = may_get_notices(&mut db, business, id).await.ok()?;
         let shown = read_business_mailbox(&mut db, vault, BusinessPurpose::AccountEmail, id);
         let shown = match shown.await {
@@ -712,7 +705,7 @@ async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<V
         list.push(NoticeAddress {
             shown,
             verified,
-            returned: returned.contains(&id),
+            returned,
         });
     }
     Some(list)
@@ -1474,6 +1467,33 @@ async fn job_types_post(
     };
     let csrf = csrf_token(&jar).unwrap_or_default();
     job_types_html((&offer, shown), Some(outcome), &csrf)
+}
+
+/// Keep each address at its first position, in team order followed by
+/// returned-only addresses. Even an earlier team entry can be returned.
+fn notice_ids(team: Vec<Uuid>, returned: Vec<Uuid>) -> impl Iterator<Item = (Uuid, bool)> {
+    let flagged: BTreeSet<_> = returned.iter().copied().collect();
+    let mut seen = BTreeSet::new();
+    team.into_iter()
+        .chain(returned)
+        .filter(move |id| seen.insert(*id))
+        .map(move |id| (id, flagged.contains(&id)))
+}
+
+#[cfg(test)]
+mod notice_order {
+    use super::{Uuid, notice_ids};
+
+    /// The indexes must not reorder entries or lose a returned flag.
+    #[test]
+    fn notice_ids_keep_first_positions_and_returned_flags() {
+        let [a, b, c, d] = [4, 2, 3, 1].map(Uuid::from_u128);
+        let overlapping = notice_ids(vec![a, b, a], vec![c, b, c, d]);
+        let expected = [(a, false), (b, true), (c, true), (d, true)];
+        assert_eq!(overlapping.collect::<Vec<_>>(), expected);
+        let separate = notice_ids(vec![a], vec![b, c, d]);
+        assert_eq!(separate.collect::<Vec<_>>(), expected);
+    }
 }
 
 #[cfg(test)]
