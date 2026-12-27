@@ -268,3 +268,38 @@ fn td_int_25_no_split_when_one_business_is_licensed_for_every_trade() {
         Coverage::Send(1)
     );
 }
+
+/// L-2014, LIC-021. Handymen share one request check across both passes.
+/// Licensed businesses still qualify and a new selection reads its own words.
+#[test]
+fn one_handyman_check_per_selection() {
+    use crate::rules::HANDYMAN_CHECKS;
+    use laftly_licensing::api::CityListStanding;
+
+    let tap = ("plumbing_repair", "faucet replacement");
+    let mut job = card_job(&[tap, ("plumbing_repair", "leak repair")]);
+    let mut businesses = [
+        pooled(1, &[], &[tap], true),
+        pooled(2, &[], &[tap], true),
+        pooled(3, &["R-37"], &[], true),
+    ];
+    for business in &mut businesses[..2] {
+        business.card.licenses.handyman = true;
+        business.card.licenses.city_list = CityListStanding::Matched;
+    }
+    let pool = Pool {
+        businesses: &businesses,
+        pauses: &OwnerPauses::default(),
+    };
+    HANDYMAN_CHECKS.set(0);
+    let chosen = rules::match_job(map(), &job, &pool);
+    assert_eq!(ids(&chosen), [1, 2]);
+    assert!(chosen.iter().all(|r| r.handyman));
+    assert_eq!(HANDYMAN_CHECKS.get(), 1);
+
+    job.text = "Repair a gas line".to_owned();
+    let chosen = rules::match_job(map(), &job, &pool);
+    assert_eq!(ids(&chosen), [3]);
+    assert!(!chosen[0].handyman);
+    assert_eq!(HANDYMAN_CHECKS.get(), 2);
+}
