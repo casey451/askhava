@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use laftly_businesses::api::{
     Business, BusinessesError, NoticePurpose, PHONE_STOPPED_EMAIL, WELCOME_EMAIL, business,
-    members, notice_addresses,
+    member_or_backup, notice_addresses,
 };
 use laftly_calls::api::{CANCELLED_TEMPLATE, LINK_TEMPLATE};
 use laftly_core::api::HandlerError;
@@ -38,12 +38,6 @@ const FAILED: HandlerError = HandlerError("the notice address could not be read"
 /// to a mailbox no member has any more and holds no sign-in link, so the drain sends it while its
 /// business has not left, without the current-mailbox check.
 const ADDRESS_CHANGED_EMAIL: &str = "business_address_changed";
-/// The notice purposes a backup may receive (account notices go to main addresses only).
-const BACKUP_PURPOSES: [NoticePurpose; 3] = [
-    NoticePurpose::Cards,
-    NoticePurpose::PicksAndRelease,
-    NoticePurpose::Money,
-];
 /// The suffix of a notice's no-time variant (`messaging`'s business notices, FEE-038): such a row
 /// has its timed template's purpose.
 const UNTIMED: &str = "_untimed";
@@ -62,6 +56,12 @@ const UNTIMED: &str = "_untimed";
 /// It must match the code that queued the email, which chose its
 /// recipients with `notice_addresses` or `notice_recipients`. `None` for a template not listed
 /// here, which keeps the membership check and is never silently dropped (BIZ-037).
+///
+/// For an unmapped notice, [`member_or_backup`] checks membership and
+/// backup verification together. That broader rule would allow a member
+/// who lost billing access to receive a receipt while they still work
+/// on cards. Keep every notice that needs a specific role in this map
+/// even when the sender already checked the role before queueing.
 fn purpose_of(template: &str) -> Option<NoticePurpose> {
     let base = template.strip_suffix(UNTIMED).unwrap_or(template);
     match base {
@@ -155,7 +155,9 @@ async fn current(
     for named in open_businesses(db, subjects).await? {
         let kept = match purpose {
             Some(purpose) => fits(db, named.id, purpose, mailbox).await?,
-            None => member_or_backup(db, named.id, mailbox).await?,
+            None => member_or_backup(db, named.id, mailbox)
+                .await
+                .map_err(|_| FAILED)?,
         };
         if kept {
             return Ok(true);
@@ -175,25 +177,6 @@ async fn fits(
         .await
         .map_err(|_| FAILED)?;
     Ok(to.contains(&mailbox))
-}
-
-/// Whether `mailbox` is a current member's main address or a current member's verified backup for
-/// any purpose a backup gets (an unmapped template's check) (SEC-024, BIZ-043).
-async fn member_or_backup(
-    db: &mut PgConnection,
-    business: Uuid,
-    mailbox: Uuid,
-) -> Result<bool, HandlerError> {
-    let team = members(db, business).await.map_err(|_| FAILED)?;
-    if team.iter().any(|m| m.mailbox == mailbox) {
-        return Ok(true);
-    }
-    for purpose in BACKUP_PURPOSES {
-        if fits(db, business, purpose, mailbox).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 /// BIZ-051: the businesses a row names that have not left.

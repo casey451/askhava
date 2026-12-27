@@ -351,6 +351,39 @@ pub struct NoticeMailbox {
     pub member: Uuid,
 }
 
+/// BIZ-043, SEC-024. For notices without a mapped purpose, check the
+/// current team and verified backups in one snapshot. Every current member
+/// holds at least one of the cards or billing roles, so each can receive
+/// some non-account notice at a backup. For a known purpose always use
+/// [`notice_addresses`] to apply that purpose's narrower rules.
+///
+/// # Errors
+///
+/// [`TeamError::Database`] if the read fails.
+pub async fn member_or_backup(
+    conn: &mut PgConnection,
+    business: Uuid,
+    mailbox: Uuid,
+) -> Result<bool, TeamError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+             SELECT 1 FROM businesses.team_member m
+             WHERE m.business_id = $1 AND m.removed_at IS NULL
+               AND (m.mailbox_id = $2 OR EXISTS (
+                 SELECT 1 FROM businesses.backup_address b
+                 WHERE b.business_id = m.business_id AND b.member_id = m.id
+                   AND b.mailbox_id = $2 AND b.verified_at IS NOT NULL
+                   AND b.removed_at IS NULL
+               ))
+           ) AS "eligible!""#,
+        business,
+        mailbox,
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(|_| TeamError::Database)
+}
+
 /// BIZ-043, PICK-037: each mailbox a notice of `purpose` goes to, paired with its member:
 /// the owner plus every current member whose roles fit it, the owner first, each followed by that
 /// person's verified backup except for account notices. Each mailbox is listed once, where it
