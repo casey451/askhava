@@ -284,6 +284,15 @@ async fn delete_and_list_objects_by_prefix() {
         .unwrap();
     assert!(store.read_object("photos/job-1/a.bin").await.is_err());
     assert_eq!(store.read_object("stream/c.bin").await.unwrap(), b"fake");
+    // L-2550. An existing object cannot hold a child, even on a retry.
+    let child = key("storage.delete", "absent-child");
+    for _ in 0..2 {
+        assert_eq!(
+            store.delete_object(&child, "stream/c.bin/d.bin").await,
+            Ok(())
+        );
+    }
+    assert_eq!(store.read_object("stream/c.bin").await.unwrap(), b"fake");
     let bad = store.delete_object(&delete, "../escape.bin").await;
     assert_eq!(bad, Err(AdapterError::InvalidId));
     let _ = std::fs::remove_dir_all(dir);
