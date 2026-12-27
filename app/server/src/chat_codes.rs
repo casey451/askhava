@@ -27,6 +27,7 @@ use laftly_adapters::api::{
     twilio_clients,
 };
 use laftly_businesses::api::{homeowner_texting_number, public_names};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{
@@ -320,9 +321,9 @@ impl ChatKeys for ChatParts {
         if detect_opt_out(raw.expose_secret()).is_some() {
             return Ok(None);
         }
-        let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+        let mut db = pool.acquire().await.map_err(db_failure())?;
         let number = self.live_number(&mut db).await?;
-        let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+        let mut tx = db.begin().await.map_err(db_failure())?;
         let Some((session, request, contact)) = lock_chat_page(&mut tx, key).await? else {
             return Ok(None);
         };
@@ -335,7 +336,7 @@ impl ChatKeys for ChatParts {
         let msg = page_message(id, contact, &read.words, self.clock.now());
         if retry == PageRetry::Waiting {
             let page = waiting_page(&mut tx, (session, vault), (request, &msg), intake).await?;
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
+            tx.commit().await.map_err(db_failure())?;
             return Ok(Some(render(&read.words, &page)?));
         }
         let input = (&msg, RawReply { raw, vault }, &self.secret);
@@ -354,7 +355,7 @@ impl ChatKeys for ChatParts {
             None => (turn.await, None),
         };
         let (mut page, html) = done?;
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(db_failure())?;
         drop(db);
         let (Some(ai), Some(hand)) = (ai, hand) else {
             return Ok(Some(html));
@@ -410,13 +411,13 @@ impl ChatParts {
         (session, hand, pick): (Uuid, &HandOff, Option<AiPick>),
         intake: IntakeSettings,
     ) -> Result<Option<Vec<PageReply>>, ChatError> {
-        let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
+        let mut tx = pool.begin().await.map_err(db_failure())?;
         match lock_chat_page(&mut tx, key).await? {
             Some((locked, _, _)) if locked == session => {}
             _ => return Ok(None),
         }
         let replies = apply_page(&mut tx, (session, self.vault()?), hand, (pick, intake)).await?;
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(db_failure())?;
         Ok(replies)
     }
 }
@@ -566,10 +567,10 @@ async fn read_for(
         help: &[],
         start: &[],
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(db_failure())?;
     match read_inbound_for(&mut tx, vault, contact, raw.expose_secret(), &words).await {
         Ok(read) => {
-            tx.commit().await.map_err(|_| IntakeError::Database)?;
+            tx.commit().await.map_err(db_failure())?;
             let words = read.text.as_str().to_owned();
             Ok(ChatRead { words, go_on: true })
         }
@@ -924,6 +925,12 @@ async fn refuse(pool: &PgPool, ip: IpAddr, headers: &HeaderMap, route: &'static 
     };
     record_refusal(pool, refusal, Timestamp::now()).await;
     StatusCode::FORBIDDEN.into_response()
+}
+
+/// Map a chat transaction failure at the point where the operation ran.
+#[track_caller]
+fn db_failure() -> impl FnOnce(sqlx::Error) -> IntakeError {
+    database_failure(IntakeError::Database)
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@
 
 use jiff::Timestamp;
 use laftly_businesses::api::members;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_payments::api::{
     BusinessId, JoinDates, OffSessionCharge, OffSessionOutcome, OffSessionStripe, Standing,
@@ -213,7 +214,7 @@ async fn waiting(db: &mut PgConnection, pick: Uuid) -> Result<Option<Waiting>, P
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| Waiting {
         job: r.job_id,
         business: r.business_id,
@@ -288,7 +289,10 @@ pub async fn auto_confirm(
     waiver: WaiverFacts<'_>,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let Some(stored) = waiting(&mut db, pick).await? else {
         return Ok(AutoConfirmed::Skipped(Skip::NothingToCharge));
     };
@@ -335,7 +339,10 @@ async fn void(
     why: Void,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     untick_auto_confirm(&mut tx, (job, business), Untick::Void, at)
         .await
         .map_err(|_| PicksError::Quotes)?;
@@ -345,6 +352,8 @@ async fn void(
     enqueue(&mut tx, &event)
         .await
         .map_err(|_| PicksError::Outbox)?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(AutoConfirmed::Voided(why))
 }

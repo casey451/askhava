@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -54,7 +55,7 @@ pub async fn requests_per_week(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| WeekRequests {
@@ -87,5 +88,5 @@ pub async fn jobs_by_trade(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }

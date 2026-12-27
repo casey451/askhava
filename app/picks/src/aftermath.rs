@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{current, job_number};
 use laftly_messaging::api::expire_job_rows;
@@ -253,7 +254,7 @@ pub async fn lost_notices(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| PicksError::Database)?
+    .map_err(database_failure(PicksError::Database))?
     else {
         return Ok(0);
     };
@@ -297,7 +298,7 @@ async fn connected(conn: &mut PgConnection, job: Uuid) -> Result<Vec<Uuid>, Pick
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// PICK-026: "This job is no longer active." to `business`, once per job.

@@ -84,8 +84,9 @@ pub(crate) struct Stored {
 }
 
 /// Maps any database error to [`CallsError::Database`], keeping no message (PRIV-016).
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, CallsError> {
-    result.map_err(|_| CallsError::Database)
+    result.map_err(laftly_core::api::database_failure(CallsError::Database))
 }
 
 /// Serializes number assignments, so two jobs connected at once never both take the last free

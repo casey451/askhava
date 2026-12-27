@@ -12,8 +12,9 @@ use sqlx::types::Uuid;
 
 use crate::imports::ImportError;
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ImportError> {
-    r.map_err(|_| ImportError::Database)
+    r.map_err(laftly_core::api::database_failure(ImportError::Database))
 }
 
 /// One recorded ROC list: its import row and its date.

@@ -5,6 +5,7 @@
 //! themselves. It returns counts only.
 //! Requirements: PRIV-024.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::{IndexPurpose, VaultError};
@@ -65,7 +66,7 @@ pub async fn rotation_backlog(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| VaultError::Database)?;
+    .map_err(database_failure(VaultError::Database))?;
     let count = |n: i64| n.cast_unsigned();
     Ok(RotationBacklog {
         vault: count(row.contacts) + count(row.stated) + count(row.emails),

@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -37,7 +38,7 @@ async fn bank_prefixes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let firsts: HashMap<Uuid, Uuid> = rows.into_iter().map(|r| (r.id, r.job_id)).collect();
     let prefix = |(request, job): &(Uuid, Uuid)| match firsts.get(request) {
         Some(first) if first != job => format!("{BANK}{}.", job.simple()),
@@ -81,7 +82,7 @@ pub(crate) async fn bank_answers_of(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let mut answers = vec![Vec::new(); asked.len()];
     for r in rows {
         let place = usize::try_from(r.n - 1).map_err(|_| IntakeError::Database)?;

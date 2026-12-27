@@ -289,12 +289,15 @@ impl Lines {
     fn push(&self, level: Level, line: String) {
         self.0.lock().expect("lines").push((level, line));
     }
-    fn warnings(&self) -> usize {
+    /// Count warnings or errors matching every fragment. An empty slice counts all of them.
+    fn warnings(&self, fragments: &[&str]) -> usize {
         self.0
             .lock()
             .expect("lines")
             .iter()
-            .filter(|(l, _)| *l <= Level::WARN)
+            .filter(|(l, text)| {
+                *l <= Level::WARN && fragments.iter().all(|part| text.contains(part))
+            })
             .count()
     }
     fn holding(&self, needle: &str) -> usize {
@@ -456,14 +459,15 @@ async fn td_call_23_a_second_unlinked_phone_on_the_line_stores_nothing(db: PgPoo
     assert!(blocked_call(&v, (6, OTHER), &pin).await.contains("<Dial"));
     assert_eq!((notices(&db).await, pending(&db).await), (1, 1));
     assert_eq!(
-        lines.warnings(),
+        lines.warnings(&[]),
         0,
         "the repeat is refused by the once-per-line rule"
     );
 }
 
 /// TD-CALL-23 (CALL-011): a forced failure of the link step still answers the dial, rolls back
-/// the notice with the pending link, and logs one line naming no number, line or PIN.
+/// the notice with the pending link and logs one voice warning and one SQL diagnostic.
+/// Neither may contain the number, its last four digits, the line ID or the PIN.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_call_23_a_failed_link_step_still_answers_the_dial(db: PgPool) {
     let lines = Lines::default();
@@ -476,7 +480,27 @@ async fn td_call_23_a_failed_link_step_still_answers_the_dial(db: PgPool) {
     let v = hooks(&db);
     assert!(blocked_call(&v, (7, BLOCKED), &pin).await.contains("<Dial"));
     assert_eq!((notices(&db).await, pending(&db).await), (0, 0));
-    assert_eq!(lines.warnings(), 1);
+    assert_eq!(lines.warnings(&[]), 2);
+    assert_eq!(
+        lines.warnings(&["twilio voice link step failed", "error=Database"]),
+        1,
+        "the voice route reports the failed link once"
+    );
+    assert_eq!(
+        lines.warnings(&[
+            "database operation failed",
+            "sqlstate=",
+            "42P01",
+            "source_line="
+        ]),
+        1,
+        "the SQL diagnostic identifies the missing table by its error code"
+    );
+    assert_eq!(
+        lines.holding("link_request_digest"),
+        0,
+        "raw SQL or database message"
+    );
     for needle in [
         BLOCKED,
         &BLOCKED[BLOCKED.len() - 4..],

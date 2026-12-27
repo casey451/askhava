@@ -16,6 +16,7 @@ use jiff::Timestamp;
 use laftly_adapters::api::{
     AdapterError, FetchError, FetchPolicy, IdempotencyKey, StorageAdapter, fetch_untrusted,
 };
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -379,7 +380,10 @@ pub async fn make_concept<S: StorageAdapter, A: ConceptImageAdapter>(
     let Some(image) = prepare_concept(keys.2, adapter, (job, changes), project).await else {
         return Ok(Concept::Failed);
     };
-    let mut db = pool.acquire().await.map_err(|_| PhotoError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PhotoError::Database))?;
     match concept_round(current()) {
         Err(skip) => Ok(skip),
         Ok(round) if round != changes => Ok(Concept::Failed),

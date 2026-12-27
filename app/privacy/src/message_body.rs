@@ -11,6 +11,7 @@ use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -72,7 +73,7 @@ pub async fn keep_problem_words(
     )
     .execute(db)
     .await
-    .map_err(|_| VaultError::Database)?;
+    .map_err(database_failure(VaultError::Database))?;
     Ok(added.rows_affected() == 1)
 }
 
@@ -94,7 +95,7 @@ pub async fn problem_words(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| VaultError::Database)?;
+    .map_err(database_failure(VaultError::Database))?;
     let kept = rows.into_iter().map(|r| {
         let words = ProblemWords {
             job: r.job_id,
@@ -119,7 +120,7 @@ pub async fn cut_problem_words(db: &mut PgConnection, now: Timestamp) -> Result<
     .execute(db)
     .await
     .map(|done| done.rows_affected())
-    .map_err(|_| VaultError::Database)
+    .map_err(database_failure(VaultError::Database))
 }
 
 /// Queues the next daily [`CUT_WORDS_KIND`] task, one per day (TXT-020).
@@ -191,5 +192,5 @@ pub(crate) async fn delete_words_for_keys(
     .execute(db)
     .await
     .map(|done| done.rows_affected())
-    .map_err(|_| VaultError::Database)
+    .map_err(database_failure(VaultError::Database))
 }

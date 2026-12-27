@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_jobs::api::job_number;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
@@ -65,7 +66,7 @@ pub async fn resend_release(
     press: ResendPress,
     now: Timestamp,
 ) -> Result<Resent, PicksError> {
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(PicksError::Database))?;
     let newest = sqlx::query!(
         "SELECT r.pick_id, r.business_id, (p.status = ANY($2)) AS \"shown!\" \
          FROM picks.release r JOIN picks.pick p ON p.id = r.pick_id WHERE r.job_id = $1 \
@@ -75,7 +76,7 @@ pub async fn resend_release(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(dberr(PicksError::Database))?;
     let Some(row) = newest.filter(|row| row.shown) else {
         return Ok(Resent::NotReleased);
     };
@@ -108,6 +109,6 @@ pub async fn resend_release(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| PicksError::Audit)?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit().await.map_err(dberr(PicksError::Database))?;
     Ok(Resent::Queued)
 }

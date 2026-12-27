@@ -80,8 +80,9 @@ impl EndReason {
 const CARD_FIX: &str = "card-fix";
 const STRIPE_DOWN: &str = "stripe-down";
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
-    result.map_err(|_| ChargeError::Database)
+    result.map_err(laftly_core::api::database_failure(ChargeError::Database))
 }
 
 /// True while safe mode or the owner's charging or `all` switch pauses charges (OPS-001, OPS-003,

@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use laftly_messaging::api::{
     ListingKey, delete_message_log, due_numbers, listing_key, purge_optout_events,
@@ -95,7 +96,10 @@ pub async fn sweep_number(
     db: &mut PgConnection,
     due: &DueNumber,
 ) -> Result<SweepStep, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let unlisted = match &due.key {
         Some(key) => still_unlisted(&mut tx, key)
             .await
@@ -126,7 +130,9 @@ pub async fn sweep_number(
             }
         }
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(step)
 }
 
@@ -143,7 +149,7 @@ async fn take_due(tx: &mut PgConnection, due: &DueNumber) -> Result<bool, Intake
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "DELETE FROM intake.consent_phone_wait WHERE contact_id = $1 AND $2",
         due.contact,
@@ -151,7 +157,7 @@ async fn take_due(tx: &mut PgConnection, due: &DueNumber) -> Result<bool, Intake
     )
     .execute(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(past)
 }
 
@@ -166,7 +172,7 @@ async fn wait_for_key(tx: &mut PgConnection, contact: Uuid) -> Result<(), Intake
     .execute(tx)
     .await
     .map(drop)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Deletes the number's CON-022 rows past the 5 years, both purge functions before the message log
@@ -181,7 +187,7 @@ async fn purge_rows(tx: &mut PgConnection, due: &DueNumber) -> Result<(), Intake
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let log = delete_message_log(tx, due.contact)
         .await
         .map_err(|_| IntakeError::Database)?;
@@ -229,7 +235,7 @@ async fn quiet_contacts(db: &mut PgConnection) -> Result<Vec<Uuid>, IntakeError>
         )
         .fetch_all(&mut *db)
         .await
-        .map_err(|_| IntakeError::Database)?,
+        .map_err(database_failure(IntakeError::Database))?,
     );
     without_messages(db, &contacts)
         .await
@@ -251,7 +257,7 @@ async fn without_newer_events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Every contact one run looks at, each once, in ID order: the due numbers, the ones with no message
@@ -272,7 +278,7 @@ async fn listed_contacts(db: &mut PgConnection) -> Result<Vec<Uuid>, IntakeError
         )
         .fetch_all(&mut *db)
         .await
-        .map_err(|_| IntakeError::Database)?,
+        .map_err(database_failure(IntakeError::Database))?,
     );
     without_newer_events(db, &contacts).await
 }
@@ -304,7 +310,9 @@ pub async fn sweep_consent(
             Err(error) => {
                 // Flush any rollback before reusing the connection. A broken session
                 // belongs to the worker retry, not to each remaining number.
-                db.ping().await.map_err(|_| IntakeError::Database)?;
+                db.ping()
+                    .await
+                    .map_err(database_failure(IntakeError::Database))?;
                 failed += 1;
                 first_error.get_or_insert(error);
             }

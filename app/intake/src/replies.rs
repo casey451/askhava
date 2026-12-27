@@ -8,6 +8,7 @@
 //! INT-043, JOB-015, JOB-019 to JOB-023, OPS-036, PICK-015, TXT-012, TXT-031.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{IdSecret, brand};
 use laftly_jobs::api::quote_token::live_or_issue;
 use laftly_jobs::api::{current, job_number};
@@ -178,7 +179,7 @@ async fn reply_in(
     (msg, raw): (&TextIn<'_>, Option<RawReply<'_>>),
     (settings, names): (Settings, &[(Uuid, String)]),
 ) -> Result<Reply, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let answered_elsewhere = msg.inbound.opt_out || msg.inbound.help;
     let open = models::open_conversation(&mut tx, msg.contact).await?;
     let asking = open.filter(|_| !answered_elsewhere);
@@ -194,7 +195,7 @@ async fn reply_in(
     } else {
         after_reply(&mut tx, secret, msg, (asking, settings), reply).await?
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(reply)
 }
 
@@ -574,13 +575,13 @@ pub async fn answer_name_address_for_page(
     (msg, raw): (&TextIn<'_>, RawReply<'_>),
     settings: Settings,
 ) -> Result<PageNameAddress, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     crate::web_dispatch::lock_page_turn(&mut tx, (session, id), msg.contact).await?;
     if !crate::conversation::name_address_open_for_request(&mut tx, id).await? {
         return Err(IntakeError::UnknownRequest);
     }
     let result = page_address_turn(&mut tx, (session, id), (msg, raw), settings).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(result)
 }
 
@@ -645,14 +646,17 @@ async fn listed(
     request: (Uuid, bool),
     names: &[(Uuid, String)],
 ) -> Result<Vec<Queued>, IntakeError> {
-    let mut point = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut point = db.begin().await.map_err(dberr(IntakeError::Database))?;
     match answer_list(&mut point, secret, msg, request, names).await {
         Ok(queued) => {
-            point.commit().await.map_err(|_| IntakeError::Database)?;
+            point.commit().await.map_err(dberr(IntakeError::Database))?;
             Ok(queued)
         }
         Err(IntakeError::Quotes) => {
-            point.rollback().await.map_err(|_| IntakeError::Database)?;
+            point
+                .rollback()
+                .await
+                .map_err(dberr(IntakeError::Database))?;
             Ok(Vec::new())
         }
         Err(e) => Err(e),
@@ -798,7 +802,7 @@ pub async fn auto_answer_for_page(
     (conversation, spanish_on): (Uuid, bool),
     asked: HelpAsked,
 ) -> Result<Option<PageReply>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let reply = auto_answer(
         &mut tx,
         (secret, &ToPage(session)),
@@ -807,7 +811,7 @@ pub async fn auto_answer_for_page(
         asked,
     )
     .await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(reply)
 }
 

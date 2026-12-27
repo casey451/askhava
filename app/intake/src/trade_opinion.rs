@@ -7,6 +7,7 @@
 //! Requirements: AI-011, AI-028, AI-029, INT-012, INT-013, INT-015, INT-021, INT-032, INT-040.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -81,7 +82,7 @@ async fn opinion(tx: &mut PgConnection, conversation: Uuid) -> Result<Opinion, I
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// AI-029: whether step 5 of `conversation` at `place` still waits for the AI turn's
@@ -338,7 +339,7 @@ async fn codes(
     )
     .fetch_all(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The stored question.
@@ -536,7 +537,7 @@ async fn replace_reading(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     insert_in_order(tx, conversation, (TRADE_READING, trades), at).await?;
     write_pairs(tx, conversation, pairs, at).await
 }
@@ -572,7 +573,7 @@ async fn rename_link(
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 #[cfg(test)]

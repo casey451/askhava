@@ -132,7 +132,13 @@ pub async fn signup_record_pooled(
     source: &impl LicenseRecords,
     business: Uuid,
 ) -> Result<SignupRecord, BusinessesError> {
-    let take = || async { pool.acquire().await.map_err(db) };
+    let take = || async {
+        pool.acquire()
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))
+    };
     let target = record_target(&mut *take().await?, business).await?;
     let Some(number) = target.number.as_deref() else {
         return Ok(target.no_number());
@@ -170,7 +176,9 @@ pub(crate) async fn record_target(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(db)?
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?
     .ok_or(BusinessesError::UnknownBusiness)?;
     let names = business_names(conn, business).await?;
     let bound = bound_roc_number(conn, business).await.map_err(db)?;
@@ -239,7 +247,12 @@ impl RecordTarget {
 ///
 /// [`BusinessesError::Database`].
 pub async fn needs_roc_number(pool: &PgPool, trades: &[String]) -> Result<bool, BusinessesError> {
-    let mut conn = pool.acquire().await.map_err(db)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
     is_roc_business(&mut conn, trades).await
 }
 
@@ -259,7 +272,12 @@ pub async fn keep_typed_roc(
         business,
         normalise_license_number(number)
     );
-    q.execute(conn).await.map(drop).map_err(db)
+    q.execute(conn)
+        .await
+        .map(drop)
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))
 }
 
 /// LIC-007, BIZ-016: binds the number [`keep_typed_roc`] kept, by the
@@ -274,14 +292,26 @@ pub async fn bind_typed_roc(
     conn: &mut PgConnection,
     business: Uuid,
 ) -> Result<(), BusinessesError> {
-    let mut tx = conn.begin().await.map_err(db)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
     let typed = sqlx::query_scalar!(
         "SELECT typed_roc_number AS \"number!\" FROM businesses.signup WHERE business_id = $1 \
          AND typed_roc_number IS NOT NULL AND identity_step IS NULL AND NOT match_passed \
          FOR UPDATE",
         business
     );
-    let Some(number) = typed.fetch_optional(&mut *tx).await.map_err(db)? else {
+    let Some(number) =
+        typed
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))?
+    else {
         return Ok(());
     };
     match check_license(&mut tx, business, &number).await {
@@ -293,8 +323,17 @@ pub async fn bind_typed_roc(
         "UPDATE businesses.signup SET typed_roc_number = NULL WHERE business_id = $1",
         business
     );
-    bound.execute(&mut *tx).await.map_err(db)?;
-    tx.commit().await.map_err(db)
+    bound
+        .execute(&mut *tx)
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
+    tx.commit()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))
 }
 
 /// BIZ-016: the ROC number `business` signed up with: the bound one, or the one kept until
@@ -315,7 +354,12 @@ pub async fn signup_roc_number(
         "SELECT typed_roc_number FROM businesses.signup WHERE business_id = $1",
         business
     );
-    let typed = typed.fetch_optional(conn).await.map_err(db)?;
+    let typed = typed
+        .fetch_optional(conn)
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
     Ok(typed.flatten())
 }
 

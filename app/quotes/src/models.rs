@@ -14,6 +14,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::AccountStatus;
 use laftly_catalog::api::{Centroid, miles_between};
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::rules::Windows;
 use laftly_licensing::api::{Holder, Job, NoCardReason};
 use sqlx::PgConnection;
@@ -240,7 +241,7 @@ pub(crate) async fn insert_cards(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(done.rows_affected())
 }
 
@@ -255,7 +256,7 @@ pub(crate) async fn card_holders(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// When the business's card for this job was sent, or none when it holds no card (PICK-001).
@@ -271,7 +272,7 @@ pub(crate) async fn card_sent_at(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(row.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
@@ -391,7 +392,7 @@ pub(crate) async fn upsert_quote(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(())
 }
 
@@ -411,7 +412,7 @@ pub(crate) async fn edit_facts(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok((row.own, row.picked))
 }
 
@@ -431,7 +432,7 @@ pub(crate) async fn mark_unavailable(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
@@ -452,7 +453,7 @@ pub(crate) async fn confirm_quote(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(Guarded::from_returning(row.map(|_| ())))
 }
 
@@ -475,7 +476,7 @@ pub async fn shown_numbers(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     rows.into_iter()
         .map(|r| {
             u32::try_from(r.number)
@@ -498,7 +499,7 @@ pub(crate) async fn shown_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// A job's cards and quotes when its windows are judged (PICK-001, TXT-042, JOB-025).
@@ -526,7 +527,7 @@ pub(crate) async fn window_state(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
     Ok(WindowState {
         last_sent: row.last_sent.map(jiff_sqlx::Timestamp::to_jiff),
@@ -568,7 +569,7 @@ pub(crate) async fn stored_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let cards = rows.into_iter().map(|row| {
         let part = row.visit_part.as_deref().and_then(DayPart::from_code);
         let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
@@ -751,7 +752,7 @@ pub(crate) async fn list_rows(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     rows.into_iter().map(ListColumns::row).collect()
 }
 
@@ -787,7 +788,7 @@ pub(crate) async fn page_counts(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(PageCounts {
         holds_card: row.holds,

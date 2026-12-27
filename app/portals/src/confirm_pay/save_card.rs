@@ -24,6 +24,7 @@ use super::wording::{
     APPROVE_NOT_SAVED_LINE, CONFIRMED_CODE_LINE, CONFIRMED_NOT_SAVED_LINE, CONFIRMED_SAVED_LINE,
     PAID_CODE_LINE, PAID_NOT_SAVED_LINE, SAVE_CODE_LABEL,
 };
+use super::{ConfirmFailure, database};
 use crate::business_auth::BusinessPrincipal;
 use crate::business_portal::{SensitiveChange, StepUpError, change_saved_card, require_step_up};
 use crate::models::lock_first_card;
@@ -57,7 +58,7 @@ impl SavePlan {
 pub(super) async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> SavePlan {
     read_save_plan(pool, mine, attempt)
         .await
-        .unwrap_or_else(|()| {
+        .unwrap_or_else(|_| {
             tracing::warn!("saved card: the save box could not be checked");
             SavePlan::Unread
         })
@@ -66,20 +67,24 @@ pub(super) async fn save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) 
 /// [`save_plan`]'s reads; a change of a saved card without a fresh code is refused and logged by
 /// `require_step_up` (an `authz_denied` event, kept apart from any transaction), and the payment
 /// still goes ahead.
-async fn read_save_plan(pool: &PgPool, mine: &Mine, attempt: Attempt<'_>) -> Result<SavePlan, ()> {
+async fn read_save_plan(
+    pool: &PgPool,
+    mine: &Mine,
+    attempt: Attempt<'_>,
+) -> Result<SavePlan, ConfirmFailure> {
     if !attempt.save {
         return Ok(SavePlan::Not);
     }
-    let mut db = pool.acquire().await.map_err(|_| ())?;
+    let mut db = pool.acquire().await.map_err(database())?;
     let cards = saved_cards(&mut db, mine.fee.business.0).await;
-    if cards.map_err(|_| ())?.is_empty() {
+    if cards.map_err(|_| ConfirmFailure::Payment)?.is_empty() {
         return Ok(SavePlan::New);
     }
     let step = (SensitiveChange::SavedCard, CONFIRM_ROUTE);
     match require_step_up(&mut db, &mine.who, step, attempt.now).await {
         Ok(()) => Ok(SavePlan::Change),
         Err(StepUpError::NeedsCode) => Ok(SavePlan::NeedsCode),
-        Err(StepUpError::Database) => Err(()),
+        Err(StepUpError::Database) => Err(ConfirmFailure::Database),
     }
 }
 
@@ -155,7 +160,7 @@ pub(super) async fn store_reported<S, R>(
     let Ok(card) = SavedCard::new(method, &facts.method_type, &facts.brand, &facts.last4) else {
         return false;
     };
-    let Ok(mut db) = route.hooks.pool.acquire().await else {
+    let Ok(mut db) = route.hooks.pool.acquire().await.map_err(database()) else {
         return false;
     };
     let keyed = !plan.stores() || card_key(&mut db, secret, mine, read.fingerprint.as_ref()).await;
@@ -202,7 +207,7 @@ async fn save_first_card(
     now: Timestamp,
 ) -> bool {
     let business = who.business();
-    let Ok(mut tx) = sqlx::Connection::begin(&mut *db).await else {
+    let Ok(mut tx) = sqlx::Connection::begin(&mut *db).await.map_err(database()) else {
         return false;
     };
     if lock_first_card(&mut tx, business).await.is_err() {
@@ -213,9 +218,10 @@ async fn save_first_card(
     };
     if cards.is_empty() {
         let saved = save_card(&mut tx, BusinessId(business), card, now).await;
-        return saved.is_ok() && tx.commit().await.is_ok();
+        return saved.is_ok() && tx.commit().await.map_err(database()).is_ok();
     }
-    tx.rollback().await.is_ok() && change_saved_card(db, who, card, now).await.is_ok()
+    tx.rollback().await.map_err(database()).is_ok()
+        && change_saved_card(db, who, card, now).await.is_ok()
 }
 
 /// Adds to `reply` what became of a ticked save box: saved, not saved, or not saved for want of a

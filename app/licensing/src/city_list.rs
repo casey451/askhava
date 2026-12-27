@@ -6,6 +6,7 @@
 //! than PostgreSQL 16's Unicode tables can hide a row.
 //! Requirements: LIC-010, LIC-011.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::imports::ImportError;
@@ -69,7 +70,7 @@ pub(crate) async fn candidates<'a>(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| ImportError::Database)?;
+    .map_err(database_failure(ImportError::Database))?;
     let entries = rows.into_iter().map(|r| CityEntry {
         record: CityRecord {
             business_name: r.business_name,

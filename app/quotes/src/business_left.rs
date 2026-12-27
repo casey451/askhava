@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::lock_for_quote_change;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -59,7 +60,7 @@ impl LeavingQuotes {
         )
         .fetch_all(&mut *tx)
         .await
-        .map_err(|_| QuotesError::Database)?;
+        .map_err(database_failure(QuotesError::Database))?;
         let affected: BTreeSet<_> = jobs.iter().copied().chain(pick_jobs).collect();
         for job in affected {
             lock_for_quote_change(tx, job)
@@ -88,7 +89,7 @@ impl LeavingQuotes {
             )
             .execute(&mut *tx)
             .await
-            .map_err(|_| QuotesError::Database)?;
+            .map_err(database_failure(QuotesError::Database))?;
             withdrawn += done.rows_affected();
         }
         Ok(withdrawn)

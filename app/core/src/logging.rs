@@ -437,3 +437,66 @@ fn clear_frame_vars(stacktrace: &mut Stacktrace) {
         .iter_mut()
         .for_each(|frame| frame.vars.clear());
 }
+
+/// Map a failed SQL operation to the same error the caller would return, keeping a safe
+/// diagnostic at the call site. Apply this after handling expected outcomes such as a
+/// duplicate submission. The database message and detail can include the entire row.
+#[track_caller]
+pub fn database_failure<E>(fallback: E) -> impl FnOnce(sqlx::Error) -> E {
+    let caller = std::panic::Location::caller();
+    move |error| {
+        let database = error.as_database_error();
+        let code = database.and_then(|db| db.code());
+        let state = code.as_deref().filter(|s| {
+            s.len() == 5
+                && s.bytes()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        });
+        let constraint = database
+            .and_then(|db| db.constraint())
+            .and_then(known_constraint);
+        tracing::warn!(
+            source_file = caller.file(),
+            source_line = caller.line(),
+            sqlstate = state,
+            constraint,
+            "database operation failed"
+        );
+        fallback
+    }
+}
+
+/// Only emit constraint names declared in the bundled migrations. Never echo arbitrary
+/// identifiers supplied in an error response.
+fn known_constraint(name: &str) -> Option<&'static str> {
+    use std::collections::HashSet;
+    use std::sync::LazyLock;
+
+    static NAMES: LazyLock<HashSet<&'static str>> = LazyLock::new(constraint_names);
+    NAMES.get(name).copied()
+}
+
+/// Build the set once from the static migration source, ignoring line comments.
+fn constraint_names() -> std::collections::HashSet<&'static str> {
+    use std::collections::HashSet;
+    let mut names = HashSet::new();
+    for migration in crate::db::MIGRATOR.iter() {
+        let mut words = migration
+            .sql
+            .as_str()
+            .lines()
+            .map(|line| line.split_once("--").map_or(line, |(sql, _)| sql))
+            .flat_map(str::split_ascii_whitespace);
+        while let Some(word) = words.next() {
+            if word.eq_ignore_ascii_case("constraint")
+                && let Some(id) = words.next()
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c == b'_' || c.is_ascii_digit())
+            {
+                names.insert(id);
+            }
+        }
+    }
+    names
+}

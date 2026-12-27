@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgPool;
 
 use crate::session::PortalsError;
@@ -31,7 +32,7 @@ pub async fn purge_challenges(
         )
         .execute(pool)
         .await
-        .map_err(|_| PortalsError::Database)?
+        .map_err(database_failure(PortalsError::Database))?
         .rows_affected();
         total += gone;
         if gone == 0 || u64::try_from(most).is_ok_and(|most| gone < most) {

@@ -14,6 +14,7 @@ use std::time::Instant;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::SmsSentLog;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -209,8 +210,10 @@ async fn record(
     report: Option<&ReplayReport>,
     at: Timestamp,
 ) -> Result<Uuid, RecoveryError> {
-    let db = |_| RecoveryError::Database;
-    let mut tx = conn.begin().await.map_err(db)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO recovery.restore_drill \
          (ran_at, backup_object, replay_run_id, restore_seconds, outcome) \
@@ -223,11 +226,17 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     let (kind, subject) = match report {
         None => (RESTORE_FAILED_ALERT, ("recovery.restore_drill", id)),
         Some(r) if !r.items.is_empty() => (REPLAY_LISTED_ALERT, ("recovery.replay_run", r.run)),
-        Some(_) => return tx.commit().await.map(|()| id).map_err(db),
+        Some(_) => {
+            return tx
+                .commit()
+                .await
+                .map(|()| id)
+                .map_err(database_failure(RecoveryError::Database));
+        }
     };
     let alert = NewAlert {
         kind,
@@ -237,5 +246,8 @@ async fn record(
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| RecoveryError::Database)?;
-    tx.commit().await.map(|()| id).map_err(db)
+    tx.commit()
+        .await
+        .map(|()| id)
+        .map_err(database_failure(RecoveryError::Database))
 }

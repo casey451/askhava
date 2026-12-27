@@ -19,6 +19,7 @@ use std::time::Duration;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{IdempotencyKey, StorageAdapter};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, Environment, HandlerError, NewTask, Registry, Settings, enqueue};
 use laftly_ops::api::{
     Actor, AuditEntry, BACKUP_EXPORT_FAILED_ACTION, BACKUP_EXPORTED_ACTION, Change, NewAlert,
@@ -211,7 +212,7 @@ async fn check_server_major(pool: &PgPool, tool: &PgTool) -> Result<(), Recovery
     )
     .fetch_one(pool)
     .await
-    .map_err(|_| RecoveryError::Database)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     let server_major = u32::try_from(server).map_err(|_| RecoveryError::Database)?;
     if server_major == tool.major {
         return Ok(());
@@ -266,12 +267,14 @@ async fn record(
     (started, finished): (Timestamp, Timestamp),
     result: &Result<Stored, RecoveryError>,
 ) -> Result<Uuid, RecoveryError> {
-    let db = |_| RecoveryError::Database;
     let (stored, failure) = match result {
         Ok(s) => (Some(s), None),
         Err(e) => (None, Some(e.code())),
     };
-    let mut tx = pool.begin().await.map_err(db)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO recovery.backup_check (kind, ok, object_name, object_bytes, object_sha256, \
          failure, started_at, finished_at) VALUES ('export', $1, $2, $3, $4, $5, $6, $7) RETURNING id",
@@ -285,7 +288,7 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: stored.map_or(BACKUP_EXPORT_FAILED_ACTION, |_| BACKUP_EXPORTED_ACTION),
@@ -299,7 +302,9 @@ async fn record(
     if failure.is_some() {
         alert_first_failure(&mut tx, id, started).await?;
     }
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     Ok(id)
 }
 
@@ -323,7 +328,7 @@ async fn alert_first_failure(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| RecoveryError::Database)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     if earlier {
         return Ok(());
     }

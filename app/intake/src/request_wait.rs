@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
 use laftly_messaging::api::{Language, SendWindow, render, send_window, spanish_switch};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit, audited};
@@ -196,7 +197,10 @@ async fn step(
     } else {
         None
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     // Homeowner first, then conversation: the order every inbound intake path uses, so a reply
     // racing this step waits instead of deadlocking.
     models::lock_homeowner(&mut tx, row.homeowner_id).await?;
@@ -205,7 +209,9 @@ async fn step(
         return Ok(());
     };
     apply(&mut tx, secret, &row, wait, gate).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }
 
 async fn apply(

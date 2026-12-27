@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Ran, Registry, TaskError, arizona_time, brand, enqueue,
 };
@@ -208,7 +209,7 @@ async fn send_help_notice_on<E: EmailAdapter + Send + Sync>(
         )
         .fetch_one(connection.db())
         .await
-        .map_err(|_| EmailError::Database)?;
+        .map_err(database_failure(EmailError::Database))?;
         if dropped {
             return Err(EmailError::Refused);
         }
@@ -296,5 +297,5 @@ async fn latest_queued(db: &mut PgConnection, contact: Uuid) -> Result<Option<St
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }

@@ -10,6 +10,7 @@
 
 use jiff::Timestamp;
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, EventKey, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Audience, DeliveryCounts, record_delivery_counts};
 use sqlx::types::Uuid;
@@ -49,13 +50,18 @@ pub async fn receive_inbound(
 ) -> Result<Option<Uuid>, InboxError> {
     let sid = message_sid(hook)?;
     let key = EventKey::new(sid).map_err(|_| InboxError::BadWebhook)?;
-    let mut tx = db.begin().await.map_err(|_| InboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(InboxError::Database))?;
     let id = if models::first_event(&mut tx, (INBOUND_SOURCE, key.as_str()), now).await? {
         Some(models::insert_inbox(&mut tx, sid, now).await?)
     } else {
         None
     };
-    tx.commit().await.map_err(|_| InboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(InboxError::Database))?;
     Ok(id)
 }
 
@@ -78,7 +84,10 @@ pub async fn receive_status(
     let Some(status) = DeliveryStatus::from_twilio(raw) else {
         return Ok(Callback::Ignored);
     };
-    let mut tx = db.begin().await.map_err(|_| InboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(InboxError::Database))?;
     let outcome = if models::first_event(&mut tx, (STATUS_SOURCE, key.as_str()), now).await? {
         models::insert_delivery(&mut tx, sid, (status, error_code), now).await?;
         if status.is_final() {
@@ -89,7 +98,9 @@ pub async fn receive_status(
     } else {
         Callback::Repeat
     };
-    tx.commit().await.map_err(|_| InboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(InboxError::Database))?;
     Ok(outcome)
 }
 
@@ -106,7 +117,7 @@ async fn report_delivery(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     let audience = match line.as_deref() {
         Some("homeowner") => Audience::Homeowner,
         Some("business") => Audience::Business,
@@ -124,7 +135,7 @@ async fn report_delivery(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     let counts = delivery_window(tx, audience).await?;
     let at = report_time(tx, now).await?;
     record_delivery_counts(tx, counts, at)
@@ -159,7 +170,7 @@ async fn delivery_window(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     let fails = |n: i64| u32::try_from(n).map_err(|_| InboxError::Database);
     DeliveryCounts::new(audience, fails(row.f50)?, fails(row.f200)?).ok_or(InboxError::Database)
 }
@@ -207,7 +218,7 @@ async fn lock_sid(tx: &mut PgConnection, sid: &str) -> Result<(), InboxError> {
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| InboxError::Database)
+    .map_err(database_failure(InboxError::Database))
 }
 
 /// The send has already returned. Associate the SID and reconcile an early
@@ -217,22 +228,32 @@ pub(crate) async fn link_sent(
     claim: crate::send_cleanup::Key,
     sid: &str,
 ) -> Result<(), OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     lock_sid(&mut tx, sid)
         .await
         .map_err(|_| OutboxError::Database)?;
     let at = models::mark_sent(&mut tx, claim, sid).await?;
     catch_up(&mut tx, claim.0, sid, at).await;
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// Isolate monitoring failure from the accepted send with savepoints. The
 /// retry contains just the row ID, so a consent purge makes it a no-op.
 pub(crate) async fn catch_up(tx: &mut PgConnection, id: Uuid, sid: &str, at: Timestamp) {
     let publish = async {
-        let mut save = tx.begin().await.map_err(|_| InboxError::Database)?;
+        let mut save = tx
+            .begin()
+            .await
+            .map_err(database_failure(InboxError::Database))?;
         report_early(&mut save, sid).await?;
-        save.commit().await.map_err(|_| InboxError::Database)
+        save.commit()
+            .await
+            .map_err(database_failure(InboxError::Database))
     };
     if publish.await.is_ok() {
         return;
@@ -240,11 +261,16 @@ pub(crate) async fn catch_up(tx: &mut PgConnection, id: Uuid, sid: &str, at: Tim
     let mut task = NewTask::new(DELIVERY_REFRESH_KIND, serde_json::json!({"outbox":id}), at);
     task.dedupe_key = Some(format!("{DELIVERY_REFRESH_KIND}:{id}"));
     let schedule = async {
-        let mut save = tx.begin().await.map_err(|_| InboxError::Database)?;
+        let mut save = tx
+            .begin()
+            .await
+            .map_err(database_failure(InboxError::Database))?;
         enqueue(&mut save, &task)
             .await
             .map_err(|_| InboxError::Database)?;
-        save.commit().await.map_err(|_| InboxError::Database)
+        save.commit()
+            .await
+            .map_err(database_failure(InboxError::Database))
     };
     if schedule.await.is_err() {
         tracing::error!(outbox_id=%id,"could not schedule delivery count refresh");
@@ -265,7 +291,7 @@ async fn report_time(
         .fetch_one(tx)
         .await
         .map(|at| at.to_jiff())
-        .map_err(|_| InboxError::Database)
+        .map_err(database_failure(InboxError::Database))
 }
 
 /// Only a final event can affect delivery monitoring.
@@ -277,7 +303,7 @@ async fn report_early(tx: &mut PgConnection, sid: &str) -> Result<(), InboxError
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     if found {
         report_delivery(tx, sid, None).await?;
     }

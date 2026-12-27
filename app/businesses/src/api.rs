@@ -12,6 +12,7 @@
 //! INT-033, INT-047, LIC-008, LIC-011, LIC-019, PICK-041, SEC-041, TERMS-016, TERMS-033, TXT-031.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -222,7 +223,7 @@ pub async fn has_fresh_step_up(
     let at = q
         .fetch_optional(conn)
         .await
-        .map_err(|_| BusinessesError::Database)?
+        .map_err(database_failure(BusinessesError::Database))?
         .flatten()
         .map(|t| t.to_jiff());
     Ok(at.is_some_and(|at| at <= now && now.duration_since(at) <= STEP_UP_LIFE))
@@ -247,7 +248,7 @@ pub async fn businesses_of_mailbox(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| BusinessesError::Database)
+    .map_err(database_failure(BusinessesError::Database))
 }
 
 /// BIZ-051, SEC-004: whether `business` exists and has not left (status other than
@@ -266,7 +267,7 @@ pub async fn business_not_left(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     Ok(found.unwrap_or(false))
 }
 
@@ -311,7 +312,7 @@ async fn locked_departure(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| BusinessesError::Database)
+    .map_err(database_failure(BusinessesError::Database))
 }
 
 /// PICK-024, BIZ-043, PRIV-005: in the caller's transaction, share-locks member
@@ -337,7 +338,7 @@ pub async fn lock_member_seat(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     row.map(|r| {
         let roles = Roles::new(r.cards_and_quotes, r.confirm_and_billing);
         Ok(TeamMember {
@@ -377,7 +378,7 @@ pub async fn active_license_numbers(
         )
         .fetch_all(&mut *conn)
         .await
-        .map_err(|_| BusinessesError::Database)?;
+        .map_err(database_failure(BusinessesError::Database))?;
         let Some(&last) = ids.last() else {
             break;
         };
@@ -453,7 +454,10 @@ pub async fn link_phone(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<Uuid, TeamError> {
-    let mut tx = conn.begin().await.map_err(|_| TeamError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(TeamError::Database))?;
     let line = crate::team::link_phone(&mut tx, dir, (by, main), number, now).await?;
     crate::complaints::phone_link_notice(&mut tx, by, line, now)
         .await
@@ -461,7 +465,9 @@ pub async fn link_phone(
             ComplaintError::Audit => TeamError::Audit,
             _ => TeamError::Database,
         })?;
-    tx.commit().await.map_err(|_| TeamError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(TeamError::Database))?;
     Ok(line)
 }
 
@@ -477,10 +483,15 @@ pub async fn change_phone(
     (by, line): (Acting, Uuid),
     number: &SecretString,
 ) -> Result<(), TeamError> {
-    let mut tx = conn.begin().await.map_err(|_| TeamError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(TeamError::Database))?;
     crate::team::change_phone(&mut tx, dir, (by, line), number).await?;
     owner_told(&mut tx, by, line, Timestamp::now()).await?;
-    tx.commit().await.map_err(|_| TeamError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(TeamError::Database))
 }
 
 /// Changes a phone's number as `team::change_phone_at` does (CALL-012) and, in the same
@@ -498,10 +509,15 @@ pub async fn change_phone_at(
     number: &SecretString,
     now: Timestamp,
 ) -> Result<(), TeamError> {
-    let mut tx = conn.begin().await.map_err(|_| TeamError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(TeamError::Database))?;
     crate::team::change_phone_at(&mut tx, dir, (by, line), number, now).await?;
     owner_told(&mut tx, by, line, now).await?;
-    tx.commit().await.map_err(|_| TeamError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(TeamError::Database))
 }
 
 /// Queues the owner's [`PHONE_LINKED_KIND`] email for phone `line`'s current number in `tx`

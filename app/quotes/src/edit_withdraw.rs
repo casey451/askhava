@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -72,7 +73,10 @@ pub async fn save_quote(
         record_note_returned(db, ids, problem).await?;
         return Ok(Saved::NoteBack(problem));
     }
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     if lock_submission(&mut tx, ids).await?.is_none() {
         return Ok(Saved::Stored(Submitted::NotTaking));
     }
@@ -82,7 +86,9 @@ pub async fn save_quote(
         return Ok(Saved::Stored(done));
     }
     store_schedule(&mut tx, ids, schedule).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(Saved::Stored(done))
 }
 
@@ -96,7 +102,10 @@ pub async fn withdraw_quote(
     (job, business): (Uuid, Uuid),
     now: Timestamp,
 ) -> Result<Withdrawal, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let status = lock(&mut tx, job).await?;
     let (own, picked) = models::edit_facts(&mut tx, job, business).await?;
     if !own {
@@ -114,8 +123,10 @@ pub async fn withdraw_quote(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| QuotesError::Database)?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(match done {
         Some(_) => Withdrawal::Withdrawn,
         None => Withdrawal::AlreadyWithdrawn,

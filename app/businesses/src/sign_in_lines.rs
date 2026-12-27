@@ -7,6 +7,7 @@
 //! for here.
 //! Requirements: CON-019, PRIV-016, SEC-004.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -43,7 +44,7 @@ pub async fn sign_in_lines(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
@@ -60,7 +61,7 @@ pub async fn sign_in_lines(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     let texting_lines = if crate::api::business_not_left(&mut *conn, row.business_id).await? {
         texting_lines
     } else {

@@ -11,6 +11,7 @@
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure as dberr;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -114,7 +115,7 @@ pub async fn record_delivery_counts(
     counts: DeliveryCounts,
     at: Timestamp,
 ) -> Result<DeliveryOutcome, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     advisory_lock(&mut tx, "ops.delivery").await?;
     let line = counts.audience.code();
     if counts.recovered() {
@@ -126,7 +127,7 @@ pub async fn record_delivery_counts(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(dberr(OpsError::Database))?;
     }
     let open = sqlx::query!(
         "SELECT a.id, d.audience FROM ops.alert a JOIN ops.delivery_alert d ON d.alert_id = a.id \
@@ -134,7 +135,7 @@ pub async fn record_delivery_counts(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     let outcome = match open {
         Some(row) if row.audience == line && counts.recovered() => {
             acknowledge(&mut tx, row.id, at).await?
@@ -143,7 +144,7 @@ pub async fn record_delivery_counts(
         None if counts.low() => raise_delivery(&mut tx, counts.audience).await?,
         None => DeliveryOutcome::Nothing,
     };
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit().await.map_err(dberr(OpsError::Database))?;
     Ok(outcome)
 }
 
@@ -169,7 +170,7 @@ async fn acknowledge_one(tx: &mut PgConnection, id: Uuid, at: Timestamp) -> Resu
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: ALERT_ACKNOWLEDGED_ACTION,
@@ -196,7 +197,7 @@ async fn raise_delivery(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     if held {
         return Ok(DeliveryOutcome::Held);
     }
@@ -213,7 +214,7 @@ async fn raise_delivery(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     Ok(DeliveryOutcome::Raised(id))
 }
 
@@ -261,7 +262,7 @@ pub async fn record_business_counts(
     counts: &[CoverageCount],
     at: Timestamp,
 ) -> Result<Vec<Uuid>, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     lock_coverage(&mut tx).await?;
     let mut raised = Vec::new();
     for count in counts {
@@ -284,12 +285,12 @@ pub async fn record_business_counts(
         )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(dberr(OpsError::Database))?;
         if row.alert {
             raised.extend(raise_coverage(&mut tx, row.id).await?);
         }
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit().await.map_err(dberr(OpsError::Database))?;
     Ok(raised)
 }
 
@@ -307,7 +308,7 @@ pub async fn record_request_counts(
     counts: &[(String, u32)],
     at: Timestamp,
 ) -> Result<Vec<Uuid>, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     lock_coverage(&mut tx).await?;
     let mut raised = Vec::new();
     for (trade, requests) in counts {
@@ -327,12 +328,12 @@ pub async fn record_request_counts(
         )
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(dberr(OpsError::Database))?;
         if let Some(id) = low {
             raised.extend(raise_coverage(&mut tx, id).await?);
         }
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit().await.map_err(dberr(OpsError::Database))?;
     Ok(raised)
 }
 
@@ -350,7 +351,7 @@ async fn advisory_lock(db: &mut PgConnection, key: &str) -> Result<(), OpsError>
     .fetch_one(db)
     .await
     .map(|_| ())
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// The alert kind of Stripe or webhook errors over 30 minutes (OPS-004, OPS-023).
@@ -435,7 +436,7 @@ pub async fn acknowledge_cleared(
     if !CLEARING_KINDS.contains(&kind) {
         return Ok(Vec::new());
     }
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     let ids = sqlx::query_scalar!(
         "SELECT id FROM ops.alert WHERE kind = $1 AND resolved_at IS NULL ORDER BY raised_at \
          FOR UPDATE",
@@ -443,11 +444,11 @@ pub async fn acknowledge_cleared(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     for id in &ids {
         acknowledge_one(&mut tx, *id, at).await?;
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit().await.map_err(dberr(OpsError::Database))?;
     Ok(ids)
 }
 
@@ -502,7 +503,7 @@ pub async fn alerts_to_push(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// OPS-001, OPS-035: records that alert `id` was pushed (emailed to the alert address) at `at`;
@@ -521,7 +522,7 @@ pub async fn record_push(db: &mut PgConnection, id: Uuid, at: Timestamp) -> Resu
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// OPS-032: the latest 9 a.m. or 3 p.m. Arizona push slot at or before `now`.
@@ -587,7 +588,7 @@ pub async fn daytime_push_due(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     if handled {
         return Ok(None);
     }
@@ -622,7 +623,7 @@ async fn daytime_alerts(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// The push items not marked done and shown from `slot` or earlier, oldest first.
@@ -635,7 +636,7 @@ async fn open_items(db: &mut PgConnection, slot: Timestamp) -> Result<Vec<PushIt
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// OPS-032, OPS-001, OPS-052: records `push`'s slot as handled at `at` and, for each listed alert
@@ -649,7 +650,7 @@ pub async fn record_daytime_push(
     push: &DaytimePush,
     at: Timestamp,
 ) -> Result<(), OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     let count = push.alerts.len() + push.items.len();
     sqlx::query!(
         "INSERT INTO ops.push_slot (slot, items, handled_at) VALUES ($1, $2, $3) \
@@ -660,11 +661,11 @@ pub async fn record_daytime_push(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     for alert in push.alerts.iter().filter(|a| a.kind != VOLUME_HIGH_ALERT) {
         record_push(&mut tx, alert.id, at).await?;
     }
-    tx.commit().await.map_err(|_| OpsError::Database)
+    tx.commit().await.map_err(dberr(OpsError::Database))
 }
 
 /// OPS-032: adds one push item of `kind` about `subject`, listed from `show_from` until
@@ -696,7 +697,7 @@ pub async fn add_push_item(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// OPS-032: the owner's done mark on push item `id` at `at`; returns false for an item already done
@@ -718,7 +719,7 @@ pub async fn mark_push_item_done(
     .fetch_optional(db)
     .await
     .map(|row| row.is_some())
-    .map_err(|_| OpsError::Database)
+    .map_err(dberr(OpsError::Database))
 }
 
 /// The audit action of a change to the owner's away date (OPS-026).
@@ -737,7 +738,7 @@ pub async fn set_away_until(
     owner: Uuid,
     at: Timestamp,
 ) -> Result<(), OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OpsError::Database))?;
     sqlx::query!(
         "UPDATE ops.owner_away SET away_until = $1::text::date, set_at = $2",
         until.map(|d| d.to_string()),
@@ -745,7 +746,7 @@ pub async fn set_away_until(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(dberr(OpsError::Database))?;
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
         action: AWAY_SET_ACTION,
@@ -754,7 +755,7 @@ pub async fn set_away_until(
         change: Change::Field("away_until"),
     };
     audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)
+    tx.commit().await.map_err(dberr(OpsError::Database))
 }
 
 /// OPS-026: the date the owner is away until, if one is set.
@@ -766,7 +767,7 @@ pub async fn away_until(db: &mut PgConnection) -> Result<Option<Date>, OpsError>
     let stored = sqlx::query_scalar!("SELECT away_until::text FROM ops.owner_away")
         .fetch_optional(db)
         .await
-        .map_err(|_| OpsError::Database)?
+        .map_err(dberr(OpsError::Database))?
         .flatten();
     stored
         .map(|d| d.parse::<Date>().map_err(|_| OpsError::Database))

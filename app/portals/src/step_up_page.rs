@@ -177,8 +177,9 @@ struct Record {
     stale: bool,
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, PortalsError> {
-    result.map_err(|_| PortalsError::Database)
+    result.map_err(laftly_core::api::database_failure(PortalsError::Database))
 }
 
 fn bucket(now: Timestamp) -> i64 {

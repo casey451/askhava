@@ -414,8 +414,8 @@ fn parse_keys(value: &str) -> Result<BTreeMap<u16, KeyBytes>, VaultError> {
 }
 
 /// Any database failure, its message dropped (PRIV-016).
-pub(crate) fn db_err(_: sqlx::Error) -> VaultError {
-    VaultError::Database
+pub(crate) fn db_err(error: sqlx::Error) -> VaultError {
+    laftly_core::api::database_failure(VaultError::Database)(error)
 }
 
 /// Stores a new contact, every field sealed and the phone blind-indexed, and audits the creation;

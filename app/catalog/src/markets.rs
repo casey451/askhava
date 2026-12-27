@@ -310,8 +310,9 @@ pub fn miles_between(a: Centroid, b: Centroid) -> f64 {
     2.0 * EARTH_MILES * h.sqrt().min(1.0).asin()
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Writes the markets, their towns and the centroid table in one transaction; safe to run again,

@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 /// Why the Stripe-call read failed. No variant carries a value (R5, R6).
@@ -58,7 +59,7 @@ pub async fn stripe_calls(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| StripeCallError::Database)?;
+    .map_err(database_failure(StripeCallError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| StripeCall {

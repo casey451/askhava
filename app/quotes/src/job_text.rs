@@ -22,8 +22,9 @@ use crate::models::QuotesError;
 
 const DB_FAILED: HandlerError = HandlerError("quotes text purge database call failed");
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, QuotesError> {
-    result.map_err(|_| QuotesError::Database)
+    result.map_err(laftly_core::api::database_failure(QuotesError::Database))
 }
 
 /// CARD-007, INT-041: a card text's digest, the first 32 hex digits of the SHA256 of the text;

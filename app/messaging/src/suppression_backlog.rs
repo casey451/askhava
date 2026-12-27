@@ -5,6 +5,7 @@
 //! a digest.
 //! Requirements: CON-035, PRIV-024.
 
+use laftly_core::api::database_failure;
 use laftly_privacy::api::Vault;
 use sqlx::PgConnection;
 
@@ -27,7 +28,7 @@ pub async fn suppression_backlog(db: &mut PgConnection, vault: &Vault) -> Result
     )
     .fetch_one(db)
     .await
-    .map_err(|_| RekeyError::Database)?;
+    .map_err(database_failure(RekeyError::Database))?;
     Ok(count.cast_unsigned())
 }
 
@@ -51,6 +52,6 @@ pub async fn sender_line_backlog(db: &mut PgConnection, vault: &Vault) -> Result
     )
     .fetch_one(db)
     .await
-    .map_err(|_| RekeyError::Database)?;
+    .map_err(database_failure(RekeyError::Database))?;
     Ok(count.cast_unsigned())
 }

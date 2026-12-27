@@ -208,3 +208,11 @@ def test_wrapped_tuple_binding_arms_and_ref_comparisons_fail(tmp_path: Path) -> 
         assert any("== or !=" in m for m in found), expr
     returning = "fn f(x: u8) -> JobStatus {\n    match x {\n        1 => JobStatus::Open,\n        _ => JobStatus::Done,\n    }\n}\n"
     assert planted(tmp_path, returning) == []
+
+
+def test_database_error_parameter_is_handled(tmp_path: Path) -> None:
+    rel = "app/jobs/src/queries.rs"
+    write(tmp_path, rel, "fn db(_: sqlx::Error) -> Failure { Failure::Database }")
+    assert rr.run(tmp_path) == [f"{rel}:1: handle the SQLx error or use database_failure"]
+    write(tmp_path, rel, "// fn db(_: sqlx::Error)\nfn db(error: sqlx::Error) -> Failure { database_failure(Failure::Database)(error) }")
+    assert rr.run(tmp_path) == []
