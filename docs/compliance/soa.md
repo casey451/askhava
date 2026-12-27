@@ -91,7 +91,7 @@ No premises; providers' facilities are inherited through 5.19 to 5.23. Owner end
 | 8.3 | Access restriction | Yes | Vault readers, per-business data | — | PRIV-004; T088 | T | `vault_readers.rs`, `auth_matrix.rs` | Not yet | Designed, CI-tested |
 | 8.4 | Access to source code | Yes | Public repo; write access | R-14, R-37 | rulesets; N-01 | C | `docs/governance.md` s.2 | Build env only | Designed |
 | 8.5 | Secure authentication | Yes | — | TM R1, R2, R18 | SEC-004 to SEC-008; T272, T346 | T | `owner_auth.rs`, `business_signin.rs`, `step_up.rs` | Not yet | Designed, CI-tested |
-| 8.6 | Capacity management | Yes | Peaks, AI cost | — | T297, T236 | T | — | Not yet | Designed (queued) |
+| 8.6 | Capacity management | Yes | Peaks, AI cost | — | T1071, T236 | T | — | Not yet | Designed (queued) |
 | 8.7 | Malware protection | Yes, light | Uploads; owner devices | — | PRIV-025 decode limits | T + C | `docs/spec/privacy.md` | Not yet | Designed |
 | 8.8 | Technical vulnerabilities | Yes | — | R-36 | cargo-audit, npm audit; T138 ZAP | C | `ci.yml:290`–`307` | Build env only | Designed, CI-tested |
 | 8.9 | Configuration management | Yes | Host settings table | — | T135 (`docs/deploy.md`) | T | — | Not yet | Designed (queued) |
