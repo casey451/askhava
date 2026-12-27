@@ -302,6 +302,7 @@ pub async fn card_timer_step(
     t: &CardTimer,
     now: Timestamp,
 ) -> Result<bool, IntakeError> {
+    timer_due(t.show, t.wait)?;
     if now < t.due {
         return Ok(false);
     }
@@ -326,10 +327,10 @@ pub async fn card_timer_step(
     Ok(approved)
 }
 
-/// INT-041. The queue stores whole seconds. A shorter wait would turn into
-/// immediate approval, and the wait must still fit when delivery is observed.
+/// INT-041. The queue stores whole seconds. Reject waits that would be
+/// shortened by serialization and check that the deadline fits the clock.
 fn timer_due(start: Timestamp, wait: SignedDuration) -> Result<Timestamp, IntakeError> {
-    if wait.as_secs() <= 0 {
+    if wait.as_secs() <= 0 || wait.subsec_nanos() != 0 {
         return Err(IntakeError::InvalidCardWait);
     }
     start

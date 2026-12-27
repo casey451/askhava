@@ -12,8 +12,8 @@ use laftly_core::api::brand;
 use laftly_intake::api::rules::{Inbound, Settings};
 use laftly_intake::api::{
     APPROVED_ACTION, AUTO_SEND_AFTER, AUTO_SENT_ACTION, CARD_EDIT_TEMPLATE, CARD_LINK_TEMPLATE,
-    CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardStep, CardTimer, JobStart,
-    Opened, Preview, RECHECK_AFTER, Shown, TextIn, answer_card, approved_card, begin_job,
+    CARD_SHOWN_TEMPLATE, CARD_TIMER_KIND, CARDS_APPROVED_KIND, CardStep, CardTimer, IntakeError,
+    JobStart, Opened, Preview, RECHECK_AFTER, Shown, TextIn, answer_card, approved_card, begin_job,
     card_digest, card_timer_step, receive_text, show_card,
 };
 use laftly_jobs::api::job_number;
@@ -418,5 +418,53 @@ async fn closed_request_retires_both_card_timer_phases(mut db: Db) {
                 .await
                 .expect("state")
         );
+    }
+}
+
+/// L-1919, INT-041. A direct call must reject a bad wait even before delivery
+/// and after the delivery watch has ended, just as the queue reader does.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn invalid_wait_neither_reschedules_nor_approves(mut db: Db) {
+    let (conversation, job, _) = request(&mut db, 0x8202).await;
+    let shown = card("Kitchen sink drips under the cabinet when the tap runs.");
+    let fractional = SignedDuration::from_millis(1_500);
+    let preview = Preview {
+        conversation,
+        job,
+        card: &shown,
+        link: LINK,
+        wait: fractional,
+        at: at(2),
+    };
+    assert_eq!(
+        show_card(&mut db, &secret(), &preview).await,
+        Err(IntakeError::InvalidCardWait)
+    );
+    let Shown::Texted(sent) = show(&mut db, (conversation, job), &shown, 2).await else {
+        panic!("texted");
+    };
+    for watching in [true, false] {
+        let timer = latest_timer(&mut db, job).await;
+        assert_eq!(timer.watch, watching);
+        for wait in [
+            SignedDuration::from_secs(0),
+            fractional,
+            SignedDuration::from_secs(i64::MAX),
+        ] {
+            let invalid = CardTimer {
+                wait,
+                ..timer.clone()
+            };
+            assert_eq!(
+                card_timer_step(&mut db, &invalid, invalid.due).await,
+                Err(IntakeError::InvalidCardWait)
+            );
+        }
+        assert_eq!(latest_timer(&mut db, job).await, timer);
+        assert!(approvals(&mut db, job).await.is_empty());
+        if watching {
+            mark_sent(&mut db, sent.outbox_id).await;
+            assert!(!run_latest(&mut db, job).await.1);
+        }
     }
 }
