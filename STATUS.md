@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2026-12-27T17:30:13Z by runner f5490179521e (manual).
+Updated 2026-12-27T18:40:34Z by runner 4d3b7856ac53 (manual).
 
 **Idle since 15:54Z; 901 of 1011 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
@@ -8,7 +8,7 @@ Updated 2026-12-27T17:30:13Z by runner f5490179521e (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:29Z, 0 min before this update
+- **Last run:** 18:39Z, 0 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 
 ## Needs attention
@@ -16,7 +16,7 @@ Updated 2026-12-27T17:30:13Z by runner f5490179521e (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 28 problem(s) on tasks still to run (+202 on DONE tasks); first: T635: stored context_pct 37% but it measures 20%; regenerate
+- Strict plan check red: 25 problem(s) on tasks still to run (+202 on DONE tasks); first: T635: stored context_pct 37% but it measures 20%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
@@ -26,31 +26,31 @@ Updated 2026-12-27T17:30:13Z by runner f5490179521e (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 481 of 737 (65.3%) · partial 251 · unstarted 5
-**Tasks merged (throughput only):** 901 of 1011
+**Requirements verified:** 430 of 763 (56.4%) · partial 302 · unstarted 31
+**Tasks merged (throughput only):** 901 of 1049
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
-| accessibility | 32 | 3 | 0 | 35 |
+| accessibility | 29 | 6 | 1 | 36 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 37 | 20 | 1 | 58 |
-| calls | 19 | 6 | 0 | 25 |
-| consent | 28 | 7 | 0 | 35 |
-| fees | 21 | 31 | 0 | 52 |
-| intake | 22 | 22 | 0 | 44 |
+| businesses | 35 | 22 | 2 | 59 |
+| calls | 18 | 7 | 1 | 26 |
+| consent | 22 | 13 | 1 | 36 |
+| fees | 18 | 34 | 2 | 54 |
+| intake | 21 | 23 | 1 | 45 |
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 24 | 24 | 0 | 48 |
-| lifecycle | 26 | 2 | 0 | 28 |
-| messaging | 32 | 13 | 0 | 45 |
+| lifecycle | 23 | 5 | 0 | 28 |
+| messaging | 29 | 16 | 1 | 46 |
 | ops-recovery | 32 | 21 | 1 | 54 |
-| privacy | 11 | 21 | 0 | 32 |
+| privacy | 8 | 24 | 6 | 38 |
 | quiet-hours | 5 | 4 | 0 | 9 |
-| quotes-pick | 31 | 25 | 0 | 56 |
+| quotes-pick | 24 | 32 | 1 | 57 |
 | recurring | 10 | 1 | 0 | 11 |
-| security | 24 | 29 | 2 | 55 |
-| terms | 35 | 0 | 0 | 35 |
-| website | 30 | 0 | 0 | 30 |
-| wording | 30 | 2 | 0 | 32 |
+| security | 19 | 34 | 10 | 63 |
+| terms | 27 | 8 | 0 | 35 |
+| website | 28 | 2 | 2 | 32 |
+| wording | 26 | 6 | 1 | 33 |
 
 A requirement is verified only when every task naming it merged green, every test entry covering it is owned by a merged task, and the nightly full run on main was green afterwards.
 
