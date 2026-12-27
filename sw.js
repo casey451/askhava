@@ -6,7 +6,7 @@ self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim())})
 function key(){return new Promise(function(ok,no){var r=indexedDB.open('laftly-gate',1);r.onupgradeneeded=function(){r.result.createObjectStore('k')};r.onerror=function(){no(r.error)};r.onsuccess=function(){var q=r.result.transaction('k').objectStore('k').get('key');q.onsuccess=function(){r.result.close();ok(q.result)};q.onerror=function(){no(q.error)}}})}
 async function bytes(name,at,fresh){
   var k=await key();if(!k)throw Error('locked');
-  var r=await fetch(BASE+'v/'+name,fresh?{cache:'no-cache'}:{});if(!r.ok)throw Error('net');
+  var r=await fetch(BASE+'v/'+name+(fresh?'?'+Date.now():''),fresh?{cache:'no-store'}:{});if(!r.ok)throw Error('net');
   var b=await r.arrayBuffer();
   return crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(b,at,12)},k,new Uint8Array(b,at+12));
 }
