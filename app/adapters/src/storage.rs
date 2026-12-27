@@ -420,12 +420,11 @@ impl LocalStorage {
 fn matching_names(start: &Path, folders: &str, prefix: &str) -> std::io::Result<Vec<String>> {
     let mut names = Vec::new();
     let mut collect = |name: String| {
-        if name.starts_with(prefix) {
-            names.push(name);
-        }
+        names.push(name);
         Ok(())
     };
-    list_under(start, folders, &mut collect, None).map(|()| names)
+    let partial = prefix.strip_prefix(folders).unwrap_or(prefix);
+    list_under(start, folders, partial, &mut collect, None).map(|()| names)
 }
 
 /// Publish each full page and any final partial page on the blocking worker.
@@ -448,7 +447,7 @@ fn publish_sweep(
         }
         Ok(())
     };
-    list_under(start, folders, &mut publish, Some(cutoff))?;
+    list_under(start, folders, "", &mut publish, Some(cutoff))?;
     if !page.is_empty() {
         flush(&mut page)?;
     }
@@ -469,9 +468,12 @@ fn discard_if_present(
 /// Visits each object file under `directory`, named `<folders><part>/…`: only names this store can
 /// read and delete, without one removed while it lists;
 /// during the photo sweep also reclaim old unused staging files. Do not follow links.
-fn list_under(
+/// Match the partial name only in the first directory. All descendants of a matching
+/// directory have the requested prefix (PRIV-009).
+pub(crate) fn list_under(
     directory: &Path,
     folders: &str,
+    partial: &str,
     visit: &mut dyn FnMut(String) -> std::io::Result<()>,
     cutoff: Option<std::time::SystemTime>,
 ) -> std::io::Result<()> {
@@ -487,6 +489,9 @@ fn list_under(
         let Some(part) = entry.file_name().to_str().map(str::to_owned) else {
             continue;
         };
+        if !part.starts_with(partial) {
+            continue;
+        }
         if !is_storable_part(&part) {
             if let Some(before) = cutoff
                 && is_staging_name(&part)
@@ -501,7 +506,7 @@ fn list_under(
         };
         let name = format!("{folders}{part}");
         if kind.is_dir() {
-            list_under(&entry.path(), &format!("{name}/"), visit, cutoff)?;
+            list_under(&entry.path(), &format!("{name}/"), "", visit, cutoff)?;
         } else if kind.is_file() {
             visit(name)?;
         }
