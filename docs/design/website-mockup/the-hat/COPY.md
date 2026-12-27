@@ -23,3 +23,13 @@ Casey's direction: this page sells to customers, so hedges came off it ("or none
 - About us tells one story: laft, the Norwegian craft of notching logs so they lock, is the name and the promise. Facts from Store norske leksikon, Riksantikvaren and Visit Norway. It says buildings from the 1200s still stand, not older.
 - Mission: "To make hiring for your home fit like two notched logs."
 - Four reviewers (sales, ad copy, brand strategy, skeptical customer) all picked this draft. The customer approved it; the other three asked for small edits. All were made except "Local businesses send their quotes within 24 hours", which Laftly can't promise. No second vote was held.
+
+## December 27, later still: About us rebuilt
+
+Casey said the first About page was fine but could be significantly better. This replaces it, including the mission line above.
+
+- Six reviewers (creative director, web designer, ad writer, motion designer, buyer psychologist, skeptical customer) critiqued it separately. All found the same faults: the reason to use Laftly was buried, the log comparison was repeated until it sounded silly, and the page talked about a fit without showing one.
+- New idea: log builders trace one log's shape onto the next, then cut it to fit. Confirmed by Store norske leksikon ("meddrag"). The page now shows it: the tool traces, the waste falls, the log drops and the wall closes. It plays once, again on a tap, and rests finished for anyone with motion turned off.
+- "Only the one you pick ever gets your contact info" is now on the first screen.
+- Mission: "To help people hire the way log builders build, one good fit at a time."
+- Second round: all six asked for changes. Third round: all six approved. They judged still frames, not live motion.
