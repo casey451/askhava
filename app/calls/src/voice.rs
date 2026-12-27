@@ -386,14 +386,12 @@ pub async fn place_safety_call<V: VoiceAdapter>(
     if let Some(stop) = check(now) {
         return Ok(stop);
     }
-    let phone = match claimed_phone(pool, vault, call, now).await? {
+    let plan = safety_plan(dialer, call);
+    let phone = match claimed_phone(pool, vault, call, now, plan.is_some()).await? {
         Ok(phone) => phone,
         Err(stop) => return Ok(stop),
     };
-    let Some(plan) = safety_plan(dialer, call) else {
-        log_on(pool, SAFETY_UNSENT_ACTION, call).await?;
-        return Err(VoiceError::Script);
-    };
+    let plan = plan.ok_or(VoiceError::Script)?;
     let alert = call.alert.to_string();
     let key = IdempotencyKey::derive(dialer.secret, SAFETY_CALL_KIND, &[&alert]);
     if let Some(stop) = check(clock.now()) {
@@ -419,6 +417,7 @@ async fn claimed_phone(
     vault: &Vault,
     call: &SafetyCall,
     now: Timestamp,
+    plan_ready: bool,
 ) -> Result<Result<SecretString, SafetyOutcome>, VoiceError> {
     let mut db = pool
         .acquire()
@@ -430,7 +429,7 @@ async fn claimed_phone(
         return Ok(Err(SafetyOutcome::Refused(gate)));
     }
     let phone = phone_of(&mut db, vault, call.contact).await?;
-    if !claim(&mut db, call, now).await? {
+    if !claim(&mut db, call, now, plan_ready).await? {
         return Ok(Err(SafetyOutcome::AlreadyPlaced));
     }
     Ok(Ok(phone))
@@ -459,7 +458,12 @@ fn safety_plan<V>(dialer: &SafetyDialer<'_, V>, call: &SafetyCall) -> Option<Cal
 }
 
 /// The claim on `alert`, committed before dialling; false when one is already there.
-async fn claim(db: &mut PgConnection, call: &SafetyCall, t: Timestamp) -> Result<bool, CallsError> {
+async fn claim(
+    db: &mut PgConnection,
+    call: &SafetyCall,
+    t: Timestamp,
+    plan_ready: bool,
+) -> Result<bool, CallsError> {
     let entry = AuditEntry {
         actor: Actor::System,
         action: SAFETY_CLAIM_ACTION,
@@ -467,7 +471,7 @@ async fn claim(db: &mut PgConnection, call: &SafetyCall, t: Timestamp) -> Result
         subject_id: call.alert,
         change: script_field(),
     };
-    placement::claim(db, &entry, call.message, t).await
+    placement::claim(db, &entry, call, t, plan_ready).await
 }
 
 /// The script version as the audit row's field (CALL-022).
