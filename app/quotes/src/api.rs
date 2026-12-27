@@ -505,3 +505,24 @@ async fn retain_quotable(
     }
     Ok(kept)
 }
+
+/// The sorted, distinct business IDs from confirmed quotes on these jobs.
+/// LIST needs names for the same set as [`quoted_prices`], including
+/// withdrawals. The reply builder still decides which quotes to display.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`] when the read fails.
+pub async fn confirmed_businesses(
+    db: &mut sqlx::PgConnection,
+    jobs: &[Uuid],
+) -> Result<Vec<Uuid>, QuotesError> {
+    sqlx::query_scalar!(
+        "SELECT DISTINCT business_id FROM quotes.quote \
+         WHERE job_id = ANY($1) AND confirmed ORDER BY business_id",
+        jobs
+    )
+    .fetch_all(db)
+    .await
+    .map_err(|_| QuotesError::Database)
+}
