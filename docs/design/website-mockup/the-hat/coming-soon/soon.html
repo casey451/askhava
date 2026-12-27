@@ -9,26 +9,27 @@
 #sn .tx>*{opacity:0}
 #sn .wm{display:block;width:calc(var(--k)*188px);height:auto;margin:0 auto;fill:#FBF6EA;overflow:visible}
 #sn h1{margin:calc(var(--k)*8px) 0 0;font:400 calc(var(--k)*40px)/1.1 Newsreader,Georgia,serif;letter-spacing:-.02em;color:#FBF6EA}
-#sn #snm{margin:calc(var(--k)*4px) 0 0;min-height:1.45em;font-size:calc(14px + var(--k)*3px);color:#DCE3D3}
-#sn #snm.er{color:#FFD79B;font-weight:600}
-#sn.a .wm,#sn.b h1{animation:snhit .34s cubic-bezier(.2,1.5,.4,1) both}#sn.c #snm{animation:snup .6s ease-out both}
+#sn .tl{margin:calc(var(--k)*6px) 0 0;font-size:calc(14px + var(--k)*3px);color:#DCE3D3}
+#sn.a .wm,#sn.b h1{animation:snhit .34s cubic-bezier(.2,1.5,.4,1) both}#sn.c .tl{animation:snup .6s ease-out both}
 @keyframes snhit{0%{opacity:0;transform:scale(1.14)}45%{opacity:1}100%{opacity:1;transform:none}}@keyframes snup{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
-#sn form{position:relative;display:flex;gap:6px;width:min(100%,max(340px,calc(var(--k)*262px)));height:58px;margin:calc(var(--k)*16px) auto 0;padding:6px;border-radius:16px;background:#FFFCF4;box-shadow:0 0 0 1px rgba(20,40,30,.2),0 14px 34px rgba(0,0,0,.42);visibility:hidden}
-#sn.ask form{visibility:visible;animation:snbox .7s cubic-bezier(.3,1,.3,1) both}
-@keyframes snbox{0%{opacity:0;clip-path:inset(49% 50% 49% 50% round 16px)}30%{opacity:1;clip-path:inset(47% 0 47% 0 round 16px)}100%{opacity:1;clip-path:inset(-60px -60px -60px -60px round 16px)}}
-#sn.no form{animation:snno .5s both}@keyframes snno{0%,100%{transform:none;opacity:1}18%{transform:translateX(-9px)}38%{transform:translateX(8px)}58%{transform:translateX(-6px)}78%{transform:translateX(3px)}}
+#sn form{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:212px;height:46px;margin-left:-106px;display:flex;align-items:center;padding:0 1px 0 0;border-radius:23px;background:rgba(16,13,9,.5);box-shadow:inset 0 0 0 1px rgba(251,246,234,.38);visibility:hidden}
+#sn.ask form{visibility:visible;animation:snup .9s ease-out both}
+#sn.no form{animation:snno .5s both}@keyframes snno{0%,100%{transform:none}18%{transform:translateX(-7px)}38%{transform:translateX(6px)}58%{transform:translateX(-4px)}78%{transform:translateX(2px)}}
 #sn label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#sn input{flex:1;min-width:0;border:0;border-radius:11px;padding:0 12px;background:none;color:#1E2926;font:inherit;font-size:18px;outline:0}
-#sn input::placeholder{color:#5D665F;opacity:1}
-#sn form:focus-within{box-shadow:0 0 0 3px #E9B565,0 14px 34px rgba(0,0,0,.42)}
-#sn button{flex:none;min-width:84px;border:0;border-radius:11px;background:#245849;color:#FBF6EA;font:600 17px/1 Hanken,system-ui,sans-serif;cursor:pointer}
-#sn button:hover{background:#17392F}#sn button:focus-visible{outline:3px solid #1E2926;outline-offset:2px}
-#sn.gone{opacity:0;pointer-events:none}#sn.gone .zm{transform:scale(6)}#sn .tx{transition:opacity .25s}#sn.gone .tx{opacity:0}
+#sn input{flex:1;min-width:0;height:44px;border:0;padding:0 4px 0 18px;background:none;color:#FBF6EA;font:inherit;font-size:16px;outline:0}
+#sn input::placeholder{color:#E6DDC8;opacity:1}
+#sn form:focus-within{background:rgba(16,13,9,.78);box-shadow:inset 0 0 0 2px #E9B565}
+#sn button{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:#FBF6EA;cursor:pointer}
+#sn button:hover{background:rgba(251,246,234,.14)}#sn button:focus-visible{outline:2px solid #FBF6EA;outline-offset:-4px}
+#snm{position:absolute;left:50%;bottom:52px;width:300px;margin:0 0 0 -150px;text-align:center;font-size:16px;line-height:1.35;color:#FBF6EA;text-shadow:0 1px 6px rgba(0,0,0,.8);pointer-events:none}
+#snm.er{color:#FFD79B;font-weight:600}
+#sn form{transition:opacity .25s,bottom .2s}#sn.gone form{opacity:0}
 @media(prefers-reduced-motion:reduce){#sn *{animation-duration:.01s!important;transition:none!important}#sn.gone .zm{transform:none}}
 </style>
 <div id="sn" role="dialog" aria-modal="true" aria-labelledby="snh">
 <div class="zm" id="snz"><div class="sg" id="sns"><video id="snv" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video></div></div>
 <div class="tx" id="snt"><svg class="wm" viewBox="119 0 264 102" role="img" aria-label="Laftly"><path transform="translate(119.7 80)" d="M75.9 1.2Q69.6 1.2 65.5 -0.85Q61.4 -2.9 59.45 -6.35Q57.5 -9.8 57.5 -14Q57.5 -18.6 59.85 -22.1Q62.2 -25.6 66.95 -27.6Q71.7 -29.6 78.9 -29.6H91.4Q91.4 -33.3 90.4 -35.75Q89.4 -38.2 87.3 -39.4Q85.2 -40.6 81.7 -40.6Q77.9 -40.6 75.25 -38.95Q72.6 -37.3 72 -33.9H58.9Q59.4 -39.3 62.45 -43.25Q65.5 -47.2 70.55 -49.4Q75.6 -51.6 81.8 -51.6Q88.9 -51.6 94.1 -49.2Q99.3 -46.8 102.1 -42.3Q104.9 -37.8 104.9 -31.2V0H93.5L92 -7.7Q90.9 -5.7 89.4 -4.1Q87.9 -2.5 85.9 -1.3Q83.9 -0.1 81.4 0.55Q78.9 1.2 75.9 1.2ZM217 22 229.2 -5.6H226.2L206 -50.4H220.7L235.1 -17.9L248.1 -50.4H262.4L231.3 22ZM6.9 0V-70H20.4V-10.5H51.1V0ZM116.3 0V-39.1H109.4V-50.4H116.3V-54.9Q116.3 -61.2 118.4 -64.9Q120.5 -68.6 124.45 -70.3Q128.4 -72 133.7 -72H139.9V-60.5H135.7Q132.5 -60.5 131.15 -59.25Q129.8 -58 129.8 -54.9V-50.4H140.7V-39.1H129.8V0ZM170.3 0Q165 0 161.05 -1.65Q157.1 -3.3 154.9 -7.15Q152.7 -11 152.7 -17.7V-39.1H144.1V-50.4H152.7L154.2 -64.1H166.2V-50.4H179.5V-39.1H166.2V-17.5Q166.2 -14.1 167.7 -12.8Q169.2 -11.5 172.8 -11.5H179.4V0ZM187.4 0V-72H200.9V0ZM79.1 -9.2Q81.7 -9.2 83.75 -10.15Q85.8 -11.1 87.3 -12.75Q88.8 -14.4 89.65 -16.55Q90.5 -18.7 90.8 -21.2V-21.3H80.5Q77.4 -21.3 75.45 -20.55Q73.5 -19.8 72.6 -18.4Q71.7 -17 71.7 -15.2Q71.7 -13.2 72.6 -11.9Q73.5 -10.6 75.2 -9.9Q76.9 -9.2 79.1 -9.2Z"/></svg>
-<h1 id="snh">Coming soon</h1><p id="snm" role="status">Good work starts with a good fit.</p>
-<form id="snf" novalidate><label for="snpw">Password</label><input id="snpw" type="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="snm"><button id="sngo">Enter</button></form></div>
+<h1 id="snh">Coming soon</h1><p class="tl">Good work starts with a good fit.</p>
+</div>
+<form id="snf" novalidate><label for="snpw">Password</label><input id="snpw" type="password" placeholder="Password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="snm"><button id="sngo" aria-label="Enter"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p id="snm" role="status"></p></form>
 <div class="dk" id="snD"></div></div>

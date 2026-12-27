@@ -1,6 +1,6 @@
 # Coming soon screen for laftly.com
 
-The end of the film, carried on. The little tradesman pushes the second half of the wooden logo home, then knocks it tight with a mallet. "Laftly" lands on the first knock, "Coming soon" on the second, and the password box opens under them. The right password moves in through the logo to the site; a wrong one shakes the box.
+The end of the film, carried on. The little tradesman pushes the second half of the wooden logo home, then knocks it tight with a mallet. "Laftly" lands on the first knock, "Coming soon" on the second, and a small password box waits at the bottom. The right password moves in through the logo to the site; a wrong one shakes the box.
 
 (The first version, a log sliding on code, was dropped: Casey found it fake looking.)
 
