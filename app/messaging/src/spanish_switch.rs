@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::sha256_hex;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
@@ -197,7 +198,7 @@ async fn latest(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| SpanishSwitchError::Database)?;
+    .map_err(database_failure(SpanishSwitchError::Database))?;
     let Some(row) = row.filter(|r| r.is_on) else {
         return Ok(None);
     };
@@ -284,14 +285,14 @@ async fn store(
     let mut tx = conn
         .begin()
         .await
-        .map_err(|_| SpanishSwitchError::Database)?;
+        .map_err(database_failure(SpanishSwitchError::Database))?;
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(
              hashtextextended('messaging.spanish_switch', 480))) AS lock"#
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| SpanishSwitchError::Database)?;
+    .map_err(database_failure(SpanishSwitchError::Database))?;
     let was_on = latest(&mut tx).await?.is_some();
     if !was_on && records.is_none() {
         return Ok(SpanishChange::Unchanged);
@@ -311,7 +312,7 @@ async fn store(
         .map_err(|_| SpanishSwitchError::Ops)?;
     tx.commit()
         .await
-        .map_err(|_| SpanishSwitchError::Database)?;
+        .map_err(database_failure(SpanishSwitchError::Database))?;
     Ok(SpanishChange::Changed)
 }
 
@@ -345,5 +346,5 @@ async fn insert(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| SpanishSwitchError::Database)
+    .map_err(database_failure(SpanishSwitchError::Database))
 }

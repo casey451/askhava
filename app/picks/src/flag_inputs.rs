@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -35,7 +36,7 @@ pub async fn lapsed_businesses(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }
 
@@ -60,7 +61,7 @@ pub async fn wins(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// OPS-034: the IDs of `jobs` with any `picks.pick` row, whatever its status or time, in
@@ -76,5 +77,5 @@ pub async fn picked_jobs(db: &mut PgConnection, jobs: &[Uuid]) -> Result<Vec<Uui
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }

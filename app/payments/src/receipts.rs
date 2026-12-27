@@ -8,6 +8,7 @@
 //! Requirements: FEE-031, FEE-042, FEE-053.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -62,7 +63,7 @@ pub async fn queue_receipt(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?
+    .map_err(database_failure(MoneyEventError::Database))?
     .ok_or(MoneyEventError::NothingCharged)?;
     let payload = json!({"pick": pick, "business": row.business_id, "job": row.job_id});
     let mut task = NewTask::new(RECEIPT_KIND, payload, at);
@@ -92,7 +93,7 @@ pub async fn receipt_for(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     let Some(row) = row else { return Ok(None) };
     let fee_cents = u64::try_from(row.amount_cents).map_err(|_| MoneyEventError::UnknownCharge)?;
     let tier = tier_of_fee(fee_cents);

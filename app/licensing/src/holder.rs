@@ -11,6 +11,7 @@
 
 use std::collections::BTreeSet;
 
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -97,7 +98,10 @@ pub async fn record_pest_attestation(
     attestation: &PestAttestation,
     actor: Actor,
 ) -> Result<Uuid, HolderError> {
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO licensing.business_license \
          (business_id, agency, license_number, verification, wood_destroying, weed_control) \
@@ -175,7 +179,7 @@ pub async fn same_typed_licenses(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     let pest = pest.map(|p| {
         let classes = (p.holds(WoodDestroying), p.holds(WeedControl));
         (Agency::PestManagement.code(), p.number(), classes)
@@ -206,7 +210,10 @@ async fn insert_agency(
     if number.is_empty() || number.chars().count() > MAX_AGENCY_NUMBER_LEN {
         return Err(HolderError::BadRecord);
     }
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let id = sqlx::query_scalar!(
         "INSERT INTO licensing.business_license (business_id, agency, license_number, verification) \
          VALUES ($1, $2, $3, $4) RETURNING id",
@@ -245,7 +252,9 @@ async fn finish(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| HolderError::Audit)?;
-    tx.commit().await.map_err(|_| HolderError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     Ok(id)
 }
 
@@ -294,7 +303,7 @@ async fn active_classes(conn: &mut PgConnection, number: &str) -> Result<Vec<Str
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| HolderError::Database)
+    .map_err(database_failure(HolderError::Database))
 }
 
 fn read_error(_: ImportError) -> HolderError {
@@ -313,7 +322,7 @@ async fn read_rows(conn: &mut PgConnection, business: Uuid) -> Result<Holder, Ho
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     let mut holder = Holder::default();
     for row in rows {
         let agencies = Agency::ALL.into_iter().filter(|a| a.code() == row.agency);
@@ -348,5 +357,5 @@ async fn last_checked(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| HolderError::Database)
+    .map_err(database_failure(HolderError::Database))
 }

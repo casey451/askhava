@@ -214,10 +214,17 @@ const SIGNIN_LINK_STATES: readonly PageState[] = [
 
 const SIGNUP_ROUTE = "/b/signup";
 
-/** The business sign-up form (T302, CON-019): no seed, the plain path; `main` stores the catalog. */
+/** Spanish business sign-up (WEB-019). Submit once in axe_all_pages so all widths share the same error response. */
+export const SPANISH_SIGNUP: PageState = {
+  route: SIGNUP_ROUTE, name: "Spanish business sign-up form", sql: "", statusRegions: [],
+  shows: "Registre su negocio", hides: "Corrija el dato marcado abajo",
+};
+
+/** The business sign-up form (T302, CON-019): `main` stores the catalog. */
 const SIGNUP_STATES: readonly PageState[] = [
-  ["business sign-up form", "What work do you do?", "Where your code goes", ""],
-].map(([name = "", shows = "", hides = "", sql = ""]) => ({ route: SIGNUP_ROUTE, name, shows, hides, sql, statusRegions: [] }));
+  { route: SIGNUP_ROUTE, name: "business sign-up form", shows: "What work do you do?", hides: "Where your code goes", sql: "", statusRegions: [] },
+  SPANISH_SIGNUP,
+];
 
 const ACTION_ROUTE = "/b/a/{kind}/{object}/{token}";
 
@@ -1006,7 +1013,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: CHECK_IN_ROUTE, seed: checkInSeed, states: CHECK_IN_STATES },
   { route: SIGNIN_ROUTE, seed: (state) => state.route, states: SIGNIN_STATES },
   { route: SIGNIN_LINK_ROUTE, seed: tokenSeed, states: SIGNIN_LINK_STATES },
-  { route: SIGNUP_ROUTE, seed: (state) => state.route, states: SIGNUP_STATES },
+  { route: SIGNUP_ROUTE, seed: (state) => state === SPANISH_SIGNUP ? `${state.route}?lang=es` : state.route, states: SIGNUP_STATES },
   { route: ACTION_ROUTE, seed: actionSeed, states: ACTION_STATES },
   { route: PORTAL_ROUTE, seed: portalSeed(false), states: PORTAL_STATES },
   { route: RELEASE_ROUTE, seed: portalSeed(true), states: RELEASE_STATES },

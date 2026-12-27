@@ -11,6 +11,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -179,7 +180,7 @@ pub async fn record_notice(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-037: a held notice went at `at`; false when it had a send time already.
@@ -194,7 +195,7 @@ pub async fn mark_sent(db: &mut PgConnection, id: Uuid, at: Timestamp) -> Result
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -216,7 +217,7 @@ pub async fn record_first_open(
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -242,7 +243,7 @@ pub async fn record_acted(
     )
     .execute(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(done.rows_affected())
 }
 
@@ -269,7 +270,7 @@ pub async fn notice_log(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     rows.into_iter()
         .map(|r| {
             let sending = match (r.sent_at, r.held_until) {

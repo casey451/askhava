@@ -21,6 +21,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
 use laftly_ops::api::Actor;
@@ -131,7 +132,7 @@ pub(crate) async fn end_unpaid(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
     .map(drop)
 }
 
@@ -155,7 +156,7 @@ pub async fn ended_businesses(db: &mut PgConnection, job: Uuid) -> Result<Vec<Uu
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// Moves `job` along `arrow` as `actor` (JOB-001, JOB-004); a job that moved on rolls the whole step back.
@@ -272,5 +273,5 @@ pub async fn find_pick_business(
     sqlx::query_scalar!("SELECT business_id FROM picks.pick WHERE id = $1", id)
         .fetch_optional(db)
         .await
-        .map_err(|_| PicksError::Database)
+        .map_err(database_failure(PicksError::Database))
 }

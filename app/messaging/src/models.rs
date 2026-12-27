@@ -7,6 +7,7 @@
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::Dedupe;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -93,7 +94,7 @@ pub(crate) async fn first_event(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     Ok(Dedupe::from_returning(row).is_first())
 }
 
@@ -111,7 +112,7 @@ pub(crate) async fn insert_inbox(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| InboxError::Database)
+    .map_err(database_failure(InboxError::Database))
 }
 
 /// Appends one delivery event for provider SID `sid`, received at `now` (TXT-013).
@@ -132,7 +133,7 @@ pub(crate) async fn insert_delivery(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| InboxError::Database)
+    .map_err(database_failure(InboxError::Database))
 }
 
 /// Outbox row `id`'s own status and provider SID, if the row exists.
@@ -146,7 +147,7 @@ pub(crate) async fn outbox_state(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.status, r.provider_sid)))
 }
 
@@ -161,7 +162,7 @@ pub(crate) async fn delivery_events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The body, key material and stored QH-004 exemption of a claimed text.
@@ -208,7 +209,7 @@ pub(crate) async fn insert_text(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     if let Some(id) = new {
         return Ok((id, true));
     }
@@ -218,7 +219,7 @@ pub(crate) async fn insert_text(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok((id, false))
 }
 
@@ -276,7 +277,7 @@ pub(crate) async fn claim(
     )
     .fetch_optional(&mut *db)
     .await;
-    if let Some(row) = row.map_err(|_| OutboxError::Database)? {
+    if let Some(row) = row.map_err(database_failure(OutboxError::Database))? {
         return Ok(Some(Claim {
             template_id: row.template_id,
             recipient: row.recipient_id,
@@ -292,7 +293,7 @@ pub(crate) async fn claim(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     match stored {
         None => Err(OutboxError::NotFound),
         Some(stored) if stored != kind => Err(OutboxError::RecipientKind),
@@ -320,7 +321,7 @@ pub(crate) async fn mark_sent(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?
+    .map_err(database_failure(OutboxError::Database))?
     .map(|at| at.to_jiff())
     .ok_or(OutboxError::ReceiptConflict)
 }
@@ -335,7 +336,7 @@ pub(crate) async fn release(db: &mut PgConnection, id: Uuid) -> Result<(), Outbo
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Move a sending row to unknown and return its cleared body and language, or none if
@@ -356,7 +357,7 @@ pub(crate) async fn mark_unknown(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| {
         let text = FailedText {
             recipient: r.recipient_id,
@@ -384,7 +385,7 @@ pub(crate) async fn hold(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// One row the sender may try now: its ID, template, queue time and language, whether its
@@ -426,7 +427,7 @@ pub(crate) async fn due(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| Due {
@@ -459,7 +460,7 @@ pub(crate) async fn hold_failed_if_due(
     .execute(db)
     .await
     .map(|result| result.rows_affected() == 1)
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// QH-004, QH-008: whether queued row `id`'s stored exemption still holds at
@@ -479,7 +480,7 @@ pub(crate) async fn still_exempt(
     .fetch_optional(db)
     .await
     .map(|e| e.unwrap_or(false))
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// At most `limit` stale claims due for settlement. An unstamped claim
@@ -502,7 +503,7 @@ pub(crate) async fn stale_sending(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.id, r.sending_since.map(|t| t.to_jiff())))
@@ -527,7 +528,7 @@ pub(crate) async fn defer_settlement(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Marks queued row `id` `expired` and drops its body; true when it moved (CON-030).
@@ -540,7 +541,7 @@ pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<bool, Outb
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// INT-025: marks `expired` (body dropped) every queued or held row of one of `templates` about
@@ -559,7 +560,7 @@ pub(crate) async fn expire_answered_rows(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// QH-007: marks `expired` (body dropped) every queued or held row about `job` created
@@ -579,7 +580,7 @@ pub(crate) async fn expire_job_rows(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Whether the homeowner line was paused (switched off, suspended or restored but not yet on) at
@@ -595,7 +596,7 @@ pub(crate) async fn homeowner_paused_at(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(open.flatten() == Some(false))
 }
 
@@ -638,7 +639,7 @@ pub(crate) async fn delete_sender(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The business holding any of `digests`.
@@ -656,7 +657,7 @@ pub(crate) async fn find_sender(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The business that sender-directory phone `line` is linked to; `None` for an unlinked phone or an
@@ -671,7 +672,7 @@ pub(crate) async fn line_business(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// One opt-out or START to log (CON-022, CON-035, CON-036): `action` is `opt_out` or `start`,
@@ -707,7 +708,7 @@ pub(crate) async fn insert_optout_event(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The number with `digests`'s current listing on the suppression list, if it is listed: the
@@ -730,7 +731,7 @@ pub(crate) async fn listing(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| Listing {
         since: r.since.to_jiff(),
         event: r.event_id,
@@ -760,7 +761,7 @@ pub(crate) async fn put_suppression(
     .execute(db)
     .await
     .map(|done| done.rows_affected())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Takes the number with `digests` off the suppression list (CON-015).
@@ -788,7 +789,7 @@ pub(crate) async fn lift_suppression(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Outbox row `id`'s recipient ID, template ID and subject IDs, if the row exists (CON-035).
@@ -802,7 +803,7 @@ pub(crate) async fn outbox_target(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.recipient_id, r.template_id, r.subject_ids)))
 }
 
@@ -817,7 +818,7 @@ pub(crate) async fn block(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxE
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Splits digests into the parallel version and hash arrays the `UNNEST` queries take.
@@ -924,7 +925,7 @@ pub(crate) async fn insert_email(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     if let Some(id) = new {
         return Ok((id, true));
     }
@@ -934,7 +935,7 @@ pub(crate) async fn insert_email(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok((id, false))
 }
 
@@ -952,7 +953,7 @@ pub(crate) async fn emails_sent_between(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-038: serialize admission for this UTC day. Read in a separate statement after
@@ -971,7 +972,7 @@ pub(crate) async fn email_capacity(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let counts = sqlx::query!(
         r#"SELECT
           (SELECT count(*) FROM messaging.email_outbox
@@ -986,7 +987,7 @@ pub(crate) async fn email_capacity(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok((counts.sent, counts.pending))
 }
 
@@ -1015,7 +1016,7 @@ pub(crate) async fn claim_email(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     row.map(|r| {
         let rendered = crate::email::Rendered {
             subject: r.subject.ok_or(EmailError::Database)?,
@@ -1049,7 +1050,7 @@ pub(crate) async fn cancel_admission(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Marks email `id` sent at `now` with the provider's ID and clears its parts (SEC-037).
@@ -1070,7 +1071,7 @@ pub(crate) async fn mark_email_sent(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Puts unsent email `id` back in the queue until `until`, recording what it waits for, with no
@@ -1091,7 +1092,7 @@ pub(crate) async fn hold_email(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Email `id`'s notice-log state, if the row exists.
@@ -1106,7 +1107,7 @@ pub(crate) async fn email_row(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(row.map(|r| EmailLog {
         bulk: r.class == "bulk",
         queued_at: r.queued_at.to_jiff(),
@@ -1166,7 +1167,7 @@ pub(crate) async fn lease_emails(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| LeasedEmail {
@@ -1201,7 +1202,7 @@ pub(crate) async fn drop_email(
     .execute(db)
     .await
     .map(|r| r.rows_affected() == 1)
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Records that the provider call on leased email `id` had an unknown outcome: `first_unsure_at`
@@ -1221,7 +1222,7 @@ pub(crate) async fn mark_unsure(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Puts leased email `id` back to `queued` with no lease, `not_before` 1 minute after `now`
@@ -1249,7 +1250,7 @@ pub(crate) async fn back_off_email(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Gives back the leases a run took at `leased` and did not reach: `queued` again, unchanged
@@ -1268,7 +1269,7 @@ pub(crate) async fn release_emails(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Homeowner `contact`'s stored update channel, if she chose one (TXT-018).
@@ -1282,7 +1283,7 @@ pub(crate) async fn update_channel(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// Stores homeowner `contact`'s update channel at `now` (TXT-018).
@@ -1303,7 +1304,7 @@ pub(crate) async fn put_update_channel(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// One text given up after its retries: who it was for and what it said (TXT-014).
@@ -1346,7 +1347,7 @@ pub(crate) async fn record_failure(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.failures, r.first_failed_at.to_jiff())))
 }
 
@@ -1364,7 +1365,7 @@ pub(crate) async fn set_next_retry(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Marks unsent text `id` failed and clears its body, returning what it was (TXT-014, SEC-037);
@@ -1383,7 +1384,7 @@ pub(crate) async fn fail_text(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| FailedText {
         recipient: r.recipient_id,
         kind: r.recipient_kind,
@@ -1412,7 +1413,7 @@ pub(crate) async fn insert_portal_notice(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Records how text `id`'s retries ended: `emailed`, `call_back` (due at `due`) or `failed`.
@@ -1431,7 +1432,7 @@ pub(crate) async fn end_retry(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Stores one provider event `kind` of email `provider_id`, at `event_at` by the provider's clock
@@ -1452,7 +1453,7 @@ pub(crate) async fn insert_email_event(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// The latest event kind of email `provider_id` by event time (SEC-051).
@@ -1467,7 +1468,7 @@ pub(crate) async fn latest_email_event(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// How many provider webhooks arrived since `since` (SEC-051).
@@ -1481,7 +1482,7 @@ pub(crate) async fn email_events_since(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 impl QuietExempt {
@@ -1511,7 +1512,7 @@ pub(crate) async fn locked_email(
     )
     .fetch_optional(&mut **db)
     .await
-    .map_err(|_| EmailError::Database)?
+    .map_err(database_failure(EmailError::Database))?
     .ok_or(EmailError::NotFound)?;
     Ok((row.status, row.claimed_at.map(|t| t.to_jiff()), row.matches))
 }
@@ -1532,5 +1533,5 @@ pub(crate) async fn release_producer(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }

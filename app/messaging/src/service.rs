@@ -12,6 +12,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SentText, SmsAdapter};
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{
     Field, IndexPurpose, Purpose, Reader, Vault, VaultError, normalize_phone, read_contact,
 };
@@ -459,9 +460,14 @@ pub async fn sender_add(
     phone: &str,
 ) -> Result<(), OutboxError> {
     let digests = sender_digests(vault, phone)?;
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     models::put_sender(&mut tx, (business, phone_ref), &digests).await?;
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// Unlinks phone `phone_ref` from the sender directory; `businesses` calls it when a phone is

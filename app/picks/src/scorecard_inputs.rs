@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_payments::api::Share;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -36,7 +37,7 @@ pub async fn picked_requests(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let whole = i64::try_from(requests.len()).map_err(|_| PicksError::Database)?;
     Ok((whole > 0).then_some(Share { part, whole }))
 }
@@ -71,7 +72,7 @@ pub async fn confirmed_share(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok((r.whole > 0).then_some(Share {
         part: r.part,
         whole: r.whole,
@@ -103,7 +104,7 @@ pub async fn diagnostic_share(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok((r.whole > 0).then_some(Share {
         part: r.part,
         whole: r.whole,
@@ -130,6 +131,6 @@ pub async fn picks_per_business(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows.into_iter().map(|r| (r.business_id, r.n)).collect())
 }

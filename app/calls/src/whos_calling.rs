@@ -15,6 +15,7 @@ use std::pin::Pin;
 
 use jiff::Timestamp;
 use laftly_businesses::api::public_names;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
 use laftly_messaging::api::{
     Exemption, Language, NewText, Relation, SendWindow, enqueue, enqueue_exempt, render,
@@ -245,7 +246,10 @@ async fn send_in(
     if matches!(reach, SendWindow::OptedOut | SendWindow::NotTextable) {
         return Ok(WhosCallingSent::NotTextable);
     }
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let number = match current_line(&mut tx, call, release, now).await? {
         NotificationLine::Pending => return Ok(WhosCallingSent::NoLine),
         NotificationLine::Inactive => return Ok(WhosCallingSent::Inactive),
@@ -260,7 +264,9 @@ async fn send_in(
         queue_text(&mut tx, secret, call, language, &number).await?;
         WhosCallingSent::Queued
     };
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(outcome)
 }
 

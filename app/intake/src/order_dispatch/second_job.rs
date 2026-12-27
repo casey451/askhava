@@ -3,6 +3,7 @@
 //! Requirements: INT-027, INT-032.
 
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -37,7 +38,7 @@ pub(super) async fn offered_now(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Earlier job's address and card questions have priority over a second job's wait.
@@ -203,7 +204,7 @@ async fn split_trade(
     )
     .fetch_optional(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(offered.filter(|t| !place.job_trades.contains(t)))
 }
 

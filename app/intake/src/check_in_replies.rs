@@ -10,6 +10,7 @@ use std::cmp::Reverse;
 
 use jiff::Timestamp;
 use laftly_businesses::api::has_safety_word;
+use laftly_core::api::database_failure;
 use laftly_core::api::enqueue;
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{
@@ -199,7 +200,7 @@ async fn her_jobs(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>, Int
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(models::linked_jobs(links))
 }
 
@@ -222,7 +223,10 @@ async fn answer_problem(
     due: &Due,
     inbound: Inbound,
 ) -> Result<Option<Uuid>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     keep_words(&mut tx, msg, due.job, inbound.safety).await?;
     let how = (Answer::Problem, due.check, due.contact);
     let who = (msg.received_at, Actor::Homeowner(msg.contact));
@@ -234,6 +238,6 @@ async fn answer_problem(
     } else {
         tx.rollback().await
     }
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(Some(due.job))
 }

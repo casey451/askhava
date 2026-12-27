@@ -4,6 +4,7 @@
 //! asks how a pick ended before it says anything about a fee. Nothing here locks or changes a row.
 //! Requirements: BIZ-038, PICK-021, PICK-022.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -36,7 +37,7 @@ pub async fn waiting_confirms(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows.into_iter().map(|r| (r.id, r.job_id)).collect())
 }
 
@@ -52,6 +53,6 @@ pub async fn confirmed_as(
     let status = sqlx::query_scalar!("SELECT status FROM picks.pick WHERE id = $1", pick)
         .fetch_optional(db)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     Ok(status.as_deref().and_then(settled_as))
 }

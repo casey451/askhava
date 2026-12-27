@@ -11,6 +11,7 @@
 
 use jiff::Timestamp;
 use laftly_adapters::api::{MaskedPool, PoolNumber};
+use laftly_core::api::database_failure;
 use laftly_messaging::api::{SendWindow, send_window};
 use laftly_ops::api::{
     Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert, raise_alert_once,
@@ -125,7 +126,10 @@ pub async fn assign_number(
     job: Connected,
     now: Timestamp,
 ) -> Result<Line, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     models::lock_pool(&mut tx).await?;
     if let Some(line) = models::open_line_of(&mut tx, job.job).await? {
         if line.business != job.business || line.homeowner != job.homeowner {
@@ -160,7 +164,9 @@ pub async fn assign_number(
     if shared && !models::alert_open(&mut tx).await? {
         alert_pool(&mut tx, stored, now).await?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Line {
         id: stored.id,
         number,
@@ -178,7 +184,9 @@ async fn refuse_line(mut tx: sqlx::Transaction<'_, sqlx::Postgres>) -> Result<Li
             .await
             .map_err(|_| CallsError::Ops)?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Err(CallsError::NoFreePin)
 }
 

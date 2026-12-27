@@ -8,6 +8,7 @@
 
 use laftly_catalog::api::{town_for_zip, zip_location};
 use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -204,10 +205,15 @@ pub async fn ask_zip_for_page(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<PageReply, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     page_request_check(&mut tx, session, (msg, conversation)).await?;
     let page = ask_zip_with(&mut tx, &ToPage(session), (msg, conversation), settings).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(page)
 }
 
@@ -218,7 +224,10 @@ async fn ask_zip_with<S: Sink>(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<S::Out, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let queued = ask(
         &mut tx,
         sink,
@@ -227,7 +236,9 @@ async fn ask_zip_with<S: Sink>(
         ZIP_QUESTION_TEMPLATE,
     )
     .await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(queued)
 }
 
@@ -267,10 +278,15 @@ pub async fn answer_zip_for_page(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<ZipStep<PageReply>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     page_request_check(&mut tx, session, (msg, conversation)).await?;
     let step = answer_zip_with(&mut tx, &ToPage(session), (msg, conversation), settings).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(step)
 }
 
@@ -330,14 +346,19 @@ async fn store(
     let (homeowner, _) = models::conversation_state(db, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     let ids = (homeowner, msg.contact);
     let at = msg.received_at;
     let property = models::insert_property(&mut tx, ids, (town, zip), at).await?;
     let id = property.simple().to_string();
     models::insert_plain(&mut tx, conversation, ("zip_property", &id), at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-022: the out-of-area close, with its reply in the request's language.
@@ -376,7 +397,10 @@ async fn again<S: Sink>(
     (msg, conversation): (&TextIn<'_>, Uuid),
     settings: Settings,
 ) -> Result<ZipStep<S::Out>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -393,7 +417,7 @@ async fn again<S: Sink>(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     if !may_retry {
         return Ok(ZipStep::Waiting);
     }
@@ -405,7 +429,9 @@ async fn again<S: Sink>(
         ZIP_AGAIN_TEMPLATE,
     )
     .await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(ZipStep::AskedAgain(queued))
 }
 

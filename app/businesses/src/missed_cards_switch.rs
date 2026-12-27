@@ -6,6 +6,7 @@
 //! `docs/status.md`).
 //! Requirements: BIZ-044, BIZ-051.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -30,7 +31,7 @@ pub async fn missed_cards_email_on(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     on.ok_or(BusinessesError::UnknownBusiness)
 }
 
@@ -57,7 +58,7 @@ pub async fn set_missed_cards_email(
     )
     .execute(db)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     match done.rows_affected() {
         1 => Ok(()),
         _ => Err(BusinessesError::Refused),

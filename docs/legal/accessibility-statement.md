@@ -9,7 +9,7 @@ Laftly aims for WCAG 2.2 Level AA, a level in the Web Content Accessibility Guid
 
 ## How the site is built
 
-- Pages are built to work without JavaScript, with screen readers, when zoomed and with larger text spacing. These are checked automatically.
+- Pages are built to work without JavaScript, with screen readers, when zoomed and with larger text spacing. No one has tested the site with a screen reader yet.
 - Every business notice is an email with a plain-text part. It also shows in the portal, so no notice needs a phone call or audio.
 - Homeowners can use Laftly by text, by the chat on laftly.com, or by email and their quote page.
 - Masked calls between a homeowner and the business they chose work with 711 relay services.

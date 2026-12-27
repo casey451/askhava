@@ -10,6 +10,7 @@
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue};
 use laftly_privacy::api::{HomeownerSessionProof, OwnerSessionProof, SessionMint};
 use sha2::{Digest, Sha256};
@@ -166,7 +167,7 @@ pub async fn start_session(
         )
         .execute(&mut *db)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(database_failure(PortalsError::Database))?;
     }
     let token = new_link_token()?;
     sqlx::query!(
@@ -180,7 +181,7 @@ pub async fn start_session(
     )
     .execute(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(jar.add(removal(PRE_SESSION_COOKIE)).add(host_cookie(
         SESSION_COOKIE,
         &token,
@@ -210,7 +211,7 @@ pub async fn current_session(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(row.and_then(|row| {
         Realm::parse(&row.realm).map(|realm| Session {
             id: row.id,
@@ -235,7 +236,7 @@ pub async fn sweep_batch(pool: &PgPool, before: Timestamp, most: i64) -> Result<
     )
     .execute(pool)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(done.rows_affected())
 }
 

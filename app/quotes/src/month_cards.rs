@@ -4,6 +4,7 @@
 
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{arizona, arizona_time};
 use laftly_messaging::api::MonthCards;
 use sqlx::PgConnection;
@@ -59,7 +60,7 @@ pub async fn last_month_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(rows
         .into_iter()

@@ -23,7 +23,9 @@ use laftly_core::api::{
     brand, claim, enqueue,
 };
 use laftly_messaging::api::{DailyLimit, MailboxKind};
-use laftly_portals::api::{ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link};
+use laftly_portals::api::{
+    ActionKind, ActionTarget, EMERGENCY_SWITCH_ROUTE, mint_action_link, open_action_link,
+};
 use secrecy::SecretString;
 use serde_json::{Value, json};
 use sqlx::types::Uuid;
@@ -300,7 +302,7 @@ async fn queue_all(db: &mut PgConnection, t: &Team) {
 }
 
 /// The subject and body each kind must carry and who gets it (`link` stands for the Approve link,
-/// checked by its prefix), in the owner's and the member's language. The emergency test goes to
+/// checked against the minted action), in the owner's and the member's language. The emergency test goes to
 /// nobody: `queue_all` returns the member's only (main) address first (BIZ-040, D-4052, D-4064).
 fn expected((owner_es, member_es): (bool, bool)) -> Vec<([String; 2], Vec<&'static str>)> {
     let (c, removed, offered) = LICENSE;
@@ -343,9 +345,58 @@ fn flat(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The line ID and the 32 random bytes of the Approve token can contain the phone suffix
+/// by chance. Check the whole URL and scan everything except those two fields for the suffix.
+/// The caller also checks that the token opens this line's Approve action.
+fn approval_token(text: &str, line: Uuid) -> Option<&str> {
+    let prefix = format!("https://{}/b/a/approve/", brand().domain());
+    let (before, rest) = text.split_once(&prefix)?;
+    let tail = rest.strip_prefix(&format!("{line}/"))?;
+    let (token, after) = tail.split_once(' ').unwrap_or((tail, ""));
+    if !before.ends_with(' ')
+        || after.contains(&prefix)
+        || [before, &prefix, after].iter().any(|s| s.contains(LAST4))
+        || token.len() != 64
+        || !token
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return None;
+    }
+    Some(token)
+}
+
+#[test]
+fn approval_ids_may_contain_the_suffix_but_the_words_may_not() {
+    let line = Uuid::from_u128(0xaaaa_aaaa_aaaa_4aaa_aaaa_aaaa_aaaa_0142);
+    let token = format!("{}{LAST4}", "a".repeat(60));
+    let text = format!(
+        "Approve: https://{}/b/a/approve/{line}/{token}",
+        brand().domain()
+    );
+    assert_eq!(
+        approval_token(&format!("{text} -- footer"), line),
+        Some(token.as_str())
+    );
+    assert!(approval_token(&format!("{LAST4} {text}"), line).is_none());
+    assert!(approval_token(&format!("{text} footer {LAST4}"), line).is_none());
+}
+
+#[test]
+fn approval_requires_the_right_line_and_one_complete_token() {
+    let line = Uuid::from_u128(1);
+    let prefix = format!("Approve: https://{}/b/a/approve/{line}/", brand().domain());
+    let text = format!("{prefix}{}", "a".repeat(64));
+    assert!(approval_token(&text, Uuid::from_u128(2)).is_none());
+    assert!(approval_token(&text.replace("/approve/", "/confirm/"), line).is_none());
+    assert!(approval_token(&format!("{prefix}{LAST4}"), line).is_none());
+    assert!(approval_token(&format!("{text}{LAST4}"), line).is_none());
+    assert!(approval_token(&format!("{prefix}{}", "z".repeat(64)), line).is_none());
+    assert!(approval_token(&format!("{text} {text}"), line).is_none());
+}
+
 /// Checks that every expected email reached exactly its people once, with its words.
-fn check(sent: &[Took], langs: (bool, bool), line: Uuid) {
-    let approve = format!("https://{}/b/a/approve/{line}/", brand().domain());
+async fn check(db: &mut PgConnection, sent: &[Took], langs: (bool, bool), line: Uuid) {
     let mut all = 0;
     for ([subject, body], people) in expected(langs) {
         let got: Vec<&Took> = sent.iter().filter(|t| t.subject == subject).collect();
@@ -357,9 +408,12 @@ fn check(sent: &[Took], langs: (bool, bool), line: Uuid) {
             let body = flat(&body);
             match body.strip_suffix(" link") {
                 Some(before) => {
-                    assert!(!text.contains(LAST4), "no digit of the number: {text}");
-                    assert!(text.contains(before), "{subject}: {text}");
-                    assert!(text.contains(&approve), "{subject}: the Approve link");
+                    assert!(text.contains(before), "{subject}: approval wording");
+                    let token = approval_token(&text, line)
+                        .expect("one Approve link and no phone suffix in the email text");
+                    open_action_link(db, (ActionKind::Approve, line), token, Timestamp::now())
+                        .await
+                        .expect("the token opens this line's Approve action");
                 }
                 _ => assert!(text.contains(&body), "{subject}: {text}"),
             }
@@ -392,7 +446,7 @@ async fn every_kind_once(pool: PgPool, (owner_es, member_es): (bool, bool)) {
             .await
             .expect("line");
     let first = m.provider.sent.lock().expect("lock").clone();
-    check(&first, (owner_es, member_es), line);
+    check(&mut db, &first, (owner_es, member_es), line).await;
     let minted = links(&mut db).await;
     let kinds: BTreeSet<&str> = NOTICE_KINDS.into_iter().collect();
     let rows: Vec<(i64, String, Value)> =

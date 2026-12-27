@@ -5,6 +5,7 @@
 //! themselves: no page, payload or log may hold it. It never returns a phone.
 //! Requirements: OPS-028, OPS-035.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -27,5 +28,5 @@ pub async fn alert_contact(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }

@@ -5,6 +5,7 @@
 //! inside `payments`.
 //! Requirements: BIZ-015, FEE-014.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -35,7 +36,7 @@ pub async fn saved_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| CardOnFile {

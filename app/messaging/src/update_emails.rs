@@ -13,6 +13,7 @@
 use std::sync::OnceLock;
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{IdSecret, LinkKind, brand, link_token};
 use laftly_privacy::api::{UpdateStatus, mark_update_bounced, update_status};
 use secrecy::SecretString;
@@ -256,7 +257,7 @@ pub async fn queue_page_pick_done_email(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     if let Some(id) = prior {
         return Ok(Some((id, false)));
     }
@@ -355,7 +356,7 @@ async fn db_now(db: &mut PgConnection) -> Result<Timestamp, OutboxError> {
     let now = sqlx::query_scalar!(r#"SELECT now() AS "now!""#)
         .fetch_one(db)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(now.to_jiff())
 }
 
@@ -402,7 +403,7 @@ pub(crate) async fn bounced(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let Some(row) = row else {
         return Ok(false);
     };

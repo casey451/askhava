@@ -9,6 +9,7 @@
 //! Requirements: AI-008, AI-014, AI-018.
 
 use laftly_core::api::Environment;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -113,7 +114,7 @@ async fn readiness(db: &mut PgConnection) -> Result<Readiness, AiError> {
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(Readiness {
         terms: r.terms,
         training_free: r.training_free,
@@ -169,7 +170,10 @@ pub async fn set_ai_switch(
     on: bool,
     owner: Uuid,
 ) -> Result<(), SwitchError> {
-    let mut tx = db.begin().await.map_err(|_| SwitchError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(SwitchError::Database))?;
     if on
         && let Some(missing) = readiness(&mut tx)
             .await
@@ -185,7 +189,7 @@ pub async fn set_ai_switch(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| SwitchError::Database)?;
+    .map_err(database_failure(SwitchError::Database))?;
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
         action: if on { "ai.switch_on" } else { "ai.switch_off" },
@@ -196,7 +200,9 @@ pub async fn set_ai_switch(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| SwitchError::Database)?;
-    tx.commit().await.map_err(|_| SwitchError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(SwitchError::Database))
 }
 
 /// Reads one scrubbed request only when [`ai_mode`] allows it; otherwise returns
@@ -255,7 +261,7 @@ pub async fn weekly_counts(db: &mut PgConnection) -> Result<WeeklyCounts, AiErro
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(WeeklyCounts {
         calls: r.calls,
         ended: r.ended,

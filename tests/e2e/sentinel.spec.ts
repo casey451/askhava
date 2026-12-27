@@ -253,5 +253,8 @@ test("TD-PRIV-02 J1 full served journey, pre-release and closing privacy scans",
   } finally {
     stop();
   }
+  // A navigation can leave a body read pending until its page closes. End the capture
+  // before awaiting those reads. Unread headers and bodies still go through the checks below.
+  await page.context().close();
   scanBusinessPages(withLoaded(await Promise.all(pages), loaded));
 });

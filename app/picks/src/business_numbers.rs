@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -54,7 +55,7 @@ pub async fn pick_numbers(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(PickNumbers {
         picks: count(row.picks),
         confirms: count(row.confirms),
@@ -81,7 +82,7 @@ pub async fn connections(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.job_id, r.released_at.to_jiff()))

@@ -3,6 +3,7 @@
 //! Requirements: PRIV-031.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -39,7 +40,7 @@ pub async fn withdrawn_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| WithdrawnQuote {
@@ -88,7 +89,7 @@ pub async fn held_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let cents = |value: Option<i64>| value.and_then(|v| u64::try_from(v).ok());
     Ok(rows
         .into_iter()

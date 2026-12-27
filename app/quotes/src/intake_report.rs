@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -53,7 +54,7 @@ pub async fn intake_report_ids(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let more_info = sqlx::query!(
         "SELECT id, job_id FROM quotes.quote
           WHERE received_at >= $1 AND received_at < $2 AND withdrawn_at IS NULL
@@ -64,7 +65,7 @@ pub async fn intake_report_ids(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?
+    .map_err(database_failure(QuotesError::Database))?
     .into_iter()
     .map(|r| MoreInfoQuote {
         quote: r.id,

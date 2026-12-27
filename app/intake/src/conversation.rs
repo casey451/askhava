@@ -9,6 +9,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure as dberr;
 use laftly_jobs::api::{JobStatus, LineCloseReason, create, current, move_to, queue_line_close};
 use laftly_messaging::api::{Language, render};
 use laftly_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
@@ -131,7 +132,7 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
     let Some((homeowner, true)) = models::conversation_state(db, start.conversation).await? else {
         return Ok(Opened::Refused);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     // INT-038: a stop may have closed the request while we waited.
     if !models::lock_conversation(&mut tx, start.conversation).await? {
@@ -141,7 +142,7 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
     let kind = job_kind(start.trade, property)?;
     let earlier = job_kind(start.trade, None)?;
     if let Some(job) = models::active_job(&mut tx, homeowner, &[kind.clone(), earlier]).await? {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit().await.map_err(dberr(IntakeError::Database))?;
         return Ok(Opened::Existing(job));
     }
     let job = create(
@@ -156,7 +157,7 @@ pub async fn begin_job(db: &mut PgConnection, start: &JobStart<'_>) -> Result<Op
     models::insert_plain(&mut tx, start.conversation, (&kind, &choice), start.at).await?;
     models::set_first_job(&mut tx, start.conversation, job).await?;
     schedule_no_reply(&mut tx, (job, start.conversation)).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(Opened::Created(job))
 }
 
@@ -190,13 +191,13 @@ pub async fn hear(
     conversation: Uuid,
     msg: &TextIn<'_>,
 ) -> Result<(), IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let ids = (conversation, msg.inbox_id);
     models::insert_answer(&mut tx, ids, (HEARD, "msg"), msg.received_at).await?;
     for job in models::request_jobs(&mut tx, conversation).await? {
         restart_no_reply(&mut tx, (job, conversation), msg.received_at).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit().await.map_err(dberr(IntakeError::Database))
 }
 
 /// The job a message at `now` joins even if it is read as another trade: the homeowner's newest
@@ -420,7 +421,7 @@ async fn open_stop<'c>(
     let Some((homeowner, _)) = models::conversation_state(db, conversation).await? else {
         return Err(Halt::Fail(IntakeError::UnknownRequest));
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     authorize_page(&mut tx, (conversation, msg.contact), page).await?;
     close_requests(&mut tx, (conversation, msg.contact), msg.received_at).await?;
@@ -493,7 +494,7 @@ async fn finish_stop(
         crate::age_purge::purge_sender(&mut tx, sender, msg.received_at).await?;
     }
     audit_stop(&mut tx, conversation).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(stop)
 }
 
@@ -733,7 +734,7 @@ async fn name_address_steps<S: crate::routing::Sink>(
         .await?;
     let asked = (NAME_ADDRESS_ASKED, "asked");
     models::insert_plain(&mut tx, conversation, asked, msg.received_at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(ask)
 }
 
@@ -747,7 +748,7 @@ async fn open_name_address<'c>(
     let Some((homeowner, true)) = models::conversation_state(db, conversation).await? else {
         return Err(Halt::Skip);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     if !name_address_due(&mut tx, (conversation, homeowner), msg.contact).await? {
         return Err(Halt::Skip);
@@ -794,7 +795,7 @@ pub async fn name_address_open(db: &mut PgConnection, contact: Uuid) -> Result<b
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// INT-027: the open address question of this exact request, not another of her requests.
@@ -852,7 +853,7 @@ pub async fn take_name_address(
     let Some((homeowner, _)) = models::conversation_state(db, conversation).await? else {
         return Err(IntakeError::UnknownRequest);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     models::lock_homeowner(&mut tx, homeowner).await?;
     if !within_retention(&mut tx, conversation, at).await? {
         return Ok(Taken::Ended);
@@ -867,7 +868,7 @@ pub async fn take_name_address(
     let hex = contact.simple().to_string();
     models::insert_answer(&mut tx, (conversation, inbox), (ADDRESS_CONTACT, &hex), at).await?;
     address_arrived(&mut tx, conversation, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(Taken::Stored(contact))
 }
 
@@ -891,7 +892,7 @@ async fn within_retention(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(dberr(IntakeError::Database))?
     .ok_or(IntakeError::UnknownRequest)?;
     if !row.open {
         return Ok(false);

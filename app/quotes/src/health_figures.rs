@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -62,7 +63,7 @@ pub async fn card_figures(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(CardFigures {
         cards: r.cards,
         ended_without_quote: r.ended,
@@ -95,7 +96,7 @@ pub async fn spot_check_cards(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| SpotCard {

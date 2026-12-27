@@ -19,8 +19,8 @@ use crate::reader::{Inbound, InboundWords, read_inbound};
 use crate::scrub::{CommonWords, Known, NameMemory, REMOVED, name_parts, normalize, scrub};
 use crate::vault::{self, Vault};
 
-fn db_err(_: sqlx::Error) -> VaultError {
-    VaultError::Database
+fn db_err(error: sqlx::Error) -> VaultError {
+    laftly_core::api::database_failure(VaultError::Database)(error)
 }
 
 /// Reads one incoming text from the homeowner `contact` and scrubs it.

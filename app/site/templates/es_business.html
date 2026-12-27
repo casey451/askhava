@@ -10,6 +10,7 @@
 {% block content %}
 {%- let brand = laftly_core::api::brand().es().display_name() %}
 <h1>Reciba solicitudes de trabajo en Havasu. Pague solo cuando un propietario lo elija.</h1>
+<p lang="es">Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</p>
 <p>Los propietarios de Lake Havasu City nos dicen qué necesitan. Enviamos una tarjeta de trabajo a los negocios locales que hacen ese trabajo. Usted ve la tarjeta completa antes de cotizar.</p>
 <p>Usted cotiza una sola vez. Sin rondas de ofertas, sin posiciones pagadas.</p>
 <p>Cada tarjeta dice cuántos negocios la recibieron.</p>
@@ -101,7 +102,7 @@
 <p>Licencia comercial de Lake Havasu City: {{ number }}</p>
 {%- endif %}
 <p>Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días, las preguntas de ayuda y de cobros normalmente en 2 días, y esta página indica cuando el dueño no está.</p>
+<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días y las preguntas de ayuda y de cobros normalmente en 2 días.</p>
 
 <h2>¿{{ brand }} es parte de un negocio de aquí con {{ facts.old_name }} en su nombre?</h2>
 <p>{{ brand }} no tiene ninguna relación con negocios que lleven "{{ facts.old_name }}" en su nombre.</p>
@@ -115,7 +116,7 @@
 <ul>
 <li><a href="/es/how-it-works">Cómo funciona</a></li>
 <li><a href="/services" hreflang="en">Servicios</a> (en inglés)</li>
-<li><a href="/request">Pida cotizaciones</a></li>
+<li><a href="/request" hreflang="en">Pida cotizaciones (en inglés)</a></li>
 <li><a href="/help" hreflang="en">Ayuda</a> (en inglés)</li>
 </ul>
 <p>Cotizaciones locales. Usted elige.</p>

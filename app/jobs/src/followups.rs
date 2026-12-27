@@ -7,6 +7,7 @@
 //! Requirements: JOB-015, JOB-016, JOB-017, JOB-028, TXT-029.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Actor, NewAlert, Severity, raise_alert};
 use serde_json::json;
@@ -222,7 +223,10 @@ pub async fn answer_check_in(
             Guarded::MovedOn
         });
     };
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let step = (JobStatus::Connected, None, to);
     let moved = apply(&mut tx, id, step, (at, actor), text).await?;
     if moved.applied().is_none() {
@@ -235,7 +239,9 @@ pub async fn answer_check_in(
     if let Some(reason) = line_close_reason(answer) {
         queue_line_close(&mut tx, id, reason, at).await?;
     }
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Guarded::Applied(next))
 }
 

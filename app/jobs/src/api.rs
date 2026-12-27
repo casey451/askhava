@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -149,7 +150,7 @@ pub async fn lock_for_quote_change(
     let code = sqlx::query_scalar!("SELECT status FROM jobs.job WHERE id = $1 FOR UPDATE", id)
         .fetch_optional(db)
         .await
-        .map_err(|_| JobsError::Database)?
+        .map_err(database_failure(JobsError::Database))?
         .ok_or(JobsError::NotFound)?;
     JobStatus::from_code(&code).ok_or(JobsError::Database)
 }
@@ -162,6 +163,7 @@ pub mod feedback {
     pub use crate::feedback_of_job::{GivenFeedback, of_jobs};
     use jiff::Timestamp;
     use jiff_sqlx::ToSqlx;
+    use laftly_core::api::database_failure;
     use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use sqlx::types::Uuid;
     use sqlx::{Connection, PgConnection};
@@ -254,7 +256,7 @@ pub mod feedback {
         )
         .fetch_optional(db)
         .await
-        .map_err(|_| JobsError::Database)
+        .map_err(database_failure(JobsError::Database))
     }
 
     /// Whether job `job` already has feedback (JOB-017: one per job).
@@ -268,7 +270,7 @@ pub mod feedback {
         )
         .fetch_one(db)
         .await
-        .map_err(|_| JobsError::Database)
+        .map_err(database_failure(JobsError::Database))
     }
 
     /// JOB-017: leaves ticked feedback `id` off laftly.com for `reason`, once, at `at`, logged
@@ -283,7 +285,10 @@ pub mod feedback {
         reason: Removal,
         (actor, at): (Actor, Timestamp),
     ) -> Result<bool, JobsError> {
-        let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+        let mut tx = db
+            .begin()
+            .await
+            .map_err(database_failure(JobsError::Database))?;
         let done = sqlx::query!(
             "UPDATE jobs.feedback SET removed_reason = $2, removed_at = GREATEST($3, received_at) \
              WHERE id = $1 AND share AND removed_reason IS NULL",
@@ -293,7 +298,7 @@ pub mod feedback {
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| JobsError::Database)?;
+        .map_err(database_failure(JobsError::Database))?;
         if done.rows_affected() == 0 {
             return Ok(false);
         }
@@ -304,7 +309,9 @@ pub mod feedback {
             Removal::Unrelated => "feedback_removed_unrelated",
         };
         logged(&mut tx, actor, id, action).await?;
-        tx.commit().await.map_err(|_| JobsError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(JobsError::Database))?;
         Ok(true)
     }
 
@@ -319,7 +326,10 @@ pub mod feedback {
         author: Author,
         actor: Actor,
     ) -> Result<bool, JobsError> {
-        let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+        let mut tx = db
+            .begin()
+            .await
+            .map_err(database_failure(JobsError::Database))?;
         let done = sqlx::query!(
             "UPDATE jobs.feedback SET author_kind = $2 WHERE id = $1",
             id,
@@ -327,12 +337,14 @@ pub mod feedback {
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| JobsError::Database)?;
+        .map_err(database_failure(JobsError::Database))?;
         if done.rows_affected() == 0 {
             return Ok(false);
         }
         logged(&mut tx, actor, id, "feedback_author_marked").await?;
-        tx.commit().await.map_err(|_| JobsError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(JobsError::Database))?;
         Ok(true)
     }
 
@@ -351,7 +363,7 @@ pub mod feedback {
         )
         .fetch_all(db)
         .await
-        .map_err(|_| JobsError::Database)?;
+        .map_err(database_failure(JobsError::Database))?;
         Ok(rows
             .into_iter()
             .map(|r| Shown {
@@ -401,7 +413,7 @@ pub async fn current_statuses(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     codes
         .into_iter()
         .map(|code| {

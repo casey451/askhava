@@ -1,19 +1,20 @@
-//! Every documented route is served, and every route still to come names the task that wires it
+//! Every documented route is served, and every route still to come names its task or explains the delay
 //! (TD-SEC-41, T284, D-1868, D-2269 to D-2271).
 //!
 //! `docs/architecture.md` section 13 is compiled in: one row per method and path, `Wired` either
-//! `yes` or the ID of the queued task in `kit/tasks.json` that will wire it. The router is the one
+//! `yes`, `no: reason` or a queued task ID from `kit/tasks.json`. The router is the one
 //! `build_router` builds with every optional part configured from fake values over a lazy pool
 //! (no database is reached). Each row is probed with an extension method no route takes, sent as
 //! a same-origin request: a matched path answers 405 with an `Allow` header naming the methods it
 //! takes, the fallback answers 404, so a row reaches its route only when the answer is 405 and
-//! `Allow` names the row's method. Route layers run before that 405, so a task row counts as
+//! `Allow` names the row's method. Route layers run before that 405, so a pending row counts as
 //! reached on any other answer than the fallback 404 or a 405 whose `Allow` lacks its method (a
 //! wired route whose layer answers 4xx still fails its row). A `yes` row must reach its route and
-//! a task row must not, so a route never merged into `build_router` fails here naming its row, and
-//! the task that wires a route flips its own row. A malformed row, a duplicate row or an unknown task ID fails with the
-//! row quoted, and a header other than `| Method | Path | Module | Wired |` or a missing separator
-//! fails with that line quoted. Fake values only.
+//! a pending row must not, so a route never merged into `build_router` fails here naming its row, and
+//! the change that wires a route must update its row. A malformed row, a duplicate row or an
+//! unknown task ID fails with the row quoted. A header other than
+//! `| Method | Path | Module | Wired |` or a missing separator fails with that line quoted.
+//! Fake values only.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -43,8 +44,8 @@ const HOST: &str = "laftly.example";
 enum Wired {
     /// `build_router` serves it on `main` today.
     Yes,
-    /// The queued task that will wire it.
-    Task(String),
+    /// Why the route is missing, or the task that will wire it.
+    Pending(String),
 }
 
 /// One checked row of the table.
@@ -93,9 +94,15 @@ fn path_ok(path: &str) -> bool {
                 .all(|seg| !seg.is_empty() && !seg.chars().any(|c| c.is_whitespace() || c == '|')))
 }
 
+/// Reject task numbers inside a reason, even ones with too few digits.
+fn task_number(word: &str) -> bool {
+    word.strip_prefix('T')
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// A task ID: `T` and three or more digits.
 fn task_shaped(cell: &str) -> bool {
-    cell.len() >= 4 && cell.starts_with('T') && cell[1..].chars().all(|c| c.is_ascii_digit())
+    cell.len() >= 4 && task_number(cell)
 }
 
 /// One body line of the table checked against the row rules (the header and separator are
@@ -117,11 +124,19 @@ fn parse_line(line: &str, tasks: &HashSet<String>) -> Result<Row, String> {
         !module.is_empty() && module.chars().all(|c| c.is_ascii_lowercase() || c == '_');
     let wired = match wired {
         "yes" => Wired::Yes,
-        id if task_shaped(id) && tasks.contains(id) => Wired::Task(id.to_owned()),
+        id if task_shaped(id) && tasks.contains(id) => Wired::Pending(id.to_owned()),
         id if task_shaped(id) => {
             return bad(&format!("unknown task id {id} (not in kit/tasks.json)"));
         }
-        _ => return bad("malformed row (Wired is yes or a task id)"),
+        reason
+            if reason.strip_prefix("no: ").is_some_and(|why| {
+                why.chars().any(char::is_alphabetic)
+                    && !why.split(|c: char| !c.is_alphanumeric()).any(task_number)
+            }) =>
+        {
+            Wired::Pending(reason.to_owned())
+        }
+        _ => return bad("malformed row (Wired is yes, no: reason or a task id)"),
     };
     if !METHODS.contains(&method) || !path_ok(path) || !module_ok {
         return bad("malformed row (method, path or module)");
@@ -323,8 +338,8 @@ async fn probe(app: &Router, method: &Method, path: &str) -> Probe {
 }
 
 /// TD-SEC-41: section 13 parses (no malformed or duplicate row, no unknown task ID), every `yes`
-/// row reaches a route of the assembled router and every row naming a queued task does not; each
-/// failure names its row.
+/// row reaches a route of the assembled router and every pending route must be absent.
+/// Each failure names its row.
 #[tokio::test]
 async fn td_sec_41_yes_rows_are_served_and_task_rows_are_not() {
     let rows = parse_table(section(ARCHITECTURE), &task_ids(&tasks_json()))
@@ -341,8 +356,8 @@ async fn td_sec_41_yes_rows_are_served_and_task_rows_are_not() {
             (Wired::Yes, Probe::Absent | Probe::Other) => {
                 problems.push(format!("marked yes, not served: {:?}", row.line));
             }
-            (Wired::Task(id), Probe::Served | Probe::Other) => problems.push(format!(
-                "served, still names {id} (mark it yes): {:?}",
+            (Wired::Pending(reason), Probe::Served | Probe::Other) => problems.push(format!(
+                "served, still marked {reason} (mark it yes): {:?}",
                 row.line
             )),
             _ => {}
@@ -406,7 +421,17 @@ fn td_sec_41_a_bad_header_or_separator_fails_with_the_line_quoted() {
 #[test]
 fn td_sec_41_a_bad_row_fails_with_the_row_quoted() {
     let tasks: HashSet<String> = ["T261".to_owned()].into_iter().collect();
+    let direct = "| GET | /b | portals | no: waiting for translations |";
+    assert_eq!(
+        parse_table(&format!("{HEAD}{direct}"), &HashSet::new()).expect("a reason")[0].wired,
+        Wired::Pending("no: waiting for translations".to_owned())
+    );
     let cases = [
+        "| GET | /b | portals | no: T9999 |",
+        "| GET | /b | portals | no: see (T9999). |",
+        "| GET | /b | portals | no: T12 |",
+        "| GET | /b | portals | no: 123 |",
+        "| GET | /b | portals | no:  |",
         "| GET | /q/{token} | portals |",
         "| FETCH | /q/{token} | portals | yes |",
         "| GET | q/{token} | portals | yes |",

@@ -25,6 +25,7 @@ use laftly_businesses::api::{
     phone_stopped, public_names,
 };
 use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, Environment, NewTask, enqueue as enqueue_task};
 use laftly_intake::api::StartResult;
 use laftly_intake::api::rules::{
@@ -309,8 +310,15 @@ enum Kind {
 /// Twilio sends again finds nothing half done. The all-numbers emergency count comes after the
 /// commit, because it waits on a row every new request shares, and a 911 answer must not.
 async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Step<()> {
-    let mut conn = h.pool.acquire().await.map_err(|_| Halt::Database)?;
-    let mut tx = conn.begin().await.map_err(|_| Halt::Database)?;
+    let mut conn = h
+        .pool
+        .acquire()
+        .await
+        .map_err(database_failure(Halt::Database))?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(Halt::Database))?;
     let now = h.clock.now();
     let done = match kind {
         Kind::Text => text(h, &mut tx, hook, now).await,
@@ -322,7 +330,9 @@ async fn in_transaction(h: &Webhooks, hook: &VerifiedWebhook, kind: Kind) -> Ste
     if matches!(done, Err(Halt::Database)) {
         return done.map(|_| ());
     }
-    tx.commit().await.map_err(|_| Halt::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(Halt::Database))?;
     drop(conn);
     if let Ok(After::CountEmergency(real)) = done {
         count_emergency(h, real).await;
@@ -776,14 +786,18 @@ async fn intake(
     text: (&InboundText<'_>, &Read, &str, &Media),
     at: (bool, Timestamp, Timestamp),
 ) -> Step<After> {
-    let mut savepoint = db.begin().await.map_err(|_| Halt::Database)?;
+    let mut savepoint = db.begin().await.map_err(database_failure(Halt::Database))?;
     let done = intake_steps(h, &mut savepoint, text, at).await;
     match done {
-        Err(Halt::Failed(..) | Halt::Settled(..)) => {
-            savepoint.rollback().await.map_err(|_| Halt::Database)?
-        }
+        Err(Halt::Failed(..) | Halt::Settled(..)) => savepoint
+            .rollback()
+            .await
+            .map_err(database_failure(Halt::Database))?,
         Err(Halt::Database) => {}
-        Ok(_) | Err(Halt::Ends(_)) => savepoint.commit().await.map_err(|_| Halt::Database)?,
+        Ok(_) | Err(Halt::Ends(_)) => savepoint
+            .commit()
+            .await
+            .map_err(database_failure(Halt::Database))?,
     }
     done
 }
@@ -1440,7 +1454,11 @@ async fn text_turn(h: &Webhooks, hook: &VerifiedWebhook, ai: Option<SharedAi>) -
 /// Spanish switch is on and the request is Spanish. A failed read leaves the step to its backstop,
 /// which reads the Spanish switch itself (TXT-003, TXT-039, TXT-043, CALL-022).
 async fn turn_settings(h: &Webhooks) -> Result<IntakeSettings, Halt> {
-    let mut db = h.pool.acquire().await.map_err(|_| Halt::Database)?;
+    let mut db = h
+        .pool
+        .acquire()
+        .await
+        .map_err(database_failure(Halt::Database))?;
     let safety = safety_switch(&mut db).await.map_err(|_| Halt::Database)?;
     let spanish = spanish_switch(&mut db).await.map_err(|_| Halt::Database)?;
     Ok(IntakeSettings {
