@@ -731,10 +731,10 @@ async fn queue_notice(
             .collect()
     };
     let kept: BTreeSet<String> = new.iter().map(|c| class_norm(c)).collect();
-    let dropped: Vec<&str> = old
+    let dropped: BTreeSet<String> = old
         .iter()
-        .filter(|c| !kept.contains(&class_norm(c)))
-        .copied()
+        .map(|c| class_norm(c))
+        .filter(|c| !kept.contains(c))
         .collect();
     let payload = json!({
         "business": id,
