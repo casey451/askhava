@@ -185,8 +185,12 @@ fn expense_fields() -> String {
     let today = jiff::Zoned::now()
         .with_time_zone(laftly_core::api::arizona())
         .date();
+    expense_fields_for(&today.to_string())
+}
+
+fn expense_fields_for(spent_on: &str) -> String {
     format!(
-        "spent_on={today}&vendor={}&amount=12.50&category=Software&note=",
+        "spent_on={spent_on}&vendor={}&amount=12.50&category=Software&note=",
         VENDOR.replace(' ', "+")
     )
 }
@@ -371,11 +375,12 @@ async fn td_sec_48_the_owner_saves_minutes_and_an_expense(pool: PgPool) {
         .0;
     let fields = format!(
         "{}&submission_id={id}&viewed_month=2002-04",
-        expense_fields()
+        // L-0402. Form-encoded spaces around the last day of a leap month.
+        expense_fields_for("+2024-02-29+")
     );
     let added = post(&w, EXPENSE, &w.jar, &fields).await;
     assert_eq!(added.status, 303, "{}", added.text);
-    assert!(added.location.starts_with(&format!("{MONEY}?month=")));
+    assert_eq!(added.location, format!("{MONEY}?month=2024-02"));
     let month = get(&w, &added.location, &w.jar).await;
     assert!(month.text.contains(VENDOR), "the expense is listed");
     let wrong = fields.replace("amount=12.50", "amount=abc");

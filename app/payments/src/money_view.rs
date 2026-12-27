@@ -115,6 +115,12 @@ pub struct NewExpense {
 }
 
 impl NewExpense {
+    /// The validated date used to store this expense and select its month.
+    #[must_use]
+    pub fn spent_on(&self) -> Date {
+        self.spent_on
+    }
+
     /// FEE-046: checks each field (text trimmed); `note` may be empty.
     ///
     /// # Errors
