@@ -82,7 +82,7 @@ pub enum ChecklistError {
     /// The terms were checked after today in Arizona (AI-008).
     #[error("the terms check date is in the future")]
     FutureCheckedOn,
-    /// The commit acknowledgement was lost. Replay the same terms submission to reconcile it.
+    /// The commit result is unknown. Reconcile by submission ID for terms or by policy version.
     #[error("the checklist commit could not be confirmed")]
     CommitUnknown,
     /// The database failed before commit.
@@ -95,6 +95,9 @@ fn store<E>(_: E) -> ChecklistError {
 }
 
 /// Records `terms` for `owner` with one IDs-only audit row, in one transaction (AI-008, SEC-006).
+/// Each call starts a new review. After [`ChecklistError::CommitUnknown`], check the stored
+/// review before submitting again. Callers that retry should use [`record_terms_submission`]
+/// from the first attempt and retain its submission ID across retries.
 ///
 /// # Errors
 ///
