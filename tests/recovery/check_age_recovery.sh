@@ -4,7 +4,7 @@
 # The old library and its temporary lockfile stay outside the product workspace.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf -- "$scratch"' EXIT
 mkdir "$scratch/src"
