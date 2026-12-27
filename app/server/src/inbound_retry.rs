@@ -16,7 +16,7 @@ use laftly_intake::api::rules::Settings as IntakeSettings;
 use laftly_messaging::api::{
     AreaCodes, ProviderKeyword, SendWindow, inbox_after, inbox_message, window,
 };
-use laftly_ops::api::{Actor, AuditEntry, Change, alert_open, audit_once, audited};
+use laftly_ops::api::{Actor, AuditEntry, Change, audit_once, unmarked_open_alerts};
 use laftly_privacy::api::Vault;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -245,11 +245,10 @@ async fn admit<R: SmsBodyRead + Sync>(
         if rows.len() > NEWER_LIMIT {
             return Ok((tx, Newer::Processed));
         }
-        let mut pending = Vec::new();
-        for (id, sid) in rows {
-            if id != inbox && !checked.contains(&id) && processed(&mut tx, id).await? {
-                pending.push((id, sid));
-            }
+        let mut pending = rows;
+        pending.retain(|(id, _)| *id != inbox && !checked.contains(id));
+        if !pending.is_empty() {
+            keep_processed(&mut tx, &mut pending).await?;
         }
         if checked.len() + pending.len() > NEWER_LIMIT {
             return Ok((tx, Newer::Processed));
@@ -272,18 +271,19 @@ async fn admit<R: SmsBodyRead + Sync>(
     }
 }
 
-/// Whether inbox row `id` was processed: its [`FAILED_ALERT`] is not open, or a retry marked it
-/// [`HANDLED`].
-async fn processed(db: &mut PgConnection, id: Uuid) -> Result<bool, HandlerError> {
-    let failed = alert_open(db, FAILED_ALERT, (INBOX, id))
+/// Keep the original newest-first order. Only an open [`FAILED_ALERT`]
+/// without a [`HANDLED`] mark means the newer text is still unprocessed.
+async fn keep_processed(
+    db: &mut PgConnection,
+    pending: &mut Vec<(Uuid, String)>,
+) -> Result<(), HandlerError> {
+    let ids: Vec<_> = pending.iter().map(|(id, _)| *id).collect();
+    let failed = unmarked_open_alerts(db, FAILED_ALERT, HANDLED, (INBOX, &ids))
         .await
         .map_err(|_| DB_FAILED)?;
-    if !failed {
-        return Ok(true);
-    }
-    audited(db, HANDLED, (INBOX, id))
-        .await
-        .map_err(|_| DB_FAILED)
+    let unprocessed: std::collections::HashSet<_> = failed.into_iter().collect();
+    pending.retain(|(id, _)| !unprocessed.contains(id));
+    Ok(())
 }
 
 /// Rule (c), QH-001, QH-006: the next instant both Arizona and `from`'s area-code time are open,

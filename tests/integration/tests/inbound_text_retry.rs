@@ -1064,3 +1064,37 @@ async fn l0147_a_retry_keeps_the_picture_text_media(pool: PgPool) {
         vec![json!({ "inbox": id, "message": sid, "media": [media_sid] })]
     );
 }
+
+/// L-0143. In a full scan only open failures without a matching handled
+/// mark must be skipped when the retry looks up newer senders.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn batch_checks_open_failures_and_handled_marks_together(pool: PgPool) {
+    use laftly_ops::api::{
+        AuditEntry, Change, Severity, audit, raise_alert_once, unmarked_open_alerts,
+    };
+
+    let mut db = pool.acquire().await.expect("connection");
+    set_app_role(&mut db).await.expect("app role");
+    let ids: Vec<_> = (1..=50).map(Uuid::from_u128).collect();
+    let inbox = "messaging.inbox";
+    for id in [ids[0], ids[1], ids[49], Uuid::from_u128(51)] {
+        raise_alert_once(&mut db, FAILED_ALERT, Severity::High, (inbox, id))
+            .await
+            .expect("failure");
+    }
+    for (id, action) in [(ids[0], HANDLED), (ids[1], FAILED_ALERT)] {
+        let entry = AuditEntry {
+            actor: Actor::System,
+            action,
+            subject_kind: inbox,
+            subject_id: id,
+            change: Change::Action,
+        };
+        audit(&mut db, &entry).await.expect("mark");
+    }
+    let mut skipped = unmarked_open_alerts(&mut db, FAILED_ALERT, HANDLED, (inbox, &ids))
+        .await
+        .expect("batch");
+    skipped.sort_unstable();
+    assert_eq!(skipped, [ids[1], ids[49]]);
+}
