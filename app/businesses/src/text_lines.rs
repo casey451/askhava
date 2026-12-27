@@ -5,6 +5,7 @@
 //! someone else's phone.
 //! Requirements: BIZ-036, CON-019, PRIV-002.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -53,5 +54,5 @@ pub async fn member_text_lines(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| ConsentError::Database)
+    .map_err(database_failure(ConsentError::Database))
 }

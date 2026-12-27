@@ -262,7 +262,12 @@ pub async fn save_business_name(
 ) -> Result<(), LinksError> {
     let (name, trade, city) =
         screen_names(name, trade_name, city_license).map_err(LinksError::Name)?;
-    let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+    let mut tx =
+        sqlx::Connection::begin(&mut *conn)
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))?;
     let saved = sqlx::query!(
         "INSERT INTO businesses.business_name \
            (business_id, business_name, trade_name, city_license_number, changed_at) \
@@ -277,12 +282,18 @@ pub async fn save_business_name(
     )
     .execute(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     if saved.rows_affected() == 0 {
         return Err(BusinessesError::UnknownBusiness.into());
     }
     log_field(&mut tx, business, "business_name").await?;
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))?;
     Ok(())
 }
 
@@ -315,7 +326,9 @@ pub async fn business_names_of(
     )
     .fetch_all(conn)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     let names = rows.into_iter().map(|r| {
         let names = BusinessNames {
             business_name: r.business_name,
@@ -325,10 +338,6 @@ pub async fn business_names_of(
         (r.business_id, names)
     });
     Ok(names.collect())
-}
-
-fn db(_: sqlx::Error) -> BusinessesError {
-    BusinessesError::Database
 }
 
 /// SEC-041: opens a review link. The production one is [`GuardedOpener`]; tests bring a fake.
@@ -507,7 +516,12 @@ pub async fn save_review_links(
     business: Uuid,
     links: &ReviewLinks,
 ) -> Result<(), BusinessesError> {
-    let mut tx = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+    let mut tx =
+        sqlx::Connection::begin(&mut *conn)
+            .await
+            .map_err(laftly_core::api::database_failure(
+                BusinessesError::Database,
+            ))?;
     let saved = sqlx::query!(
         "INSERT INTO businesses.review_link (business_id, google_url, yelp_url, changed_at) \
          SELECT id, $2, $3, now() FROM businesses.business WHERE id = $1 \
@@ -519,12 +533,18 @@ pub async fn save_review_links(
     )
     .execute(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     if saved.rows_affected() == 0 {
         return Err(BusinessesError::UnknownBusiness);
     }
     log_field(&mut tx, business, "review_links").await?;
-    tx.commit().await.map_err(db)
+    tx.commit()
+        .await
+        .map_err(laftly_core::api::database_failure(
+            BusinessesError::Database,
+        ))
 }
 
 /// BIZ-052, PICK-041: `business`'s saved links; none saved reads as no links.
@@ -555,7 +575,9 @@ pub async fn review_links_of(
     )
     .fetch_all(conn)
     .await
-    .map_err(db)?;
+    .map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))?;
     let links = rows.into_iter().map(|r| {
         let links = ReviewLinks {
             google: r.google_url,

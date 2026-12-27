@@ -9,6 +9,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, TaskError, enqueue, sha256_hex};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use serde_json::json;
@@ -128,7 +129,7 @@ pub async fn queued_consent_digest(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?
+    .map_err(database_failure(OutboxError::Database))?
     .ok_or(OutboxError::NotFound)?;
     let language = match row.language.as_deref() {
         Some("en") => Language::En,
@@ -153,7 +154,10 @@ pub async fn queued_consent_digest(
 /// [`OutboxError::Database`]; nothing is then cut.
 pub async fn cut_bodies(db: &mut PgConnection, now: Timestamp) -> Result<u64, OutboxError> {
     let before = now - BODY_KEPT_FOR;
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     let failed = sqlx::query!(
         "UPDATE messaging.outbox o SET status = 'failed', body = NULL \
          WHERE o.body IS NOT NULL AND o.created_at <= $1 AND (o.status = 'queued' \
@@ -163,10 +167,12 @@ pub async fn cut_bodies(db: &mut PgConnection, now: Timestamp) -> Result<u64, Ou
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?
+    .map_err(database_failure(OutboxError::Database))?
     .rows_affected();
     let unknown = cut_unknown(&mut tx, before, now - STALE_AFTER).await?;
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(failed + unknown)
 }
 
@@ -190,7 +196,7 @@ async fn cut_unknown(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     for &id in &ids {
         let alert = NewAlert {
             kind: OUTCOME_UNKNOWN_ALERT,
@@ -217,7 +223,7 @@ pub async fn message_log(db: &mut PgConnection, id: Uuid) -> Result<LogEntry, Ou
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?
+    .map_err(database_failure(OutboxError::Database))?
     .ok_or(OutboxError::NotFound)?;
     Ok(LogEntry {
         recipient: row.recipient_id,

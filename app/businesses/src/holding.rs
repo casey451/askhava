@@ -9,6 +9,7 @@
 
 use std::collections::HashSet;
 
+use laftly_core::api::database_failure;
 use laftly_licensing::api::{CityRecord, HolderInputs, HolderParts, holder_for};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -53,7 +54,7 @@ pub async fn holding(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| BusinessesError::Database)?
+    .map_err(database_failure(BusinessesError::Database))?
     .ok_or(BusinessesError::UnknownBusiness)?;
     let inputs = HolderInputs {
         roc_license: known.roc_license,
@@ -83,6 +84,6 @@ pub async fn handymen(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     Ok(rows.into_iter().collect())
 }

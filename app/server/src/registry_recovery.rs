@@ -26,7 +26,23 @@ pub(super) fn register_recovery(
     let export = (Arc::clone(photos), id_secret.clone(), Arc::clone(clock));
     laftly_recovery::api::register_export(registry, settings, export).map_err(io::Error::other)?;
     laftly_recovery::api::register_restore(registry, settings, Arc::clone(clock))
-        .map_err(io::Error::other)
+        .map_err(|error| restore_start_error(settings, error))
+}
+
+/// Name the missing worker setting without formatting the configured URLs.
+pub(crate) fn restore_start_error(
+    settings: &Settings,
+    error: laftly_recovery::api::RestoreError,
+) -> io::Error {
+    if error == laftly_recovery::api::RestoreError::Settings {
+        if let Err(missing) = settings.backup_database_url() {
+            return io::Error::other(missing);
+        }
+        if let Err(missing) = settings.restore_admin_url() {
+            return io::Error::other(missing);
+        }
+    }
+    io::Error::other(error)
 }
 
 /// The worker's one Stripe client, the Stripe webhook's ([`stripe_hooks`]); `None` in dev and CI

@@ -2,6 +2,7 @@
 //!
 //! Requirements: PICK-005, PRIV-032.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -20,5 +21,5 @@ pub async fn contact_has_pick(db: &mut PgConnection, contact: Uuid) -> Result<bo
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }

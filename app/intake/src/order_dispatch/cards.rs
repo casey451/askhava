@@ -4,6 +4,7 @@
 //! INT-043, INT-044, JOB-006, LIC-017, LIC-018, PRIV-008, QH-001, QH-004, TXT-011.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError};
 use laftly_jobs::api::JobStatus;
 use laftly_messaging::api::Language;
@@ -298,11 +299,16 @@ pub async fn show_card_step_for_page(
     session: Uuid,
     request: (&TextIn<'_>, Uuid),
 ) -> Result<PageCard, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (msg, id) = request;
     crate::web_dispatch::lock_page_turn(&mut tx, (session, id), msg.contact).await?;
     let result = prepare_page_card(&mut tx, session, request).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(result)
 }
 

@@ -16,7 +16,7 @@ use crate::models as m;
 use crate::owner_auth::{
     MIN_OWNER_PASSWORD_CHARS, OwnerAction, OwnerAuthError, OwnerPrincipal, PasswordProblem, db,
     hash_password, owner_entry, password_matches, password_problem, record, refuse,
-    require_owner_step_up,
+    require_owner_step_up, sql,
 };
 use crate::owner_factors::lock_owner;
 use crate::security::SecurityEventKind;
@@ -137,13 +137,13 @@ pub async fn change_owner_password(
     let old = stored.clone().unwrap_or_default();
     let typed = SecretString::from(current);
     let hashed = run_change_hash(new, move |new| changed_hash((&typed, &old), new)).await;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     db(lock_owner(&mut tx, principal.owner()).await)?;
     let same_row = db(m::owner_password(&mut tx).await)?.map(|(_, hash)| hash) == stored;
     let hash = match hashed {
         Ok(hash) if same_row => hash,
         Ok(_) | Err(OwnerAuthError::Refused) => {
-            db(tx.rollback().await)?;
+            sql(tx.rollback().await)?;
             let why = (
                 SecurityEventKind::AuthFailed,
                 route,
@@ -164,7 +164,7 @@ pub async fn change_owner_password(
         subject: Some(subject),
     };
     db(raise_alert(&mut tx, &alert).await)?;
-    db(tx.commit().await)
+    sql(tx.commit().await)
 }
 
 /// The hash to store for `new` once `current` is proven against the stored hash.

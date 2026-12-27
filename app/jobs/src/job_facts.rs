@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -96,7 +97,7 @@ pub async fn record_job_facts(
     sqlx::query_scalar!("SELECT id FROM jobs.job WHERE id = $1 FOR UPDATE", job)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| FactsError::Database)?
+        .map_err(database_failure(FactsError::Database))?
         .ok_or(FactsError::NotFound)?;
     let latest = job_facts(tx, job).await?;
     let Some(next) = narrow(latest.as_ref(), category, job_types)? else {
@@ -113,7 +114,7 @@ pub async fn record_job_facts(
     )
     .execute(tx)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(Recorded::Written)
 }
 
@@ -130,7 +131,7 @@ pub async fn job_facts(conn: &mut PgConnection, job: Uuid) -> Result<Option<JobF
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(row.map(|r| JobFacts {
         seq: r.seq,
         category: r.category,
@@ -157,6 +158,6 @@ pub async fn categories_of(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(rows.into_iter().collect())
 }

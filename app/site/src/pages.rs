@@ -1228,7 +1228,7 @@ mod tests {
             "{name} is run by {}, a Lake Havasu City business. Its owner lives in Havasu.",
             brand().legal_name()
         )));
-        assert!(en.contains("The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, help and charge questions usually within 2 days, and this page shows when the owner is away."));
+        assert!(en.contains("The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, and help and charge questions usually within 2 days."));
         assert!(en.contains("href=\"/b/signup\"") && en.contains("four months"));
         for gone in [
             " lead",

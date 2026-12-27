@@ -14,6 +14,7 @@ use std::time::Duration;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
+use laftly_core::api::database_failure;
 use laftly_messaging::api::{
     Lines, ListedText, ReplayMatch, ReplaySent, mark_replayed_sent, replay_match, replay_window,
 };
@@ -284,8 +285,10 @@ async fn record(
     report: &ReplayReport,
     at: Timestamp,
 ) -> Result<Uuid, RecoveryError> {
-    let db = |_| RecoveryError::Database;
-    let mut tx = conn.begin().await.map_err(db)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     let run = sqlx::query_scalar!(
         "INSERT INTO recovery.replay_run \
          (ran_at, texts_marked, texts_unsent, charges_booked, charges_already) \
@@ -298,7 +301,7 @@ async fn record(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(db)?;
+    .map_err(database_failure(RecoveryError::Database))?;
     for it in &report.items {
         sqlx::query!(
             "INSERT INTO recovery.replay_item (run_id, kind, subject) VALUES ($1, $2, $3) \
@@ -309,8 +312,10 @@ async fn record(
         )
         .execute(&mut *tx)
         .await
-        .map_err(db)?;
+        .map_err(database_failure(RecoveryError::Database))?;
     }
-    tx.commit().await.map_err(db)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(RecoveryError::Database))?;
     Ok(run)
 }

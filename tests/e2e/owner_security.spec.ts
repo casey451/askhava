@@ -109,6 +109,8 @@ test("TD-SEC-06: the owner adds a passkey, steps up with it, adds an authenticat
   await page.locator("#one-factor").getByRole("link", { name: "Add a second sign-in method" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign-in methods");
   await expect(page.locator("#too-few")).toContainText("You have only one sign-in method.");
+  // The button is visible before the deferred module attaches its click handler.
+  await page.waitForLoadState("domcontentloaded");
   await page.getByRole("button", { name: "Add a passkey" }).click();
   const status = page.locator("#security-status");
   await expect(status).toContainText("Added. You now have 2 sign-in methods.");
@@ -120,6 +122,7 @@ test("TD-SEC-06: the owner adds a passkey, steps up with it, adds an authenticat
   await page.getByRole("button", { name: /^Remove the authenticator app added/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Confirm it's you");
   await scan(page, "step-up with a passkey");
+  await page.waitForLoadState("domcontentloaded");
   await page.getByRole("button", { name: "Use a passkey instead of a code" }).click();
   await expect(page.locator("#step-up-done")).toHaveText(/That worked/);
   await page.goto(`${keyedUrl()}${PAGE}`);
@@ -144,6 +147,7 @@ test("SEC-043: with an old code the passkey button leads to the step-up page", a
   await signInOwner(page);
   await page.goto(`${keyedUrl()}${PAGE}`);
   psql("UPDATE portals.owner_session SET factor_at = now() - interval '6 minutes'");
+  await page.waitForLoadState("domcontentloaded");
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expect(page).toHaveURL(/\/owner\/step-up$/);
 });

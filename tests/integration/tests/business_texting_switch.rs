@@ -53,9 +53,8 @@ const POSTAL: &str = "PO Box 0000, Lake Havasu City, AZ 86403";
 const NUMBER: &str = "+19285550126";
 /// Noon in Arizona (19:00 UTC), inside the send window.
 const NOON: &str = "2026-11-10T19:00:00Z";
-/// The newest stored task of a kind.
-const NEWEST_TASK: &str =
-    "SELECT id, payload FROM core.task WHERE kind = $1 ORDER BY id DESC LIMIT 1";
+/// Other work can land after the card. Match the unique key set by `queue_card_notice`.
+const CARD_TASK: &str = "SELECT id, payload FROM core.task WHERE kind = $1 AND dedupe_key = $2";
 
 fn key(byte: u8) -> String {
     format!("1:{}", STANDARD.encode([byte; 32]))
@@ -208,14 +207,15 @@ async fn card_sent(
         card: "Kitchen sink drips under the cabinet. How soon: this week.",
     };
     let on = business_texting_on(&mut db, number(with_number)).await;
-    let pair = (Uuid::from_u128(job), b);
+    let job = Uuid::from_u128(job);
     assert!(
-        queue_card_notice(&mut db, pair, &notice, (on, now))
+        queue_card_notice(&mut db, (job, b), &notice, (on, now))
             .await
             .expect("card")
     );
-    let (id, payload) = sqlx::query_as(NEWEST_TASK)
+    let (id, payload) = sqlx::query_as(CARD_TASK)
         .bind(BUSINESS_NOTICE_KIND)
+        .bind(format!("{BUSINESS_NOTICE_KIND}.card.{job}.{b}"))
         .fetch_one(&mut *db)
         .await
         .expect("task");

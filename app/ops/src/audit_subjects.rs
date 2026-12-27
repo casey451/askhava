@@ -5,6 +5,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -44,7 +45,7 @@ pub async fn audit_subjects(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| AuditSubject {
@@ -79,7 +80,7 @@ pub async fn audit_count(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// JOB-006: the subset of these record IDs with an audit mark for this action
@@ -101,7 +102,7 @@ pub async fn audited_ids(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 impl crate::models::AuditRow {
@@ -124,6 +125,6 @@ impl crate::models::AuditRow {
         )
         .fetch_all(db)
         .await
-        .map_err(|_| OpsError::Database)
+        .map_err(database_failure(OpsError::Database))
     }
 }

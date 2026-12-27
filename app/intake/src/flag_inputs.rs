@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_picks::api::picked_jobs;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -34,7 +35,7 @@ pub async fn repeat_requesters(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let jobs: Vec<Uuid> = rows.iter().filter_map(|r| r.job_id).collect();
     let picked = picked_jobs(db, &jobs)
         .await

@@ -1404,7 +1404,7 @@ fn es_done_lines(f: &DoneFacts) -> (Vec<String>, Vec<(String, String)>) {
     let links = links.map(|(i, j)| {
         (
             format!("/b/jobs/{j}"),
-            format!("Abrir el trabajo {} de {t}", i + 1),
+            format!("Abrir el trabajo {} de {t} (en inglés)", i + 1),
         )
     });
     (vec![open, one_of], links.collect())

@@ -121,6 +121,7 @@ pub use crate::three_ds::{
     ThreeDsStripe, record_three_ds, record_three_ds_pool, three_ds_authenticated,
 };
 pub use laftly_adapters::api::{StripeRefund, ThreeDs};
+use laftly_core::api::database_failure;
 
 /// BIZ-051: marks every saved card of `business` removed, at the
 /// transaction's own time (this file names no date type, TD-FEE-41), inside the caller's
@@ -142,7 +143,7 @@ pub async fn remove_saved_cards(
     )
     .fetch_all(tx)
     .await
-    .map_err(|_| CardError::Database)
+    .map_err(database_failure(CardError::Database))
 }
 
 /// BIZ-051: an opaque task and audit identifier for one globally unique payment method.
@@ -171,6 +172,6 @@ pub async fn removed_card_for_detach(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     Ok(removed.into_iter().find(|id| detach_id(id) == card))
 }

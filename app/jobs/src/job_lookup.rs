@@ -2,6 +2,7 @@
 //! The owner types that number on the release page. An unknown number is `None`, never an error.
 //! Requirements: JOB-024.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -19,5 +20,5 @@ pub async fn job_by_number(db: &mut PgConnection, number: i64) -> Result<Option<
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }

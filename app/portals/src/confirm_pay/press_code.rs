@@ -12,6 +12,7 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_payments::api::{IntentStripe, ReleaseSink};
 use sqlx::PgConnection;
 
@@ -21,6 +22,7 @@ use super::press_reply::{PressReply, said};
 use super::routes::Served;
 use super::show_page::{Visit, page};
 use super::wording::CODE_LINE;
+use super::{ConfirmFailure, database};
 use crate::business_auth::Need;
 use crate::code_challenge::{ConfirmCodeProof, Purpose};
 use crate::pick_flow::VERIFY_DAILY_THRESHOLD;
@@ -48,12 +50,12 @@ pub(super) async fn code_gate<S, R>(
     served: &Served<S, R>,
     mine: &Mine,
     (site, code): (Site, &str),
-) -> Result<Result<Option<ConfirmCodeProof>, PressReply>, ()> {
+) -> Result<Result<Option<ConfirmCodeProof>, PressReply>, ConfirmFailure> {
     let pool = &served.route.hooks.pool;
-    let mut db = pool.acquire().await.map_err(|_| ())?;
+    let mut db = pool.acquire().await.map_err(database())?;
     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
     drop(db);
-    if !owed.map_err(|_| ())? {
+    if !owed.map_err(|_| ConfirmFailure::Code)? {
         return Ok(Ok(None));
     }
     let Some(PressCodes(codes)) = &served.codes else {
@@ -68,7 +70,7 @@ pub(super) async fn code_gate<S, R>(
     let checked = codes
         .check(pool, who, code, served.route.hooks.clock.real_now())
         .await
-        .map_err(|_| ())?;
+        .map_err(|_| ConfirmFailure::Code)?;
     Ok(match checked {
         CodeCheck::Right(proof) => Ok(Some(proof)),
         wrong => Err(said("declined", wrong.error().unwrap_or(CODE_LINE), None)),
@@ -92,7 +94,7 @@ pub(super) async fn consume_press_code(
                 real,
             )
             .await
-            .map_err(|_| PortalsError::Database),
+            .map_err(database_failure(PortalsError::Database)),
         None => Ok(!confirm_code_needed(tx, mine.who.member(), true).await?),
     }
 }
@@ -118,15 +120,15 @@ where
         Err(answer) => return *answer,
     };
     if served.terms.is_none() {
-        return failed();
+        return failed(ConfirmFailure::Terms);
     }
-    let Ok(sent) = code_sent(&served, &mine, site.client, route.hooks.clock.real_now()).await
-    else {
-        return failed();
+    let sent = match code_sent(&served, &mine, site.client, route.hooks.clock.real_now()).await {
+        Ok(sent) => sent,
+        Err(reason) => return failed(reason),
     };
     let visit = Visit::after_code(sent);
     let page = page(&served, &mine, &jar, now, visit).await;
-    page.unwrap_or_else(|()| failed())
+    page.unwrap_or_else(failed)
 }
 
 /// Texts a code from `client` when one is owed, under the daily limit shared with sign-in codes,
@@ -136,13 +138,14 @@ async fn code_sent<S, R>(
     mine: &Mine,
     client: IpAddr,
     now: Timestamp,
-) -> Result<Option<&'static str>, ()> {
+) -> Result<Option<&'static str>, ConfirmFailure> {
     let pool = &served.route.hooks.pool;
-    let mut db = pool.acquire().await.map_err(|_| ())?;
+    let mut db = pool.acquire().await.map_err(database())?;
     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
     drop(db);
     let business = mine.fee.business.0;
-    if !owed.map_err(|_| ())? || !mine.who.may(business, Need::ConfirmAndBilling) {
+    if !owed.map_err(|_| ConfirmFailure::Code)? || !mine.who.may(business, Need::ConfirmAndBilling)
+    {
         return Ok(None);
     }
     let Some(PressCodes(codes)) = &served.codes else {
@@ -151,5 +154,5 @@ async fn code_sent<S, R>(
     let threshold = i32::try_from(VERIFY_DAILY_THRESHOLD).unwrap_or(i32::MAX);
     let to = (client, mine.who.member(), mine.pick);
     let sent = codes.send(pool, to, (now, threshold)).await;
-    Ok(Some(sent.map_err(|_| ())?.line()))
+    Ok(Some(sent.map_err(|_| ConfirmFailure::Code)?.line()))
 }

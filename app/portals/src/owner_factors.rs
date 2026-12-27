@@ -18,7 +18,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models as m;
 use crate::owner_auth::{
     CHALLENGE_LIFE, MIN_OWNER_FACTORS, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, db,
-    owner_entry, record, refuse, require_owner_step_up,
+    owner_entry, record, refuse, require_owner_step_up, sql,
 };
 use crate::owner_recovery::may_start_adding;
 use crate::owner_totp::{MadeTotp, make_totp, register_totp};
@@ -250,7 +250,7 @@ pub async fn confirm_owner_totp(
     let vault = auth.vault().ok_or(OwnerAuthError::Vault)?;
     let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
     let made = made_totp(state).ok_or(OwnerAuthError::Refused)?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     if !register_totp(
         &mut tx,
         principal.owner(),
@@ -262,7 +262,7 @@ pub async fn confirm_owner_totp(
         return Err(OwnerAuthError::Refused);
     }
     factor_changed(&mut tx, principal, (FactorChange::Added, made.factor)).await?;
-    db(tx.commit().await)
+    sql(tx.commit().await)
 }
 
 /// The authenticator a challenge's `state` holds, or `None` for none or another kind's.
@@ -285,14 +285,14 @@ pub async fn remove_owner_factor(
     now: Timestamp,
 ) -> Result<FactorNote, OwnerAuthError> {
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     db(lock_owner(&mut tx, principal.owner()).await)?;
     let factors = db(factor_rows(&mut tx, principal.owner(), now).await)?;
     let Some(row) = factors.iter().find(|f| f.id == factor) else {
         return Ok(FactorNote::Gone);
     };
     if row.waits_until.is_none() && working(&factors) <= MIN_OWNER_FACTORS {
-        db(tx.rollback().await)?;
+        sql(tx.rollback().await)?;
         let why = (
             SecurityEventKind::AuthzDenied,
             route,
@@ -303,7 +303,7 @@ pub async fn remove_owner_factor(
     }
     db(delete_factor(&mut tx, factor).await)?;
     factor_changed(&mut tx, principal, (FactorChange::Removed, factor)).await?;
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     Ok(FactorNote::Removed)
 }
 

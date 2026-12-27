@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use laftly_catalog::api::{QuestionBank, question_bank};
+use laftly_core::api::database_failure;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
@@ -165,7 +166,7 @@ pub async fn latest_golden_result(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(row.map(|r| GoldenResultRow {
         catalog_version: r.catalog_version,
         rows_total: r.rows_total,

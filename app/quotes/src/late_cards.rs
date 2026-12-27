@@ -15,6 +15,7 @@ use laftly_businesses::api::{
     LargestJob, business, capabilities, job_types, may_get_cards, queue_eligible,
 };
 use laftly_catalog::api::service_area_towns;
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{Claimed, HandlerError};
 use laftly_jobs::api::{current, job_number, lock_for_quote_change};
 use sqlx::types::Uuid;
@@ -115,7 +116,7 @@ async fn uncarded_jobs(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(dberr(QuotesError::Database))
 }
 
 /// CARD-018, CARD-024: business `id`'s late card of `job` and its notice in one
@@ -140,7 +141,7 @@ async fn job_late_cards(
         read = models::card_holders(db, job).await?;
         covering = holder_cards(db, &read).await?;
     }
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(QuotesError::Database))?;
     let status = lock_for_quote_change(&mut tx, job)
         .await
         .map_err(|_| QuotesError::Job)?;
@@ -173,7 +174,7 @@ async fn job_late_cards(
     let new = match_job_covered(pool.map, &pool.job, &chosen, &covering, &pool.reach);
     models::insert_cards(&mut tx, job, &new, now).await?;
     notices(&mut tx, &stored, &pool, &new, now).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit().await.map_err(dberr(QuotesError::Database))?;
     Ok(new)
 }
 

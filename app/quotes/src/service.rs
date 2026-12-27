@@ -11,6 +11,7 @@
 
 use jiff::Timestamp;
 use laftly_businesses::api::active_in_category;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::current;
 use laftly_licensing::api::{ClassMap, RequestIntake, request_intake};
 use sqlx::types::Uuid;
@@ -128,7 +129,10 @@ pub async fn send_late_cards_in_reach(
     (job, pool, reach): (&CardJob, &Pool<'_>, &Reach),
     now: Timestamp,
 ) -> Result<Vec<Recipient>, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let status = current(&mut tx, job_id)
         .await
         .map_err(|_| QuotesError::Job)?
@@ -137,7 +141,9 @@ pub async fn send_late_cards_in_reach(
         return Ok(Vec::new());
     }
     let sent = send_job_cards_in_reach(&mut tx, map, job_id, (job, pool, reach), now).await?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(sent)
 }
 

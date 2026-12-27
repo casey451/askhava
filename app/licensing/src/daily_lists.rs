@@ -19,6 +19,7 @@ use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::LicenseSource;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, SettingsError, due_or_running, enqueue};
 use serde_json::{Value, json};
 use sqlx::pool::PoolConnection;
@@ -380,7 +381,7 @@ pub async fn roc_standing(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| ImportError::Database)?;
+    .map_err(database_failure(ImportError::Database))?;
     let Some(check) = latest else {
         return Ok(None);
     };
@@ -421,7 +422,7 @@ pub async fn unknown_since(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| ImportError::Database)
+    .map_err(database_failure(ImportError::Database))
 }
 
 /// LIC-008, CARD-015: the daily check of a business the list run skips because it is
@@ -527,10 +528,15 @@ async fn check_one(
     number: &str,
     now: Timestamp,
 ) -> Result<(), ImportError> {
-    let mut tx = conn.begin().await.map_err(|_| ImportError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(ImportError::Database))?;
     lock_checks(&mut tx, id).await?;
     check_once(&mut tx, id, number, now).await?;
-    tx.commit().await.map_err(|_| ImportError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(ImportError::Database))
 }
 
 /// One task per business and list day. The worker retries and escalates dead letters under
@@ -715,7 +721,9 @@ pub async fn lock_checks(tx: &mut PgConnection, business: Uuid) -> Result<(), Im
              hashtextextended($1::uuid::text, 4810))) AS lock"#,
         business
     );
-    q.fetch_one(tx).await.map_err(|_| ImportError::Database)?;
+    q.fetch_one(tx)
+        .await
+        .map_err(database_failure(ImportError::Database))?;
     Ok(())
 }
 

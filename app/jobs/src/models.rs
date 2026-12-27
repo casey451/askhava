@@ -5,6 +5,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -60,7 +61,7 @@ pub(crate) async fn insert_job(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }
 
 /// Reads job `id`'s current status, version and entry time (JOB-006).
@@ -72,7 +73,7 @@ pub(crate) async fn load(db: &mut PgConnection, id: Uuid) -> Result<JobRow, Jobs
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?
+    .map_err(database_failure(JobsError::Database))?
     .ok_or(JobsError::NotFound)?;
     Ok(JobRow {
         status: JobStatus::from_code(&row.status).ok_or(JobsError::Database)?,
@@ -96,7 +97,7 @@ pub(crate) async fn load_all(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     if rows.len() != ids.len() {
         return Err(JobsError::NotFound);
     }
@@ -141,7 +142,7 @@ pub(crate) async fn guarded_move(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(row.map(|r| (r.version, r.timer_version, r.emergency)))
 }
 
@@ -163,7 +164,7 @@ pub(crate) async fn restart_wait(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(row.map(|r| (r.version, r.timer_version, r.emergency)))
 }
 
@@ -186,6 +187,6 @@ pub(crate) async fn insert_history(
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(())
 }

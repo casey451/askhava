@@ -85,8 +85,9 @@ pub trait IntentStripe: PaymentsAdapter {
     ) -> impl Future<Output = Result<PaymentIntent, AdapterError>> + Send;
 }
 
+#[track_caller]
 pub(crate) fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, ChargeError> {
-    result.map_err(|_| ChargeError::Database)
+    result.map_err(laftly_core::api::database_failure(ChargeError::Database))
 }
 
 pub(crate) async fn intent_of(

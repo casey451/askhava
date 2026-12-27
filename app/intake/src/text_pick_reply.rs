@@ -6,6 +6,7 @@
 //! Requirements: CON-013, INT-002, PICK-015, PICK-016, PICK-030, PICK-031, TERMS-016.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::homeowner_terms;
 use laftly_messaging::api::{alert_contact, inbox_message};
 use laftly_ops::api::Actor;
@@ -100,7 +101,10 @@ pub async fn answer_opted_out_pick(
     let Some(conversation) = models::open_conversation(tx, contact).await? else {
         return Ok(None);
     };
-    let mut savepoint = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut savepoint = tx
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut savepoint, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -124,6 +128,6 @@ pub async fn answer_opted_out_pick(
     savepoint
         .commit()
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(done)
 }

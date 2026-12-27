@@ -48,6 +48,11 @@ def test_the_reader_table_is_the_grant_list() -> None:
     assert table(VAULT_PAGE.read_text(encoding="utf-8")) == grants(MODELS.read_text(encoding="utf-8"))
 
 
+def test_security_program_points_to_the_grants() -> None:
+    program = ROOT / "docs/legal/information-security-program.md"
+    assert "](../../app/privacy/src/models.rs) under `GRANTS`" in program.read_text(encoding="utf-8")
+
+
 def test_a_changed_grant_fails_the_comparison() -> None:
     source = MODELS.read_text(encoding="utf-8")
     planted = source.replace("&[Name, Address],", "&[Name, Address, Phone],", 1)

@@ -6,6 +6,7 @@
 //! `LAFTLY_DB_VOLUME_BYTES`; `server` owns the schedule.
 //! Requirements: OPS-032, OPS-052.
 
+use laftly_core::api::database_failure;
 use sqlx::{Connection, PgConnection};
 
 use crate::alerts::VOLUME_HIGH_ALERT;
@@ -54,7 +55,7 @@ pub async fn check_volume(db: &mut PgConnection, volume: u64) -> Result<VolumeLe
     let size = sqlx::query_scalar!(r#"SELECT pg_database_size(current_database()) AS "size!""#)
         .fetch_one(&mut *db)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     let level = volume_level(u64::try_from(size).unwrap_or(0), volume);
     match level {
         VolumeLevel::Fine => {
@@ -76,7 +77,10 @@ pub async fn check_volume(db: &mut PgConnection, volume: u64) -> Result<VolumeLe
 /// transaction under the kind's `raise_kind_once` lock: its `resolved_at`, a `system`
 /// `ops.alert_ack` row and one [`ALERT_ACKNOWLEDGED_ACTION`] audit row each. Returns how many.
 async fn resolve_kind(db: &mut PgConnection, kind: &'static str) -> Result<usize, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert_kind:{kind}");
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -84,7 +88,7 @@ async fn resolve_kind(db: &mut PgConnection, kind: &'static str) -> Result<usize
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let done = sqlx::query_scalar!(
         "WITH done AS (UPDATE ops.alert SET resolved_at = now() WHERE kind = $1 \
            AND subject_kind IS NULL AND resolved_at IS NULL RETURNING id) \
@@ -94,7 +98,7 @@ async fn resolve_kind(db: &mut PgConnection, kind: &'static str) -> Result<usize
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     for id in &done {
         let entry = AuditEntry {
             actor: Actor::System,
@@ -105,6 +109,8 @@ async fn resolve_kind(db: &mut PgConnection, kind: &'static str) -> Result<usize
         };
         audit(&mut tx, &entry).await?;
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(done.len())
 }

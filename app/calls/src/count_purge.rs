@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgPool;
 
 use crate::models::CallsError;
@@ -44,7 +45,7 @@ async fn purge_tries(pool: &PgPool, now: Timestamp, most: i64) -> Result<u64, Ca
         )
         .execute(pool)
         .await
-        .map_err(|_| CallsError::Database)?
+        .map_err(database_failure(CallsError::Database))?
         .rows_affected();
         total += gone;
         if !full(gone, most) {
@@ -65,7 +66,7 @@ async fn purge_call_tries(pool: &PgPool, now: Timestamp, most: i64) -> Result<u6
         )
         .execute(pool)
         .await
-        .map_err(|_| CallsError::Database)?
+        .map_err(database_failure(CallsError::Database))?
         .rows_affected();
         total += gone;
         if !full(gone, most) {
@@ -86,7 +87,7 @@ async fn purge_refusals(pool: &PgPool, now: Timestamp, most: i64) -> Result<u64,
         )
         .execute(pool)
         .await
-        .map_err(|_| CallsError::Database)?
+        .map_err(database_failure(CallsError::Database))?
         .rows_affected();
         total += gone;
         if !full(gone, most) {

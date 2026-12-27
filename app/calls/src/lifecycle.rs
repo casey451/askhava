@@ -12,6 +12,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, brand, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::{ExposeSecret, SecretString};
@@ -156,7 +157,10 @@ pub async fn close_line(
     reason: CloseReason,
     now: Timestamp,
 ) -> Result<Option<Uuid>, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let row = sqlx::query!(
         "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
          RETURNING id, business_id",
@@ -165,12 +169,14 @@ pub async fn close_line(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
     finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(row.id))
 }
 
@@ -183,7 +189,10 @@ pub(crate) async fn close_queued_line(
     now: Timestamp,
     cutoff: Timestamp,
 ) -> Result<Option<Uuid>, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let row = sqlx::query!(
         "UPDATE calls.number_pool SET closed_at = $2 WHERE job_id = $1 AND closed_at IS NULL \
          AND assigned_at <= $3 RETURNING id, business_id",
@@ -193,12 +202,14 @@ pub(crate) async fn close_queued_line(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };
     finish_close(&mut tx, (row.id, row.business_id), number, reason, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(Some(row.id))
 }
 
@@ -229,7 +240,10 @@ pub async fn close_expired(db: &mut PgConnection, now: Timestamp) -> Result<usiz
     let Ok(cutoff) = now.checked_sub(SignedDuration::from_hours(LINE_DAYS * 24)) else {
         return Ok(0);
     };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let lines = sqlx::query_scalar!(
         "UPDATE calls.number_pool SET closed_at = $2 \
          WHERE closed_at IS NULL AND assigned_at <= $1 RETURNING id",
@@ -238,11 +252,13 @@ pub async fn close_expired(db: &mut PgConnection, now: Timestamp) -> Result<usiz
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     for line in &lines {
         audit_close(&mut tx, *line, CloseReason::Expired).await?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(lines.len())
 }
 
@@ -307,14 +323,17 @@ pub async fn request_link(
     let Some(last4) = last4(blocked) else {
         return Ok(false);
     };
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let business = sqlx::query_scalar!(
         "SELECT business_id FROM calls.number_pool WHERE id = $1 AND closed_at IS NULL",
         line
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let Some(business) = business else {
         return Ok(false);
     };
@@ -328,7 +347,9 @@ pub async fn request_link(
     let mut fields = serde_json::Map::new();
     fields.insert("text_to".to_owned(), json!(LINK_TEXT_TO));
     let queued = notify(&mut tx, (business, line), notice, fields, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(queued)
 }
 

@@ -13,6 +13,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     Acting, BusinessesError, is_main_phone, link_by_reply, link_pending_phone,
 };
+use laftly_core::api::database_failure;
 use laftly_messaging::api::{OutboxError, sender_hold, sender_line, sender_put_pending};
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::{ExposeSecret, SecretString};
@@ -97,7 +98,7 @@ async fn lock_phone(conn: &mut PgConnection, keys: &[(u16, [u8; 32])]) -> Result
         )
         .fetch_one(&mut *conn)
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(database_failure(CallsError::Database))?;
     }
     Ok(())
 }
@@ -119,7 +120,7 @@ async fn refusals_today(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(refused.unwrap_or(0))
 }
 
@@ -141,7 +142,7 @@ async fn count_refusal(
     )
     .execute(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 
@@ -159,7 +160,7 @@ async fn forget_spent(
     )
     .execute(conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 
@@ -194,7 +195,7 @@ async fn matching_request(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let mut matched = Vec::new();
     for row in live {
         let stored = row.pin.as_deref().and_then(JobPin::parse);
@@ -217,14 +218,19 @@ async fn link_request(
     request: Uuid,
     now: Timestamp,
 ) -> Result<bool, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let line = link_by_reply(&mut tx, business, now)
         .await
         .map_err(businesses_error)?;
     if !file_and_use(&mut tx, (business, line), (request, false), now).await? {
         return Ok(false);
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(true)
 }
 
@@ -253,7 +259,7 @@ async fn file_and_use(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let digests: Vec<(u16, [u8; 32])> = rows
         .into_iter()
         .filter_map(|r| {
@@ -279,7 +285,7 @@ async fn file_and_use(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(true)
 }
 
@@ -303,7 +309,7 @@ pub async fn pending_link(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 /// How a "Link this phone" action ended (CALL-011, CALL-012).
@@ -336,7 +342,10 @@ pub async fn link_by_action(
     request: Uuid,
     now: Timestamp,
 ) -> Result<LinkAction, CallsError> {
-    let mut tx = conn.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let live = sqlx::query_scalar!(
         "SELECT id FROM calls.link_request WHERE id = $1 AND business_id = $2 \
          AND used_at IS NULL AND expires_at > $3 FOR UPDATE",
@@ -346,7 +355,7 @@ pub async fn link_by_action(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     if live.is_none() {
         return Ok(LinkAction::Refused);
     }
@@ -358,7 +367,9 @@ pub async fn link_by_action(
     if !file_and_use(&mut tx, target, (request, !phone.approved), now).await? {
         return Ok(LinkAction::Refused);
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(if phone.approved {
         LinkAction::Linked
     } else {

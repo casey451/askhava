@@ -32,6 +32,7 @@ use super::pick_state::{moved_on_line, state_json, waiting, wants_json};
 use super::routes::{ConfirmRoute, Served};
 use super::stripe_calls::ConfirmSettings;
 use super::wording::{CARD_OFF_LINE, FEE_TERMS_LINE};
+use super::{ConfirmFailure, database};
 use crate::confirm_waiver::{ConfirmFee, ConfirmWaiverError, decide_at_confirm};
 use crate::security::{RequestSite as Site, StripeConfirmCsp};
 use crate::session::csrf_token;
@@ -60,7 +61,7 @@ where
     } else {
         page(&served, &mine, &jar, now, Visit::OPENING).await
     };
-    let mut response = answer.unwrap_or_else(|()| failed());
+    let mut response = answer.unwrap_or_else(failed);
     response
         .headers_mut()
         .insert(VARY, HeaderValue::from_static("accept"));
@@ -104,19 +105,21 @@ pub(super) async fn page<S, R>(
     jar: &CookieJar,
     now: Timestamp,
     visit: Visit,
-) -> Result<Response, ()>
+) -> Result<Response, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
-    let (route, terms) = (&served.route, served.terms.ok_or(())?);
-    let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
+    let (route, terms) = (&served.route, served.terms.ok_or(ConfirmFailure::Terms)?);
+    let mut tx = route.hooks.pool.begin().await.map_err(database())?;
     let at = waiting(&mut tx, mine).await?;
     let Some(at) = at else {
         let line = moved_on_line(&mut tx, mine.pick, now).await?;
-        let number = job_number(&mut tx, mine.fee.job).await.map_err(|_| ())?;
-        tx.rollback().await.map_err(|_| ())?;
-        let html = moved_on_page(number, line).map_err(|_| ())?;
+        let number = job_number(&mut tx, mine.fee.job)
+            .await
+            .map_err(|_| ConfirmFailure::Pick)?;
+        tx.rollback().await.map_err(database())?;
+        let html = moved_on_page(number, line).map_err(|_| ConfirmFailure::Page)?;
         return Ok(Html(html).into_response());
     };
     // Two cases left: waiting (stamp the opening, choose the card section) or paused.
@@ -125,30 +128,35 @@ where
             if visit.opening {
                 let member = mine.who.member();
                 let opened = open_confirm_page(&mut tx, (mine.fee.business.0, job, member), now);
-                opened.await.map_err(|_| ())?;
+                opened.await.map_err(|_| ConfirmFailure::Pick)?;
             }
-            tx.commit().await.map_err(|_| ())?;
+            tx.commit().await.map_err(database())?;
             (card_section(route, mine, now, visit.opening).await?, false)
         }
         (_, true) => {
             // Ends the job's lock and gives the connection back before the next one.
-            tx.rollback().await.map_err(|_| ())?;
+            tx.rollback().await.map_err(database())?;
             ((None, None), true)
         }
     };
-    let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
-    let number = job_number(&mut db, mine.fee.job).await.map_err(|_| ())?;
+    let mut db = route.hooks.pool.acquire().await.map_err(database())?;
+    let number = job_number(&mut db, mine.fee.job)
+        .await
+        .map_err(|_| ConfirmFailure::Pick)?;
     let owed = confirm_code_needed(&mut db, mine.who.member(), true).await;
-    let code = owed.map_err(|_| ())?.then_some(CodeStep {
+    let code = owed.map_err(|_| ConfirmFailure::Code)?.then_some(CodeStep {
         line: visit.sent,
         error: None,
     });
     let key = route.settings.as_ref().map(|s| s.publishable_key.clone());
-    let csrf = csrf_token(jar).ok_or(())?;
+    let csrf = csrf_token(jar).ok_or(ConfirmFailure::Page)?;
     let csrf_key = (csrf, key.unwrap_or_default(), PageTerms::from(terms));
     let answers = bank_answer_pairs(&mut db, mine.fee.job).await;
     let fee = fee_shown(&mut db, mine.pick, &mine.fee).await;
-    let read = (answers.map_err(|_| ())?, fee.map_err(|_| ())?);
+    let read = (
+        answers.map_err(|_| ConfirmFailure::Pick)?,
+        fee.map_err(|_| ConfirmFailure::Terms)?,
+    );
     served_page(mine, (number, paused, code), shown, csrf_key, read)
 }
 
@@ -159,7 +167,7 @@ fn served_page(
     (card_off, waived): Shown,
     (csrf, stripe_key, terms): (String, String, PageTerms),
     (answers, fee): (Vec<(String, String)>, FeeShown),
-) -> Result<Response, ()> {
+) -> Result<Response, ConfirmFailure> {
     let facts = ConfirmFacts {
         pick: mine.pick,
         job_number,
@@ -172,7 +180,8 @@ fn served_page(
         stripe_key,
     };
     let words = FeeWords::new(&fee, facts.fee);
-    let html = render_page((&facts, terms), (code, words), card_off, &answers).map_err(|_| ())?;
+    let html = render_page((&facts, terms), (code, words), card_off, &answers)
+        .map_err(|_| ConfirmFailure::Page)?;
     Ok((StripeConfirmCsp, Html(html)).into_response())
 }
 
@@ -184,17 +193,19 @@ async fn card_section<S, R>(
     mine: &Mine,
     now: Timestamp,
     opening: bool,
-) -> Result<Shown, ()>
+) -> Result<Shown, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
     let pool = &route.hooks.pool;
-    let mut db = pool.acquire().await.map_err(|_| ())?;
-    let terms = fee_terms_in_force(&mut db).await.map_err(|_| ())?;
+    let mut db = pool.acquire().await.map_err(database())?;
+    let terms = fee_terms_in_force(&mut db)
+        .await
+        .map_err(|_| ConfirmFailure::Terms)?;
     let emergency = laftly_jobs::api::current(&mut db, mine.fee.job)
         .await
-        .map_err(|_| ())?
+        .map_err(|_| ConfirmFailure::Pick)?
         .emergency;
     drop(db);
     if terms.mode() != mine.fee.mode {
@@ -209,7 +220,7 @@ where
         return Ok((None, waived));
     }
     // No card yet: this press only names the pick and the amount for the PaymentIntent.
-    let press = press_of(mine, "", Uuid::nil(), emergency).ok_or(())?;
+    let press = press_of(mine, "", Uuid::nil(), emergency).ok_or(ConfirmFailure::Terms)?;
     let (stripe, secret) = (&route.hooks.stripe, &settings.secret);
     let opened = match ensure_customer(pool, stripe, secret, mine.fee.business).await {
         Ok(_) => open_intent(pool, stripe, secret, &press, now).await.is_ok(),
@@ -223,8 +234,8 @@ async fn waiver_now(
     pool: &PgPool,
     mine: &Mine,
     settings: &ConfirmSettings,
-) -> Result<Option<NoFee>, ()> {
-    let mut tx = pool.begin().await.map_err(|_| ())?;
+) -> Result<Option<NoFee>, ConfirmFailure> {
+    let mut tx = pool.begin().await.map_err(database())?;
     let jobs = her_jobs(&mut tx, mine.fee.job).await?;
     let decided = decide_at_confirm(
         &mut tx,
@@ -234,11 +245,11 @@ async fn waiver_now(
     );
     // Only a look: any $0 row it wrote is rolled back on the next line.
     let decided = decided.await;
-    tx.rollback().await.map_err(|_| ())?;
+    tx.rollback().await.map_err(database())?;
     Ok(match decided {
         Ok(ConfirmFee::NoFee(Waiver::FreeFirstWin { .. })) => Some(NoFee::FreeFirstWin),
         Ok(ConfirmFee::NoFee(Waiver::Repeat(_))) => Some(NoFee::RepeatCustomer),
         Ok(_) | Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => None,
-        Err(_) => return Err(()),
+        Err(_) => return Err(ConfirmFailure::Terms),
     })
 }

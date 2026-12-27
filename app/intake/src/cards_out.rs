@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
 use laftly_messaging::api::{
@@ -390,7 +391,10 @@ async fn send_stored(
         .map_err(|_| IntakeError::Quotes)?
         .map(|d| d.text())
         .unwrap_or_default();
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if let Some(stop) = stops(&mut tx, (conversation, stored.job), now).await? {
         return Ok(stop);
     }
@@ -414,7 +418,9 @@ async fn send_stored(
     if !new.is_empty() {
         web_cards_email(&mut tx, keys, (conversation, stored), (&pool, count), now).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let text = cards_out(db, keys, (conversation, stored), (&pool, count), now).await?;
     Ok(CardsSent::Sent {
         recipients: new,
@@ -490,16 +496,23 @@ async fn web_cards_email(
         return Ok(());
     }
     let body = web_email_body(tx, stored.job, (pool, count), &language).await?;
-    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut sp = tx
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let link = crate::replies::quote_link(&mut sp, &keys.outbox, stored.job, now).await?;
     let queued =
         queue_cards_out_email(&mut sp, &keys.outbox, (contact, stored.job), (&body, &link))
             .await
             .map_err(|_| IntakeError::Outbox)?;
     if queued.is_some_and(|(_, created)| created) {
-        sp.commit().await.map_err(|_| IntakeError::Database)?;
+        sp.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     } else {
-        sp.rollback().await.map_err(|_| IntakeError::Database)?;
+        sp.rollback()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(())
 }
@@ -566,7 +579,7 @@ pub(crate) async fn property_zip(
     .fetch_optional(db)
     .await
     .map(Option::flatten)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// JOB-008: locks job `job`'s row in the caller's transaction, then the guarded move
@@ -731,7 +744,7 @@ async fn save_page_notice(
     )
     .execute(tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(())
 }
 

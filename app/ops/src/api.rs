@@ -8,6 +8,7 @@
 //! PRIV-028, PRIV-029, TXT-024, WEB-007.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use serde_json::{Map, Value, json};
 use sqlx::types::Uuid;
@@ -189,7 +190,10 @@ pub async fn acknowledge_alert(
     at: Timestamp,
 ) -> Result<bool, OpsError> {
     use jiff_sqlx::ToSqlx;
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let done = sqlx::query_scalar!(
         "UPDATE ops.alert SET resolved_at = $2 \
          WHERE id = $1 AND severity = 'critical' AND resolved_at IS NULL RETURNING id",
@@ -198,7 +202,7 @@ pub async fn acknowledge_alert(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if done.is_none() {
         return Ok(false);
     }
@@ -210,7 +214,9 @@ pub async fn acknowledge_alert(
         change: Change::Action,
     };
     audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
@@ -224,7 +230,10 @@ pub async fn acknowledge_alert(
 /// [`OpsError::NotACodeName`] before anything is written, or [`OpsError::Database`].
 pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<bool, OpsError> {
     entry.check()?;
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!(
         "{}:{}:{}",
         entry.action, entry.subject_kind, entry.subject_id
@@ -235,7 +244,7 @@ pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<boo
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let seen = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM ops.audit_log WHERE subject_kind = $1 AND subject_id = $2 AND action = $3) AS "seen!""#,
         entry.subject_kind,
@@ -244,12 +253,14 @@ pub async fn audit_once(db: &mut PgConnection, entry: &AuditEntry) -> Result<boo
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if seen {
         return Ok(false);
     }
     audit(&mut tx, entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
@@ -272,7 +283,7 @@ pub async fn audited(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// BIZ-009: true when the newest audit row about `subject` that is
@@ -297,7 +308,7 @@ pub async fn field_changed_last(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(latest.flatten().as_deref() == Some(field))
 }
 
@@ -311,7 +322,7 @@ pub async fn previous_audit_id(db: &mut PgConnection, id: i64) -> Result<Option<
     sqlx::query_scalar!("SELECT max(id) FROM ops.audit_log WHERE id < $1", id)
         .fetch_one(db)
         .await
-        .map_err(|_| OpsError::Database)
+        .map_err(database_failure(OpsError::Database))
 }
 
 /// Turns `switch` on or off, logging the change with its actor in `ops.switch_history` and
@@ -329,7 +340,10 @@ pub async fn set_switch(
     paused: bool,
     actor: Actor,
 ) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     if !service::set_switch(&mut tx, switch, paused, actor).await? {
         return Ok(false);
     }
@@ -343,9 +357,11 @@ pub async fn set_switch(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     stream_event(&mut tx, &StreamEvent::Audit(id)).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
@@ -369,7 +385,7 @@ pub async fn alert_open(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// OPS-004: raises a `kind` alert about `subject` unless one is open,
@@ -392,7 +408,10 @@ pub async fn raise_alert_once(
         severity,
         subject: Some(subject),
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert:{kind}:{}:{}", subject.0, subject.1);
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -400,12 +419,14 @@ pub async fn raise_alert_once(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if alert_open(&mut tx, kind, subject).await? {
         return Ok(None);
     }
     let id = raise_alert(&mut tx, &alert).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
 }
 
@@ -427,7 +448,10 @@ pub async fn raise_alert_once_a_day(
         severity,
         subject: None,
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert_day:{kind}");
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -435,7 +459,7 @@ pub async fn raise_alert_once_a_day(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let raised = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM ops.alert WHERE kind = $1 AND subject_kind IS NULL
            AND ((raised_at AT TIME ZONE 'UTC') - interval '7 hours')::date
@@ -444,11 +468,13 @@ pub async fn raise_alert_once_a_day(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if raised {
         return Ok(None);
     }
     let id = raise_alert(&mut tx, &alert).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
 }

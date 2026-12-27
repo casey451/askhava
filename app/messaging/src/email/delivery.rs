@@ -6,6 +6,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{AdapterError, Email, EmailAdapter, IdempotencyKey};
+use laftly_core::api::database_failure as dberr;
 use laftly_ops::api::{Severity, raise_kind_once};
 use laftly_privacy::api::{
     ConversationAddress, Field, Purpose, Reader, Vault, VaultError, read_contact,
@@ -111,7 +112,7 @@ pub(crate) async fn send_email_on(
         EmailConnection::Pooled(pool, db) => {
             drop(db);
             let reply = mail.deliver(provider).await;
-            let mut fresh = pool.acquire().await.map_err(|_| EmailError::Database)?;
+            let mut fresh = pool.acquire().await.map_err(dberr(EmailError::Database))?;
             reply.record(&mut fresh).await
         }
     }
@@ -353,7 +354,7 @@ pub(crate) async fn prepare_attempt(
     to: EmailTo<'_>,
     (now, lease): (Timestamp, Option<Timestamp>),
 ) -> Result<EmailPlan, EmailError> {
-    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(EmailError::Database))?;
     let (sent, pending) =
         models::email_capacity(&mut tx, id, (day_start(now), next_reset(now))).await?;
     let (status, claimed, matching) = models::locked_email(&mut tx, id, lease).await?;
@@ -376,10 +377,10 @@ pub(crate) async fn prepare_attempt(
     let hold = limit.holds_bulk(sent + pending);
     let Some(claim) = models::claim_email(&mut tx, id, (send_kind(to), hold), now).await? else {
         let result = waiting_or_sent(&mut tx, id, hold, now).await?;
-        tx.commit().await.map_err(|_| EmailError::Database)?;
+        tx.commit().await.map_err(dberr(EmailError::Database))?;
         return Ok(EmailPlan::Done(result));
     };
-    tx.commit().await.map_err(|_| EmailError::Database)?;
+    tx.commit().await.map_err(dberr(EmailError::Database))?;
     let address = attempt_address(db, to, &claim, id, lease).await?;
     let key = email_key(
         secret,
@@ -445,7 +446,7 @@ impl EmailReply {
     /// Apply the answer to the original row using the original lease time.
     pub(crate) async fn record(self, db: &mut PgConnection) -> Result<EmailSent, EmailError> {
         let (id, start) = (self.attempt.id, self.attempt.lease_start);
-        let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+        let mut tx = db.begin().await.map_err(dberr(EmailError::Database))?;
         let (status, _, matching) = models::locked_email(&mut tx, id, Some(start)).await?;
         if status == "sent" {
             return Ok(EmailSent::AlreadySent);
@@ -460,7 +461,7 @@ impl EmailReply {
             Err(EmailError::Refused) | Ok(_) => {}
             Err(error) => return Err(error),
         }
-        tx.commit().await.map_err(|_| EmailError::Database)?;
+        tx.commit().await.map_err(dberr(EmailError::Database))?;
         if let Some(alert) = pending {
             alert.raise(db).await?;
         }

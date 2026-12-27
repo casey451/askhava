@@ -15,6 +15,7 @@ use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, ListedIntent, PaymentIntent, PaymentsAdapter,
     StripeRefund,
 };
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -135,7 +136,7 @@ pub async fn saved_card_of(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
 /// One PICK-048 charge: the pick, its business and job, the fee fixed at the pick and the saved
@@ -189,7 +190,10 @@ pub async fn prior_auto_outcome(
     pick: Uuid,
     at: Timestamp,
 ) -> Result<Option<OffSessionOutcome>, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let Some(last) = latest(&mut conn, pick).await? else {
         return Ok(None);
     };
@@ -217,7 +221,10 @@ pub async fn prior_auto_outcome(
 /// PICK-048. The business may have finished a manual press between our first read
 /// and the intent lock. Keep that press's repair window and never confirm again.
 async fn held_outcome(pool: &PgPool, pick: Uuid) -> Result<OffSessionOutcome, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     if latest(&mut conn, pick)
         .await?
         .is_some_and(|l| !l.status.undecided())
@@ -246,7 +253,10 @@ pub async fn charge_off_session(
     if !charge.answer_filed {
         return Ok(OffSessionOutcome::NotFiled);
     }
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     if saved.as_deref() != Some(charge.payment_method) {
         return Ok(OffSessionOutcome::CardChanged);
@@ -297,7 +307,7 @@ async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), C
     .execute(pool)
     .await
     .map(|_| ())
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
 /// PICK-056: a charge that moved on reads the saved card again: the attempt's own
@@ -307,7 +317,10 @@ async fn moved_on(
     pool: &PgPool,
     charge: &OffSessionCharge<'_>,
 ) -> Result<OffSessionOutcome, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     Ok(if saved.as_deref() == Some(charge.payment_method) {
         OffSessionOutcome::FellBack
