@@ -3,6 +3,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{AuditEntry, Change, Severity, audit_once, raise_alert_once};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -21,7 +22,10 @@ pub(super) async fn claim(
     at: Timestamp,
     plan_ready: bool,
 ) -> Result<bool, CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let fresh = audit_once(&mut tx, entry)
         .await
         .map_err(|_| CallsError::Ops)?;
@@ -36,14 +40,16 @@ pub(super) async fn claim(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| CallsError::Database)?;
+        .map_err(database_failure(CallsError::Database))?;
         // Before any provider request, a bad script is a known non-send.
         // Its claim cannot stand alone if the refusal audit fails.
         if !plan_ready {
             observe(&mut tx, call, SAFETY_UNSENT_ACTION).await?;
         }
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     if !fresh {
         flush(db, entry.subject_id).await?;
     }
@@ -110,14 +116,17 @@ pub(super) async fn observe(
     )
     .execute(&mut *db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     flush(db, call.alert).await
 }
 
 /// Changing the marker and writing the audit share one transaction. The original
 /// dial time remains on the claim even if this audit is written hours later.
 async fn flush(db: &mut PgConnection, alert: Uuid) -> Result<(), CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let row = sqlx::query!(
         "UPDATE calls.safety_dial SET audited = true
          WHERE alert_id = $1 AND outcome IS NOT NULL AND NOT audited
@@ -126,7 +135,7 @@ async fn flush(db: &mut PgConnection, alert: Uuid) -> Result<(), CallsError> {
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     if let Some(row) = row {
         let action = [
             SAFETY_CALL_ACTION,
@@ -144,7 +153,9 @@ async fn flush(db: &mut PgConnection, alert: Uuid) -> Result<(), CallsError> {
         };
         log(&mut tx, action, row.message_id, Change::Field(version)).await?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))
 }
 
 /// Runs every hour: writes the audit row of a dial that was recorded without one, even after the
@@ -166,7 +177,7 @@ pub async fn recover_safety_dials(db: &mut PgConnection, now: Timestamp) -> Resu
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let mut result = Ok(());
     for alert in alerts {
         result = result.and(flush(db, alert).await);
@@ -177,7 +188,10 @@ pub async fn recover_safety_dials(db: &mut PgConnection, now: Timestamp) -> Resu
 
 /// A missing response warrants investigation, never another automated dial.
 async fn flag(db: &mut PgConnection, alert: Uuid, cutoff: Timestamp) -> Result<(), CallsError> {
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     let update = sqlx::query!(
         "UPDATE calls.safety_dial SET flagged = true
          WHERE alert_id = $1 AND NOT flagged AND dialed_at <= $2
@@ -188,7 +202,7 @@ async fn flag(db: &mut PgConnection, alert: Uuid, cutoff: Timestamp) -> Result<(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     if update.rows_affected() > 0 {
         raise_alert_once(
             &mut tx,
@@ -199,5 +213,7 @@ async fn flag(db: &mut PgConnection, alert: Uuid, cutoff: Timestamp) -> Result<(
         .await
         .map_err(|_| CallsError::Ops)?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))
 }

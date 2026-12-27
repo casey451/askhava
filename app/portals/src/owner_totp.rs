@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
-use crate::owner_auth::{OwnerAuthError, db, random};
+use crate::owner_auth::{OwnerAuthError, db, random, sql};
 
 /// Makes and stores a new sealed authenticator secret for `owner`; its row ID and the secret.
 pub(crate) async fn new_totp(
@@ -122,7 +122,7 @@ pub async fn reseal_owner_totp(
     conn: &mut PgConnection,
     vault: &Vault,
 ) -> Result<u64, OwnerAuthError> {
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let old = db(totp_under_older_key(&mut tx, i32::from(vault.seal_version())).await)?;
     for (factor, owner, sealed) in &old {
         let row = (*factor, *owner);
@@ -140,7 +140,7 @@ pub async fn reseal_owner_totp(
         };
         db(audit(&mut tx, &entry).await)?;
     }
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     Ok(old.len() as u64)
 }
 

@@ -25,9 +25,9 @@ pub use crate::ids::{
     pick_id, quote_id, sha256_hex,
 };
 pub use crate::logging::{
-    LogGuard, LoggingError, REDACTED, Redacted, init as init_logging, json_filter, json_layer,
-    metrics_filter, request_span, scrub_breadcrumb, scrub_event, scrub_own_text, scrub_text,
-    sentry_options, subscriber as log_subscriber,
+    LogGuard, LoggingError, REDACTED, Redacted, database_failure, init as init_logging,
+    json_filter, json_layer, metrics_filter, request_span, scrub_breadcrumb, scrub_event,
+    scrub_own_text, scrub_text, sentry_options, subscriber as log_subscriber,
 };
 pub use crate::money::{Cents, dollars, parse_dollar_cents};
 pub use crate::queue_health::{QueueHealth, queue_health};

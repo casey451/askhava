@@ -16,6 +16,7 @@ use jiff::civil::Date;
 use jiff::{Span, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::arizona;
+use laftly_core::api::database_failure;
 use sqlx::PgPool;
 
 use crate::models::MoneyView;
@@ -253,7 +254,7 @@ pub async fn add_expense(
     )
     .fetch_one(pool)
     .await
-    .map_err(|_| ExpenseError::Database)
+    .map_err(database_failure(ExpenseError::Database))
 }
 
 /// FEE-046: the month's expenses, by date then entry order.
@@ -267,7 +268,7 @@ async fn expenses_in(pool: &PgPool, month: Month) -> Result<Vec<Expense>, Expens
     )
     .fetch_all(pool)
     .await
-    .map_err(|_| ExpenseError::Database)?;
+    .map_err(database_failure(ExpenseError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| Expense {
@@ -378,7 +379,10 @@ pub async fn add_owner_expense(
     use laftly_ops::api::{Actor, AuditEntry, Change, audit};
     use sqlx::types::Uuid;
 
-    let mut tx = pool.begin().await.map_err(|_| ExpenseError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(ExpenseError::Database))?;
     if expense.spent_on > now.to_zoned(arizona()).date() {
         // A clock correction cannot invalidate a committed receipt.
         let prior = matching_expense(&mut tx, (owner, submission), expense).await?;
@@ -400,7 +404,7 @@ pub async fn add_owner_expense(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| ExpenseError::Database)?;
+    .map_err(database_failure(ExpenseError::Database))?;
     let Some(id) = inserted else {
         return matching_expense(&mut tx, (owner, submission), expense).await;
     };
@@ -414,7 +418,9 @@ pub async fn add_owner_expense(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| ExpenseError::Database)?;
-    tx.commit().await.map_err(|_| ExpenseError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ExpenseError::Database))?;
     Ok(Some(id))
 }
 
@@ -439,5 +445,5 @@ async fn matching_expense(
     )
     .fetch_optional(tx)
     .await
-    .map_err(|_| ExpenseError::Database)
+    .map_err(database_failure(ExpenseError::Database))
 }

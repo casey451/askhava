@@ -5,6 +5,7 @@
 //! one writer.
 //! Requirements: PRIV-006, PRIV-011, PRIV-030.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -27,5 +28,5 @@ pub async fn help_requests_of_homeowner(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }

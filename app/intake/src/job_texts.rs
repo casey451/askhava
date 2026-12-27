@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use laftly_businesses::api::public_names;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, NewTask, SystemClock, brand, enqueue,
 };
@@ -347,7 +348,10 @@ async fn email_update(
     (contact, language): (Uuid, &str),
     now: Timestamp,
 ) -> Result<JobTextStep, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     // Keep the checked version stable through email and link commit.
     // For PICK-045, due takes the pick lock before the job lock.
     if text.template != "page_pick_done" {
@@ -374,10 +378,14 @@ async fn email_update(
         Some((id, true)) => id,
     };
     if linked_text_waiting(&mut tx, text, outbox_id, false).await? {
-        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
         return defer_link(db, text, now).await;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let template = text.template;
     Ok(JobTextStep::Queued(Queued {
         outbox_id,
@@ -442,7 +450,10 @@ async fn lapsed_by_email(
         return Ok(());
     };
     let pick = id_value(&text.values, "pick").ok_or(IntakeError::Template)?;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !due(&mut tx, text).await? {
         return Ok(());
     }
@@ -475,7 +486,9 @@ async fn lapsed_by_email(
         .await
         .map_err(|_| IntakeError::Outbox)?;
     if created {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(())
 }
@@ -700,7 +713,10 @@ async fn queue(
     (contact, language): (Uuid, &str),
     (now, exemption): (Timestamp, Option<Exemption>),
 ) -> Result<JobTextStep, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !due(&mut tx, text).await? {
         return Ok(JobTextStep::Skipped(JobTextSkip::MovedOn));
     }
@@ -729,11 +745,15 @@ async fn queue(
         return Ok(JobTextStep::Skipped(JobTextSkip::AlreadyQueued));
     }
     if linked_text_waiting(&mut tx, text, outbox_id, shared.is_some()).await? {
-        tx.rollback().await.map_err(|_| IntakeError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
         return defer_link(db, text, now).await;
     }
     record_lapse_terms(&mut tx, text, (outbox_id, &body), (language, now)).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let template = text.template;
     Ok(JobTextStep::Queued(Queued {
         outbox_id,
@@ -979,7 +999,10 @@ async fn done_by_email(
     (contact, language): (Uuid, &str),
     now: Timestamp,
 ) -> Result<(), IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !due(&mut tx, text).await? {
         return Ok(());
     }
@@ -1001,7 +1024,9 @@ async fn done_by_email(
     .await
     .map_err(|_| IntakeError::Outbox)?;
     if matches!(queued, Some((_, true))) {
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(())
 }

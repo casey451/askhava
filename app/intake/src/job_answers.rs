@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use laftly_catalog::api::{QuestionSet, question_bank};
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -82,7 +83,7 @@ async fn requests_of(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows.into_iter().map(|r| (r.id, r.job)).collect())
 }
 

@@ -13,6 +13,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::EmailError;
@@ -116,7 +117,7 @@ pub async fn text_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<TextFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -167,7 +168,7 @@ pub async fn email_figures(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     let mut out = PerAudience::<EmailFigures>::default();
     for r in rows {
         if let Some(slot) = out.slot(&r.kind) {
@@ -205,7 +206,7 @@ pub async fn emails_sent(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 /// OPS-037, OPS-008: the [`NoticeTiming`] of cards and picks first sent in `[from, to)`, with
@@ -222,37 +223,15 @@ pub async fn notice_timing(
     to: Timestamp,
     quoted_within: SignedDuration,
 ) -> Result<NoticeTiming, EmailError> {
-    let r = sqlx::query!(
-        r#"WITH candidates AS (
-             SELECT DISTINCT business_id, job_id, kind
-               FROM messaging.notice_log
-              WHERE kind IN ('card', 'pick') AND sent_at IS NOT NULL
-                AND sent_at >= $1 AND sent_at < $2),
-           n AS (
-             SELECT l.kind,
-                    extract(epoch FROM min(l.first_opened_at) - min(l.sent_at))::float8 AS open,
-                    extract(epoch FROM min(l.acted_at) - min(l.sent_at))::float8 AS acted
-               FROM messaging.notice_log l
-               JOIN candidates c
-                 ON c.business_id = l.business_id AND c.job_id = l.job_id AND c.kind = l.kind
-              WHERE l.kind IN ('card', 'pick') AND l.sent_at IS NOT NULL
-              GROUP BY l.business_id, l.job_id, l.kind
-             HAVING min(l.sent_at) >= $1 AND min(l.sent_at) < $2)
-           SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY open))::int8 AS "open?",
-                  round(percentile_cont(0.5) WITHIN GROUP (ORDER BY acted)
-                    FILTER (WHERE kind = 'card'))::int8 AS "quote?",
-                  round(percentile_cont(0.5) WITHIN GROUP (ORDER BY acted)
-                    FILTER (WHERE kind = 'pick'))::int8 AS "confirm?",
-                  1000 * count(*) FILTER (WHERE kind = 'card' AND acted <= $3)
-                    / NULLIF(count(*) FILTER (WHERE kind = 'card'), 0) AS "within?"
-             FROM n"#,
+    let r = sqlx::query_file!(
+        "src/notice_timing.sql",
         from.to_sqlx() as _,
         to.to_sqlx() as _,
         quoted_within.as_secs_f64(),
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     Ok(NoticeTiming {
         to_first_open: r.open.map(SignedDuration::from_secs),
         to_quote: r.quote.map(SignedDuration::from_secs),
@@ -269,17 +248,6 @@ mod tests {
     use sqlx::PgPool;
 
     use super::*;
-
-    /// The `notice_timing` query text, taken from this file so a later edit cannot drift.
-    fn notice_timing_sql() -> &'static str {
-        let src = include_str!("health_figures.rs");
-        let fn_at = src
-            .find("pub async fn notice_timing")
-            .expect("notice_timing");
-        let start = src[fn_at..].find("r#\"").expect("sql") + fn_at + 3;
-        let end = src[start..].find("\"#").expect("sql end") + start;
-        &src[start..end]
-    }
 
     /// A week: Monday Nov 9, 2026 to Monday Nov 16, Arizona midnight.
     fn week() -> (Timestamp, Timestamp) {
@@ -317,7 +285,7 @@ mod tests {
     /// `notice_timing` selects in-window candidate keys before grouping.
     #[test]
     fn l_2143_notice_timing_sql_selects_candidates_first() {
-        let sql = notice_timing_sql();
+        let sql = include_str!("notice_timing.sql");
         assert!(sql.contains("WITH candidates AS"), "{sql}");
         assert!(sql.contains("JOIN candidates"), "{sql}");
         assert!(sql.contains("HAVING min("), "{sql}");

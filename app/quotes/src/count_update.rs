@@ -6,6 +6,7 @@
 //! Requirements: PRIV-002, TXT-016, TXT-017, TXT-042.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_jobs::api::JobStatus;
 use serde_json::json;
@@ -68,7 +69,7 @@ pub(crate) async fn quotes_in(db: &mut PgConnection, job: Uuid) -> Result<Quotes
     )
     .fetch_one(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let count = |v: i64| u32::try_from(v).unwrap_or(u32::MAX);
     Ok(QuotesIn {
         shown: count(row.shown),

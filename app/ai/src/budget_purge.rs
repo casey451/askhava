@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgPool;
 
 use crate::models::AiError;
@@ -31,7 +32,7 @@ pub async fn purge_budgets(pool: &PgPool, now: Timestamp, most: i64) -> Result<u
         )
         .execute(pool)
         .await
-        .map_err(|_| AiError::Database)?
+        .map_err(database_failure(AiError::Database))?
         .rows_affected();
         total += gone;
         if gone == 0 || u64::try_from(most).is_ok_and(|most| gone < most) {

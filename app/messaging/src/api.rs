@@ -185,6 +185,7 @@ pub use crate::update_emails::{
     UPDATE_EMAIL_PREFIX, UPDATE_TEMPLATES, cards_out_email_ready, queue_cards_out_email,
     queue_data_request_link, queue_page_pick_done_email, queue_update_email, set_update_footer,
 };
+use laftly_core::api::database_failure;
 
 /// Renders template `id` for a person whose wanted language is `wanted`, filling each `{name}` from
 /// `values`. Spanish is used only while `spanish_conversations_on` is true (TXT-039, the owner-portal
@@ -338,7 +339,7 @@ pub async fn inbox_message(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     Ok(row.map(|r| (r.message_sid, r.received_at.to_jiff())))
 }
 
@@ -362,7 +363,7 @@ pub async fn inbox_after(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| InboxError::Database)?;
+    .map_err(database_failure(InboxError::Database))?;
     Ok(rows.into_iter().map(|r| (r.id, r.message_sid)).collect())
 }
 
@@ -408,7 +409,7 @@ pub async fn unsent_business_mailboxes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| EmailError::Database)
+    .map_err(database_failure(EmailError::Database))
 }
 
 pub use crate::purge::recover_body_delete_alerts;
@@ -458,7 +459,7 @@ pub async fn lock_inbound_sender(
                 .execute(&mut *db)
                 .await,
         }
-        .map_err(|_| InboxError::Database)?;
+        .map_err(database_failure(InboxError::Database))?;
     }
     Ok(())
 }

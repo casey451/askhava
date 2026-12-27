@@ -4,6 +4,7 @@
 //! INT-016, INT-017, INT-040, INT-043, INT-049, LIC-017, PRIV-008, TXT-003.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_quotes::api::purge_job_text;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -237,7 +238,7 @@ pub(super) async fn keep_held_words(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     keep_words(tx, (conversation, job), first, (&held, at)).await?;
     purge_job_text(tx, conversation)
         .await

@@ -9,6 +9,7 @@
 //! Requirements: PRIV-002, TXT-017, TXT-018.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -81,7 +82,7 @@ pub async fn last_quote_text(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| QuoteTextSent {
         quoted: told(&r.template_id, &r.subject_ids, job, r.email),
         id: r.id,
@@ -132,7 +133,7 @@ pub async fn untold_first_quote_email(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// TXT-016, TXT-042, SEC-037: is another of these job texts still waiting for
@@ -158,7 +159,7 @@ pub async fn pending_job_text(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 #[cfg(test)]

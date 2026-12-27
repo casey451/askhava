@@ -11,6 +11,7 @@
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_catalog::api::is_enabled;
+use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, arizona, brand, enqueue as enqueue_task};
 use laftly_jobs::api::{JobStatus, current, job_number, move_to};
 use laftly_messaging::api::{Language, render};
@@ -336,7 +337,10 @@ async fn apply_scoped<S: Sink>(
         return Ok(None);
     };
     check_request(req, outcome)?;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let Some(jobs) = route_jobs(&mut tx, routing, target, status).await? else {
         return Ok(None);
     };
@@ -354,7 +358,9 @@ async fn apply_scoped<S: Sink>(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| IntakeError::Audit)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(Some(queued))
 }
 
@@ -610,7 +616,7 @@ async fn month_count(db: &mut PgConnection, at: Timestamp) -> Result<i64, Intake
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The recruiting-demand rows of request `conversation`, for tests (INT-017, OPS-041).

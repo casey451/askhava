@@ -6,6 +6,7 @@
 //! transaction stays usable.
 //! Requirements: CALL-011, CALL-012, PRIV-002.
 
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -38,7 +39,7 @@ pub async fn sender_line(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(row.map(|r| (r.business_id, r.line_id)))
 }
 
@@ -54,7 +55,13 @@ pub async fn sender_put_pending(
     (business, line): (Uuid, Uuid),
     digests: &[(u16, [u8; 32])],
 ) -> Result<(), OutboxError> {
-    let mut savepoint = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut savepoint = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     models::put_sender(&mut savepoint, (business, line), digests).await?;
-    savepoint.commit().await.map_err(|_| OutboxError::Database)
+    savepoint
+        .commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }

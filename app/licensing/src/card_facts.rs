@@ -13,6 +13,7 @@ use std::collections::HashMap;
 
 use laftly_catalog::api::category;
 use laftly_core::api::arizona_time;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -165,7 +166,7 @@ async fn roc_facts(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| CardFactsError::Database)?;
+    .map_err(database_failure(CardFactsError::Database))?;
     let checks = rows.into_iter().map(|r| {
         let facts = r.active.then(|| LicenseFacts {
             issuer: Issuer::Roc,
@@ -200,7 +201,7 @@ async fn agency_facts(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| CardFactsError::Database)?;
+    .map_err(database_failure(CardFactsError::Database))?;
     let held = rows.into_iter().map(|r| {
         let facts = LicenseFacts {
             issuer: Issuer::Agency(agency),

@@ -309,3 +309,32 @@ async fn sentinels_written_through_the_vault_leak_nowhere(pool: PgPool) {
     let found: Vec<String> = places.iter().flat_map(|(p, t)| leaks(p, t)).collect();
     assert!(found.is_empty(), "sentinels in clear: {found:?}");
 }
+
+/// A constraint failure includes the rejected row in its detail. Only the fixed diagnostic
+/// fields may cross the logging boundary.
+#[sqlx::test]
+async fn failed_write_keeps_its_location_without_the_row(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("test connection");
+    sqlx::query(
+        "CREATE TEMP TABLE sample (contact text CONSTRAINT outbox_body_check CHECK (contact = ''))",
+    )
+    .execute(&mut *conn)
+    .await
+    .expect("temporary table");
+    let result = sqlx::query("INSERT INTO sample VALUES ($1)")
+        .bind(format!("{SENTINEL_NAME} {TYPED_PHONE}"))
+        .execute(&mut *conn)
+        .await;
+    let log = Sink::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::registry().with(json_layer(move || writer.clone()));
+    let _logging = tracing::subscriber::set_default(subscriber);
+    let expected_line = line!() + 1;
+    let mapped = result.map_err(laftly_core::api::database_failure("unchanged"));
+    assert_eq!(mapped.expect_err("rejected row"), "unchanged");
+    let text = log.text();
+    assert!(text.contains("23514") && text.contains("outbox_body_check"));
+    assert!(text.contains(file!()) && text.contains(&format!("\"source_line\":{expected_line}")));
+    assert!(!text.contains(SENTINEL_NAME) && !text.contains(TYPED_PHONE));
+    assert!(!text.contains("INSERT") && !text.contains("violates check constraint"));
+}

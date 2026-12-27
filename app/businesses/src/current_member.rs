@@ -2,6 +2,7 @@
 //!
 //! Requirements: BIZ-023, SEC-004, SEC-025.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -27,7 +28,7 @@ pub async fn current_member(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| TeamError::Database)?;
+    .map_err(database_failure(TeamError::Database))?;
     let Some(r) = row else { return Ok(None) };
     let roles = Roles::new(r.cards_and_quotes, r.confirm_and_billing).ok_or(TeamError::Database)?;
     Ok(Some(TeamMember {

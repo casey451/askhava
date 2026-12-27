@@ -12,6 +12,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Cents, add_business_minutes, arizona_time, dollars, is_business_hours};
 use laftly_jobs::api::entered_payment_pending_since;
 use laftly_messaging::api::{Language, short_name};
@@ -141,7 +142,7 @@ pub async fn extend_once(
     )
     .execute(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -166,7 +167,7 @@ pub async fn claim_reminder(
     )
     .execute(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -327,7 +328,7 @@ async fn pressed_job(tx: &mut PgConnection, pick: Uuid) -> Result<Option<Uuid>, 
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };

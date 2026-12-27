@@ -9,6 +9,7 @@
 
 use std::collections::HashSet;
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -45,7 +46,7 @@ pub async fn audit(db: &mut PgConnection, entry: &AuditEntry) -> Result<i64, Ops
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// Up to `limit` audit rows (at most [`EXPORT_PAGE_MAX`]) with an ID above `after`, oldest first:
@@ -69,7 +70,7 @@ pub async fn export_audit(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| AuditRow {
@@ -105,7 +106,7 @@ pub async fn raise_alert(db: &mut PgConnection, alert: &NewAlert) -> Result<Uuid
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// SEC-015: [`raise_alert`] under the caller's own `id`, for a caller that tries again when a
@@ -132,7 +133,7 @@ pub async fn raise_alert_as(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// Refuses an alert whose kind or subject kind is not a code name (PRIV-006).
@@ -167,7 +168,10 @@ pub async fn raise_kind_once(
         severity,
         subject: None,
     };
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let key = format!("ops.alert_kind:{kind}");
     sqlx::query_scalar!(
         r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock(hashtextextended($1::text, 21))) AS lock"#,
@@ -175,7 +179,7 @@ pub async fn raise_kind_once(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let open = sqlx::query_scalar!(
         r#"SELECT EXISTS (SELECT 1 FROM ops.alert WHERE kind = $1 AND subject_kind IS NULL
            AND resolved_at IS NULL) AS "open!""#,
@@ -183,12 +187,14 @@ pub async fn raise_kind_once(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if open {
         return Ok(None);
     }
     let id = raise_alert(&mut tx, &alert).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
 }
 
@@ -206,7 +212,7 @@ pub async fn is_paused(db: &mut PgConnection, switch: Switch) -> Result<bool, Op
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(paused.unwrap_or(false))
 }
 
@@ -226,7 +232,7 @@ pub async fn paused_trades(db: &mut PgConnection, ids: &[Uuid]) -> Result<HashSe
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows.into_iter().collect())
 }
 
@@ -245,7 +251,10 @@ pub async fn set_switch(
     paused: bool,
     actor: Actor,
 ) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let Some(switch_id) = flip(&mut tx, switch, paused).await? else {
         return Ok(false);
     };
@@ -258,7 +267,9 @@ pub async fn set_switch(
         change: Change::Action,
     };
     audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }
 
@@ -282,7 +293,7 @@ async fn record_history(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(())
 }
 
@@ -315,5 +326,5 @@ async fn flip(
         .fetch_optional(db)
         .await
     };
-    changed.map_err(|_| OpsError::Database)
+    changed.map_err(database_failure(OpsError::Database))
 }

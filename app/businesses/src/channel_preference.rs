@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 use thiserror::Error;
@@ -99,7 +100,7 @@ pub async fn set_notice_channel(
     .execute(conn)
     .await
     .map(|_| ())
-    .map_err(|_| ChannelError::Database)
+    .map_err(database_failure(ChannelError::Database))
 }
 
 /// BIZ-036: the business's stored channel, email when it never chose.
@@ -116,7 +117,7 @@ pub async fn notice_channel(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ChannelError::Database)?;
+    .map_err(database_failure(ChannelError::Database))?;
     Ok(raw
         .as_deref()
         .map_or(NoticeChannel::Email, NoticeChannel::parse))
@@ -146,7 +147,7 @@ pub async fn notice_recipients(
         )
         .fetch_all(&mut *conn)
         .await
-        .map_err(|_| ChannelError::Database)?
+        .map_err(database_failure(ChannelError::Database))?
     } else {
         Vec::new()
     };

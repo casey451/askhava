@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -61,7 +62,7 @@ pub async fn pushed_alerts(db: &mut PgConnection) -> Result<Vec<PushedAlert>, Op
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| PushedAlert {
@@ -109,7 +110,7 @@ pub async fn waiting_alerts(db: &mut PgConnection) -> Result<Vec<WaitingAlert>, 
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| WaitingAlert {
@@ -141,7 +142,7 @@ pub async fn alert_subject(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// JOB-016: when alert `alert` was raised, or `None` for an unknown ID, so a count of the
@@ -157,7 +158,7 @@ pub async fn alert_raised_at(
     let raised = sqlx::query_scalar!("SELECT raised_at FROM ops.alert WHERE id = $1", alert)
         .fetch_optional(db)
         .await
-        .map_err(|_| OpsError::Database)?;
+        .map_err(database_failure(OpsError::Database))?;
     Ok(raised.map(|at| at.to_jiff()))
 }
 
@@ -175,7 +176,10 @@ pub async fn acknowledge_pushed_alert(
     owner: Uuid,
     at: Timestamp,
 ) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let done = sqlx::query_scalar!(
         "WITH done AS (UPDATE ops.alert a SET resolved_at = $2 WHERE a.id = $1 \
            AND a.resolved_at IS NULL AND a.kind <> $3 \
@@ -188,7 +192,7 @@ pub async fn acknowledge_pushed_alert(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     if done.is_none() {
         return Ok(false);
     }
@@ -200,6 +204,8 @@ pub async fn acknowledge_pushed_alert(
         change: Change::Action,
     };
     crate::api::audit(&mut tx, &entry).await?;
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(true)
 }

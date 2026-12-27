@@ -321,6 +321,12 @@ pub(crate) fn db<T, E>(result: Result<T, E>) -> Result<T, OwnerAuthError> {
     result.map_err(|_| OwnerAuthError::Database)
 }
 
+/// Keep the SQL failure at its caller before converting it to the owner's generic error.
+#[track_caller]
+pub(crate) fn sql<T>(result: Result<T, sqlx::Error>) -> Result<T, OwnerAuthError> {
+    result.map_err(laftly_core::api::database_failure(OwnerAuthError::Database))
+}
+
 /// The argon2id PHC string of `password` with a fresh 16-byte salt and the crate's default
 /// (OWASP) parameters (SEC-005).
 pub(crate) fn hash_password(password: &str) -> Result<String, OwnerAuthError> {
@@ -401,7 +407,7 @@ pub async fn bootstrap_owner(
         return Err(OwnerAuthError::WeakPassword(problem));
     }
     let hash = hash_password(password)?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let owner = db(m::insert_owner(&mut tx, &hash, now).await)?
         .ok_or(OwnerAuthError::AlreadyBootstrapped)?;
     let (_, secret) = new_totp(&mut tx, vault, owner, now).await?;
@@ -413,7 +419,7 @@ pub async fn bootstrap_owner(
     );
     entry.actor = Actor::System;
     record(&mut tx, entry).await?;
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     let totp_secret = SecretString::from(totp_rs::Secret::from(secret).to_base32());
     Ok(OwnerEnrolment {
         totp_secret,
@@ -465,7 +471,7 @@ pub(crate) async fn store_use(
     result: &AuthenticationResult,
     now: Timestamp,
 ) -> Result<bool, OwnerAuthError> {
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     for (factor, json) in db(m::passkeys_locked(&mut tx, owner, now).await)? {
         let Some(mut key) = readable(factor, json) else {
             continue;
@@ -473,7 +479,7 @@ pub(crate) async fn store_use(
         if key.update_credential(result).is_some() {
             let json = db(serde_json::to_value(&key))?;
             db(m::update_passkey(&mut tx, factor, json).await)?;
-            db(tx.commit().await)?;
+            sql(tx.commit().await)?;
             return Ok(true);
         }
     }
@@ -561,7 +567,7 @@ async fn start_owner_session(
     (now, recovery): (Timestamp, bool),
 ) -> Result<CookieJar, OwnerAuthError> {
     let factor_at = [now, Timestamp::UNIX_EPOCH][usize::from(recovery)];
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let started = start_session(&mut tx, jar, (Realm::Owner, owner), OWNER_SESSION_LIFE, now);
     let jar = started.await.map_err(|e| match e {
         crate::session::PortalsError::NoRandom => OwnerAuthError::NoRandom,
@@ -587,7 +593,7 @@ async fn start_owner_session(
         )
         .await?;
     }
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     Ok(jar)
 }
 
@@ -609,7 +615,7 @@ pub async fn owner_passkey_sign_in(
     auth: &OwnerAuth,
     now: Timestamp,
 ) -> Result<CookieJar, OwnerAuthError> {
-    let mut conn = db(pool.acquire().await)?;
+    let mut conn = sql(pool.acquire().await)?;
     let account = db(m::owner_password(&mut conn).await)?;
     let mut verified = false;
     if let Some((owner, _)) = &account {
@@ -619,7 +625,7 @@ pub async fn owner_passkey_sign_in(
     if !verified {
         drop(conn);
         db(crate::limits::admit_owner_account(pool, now).await)?;
-        conn = db(pool.acquire().await)?;
+        conn = sql(pool.acquire().await)?;
     }
     let owner = account
         .filter(|(_, hash)| verified && password_matches(password, hash))
@@ -774,7 +780,7 @@ pub async fn sign_out_everywhere(
     conn: &mut PgConnection,
     principal: &OwnerPrincipal,
 ) -> Result<u64, OwnerAuthError> {
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let ended = db(m::end_owner_sessions(&mut tx).await)?;
     let subject = ("portals.owner", principal.owner);
     record(
@@ -782,7 +788,7 @@ pub async fn sign_out_everywhere(
         owner_entry(principal.owner, "portals.owner_signed_out_all", subject),
     )
     .await?;
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     Ok(ended)
 }
 
@@ -900,10 +906,10 @@ pub async fn finish_passkey_registration(
     require_owner_step_up(conn, principal, (OwnerAction::Settings, route), now).await?;
     let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
     let json = passkey_made(auth, state, credential)?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     let factor = db(m::insert_passkey(&mut tx, principal.owner, json, (now, None)).await)?;
     crate::owner_factors::factor_changed(&mut tx, principal, (FactorChange::Added, factor)).await?;
-    db(tx.commit().await)
+    sql(tx.commit().await)
 }
 
 /// The passkey that `credential` makes from registration challenge `state`, as the JSON to store.

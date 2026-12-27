@@ -6,6 +6,7 @@
 //! Requirements: PICK-053, REC-010.
 
 use laftly_catalog::api::Category;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -334,7 +335,7 @@ pub(crate) async fn store_schedule(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(())
 }
 
@@ -355,7 +356,7 @@ pub async fn visit_schedule_of(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?
+    .map_err(database_failure(QuotesError::Database))?
     .flatten();
     Ok(code.as_deref().and_then(VisitSchedule::from_code))
 }

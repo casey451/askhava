@@ -13,6 +13,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, current, lock_payment_wait, move_to, restart_timer};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit_once, raise_alert};
@@ -245,7 +246,7 @@ async fn end_for_backup(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     if ended.rows_affected() == 0 {
         return Err(PicksError::MovedOn);
     }
@@ -264,7 +265,7 @@ async fn mark_fraud_refunded(tx: &mut PgConnection, pick: Uuid) -> Result<(), Pi
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     if marked.rows_affected() == 0 {
         return Err(PicksError::MovedOn);
     }

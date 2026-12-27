@@ -17,7 +17,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models as m;
 use crate::owner_auth::{
     MIN_OWNER_FACTORS, OwnerAction, OwnerAuth, OwnerAuthError, OwnerPrincipal, db, owner_entry,
-    passkey_made, password_matches, record, recovery_digest, refuse, require_owner_step_up,
+    passkey_made, password_matches, record, recovery_digest, refuse, require_owner_step_up, sql,
     store_recovery_codes,
 };
 use crate::owner_factors::{FactorChange, FactorNote, factor_changed, lock_owner, made_totp};
@@ -82,12 +82,12 @@ pub async fn recover_with_method(
     }
     let state = db(m::take_challenge(conn, challenge, "register", now).await)?;
     let owner = principal.owner();
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     db(lock_owner(&mut tx, owner).await)?;
     let enough = db(m::factor_count(&mut tx, owner, now).await)? >= MIN_OWNER_FACTORS;
     let digest = recovery_digest(code);
     if !enough || !db(m::use_recovery_code(&mut tx, owner, &digest, now).await)? {
-        db(tx.rollback().await)?;
+        sql(tx.rollback().await)?;
         let why = (
             SecurityEventKind::AuthFailed,
             route,
@@ -118,7 +118,7 @@ pub async fn recover_with_method(
         }
     };
     factor_changed(&mut tx, principal, (FactorChange::Recovered, factor)).await?;
-    db(tx.commit().await)?;
+    sql(tx.commit().await)?;
     Ok(FactorNote::Waiting)
 }
 

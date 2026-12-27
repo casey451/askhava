@@ -3,6 +3,7 @@
 //! Requirements: INT-004, INT-005, INT-006, INT-015, INT-027, INT-029, INT-030, INT-033, INT-039,
 //! INT-043, INT-044, INT-045, PRIV-008, TXT-034.
 
+use laftly_core::api::database_failure;
 use laftly_messaging::api::Language;
 use secrecy::SecretString;
 use sqlx::PgConnection;
@@ -72,7 +73,7 @@ pub(super) async fn open_step(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let open = match r.soon.as_deref() {
         None => Open::HowSoon,
         Some(s) if s == Urgency::ByDay.code() && !r.day => Open::Day,

@@ -7,6 +7,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -32,7 +33,7 @@ pub async fn contact_used_a_code(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PortalsError::Database)
+    .map_err(database_failure(PortalsError::Database))
 }
 
 /// PRIV-032: whether a texted code for `contact` was sent in the 24 hours before `now`.
@@ -53,5 +54,5 @@ pub async fn contact_code_pending(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| PortalsError::Database)
+    .map_err(database_failure(PortalsError::Database))
 }

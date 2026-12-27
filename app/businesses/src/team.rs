@@ -103,8 +103,9 @@ pub enum TeamError {
     NotWaiting,
 }
 
+#[track_caller]
 pub(crate) fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, TeamError> {
-    r.map_err(|_| TeamError::Database)
+    r.map_err(laftly_core::api::database_failure(TeamError::Database))
 }
 
 /// BIZ-043: holds `mailbox` of `business` to the end of the caller's transaction, so

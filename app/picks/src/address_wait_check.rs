@@ -9,6 +9,7 @@
 //! that pick row, so none can commit between this read and the caller's settle.
 //! Requirements: INT-029, PICK-022, SEC-030.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -29,6 +30,6 @@ pub async fn awaiting_address(conn: &mut PgConnection, pick: Uuid) -> Result<boo
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(found.unwrap_or(false))
 }

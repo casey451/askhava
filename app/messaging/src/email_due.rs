@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, enqueue_if_idle,
 };
@@ -344,7 +345,10 @@ async fn complete(
     reply: Option<EmailReply>,
 ) -> Result<(), EmailError> {
     use sqlx::Connection;
-    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
     if !matching || !(status == "sending" || (reply.is_none() && status == "queued")) {
         return Ok(());
@@ -359,7 +363,9 @@ async fn complete(
     } else {
         models::back_off_email(&mut tx, id, now).await?;
     }
-    tx.commit().await.map_err(|_| EmailError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     if let Some(alert) = pending
         && alert.raise(db).await.is_err()
     {
@@ -396,7 +402,10 @@ async fn drop_leased(
     alert: DropAlert,
 ) -> Result<(), EmailError> {
     use sqlx::Connection;
-    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     let (status, _, matching) = models::locked_email(&mut tx, id, Some(leased)).await?;
     if !matching || status != "queued" || !models::drop_email(&mut tx, id, false).await? {
         return Ok(());
@@ -413,7 +422,9 @@ async fn drop_leased(
                 .map_err(|_| EmailError::Database)?;
         }
     }
-    tx.commit().await.map_err(|_| EmailError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(EmailError::Database))
 }
 
 /// Raises one High alert of `kind` on `subject`.

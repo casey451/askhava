@@ -2,6 +2,7 @@
 //!
 //! Requirements: CON-022, CON-035, PRIV-032.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -48,7 +49,7 @@ pub async fn contact_has_messages(
     .fetch_one(tx)
     .await
     .map(Some)
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The per-number opt-out lock of `optout::lock_number`, without waiting; false when another
@@ -68,7 +69,7 @@ async fn try_lock_number(
         )
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
         if !locked {
             return Ok(false);
         }

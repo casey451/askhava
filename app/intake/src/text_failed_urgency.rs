@@ -7,6 +7,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -36,7 +37,7 @@ pub async fn contact_urgent(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     match request {
         Some(conversation) => request_urgent(db, conversation).await,
         None => Ok(false),

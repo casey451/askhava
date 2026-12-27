@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_privacy::api::Vault;
 use sqlx::types::Uuid;
@@ -38,12 +39,15 @@ pub async fn defer_suppression(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| OutboxError::Database)?;
     let hashes: Vec<Vec<u8>> = keys.iter().map(|(_, hash)| hash.to_vec()).collect();
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     lock_number(&mut tx, &keys).await?;
     let id = sqlx::query_scalar!(r#"SELECT gen_random_uuid() AS "id!""#)
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
     let held = sqlx::query!(
         "WITH keys AS (SELECT * FROM UNNEST($1::smallint[], $2::bytea[]) WITH ORDINALITY AS k(v,h,n)) \
           INSERT INTO messaging.suppression_recovery \
@@ -56,7 +60,7 @@ pub async fn defer_suppression(
             SELECT 1 FROM messaging.optout_event e JOIN keys k ON (e.index_version,e.digest)=(k.v,k.h) \
             WHERE e.action='opt_out' AND e.channel=$4 AND e.detected=$5 AND e.effective_at=$6)",
         &versions, &hashes, id, channel.as_str(), how, now.to_sqlx() as _
-    ).execute(&mut *tx).await.map_err(|_| OutboxError::Database)?;
+    ).execute(&mut *tx).await.map_err(database_failure(OutboxError::Database))?;
     if held.rows_affected() != 0 {
         let payload = serde_json::json!({"request": id});
         let mut task = NewTask::new(SUPPRESSION_RECOVERY_KIND, payload, now);
@@ -65,7 +69,9 @@ pub async fn defer_suppression(
             .await
             .map_err(|_| OutboxError::Database)?;
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// CON-015: read before locking to learn the digests. Delete only after taking

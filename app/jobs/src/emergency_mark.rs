@@ -6,6 +6,7 @@
 //! Requirements: INT-006, INT-029, PICK-043, PICK-044.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -46,7 +47,7 @@ pub async fn mark_emergency(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let Some(row) = row else {
         return Ok(false);
     };

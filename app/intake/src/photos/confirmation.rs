@@ -5,6 +5,7 @@
 //! Requirements: CARD-013, INT-044, PRIV-009, SEC-019.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{delete_photo, job_photos};
 use laftly_quotes::api::HomeownerAnswer;
 use sqlx::types::Uuid;
@@ -48,7 +49,7 @@ async fn opener(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// SEC-019: whether `job` was opened by a request of the homeowner whose vault
@@ -95,7 +96,7 @@ async fn confirmed(db: &mut PgConnection, conversation: Uuid) -> Result<Vec<Uuid
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(codes
         .iter()
         .filter_map(|c| Uuid::parse_str(c).ok())
@@ -138,7 +139,10 @@ pub async fn press_photo(
     answer: HomeownerAnswer,
     at: Timestamp,
 ) -> Result<PhotoPress, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let Some(conversation) = opener(&mut tx, job, None).await? else {
         return Ok(PhotoPress::Nothing);
     };
@@ -147,7 +151,9 @@ pub async fn press_photo(
     };
     models::lock_homeowner(&mut tx, homeowner).await?;
     let pressed = pressed(&mut tx, (conversation, job, photo), answer, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(pressed)
 }
 

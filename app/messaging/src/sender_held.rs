@@ -6,6 +6,7 @@
 //! nothing moves and the caller's transaction stays usable. Only digests move, never a number.
 //! Requirements: BIZ-033, CALL-012, PRIV-002.
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -26,7 +27,10 @@ fn taken_or_database(e: &sqlx::Error) -> OutboxError {
 /// [`OutboxError::SenderTaken`] when another waiting phone already holds a digest (nothing
 /// moves), or [`OutboxError::Database`].
 pub async fn sender_hold(db: &mut PgConnection, line: Uuid) -> Result<(), OutboxError> {
-    let mut sp = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut sp = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     sqlx::query!(
         "INSERT INTO messaging.sender_held (line_id, index_version, digest, business_id) \
          SELECT line_id, index_version, digest, business_id FROM messaging.sender_directory \
@@ -42,8 +46,10 @@ pub async fn sender_hold(db: &mut PgConnection, line: Uuid) -> Result<(), Outbox
     )
     .execute(&mut *sp)
     .await
-    .map_err(|_| OutboxError::Database)?;
-    sp.commit().await.map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))?;
+    sp.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// Moves phone `line`'s held digests back into the sender directory, so the phone works (BIZ-033).
@@ -54,7 +60,10 @@ pub async fn sender_hold(db: &mut PgConnection, line: Uuid) -> Result<(), Outbox
 /// [`OutboxError::SenderTaken`] when another phone now holds a digest in the directory (nothing
 /// moves and the phone stays held), or [`OutboxError::Database`].
 pub async fn sender_release(db: &mut PgConnection, line: Uuid) -> Result<(), OutboxError> {
-    let mut sp = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut sp = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     sqlx::query!(
         "INSERT INTO messaging.sender_directory (line_id, index_version, digest, business_id) \
          SELECT line_id, index_version, digest, business_id FROM messaging.sender_held \
@@ -65,7 +74,9 @@ pub async fn sender_release(db: &mut PgConnection, line: Uuid) -> Result<(), Out
     .await
     .map_err(|e| taken_or_database(&e))?;
     sender_drop_held(&mut sp, line).await?;
-    sp.commit().await.map_err(|_| OutboxError::Database)
+    sp.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// Deletes phone `line`'s held digests, if any (BIZ-033): a declined, unlinked or
@@ -79,5 +90,5 @@ pub async fn sender_drop_held(db: &mut PgConnection, line: Uuid) -> Result<(), O
         .execute(db)
         .await
         .map(|_| ())
-        .map_err(|_| OutboxError::Database)
+        .map_err(database_failure(OutboxError::Database))
 }

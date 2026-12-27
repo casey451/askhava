@@ -15,7 +15,7 @@ use sqlx::{Connection, PgConnection};
 use crate::models as m;
 use crate::owner_auth::{
     MIN_OWNER_FACTORS, OwnerAuthError, db, hash_password, normal_code, owner_entry,
-    password_problem, record, recovery_digest, refuse,
+    password_problem, record, recovery_digest, refuse, sql,
 };
 use crate::owner_factors::lock_owner;
 use crate::owner_recovery::method_waiting;
@@ -73,10 +73,10 @@ pub async fn reset_owner_password(
     }
     let hash = hash_password(new)?;
     let (owner, _) = db(m::owner_password(conn).await)?.ok_or(OwnerAuthError::NotOwner)?;
-    let mut tx = db(conn.begin().await)?;
+    let mut tx = sql(conn.begin().await)?;
     db(lock_owner(&mut tx, owner).await)?;
     if !code_ok(&mut tx, owner, (code, vault), now).await? {
-        db(tx.rollback().await)?;
+        sql(tx.rollback().await)?;
         let why = (SecurityEventKind::AuthFailed, COMMAND, None);
         return Err(refuse(conn, why, OwnerAuthError::Refused, now).await?);
     }

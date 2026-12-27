@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -231,7 +232,7 @@ pub(crate) async fn open_conversation(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The homeowner row for `contact`, made at `now` if new.
@@ -248,7 +249,7 @@ pub(crate) async fn homeowner_for(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Opens a request with its consent text queued now; `None` when one is already open (CON-027).
@@ -271,7 +272,7 @@ pub(crate) async fn open(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// One conversation row by ID.
@@ -295,7 +296,7 @@ pub(crate) async fn conversations(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let rows = rows.into_iter().map(|r| ConversationRow {
         id: r.id,
         homeowner_id: r.homeowner_id,
@@ -330,7 +331,7 @@ pub(crate) async fn record_consent(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The consent records of request `conversation`, oldest first (CON-005, CON-007).
@@ -354,7 +355,7 @@ pub(crate) async fn consent_records_of(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| ConsentRecordRow {
@@ -384,7 +385,7 @@ pub(crate) async fn contact_consented(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether request `conversation` has an `sms` consent record of its own, the one predicate that
@@ -400,7 +401,7 @@ pub(crate) async fn sms_consented(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Locks request `conversation`'s row until the transaction ends (`SELECT ... FOR UPDATE`), so two
@@ -417,7 +418,7 @@ pub(crate) async fn lock_conversation(
     .fetch_optional(db)
     .await
     .map(|open| open.unwrap_or(false))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// One terms acceptance's stored values, the request first (TERMS-033).
@@ -458,7 +459,7 @@ pub(crate) async fn insert_acceptance(
     .fetch_optional(db)
     .await
     .map(|row| row.is_some())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The terms acceptances of request `conversation`, oldest first (TERMS-016).
@@ -474,7 +475,7 @@ pub(crate) async fn acceptances(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| TermsAcceptanceRow {
@@ -542,7 +543,7 @@ pub(crate) async fn insert_event(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The emergency events of request `conversation`, oldest first.
@@ -557,7 +558,7 @@ pub(crate) async fn events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| EmergencyEventRow {
@@ -588,7 +589,7 @@ pub(crate) async fn mark_safe(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether `conversation` has a SAFE hold whose INT-004 warning was shown on the page
@@ -605,7 +606,7 @@ pub(crate) async fn page_warned(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The vault contact of the request whose emergency event is inbound text `inbox` (TXT-023):
@@ -622,7 +623,7 @@ pub(crate) async fn event_contact(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Stores one answer to question `question` of `conversation` (INT-030, INT-006, INT-037).
@@ -644,7 +645,7 @@ pub(crate) async fn insert_answer(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The latest stored answer to `question` in `conversation`, if any.
@@ -662,7 +663,7 @@ pub(crate) async fn latest_answer(
     .fetch_optional(db)
     .await
     .map(Option::flatten)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The time of the latest stored answer to `question` in `conversation`, if any.
@@ -680,7 +681,7 @@ pub(crate) async fn latest_answer_time(
     .fetch_one(db)
     .await
     .map(|t| t.map(|t| t.to_jiff()))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether a question that can be asked more than once in one request is open: it was asked, and
@@ -724,7 +725,7 @@ pub(crate) async fn release_state(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(database_failure(IntakeError::Database))?
     .ok_or(IntakeError::UnknownRequest)
 }
 
@@ -741,7 +742,7 @@ pub(crate) async fn lock_homeowner(
     .fetch_one(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-032, INT-049: use the same lock order as job opening and carrier replies.
@@ -769,7 +770,7 @@ pub(crate) async fn conversation_state(
     .fetch_optional(db)
     .await
     .map(|r| r.map(|r| (r.homeowner_id, r.open)))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The active job stored under any of `kinds` (`job.<trade>.<property>`) in an open request of
@@ -788,7 +789,7 @@ pub(crate) async fn active_job(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(hex.flatten().and_then(|h| Uuid::parse_str(&h).ok()))
 }
 
@@ -809,7 +810,7 @@ pub(crate) async fn newest_job(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(row.and_then(|r| Some((Uuid::parse_str(&r.choice?).ok()?, r.last.to_jiff()))))
 }
 
@@ -831,7 +832,7 @@ pub(crate) async fn insert_plain(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The IDs of every job the request opened: its job links and its first job (INT-038).
@@ -846,7 +847,7 @@ pub(crate) async fn request_jobs(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(linked_jobs(links))
 }
 
@@ -876,14 +877,14 @@ pub(crate) async fn close_request(
     )
     .execute(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "DELETE FROM intake.intake_answer WHERE conversation_id = $1 AND question_id LIKE 'job.%'",
         conversation
     )
     .execute(&mut *db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     crate::safe_again::expire_asks(db, conversation).await?;
     if request_jobs(db, conversation).await?.is_empty() {
         laftly_quotes::api::purge_job_text(db, conversation)
@@ -901,35 +902,34 @@ pub(crate) async fn purge_request(
     conversation: Uuid,
     homeowner: Uuid,
 ) -> Result<(), IntakeError> {
-    let err = |_| IntakeError::Database;
     sqlx::query!(
         "DELETE FROM intake.intake_answer WHERE conversation_id = $1",
         conversation
     )
     .execute(&mut *db)
     .await
-    .map_err(err)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "DELETE FROM intake.emergency_event WHERE conversation_id = $1",
         conversation
     )
     .execute(&mut *db)
     .await
-    .map_err(err)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "DELETE FROM intake.recruiting_demand WHERE conversation_id = $1",
         conversation
     )
     .execute(&mut *db)
     .await
-    .map_err(err)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "DELETE FROM intake.property WHERE homeowner_id = $1",
         homeowner
     )
     .execute(db)
     .await
-    .map_err(err)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(())
 }
 
@@ -944,7 +944,7 @@ pub(crate) async fn latest_property(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Sets request `conversation`'s first job if it has none (`conversation.job_id`) and records
@@ -956,7 +956,6 @@ pub(crate) async fn set_first_job(
     conversation: Uuid,
     job: Uuid,
 ) -> Result<(), IntakeError> {
-    let err = |_| IntakeError::Database;
     sqlx::query!(
         "UPDATE intake.conversation SET job_id = COALESCE(job_id, $2) WHERE id = $1",
         conversation,
@@ -964,7 +963,7 @@ pub(crate) async fn set_first_job(
     )
     .execute(&mut *db)
     .await
-    .map_err(err)?;
+    .map_err(database_failure(IntakeError::Database))?;
     sqlx::query!(
         "INSERT INTO intake.request_job (conversation_id, job_id, opened_at) \
          SELECT $1, $2, COALESCE((SELECT max(answered_at) FROM intake.intake_answer \
@@ -977,7 +976,7 @@ pub(crate) async fn set_first_job(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(err)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Records one request no business covers yet (INT-017, OPS-041).
@@ -999,7 +998,7 @@ pub(crate) async fn insert_demand(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The recruiting-demand rows of request `conversation`, oldest first (INT-017).
@@ -1014,7 +1013,7 @@ pub(crate) async fn demand_rows(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| RecruitingDemandRow {
@@ -1042,7 +1041,7 @@ pub(crate) async fn recipient(
     .fetch_optional(db)
     .await
     .map(|r| r.map(|r| (r.contact_id, r.language)))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The open request that opened job `job` and its homeowner, if any (JOB-019's close button).
@@ -1060,7 +1059,7 @@ pub(crate) async fn request_of_job(
     .fetch_optional(db)
     .await
     .map(|r| r.map(|r| (r.id, r.homeowner_id)))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Marks job `job` of request `conversation` paused by the homeowner from inbox row `inbox` at
@@ -1083,7 +1082,7 @@ pub(crate) async fn insert_pause(
     .execute(db)
     .await
     .map(|r| r.rows_affected() > 0)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether job `job` has an open homeowner pause (CON-029).
@@ -1095,7 +1094,7 @@ pub(crate) async fn is_paused(db: &mut PgConnection, job: Uuid) -> Result<bool, 
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// `intake.golden_result` (`0083_intake_golden_result.sql`): one golden-set run per catalog
@@ -1128,7 +1127,7 @@ pub(crate) async fn insert_golden(
     .execute(db)
     .await
     .map(|r| r.rows_affected() == 1)
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// Whether `intake.golden_result` already holds a run for `version` (OPS-040).
@@ -1142,7 +1141,7 @@ pub(crate) async fn golden_exists(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-049, PRIV-028: stores the homeowner's property with the vault contact, the town and the
@@ -1164,7 +1163,7 @@ pub(crate) async fn insert_property(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-049, CARD-001: read the town of the exact property selected by [`release_state`].
@@ -1175,5 +1174,5 @@ pub(crate) async fn property_town(
     sqlx::query_scalar!("SELECT town FROM intake.property WHERE id = $1", property)
         .fetch_optional(db)
         .await
-        .map_err(|_| IntakeError::Database)
+        .map_err(database_failure(IntakeError::Database))
 }
