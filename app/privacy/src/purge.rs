@@ -48,8 +48,8 @@ const ALERT_FAILED: HandlerError =
 /// The High alert a photo object delete's last failed attempt raises (PRIV-009).
 pub const PHOTO_DELETE_FAILED_ALERT: &str = "privacy.photo_delete_failed";
 
-fn db_err(_: sqlx::Error) -> VaultError {
-    VaultError::Database
+fn db_err(error: sqlx::Error) -> VaultError {
+    laftly_core::api::database_failure(VaultError::Database)(error)
 }
 
 /// PRIV-007: takes the retention advisory key exclusively until the caller's transaction

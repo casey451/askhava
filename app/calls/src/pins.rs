@@ -15,6 +15,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::PoolNumber;
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{
     Field, Purpose, Readback, Reader, Vault, VaultError, find_by_phone, read_contact,
     read_for_readback,
@@ -312,10 +313,15 @@ async fn judge(
         }
         return Ok((step, None));
     }
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     models::lock_tries(&mut tx, &key).await?;
     let judged = judge_try(&mut tx, &key, (party, v), started).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(judged)
 }
 
@@ -339,7 +345,10 @@ async fn judge_try(
     }
     let today = models::tries_today(tx, key).await?;
     let lines = lines_on(tx, v.call.pool_number).await?;
-    let mut alerted = tx.begin().await.map_err(|_| CallsError::Database)?;
+    let mut alerted = tx
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     if last_chance(v.try_no, today) {
         pin_alert(&mut alerted, first_line(&lines)).await?;
     }
@@ -349,7 +358,7 @@ async fn judge_try(
     } else {
         alerted.rollback().await
     };
-    kept.map_err(|_| CallsError::Database)?;
+    kept.map_err(database_failure(CallsError::Database))?;
     let line = match step {
         Step::Connect(_) | Step::Refuse | Step::AskPin => return Ok((step, None)),
         Step::ReadBack(line) => Some(line).filter(|l| started.is_none_or(|s| s == *l)),
@@ -408,7 +417,7 @@ async fn record_readback_try(
     )
     .fetch_optional(tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(row.is_some())
 }
 
@@ -425,7 +434,7 @@ async fn readback_line(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(row.flatten())
 }
 

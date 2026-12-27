@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::AiError;
@@ -38,7 +39,7 @@ pub async fn ai_figures(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(AiFigures {
         calls: r.calls,
         errors: r.errors,

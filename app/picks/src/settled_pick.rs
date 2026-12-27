@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -66,7 +67,7 @@ pub async fn settled_picks(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let picks = rows.into_iter().map(|r| {
         let (pick, business) = r.id.zip(r.business_id)?;
         Some(SettledPick { pick, business })

@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -71,7 +72,7 @@ pub async fn requests_by_source(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// OPS-039: the requests opened at or after `from` and before `to`, those that reached the card
@@ -103,7 +104,7 @@ pub async fn intake_completion(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let mut out = IntakeCompletion {
         started: 0,
         reached_card: 0,
@@ -154,5 +155,5 @@ pub async fn cards_approved(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }

@@ -5,6 +5,7 @@
 //! which this crate can't read.
 //! Requirements: CARD-019, CARD-023, PICK-051, SEC-019.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -81,7 +82,7 @@ pub async fn quote_standing(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(match own {
         Some(row) if row.withdrawn => QuoteStanding::Withdrawn,
         Some(row) if row.confirmed => QuoteStanding::Standing,

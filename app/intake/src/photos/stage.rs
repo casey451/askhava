@@ -5,6 +5,7 @@
 //! Requirements: INT-044, INT-045.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -78,7 +79,7 @@ pub(super) async fn stage_prefix(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(if first == Some(job) {
         String::new()
     } else {
@@ -116,7 +117,7 @@ pub(super) async fn stage(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     let has = |m: &str| have.iter().any(|h| h == &format!("{prefix}{m}"));
     let design = crate::design::is_design_category(about.trade);
     Ok(match () {

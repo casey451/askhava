@@ -18,6 +18,7 @@ use laftly_businesses::api::{
     set_open_cards_times,
 };
 use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use laftly_payments::api::{
     BusinessId, DISPUTE_FEE_CENTS, EntryKind, SavedCard, Statement, save_card, set_fee_limit,
 };
@@ -360,7 +361,7 @@ pub async fn save_home_links(
         return Err(LinksChangeError::Role);
     }
     let links = (check_links(opener, google, yelp).await).map_err(LinksChangeError::Refused)?;
-    let mut db = (pool.acquire().await).map_err(|_| LinksChangeError::Database)?;
+    let mut db = (pool.acquire().await).map_err(database_failure(LinksChangeError::Database))?;
     save_review_links(&mut db, principal.business, &links)
         .await
         .map_err(|_| LinksChangeError::Database)?;
@@ -472,7 +473,7 @@ pub async fn inbox_shared(db: &mut PgConnection, member: Uuid) -> Result<bool, S
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| SharedInboxError::Database)?;
+    .map_err(database_failure(SharedInboxError::Database))?;
     Ok(shared.unwrap_or(false))
 }
 
@@ -510,7 +511,7 @@ pub async fn set_inbox_shared(
     )
     .execute(db)
     .await
-    .map_err(|_| SharedInboxError::Database)?;
+    .map_err(database_failure(SharedInboxError::Database))?;
     Ok(())
 }
 

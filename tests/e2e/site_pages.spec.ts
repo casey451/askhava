@@ -76,3 +76,21 @@ test("TD-WEB-01 TD-WEB-09 WEB-002 WEB-026: the how-it-works pages in English and
   await expect(page.locator("footer")).toContainText(`${BRAND} no es contratista y no realiza, cotiza ni supervisa trabajos.`);
   await expect(page.locator("script")).toHaveCount(0);
 });
+
+test("WEB-019 WEB-026 TERMS-018: Spanish drafts flag pending review and English quote links", async ({ page }) => {
+  const notice = "Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.";
+  for (const path of ["/es", "/es/how-it-works", "/es/business", "/es/your-data", "/es/business-data", "/b/signup?lang=es"]) {
+    expect((await page.goto(path))?.status(), path).toBe(200);
+    await expect(page.getByText(notice)).toBeVisible();
+    if (path.startsWith("/es")) {
+      const links = page.locator("a[href='/request']");
+      await expect(links.first()).toBeVisible();
+      for (const link of await links.all()) {
+        await expect(link).toHaveAttribute("hreflang", "en");
+        await expect(link).toContainText("(en inglés)");
+      }
+    }
+  }
+  await page.goto("/");
+  await expect(page.getByText(notice)).toHaveCount(0);
+});

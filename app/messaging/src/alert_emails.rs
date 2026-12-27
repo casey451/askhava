@@ -14,6 +14,7 @@ use std::sync::Arc;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::EmailAdapter;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, HandlerError, NewTask, Ran, Registry, TaskError, enqueue};
 use laftly_ops::api::{
     DaytimePush, EMAIL_LIMIT_ALERT, HEALTH_ALERT, OWNER_RECOVERY_ALERT, OWNER_RESET_ALERT,
@@ -497,5 +498,7 @@ async fn run_hourly_checks(
 
 /// Acquire only for the database operation. Never hold a checkout across alert delivery.
 async fn checkout(pool: &PgPool) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>, EmailError> {
-    pool.acquire().await.map_err(|_| EmailError::Database)
+    pool.acquire()
+        .await
+        .map_err(database_failure(EmailError::Database))
 }

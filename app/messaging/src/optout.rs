@@ -16,6 +16,7 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{SentText, SmsAdapter};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue as enqueue_task};
 use laftly_ops::api::{NewAlert, Severity, Switch, is_paused, raise_alert, raise_kind_once};
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
@@ -222,7 +223,10 @@ async fn apply_inbound(
     (now, missing): (Timestamp, MissingInbox),
 ) -> Result<Outcome, OutboxError> {
     let digests = digests(vault, msg.phone)?;
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     let sender = reply_recipient(&mut tx, vault, msg).await?;
     lock_number(&mut tx, &digests).await?;
     let received = record_contact(&mut tx, (msg, sender), (now, missing)).await?;
@@ -258,7 +262,9 @@ async fn apply_inbound(
             alert: alert(&mut tx, msg).await?,
         },
     };
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(outcome)
 }
 
@@ -345,7 +351,7 @@ async fn opted_out_after(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Who a reply to `msg` goes to (TXT-035, CON-009, CON-018): a homeowner's vault contact, or for a
@@ -383,7 +389,7 @@ async fn record_contact(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let synthetic = match missing {
         MissingInbox::ReceivedNow => Some(now.to_sqlx()),
         MissingInbox::FailClosed => None,
@@ -404,7 +410,7 @@ async fn record_contact(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(received.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
@@ -509,9 +515,14 @@ pub async fn suppress(
     now: Timestamp,
 ) -> Result<bool, OutboxError> {
     let digests = digests(vault, phone)?;
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     let added = suppress_indexed(&mut tx, &digests, (channel, how), now).await?;
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(added)
 }
 
@@ -679,7 +690,10 @@ async fn block_and_list(
     digests: service::Digests<'_>,
     now: Timestamp,
 ) -> Result<(), OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     lock_number(&mut tx, digests).await?;
     record_locked(
         &mut tx,
@@ -689,7 +703,9 @@ async fn block_and_list(
     )
     .await?;
     models::block(&mut tx, id).await?;
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))
 }
 
 /// CON-028: whether inbox row `inbox` is the text whose opt-out put `phone` on the list
@@ -718,7 +734,7 @@ pub async fn listed_by(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// The digests of `phone` under the homeowner-phone index key, one per key version, active first,
@@ -750,7 +766,7 @@ pub(crate) async fn lock_number(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
     }
     Ok(())
 }
@@ -828,7 +844,7 @@ pub async fn still_unlisted(tx: &mut PgConnection, key: &ListingKey) -> Result<b
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(!held)
 }
 

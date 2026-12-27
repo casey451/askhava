@@ -24,6 +24,7 @@ use axum::response::{IntoResponse, IntoResponseParts, Response, ResponseParts};
 use axum_extra::extract::cookie::CookieJar;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{ClientIpPolicy, Clock};
 use laftly_ops::api::{NewAlert, Severity, raise_alert};
 use serde::de::{DeserializeOwned, IgnoredAny};
@@ -629,7 +630,10 @@ pub async fn record_security_event(
         actor_ref = actor_ref.as_deref(),
         "security event"
     );
-    let mut tx = db.begin().await.map_err(|_| PortalsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     // The lock comes first, in its own statement, so the count below sees every event committed
     // before it.
     sqlx::query_scalar!(
@@ -638,20 +642,30 @@ pub async fn record_security_event(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| PortalsError::Database)?;
-    let failed = |_| PortalsError::Database;
+    .map_err(database_failure(PortalsError::Database))?;
     // The row and its alert share a savepoint. A failed alert insert rolls both back and
     // the row is stored again without the mark, so the next event retries the alert.
-    let mut step = tx.begin().await.map_err(failed)?;
+    let mut step = tx
+        .begin()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     let alert = store_event(&mut step, event, now, EVENTS_PER_HOUR_ALERT).await?;
     if alert && !raise_burst(&mut step, event.kind).await {
-        step.rollback().await.map_err(failed)?;
+        step.rollback()
+            .await
+            .map_err(database_failure(PortalsError::Database))?;
         store_event(&mut tx, event, now, i64::MAX).await?;
-        tx.commit().await.map_err(failed)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(PortalsError::Database))?;
         return Err(PortalsError::Alert);
     }
-    step.commit().await.map_err(failed)?;
-    tx.commit().await.map_err(failed)?;
+    step.commit()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     Ok(alert)
 }
 
@@ -712,7 +726,7 @@ async fn store_event(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| PortalsError::Database)
+    .map_err(database_failure(PortalsError::Database))
 }
 
 /// The request ID and client address of a request, for its security events; the address only

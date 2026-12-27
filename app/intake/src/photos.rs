@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use laftly_catalog::api::photo_asks;
+use laftly_core::api::database_failure;
 use laftly_core::api::{IdSecret, brand};
 use laftly_jobs::api::job_number;
 use laftly_messaging::api::Language;
@@ -149,7 +150,7 @@ async fn choices(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// The job's photos, oldest first, split into the one shown and waiting for her answer and those
@@ -565,6 +566,6 @@ pub(crate) async fn picture_request(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(row.map(|r| (r.conversation_id, r.answered_at.to_jiff())))
 }

@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::job_facts;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -36,7 +37,10 @@ pub async fn submit_quote_with_facts(
     facts: &QuoteFacts,
     now: Timestamp,
 ) -> Result<Submitted, QuotesError> {
-    let mut tx = db.begin().await.map_err(|_| QuotesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     let submitted = submit_quote(&mut tx, (job, business), quote, now).await?;
     if submitted != Submitted::Saved {
         return Ok(submitted);
@@ -64,8 +68,10 @@ pub async fn submit_quote_with_facts(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| QuotesError::Database)?;
-    tx.commit().await.map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(QuotesError::Database))?;
     Ok(Submitted::Saved)
 }
 
@@ -108,7 +114,7 @@ pub async fn stored_facts_of(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let mut stored = HashMap::with_capacity(rows.len());
     for r in rows {
         let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
@@ -144,7 +150,7 @@ pub async fn last_facts(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let Some(r) = row else { return Ok(None) };
     let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
     facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())

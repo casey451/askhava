@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -47,7 +48,7 @@ pub async fn contact_ids_in_use(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     Ok(ContactIds { mailboxes, lines })
 }
 
@@ -82,5 +83,5 @@ async fn mailboxes_in_use(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| BusinessesError::Database)
+    .map_err(database_failure(BusinessesError::Database))
 }

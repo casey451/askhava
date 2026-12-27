@@ -11,6 +11,7 @@
 //! Only opaque IDs and digests pass through here.
 //! Requirements: CON-022, CON-036, PRIV-002.
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -48,7 +49,7 @@ pub async fn due_numbers(db: &mut PgConnection, limit: i64) -> Result<Vec<Uuid>,
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Up to `limit` homeowner-phone digests, with their index version, whose newest opt-out or START
@@ -82,7 +83,7 @@ pub async fn quiet_optout_digests(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     rows.into_iter()
         .map(|row| {
             let version = u16::try_from(row.index_version).map_err(|_| OutboxError::Database)?;
@@ -110,7 +111,7 @@ pub async fn without_messages(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// CON-022: exclude inserts via the writers' shared lock. Lock existing rows against
@@ -131,7 +132,7 @@ pub async fn try_lock_message_log(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     if !locked {
         return Ok(false);
     }
@@ -146,7 +147,7 @@ pub async fn try_lock_message_log(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Deletes the opt-out events of `contact`'s number (found by `digests`, its homeowner-phone
@@ -173,7 +174,7 @@ pub async fn purge_optout_events(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }
 
 /// Deletes `contact`'s message log once its last message is past CON-022's 5 years: its outbox
@@ -189,7 +190,10 @@ pub async fn delete_message_log(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<DeletedLog, OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     if !try_lock_message_log(&mut tx, contact).await? || !log_due(&mut tx, contact).await? {
         return Ok(DeletedLog::default());
     }
@@ -207,8 +211,10 @@ pub async fn delete_message_log(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| OutboxError::Database)?;
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(DeletedLog { outbox, inbox })
 }
 
@@ -226,7 +232,7 @@ async fn log_due(db: &mut PgConnection, contact: Uuid) -> Result<bool, OutboxErr
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(due.unwrap_or(false))
 }
 
@@ -240,7 +246,7 @@ async fn delete_outbox(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     sqlx::query!(
         "WITH retry AS (DELETE FROM messaging.text_retry t WHERE t.outbox_id = ANY ($1)), \
          notice AS (DELETE FROM messaging.portal_notice n WHERE n.outbox_id = ANY ($1)) \
@@ -250,10 +256,10 @@ async fn delete_outbox(db: &mut PgConnection, contact: Uuid) -> Result<Vec<Uuid>
     )
     .execute(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     sqlx::query!("DELETE FROM messaging.outbox o WHERE o.id = ANY ($1)", &ids)
         .execute(db)
         .await
-        .map_err(|_| OutboxError::Database)?;
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(ids)
 }

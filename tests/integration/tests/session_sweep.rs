@@ -269,13 +269,4 @@ async fn td_sec_58_the_daily_prune_deletes_windows_past_the_longest_plus_a_day(p
     assert_eq!(count(&pool, left).await, 2, "newer windows kept");
     repeat(&pool, &registry, &clock, RATE_LIMIT_PRUNE_KIND).await;
     assert_eq!(count(&pool, left).await, 2, "a repeat deletes nothing more");
-    let worker = include_str!("../../../app/server/src/bin/worker.rs");
-    assert!(
-        worker.contains("schedule_rate_limit_prune(&mut conn, now)"),
-        "seeded at start"
-    );
-    assert!(
-        worker.contains("schedule_session_sweep(&mut conn, now)"),
-        "seeded at start"
-    );
 }

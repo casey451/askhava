@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -48,7 +49,7 @@ pub async fn of_jobs(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let given = rows.into_iter().map(|r| {
         let feedback = GivenFeedback {
             body: r.body,

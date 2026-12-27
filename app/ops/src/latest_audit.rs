@@ -3,6 +3,7 @@
 //! `recovery`.
 //! Requirements: OPS-008, OPS-013, PRIV-028.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::audit_subjects::AuditSubject;
@@ -32,7 +33,7 @@ pub async fn latest_audit(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(row.map(|r| AuditSubject {
         subject_kind: r.subject_kind,
         subject_id: r.subject_id,

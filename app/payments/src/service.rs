@@ -14,6 +14,7 @@
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{IdempotencyKey, PaymentsAdapter};
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -45,7 +46,7 @@ pub async fn customer_of(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     id.as_deref().map(CustomerId::parse).transpose()
 }
 
@@ -62,7 +63,10 @@ pub async fn ensure_customer(
     id_secret: &SecretString,
     business: BusinessId,
 ) -> Result<CustomerId, CardError> {
-    let mut conn = pool.acquire().await.map_err(|_| CardError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CardError::Database))?;
     if let Some(found) = customer_of(&mut conn, business).await? {
         return Ok(found);
     }
@@ -75,7 +79,10 @@ pub async fn ensure_customer(
         .await
         .map_err(|_| CardError::Stripe)?;
     let customer = CustomerId::parse(&created)?;
-    let mut conn = pool.acquire().await.map_err(|_| CardError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(CardError::Database))?;
     sqlx::query!(
         "INSERT INTO payments.customer (business_id, stripe_customer_id) VALUES ($1, $2)
          ON CONFLICT (business_id) DO NOTHING",
@@ -84,7 +91,7 @@ pub async fn ensure_customer(
     )
     .execute(&mut *conn)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     customer_of(&mut conn, business)
         .await?
         .ok_or(CardError::Database)
@@ -117,7 +124,10 @@ pub async fn save_card(
     card: &SavedCard,
     accepted_at: Timestamp,
 ) -> Result<Saved, CardError> {
-    let mut tx = conn.begin().await.map_err(|_| CardError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(CardError::Database))?;
     if customer_of(&mut tx, business).await?.is_none() {
         return Err(CardError::NoCustomer);
     }
@@ -127,13 +137,17 @@ pub async fn save_card(
     }
     if !insert_card(&mut tx, business, card, accepted_at).await? {
         // The other save won. Discard our acceptance before reading its owner.
-        tx.rollback().await.map_err(|_| CardError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(CardError::Database))?;
         // If no owner is visible, a successful replay cannot be established.
         return existing_card(conn, business, card)
             .await?
             .ok_or(CardError::Database);
     }
-    tx.commit().await.map_err(|_| CardError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CardError::Database))?;
     Ok(Saved::New)
 }
 
@@ -149,7 +163,7 @@ async fn existing_card(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     match owner {
         Some(id) if id == business.0 => Ok(Some(Saved::Already)),
         Some(_) => Err(CardError::OtherBusiness),
@@ -174,7 +188,7 @@ async fn insert_card(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     let inserted = sqlx::query!(
         "INSERT INTO payments.payment_method (stripe_payment_method_id, business_id,
            authorization_id, method_type, usage, brand, last4, saved_at)
@@ -189,7 +203,7 @@ async fn insert_card(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     Ok(inserted.rows_affected() == 1)
 }
 
@@ -245,11 +259,14 @@ pub async fn switch_fee_mode(
     owner: Uuid,
     to: FeeMode,
 ) -> Result<Option<FeeTerms>, ConfirmError> {
-    let mut tx = conn.begin().await.map_err(|_| ConfirmError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(ConfirmError::Database))?;
     let row = sqlx::query!("SELECT mode, authorization_version FROM payments.fee_terms FOR UPDATE")
         .fetch_one(&mut *tx)
         .await
-        .map_err(|_| ConfirmError::Database)?;
+        .map_err(database_failure(ConfirmError::Database))?;
     let from = if row.mode == FeeMode::Flat.code() {
         FeeMode::Flat
     } else {
@@ -279,8 +296,10 @@ pub async fn switch_fee_mode(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| ConfirmError::Database)?;
-    tx.commit().await.map_err(|_| ConfirmError::Database)?;
+    .map_err(database_failure(ConfirmError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ConfirmError::Database))?;
     Ok(Some(next))
 }
 
@@ -310,7 +329,7 @@ pub async fn accept_authorization(
     )
     .execute(conn)
     .await
-    .map_err(|_| CardError::Database)?;
+    .map_err(database_failure(CardError::Database))?;
     Ok(())
 }
 
@@ -383,7 +402,7 @@ pub async fn may_confirm(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| ConfirmError::Database)?;
+    .map_err(database_failure(ConfirmError::Database))?;
     let accepted: Vec<(i32, &str)> = rows
         .iter()
         .map(|row| (row.version, row.text.as_str()))

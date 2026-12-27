@@ -90,6 +90,15 @@ async fn l1493_a_run_that_could_not_show_the_secrets_can_be_repeated(pool: PgPoo
         assert!(!said.contains("Authenticator secret"), "no secret there");
     }
     let shown = bootstrap(&pool, Stdio::piped());
+    // LIC-001: even successful owner setup must leave the catalog load to the web process.
+    let mut db = pool.acquire().await.expect("catalog connection");
+    assert!(
+        laftly_catalog::api::enabled_categories(&mut db)
+            .await
+            .expect("catalog")
+            .is_empty()
+    );
+    drop(db);
     assert!(shown.status.success(), "the second run works");
     let text = String::from_utf8_lossy(&shown.stdout);
     let codes = text

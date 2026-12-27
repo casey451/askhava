@@ -13,6 +13,7 @@ use jiff::civil::Date;
 use jiff::tz::{TimeZone, offset};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
 use laftly_ops::api::{AuditEntry, Severity, audit_once, raise_alert_once_a_day};
 use serde_json::json;
@@ -101,7 +102,7 @@ pub async fn email_days(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| EmailDay {
@@ -148,7 +149,10 @@ async fn alert_for_days(
     db: &mut PgConnection,
     days: impl Iterator<Item = EmailDay> + Send,
 ) -> Result<Option<Uuid>, OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     let mut new = false;
     for day in days.filter(|day| day.deferrals_too_high()) {
         new |= audit_once(&mut tx, &breach(day.day))
@@ -161,7 +165,9 @@ async fn alert_for_days(
     let alert = raise_alert_once_a_day(&mut tx, DEFERRAL_ALERT, Severity::High)
         .await
         .map_err(|_| OutboxError::Database)?;
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OutboxError::Database))?;
     Ok(alert)
 }
 

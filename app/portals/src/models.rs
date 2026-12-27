@@ -31,8 +31,9 @@ fn digest(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, PortalsError> {
-    result.map_err(|_| PortalsError::Database)
+    result.map_err(laftly_core::api::database_failure(PortalsError::Database))
 }
 
 /// Stores the link `token` for `member` of `business`, made at `now`, ending at `expires`.

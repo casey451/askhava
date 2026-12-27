@@ -8,6 +8,7 @@
 //! Requirements: BIZ-038, CARD-005, CARD-008, CARD-010, CARD-019, CARD-023, INT-045, INT-046,
 //! JOB-010, PICK-022, PICK-057, PRIV-006.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -193,7 +194,7 @@ pub async fn job_trade(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// INT-046: the card's concept image, read from the card itself: when the card's last

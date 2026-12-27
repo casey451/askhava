@@ -133,8 +133,9 @@ fn sha256(text: &str) -> [u8; 32] {
     Sha256::digest(text.as_bytes()).into()
 }
 
-fn db<T, E>(r: Result<T, E>) -> Result<T, ReplayError> {
-    r.map_err(|_| ReplayError::Database)
+#[track_caller]
+fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ReplayError> {
+    r.map_err(laftly_core::api::database_failure(ReplayError::Database))
 }
 
 fn numbers(lines: &Lines) -> Vec<String> {
@@ -382,7 +383,9 @@ async fn mark_locked(
     .execute(&mut *tx)
     .await)?;
     let entry = AuditEntry::status_change(Actor::System, ("messaging.outbox", row), from, "sent");
-    db(audit(&mut tx, &entry).await)?;
+    audit(&mut tx, &entry)
+        .await
+        .map_err(|_| ReplayError::Database)?;
     crate::handlers::catch_up(&mut tx, row, sid, sent_at).await;
     db(tx.commit().await)?;
     Ok(ReplaySent::Marked)

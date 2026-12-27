@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::BusinessesError;
@@ -50,7 +51,7 @@ pub async fn resolve_source_code(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     Ok(stored.unwrap_or_else(|| WEB_SOURCE.to_owned()))
 }
 
@@ -74,7 +75,7 @@ pub async fn register_source_code(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| BusinessesError::Database)
+    .map_err(database_failure(BusinessesError::Database))
 }
 
 #[cfg(test)]

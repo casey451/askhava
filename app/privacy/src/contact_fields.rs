@@ -65,8 +65,8 @@ pub async fn set_name_address(
     tx.commit().await.map_err(db_err)
 }
 
-fn db_err(_: sqlx::Error) -> VaultError {
-    VaultError::Database
+fn db_err(error: sqlx::Error) -> VaultError {
+    laftly_core::api::database_failure(VaultError::Database)(error)
 }
 
 /// TD-PRIV-30: fake data only.

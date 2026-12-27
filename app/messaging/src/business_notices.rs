@@ -49,6 +49,7 @@ use std::sync::Arc;
 use askama::Template;
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, NewTask, TEXTING_CLOSE_HOUR,
     TEXTING_OPEN_HOUR, link_token,
@@ -825,7 +826,7 @@ pub async fn card_notices_accepted(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| EmailError::Database)?;
+    .map_err(database_failure(EmailError::Database))?;
     u32::try_from(accepted).map_err(|_| EmailError::Database)
 }
 

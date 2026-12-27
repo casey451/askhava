@@ -601,6 +601,18 @@ async fn td_job_18_a_paid_clearing_connects_and_queues_the_check_ins(pool: PgPoo
         2,
         "day 3 and day 14"
     );
+    // TD-JOB-14: two deliveries for the same pick still queue just one set of follow-ups.
+    let steps = of(
+        &queued,
+        laftly_picks::api::UNREACHABLE_STEP_KIND,
+        ("pick", pick),
+    );
+    let mut names: Vec<_> = steps
+        .iter()
+        .map(|t| t.payload["step"].as_str().expect("step"))
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, ["at_72", "at_96", "reminders", "reminders"]);
     let last = history(&pool, job).await.pop();
     assert_eq!(last.as_deref(), Some("payment_pending>connected"));
     returned(&pool, job, hours(2)).await;

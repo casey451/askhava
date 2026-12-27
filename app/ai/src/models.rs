@@ -9,6 +9,7 @@ use std::future::Future;
 use std::time::Duration;
 
 use laftly_adapters::api::{AdapterError, AiAdapter, IdempotencyKey};
+use laftly_core::api::database_failure;
 use laftly_core::api::{SettingsError, brand};
 use secrecy::SecretString;
 use serde::{Serialize, Serializer};
@@ -490,7 +491,7 @@ pub async fn calls_today(db: &mut PgConnection) -> Result<i64, AiError> {
     )
     .fetch_one(db)
     .await
-    .map_err(|_| AiError::Database)
+    .map_err(database_failure(AiError::Database))
 }
 
 /// Claims today's alert of kind `alert` in one statement, so each kind alerts once a day even
@@ -504,7 +505,7 @@ pub(crate) async fn claim_alert(db: &mut PgConnection, alert: &str) -> Result<bo
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| AiError::Database)?;
+    .map_err(database_failure(AiError::Database))?;
     Ok(claimed.is_some())
 }
 
@@ -538,5 +539,5 @@ pub(crate) async fn insert_call(
     .execute(db)
     .await
     .map(|_| ())
-    .map_err(|_| AiError::Database)
+    .map_err(database_failure(AiError::Database))
 }

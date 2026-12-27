@@ -5,6 +5,7 @@
 //! Requirements: CON-022, CON-034, PRIV-031.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -25,7 +26,7 @@ pub async fn help_keyword_of(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(at.map(jiff_sqlx::Timestamp::to_jiff))
 }
 
@@ -46,6 +47,6 @@ pub async fn contact_created_at(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(at.map(jiff_sqlx::Timestamp::to_jiff))
 }

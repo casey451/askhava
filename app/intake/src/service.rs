@@ -13,6 +13,7 @@ use laftly_ai::api::{
     AiConfig, AiOff, CallScope, Intake, IntakeCall, IntakeReading, OpenTrades, Origin, Transport,
     read_scoped,
 };
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{
     Claimed, Environment, HandlerError, NewTask, enqueue as enqueue_task, sha256_hex,
 };
@@ -202,12 +203,12 @@ async fn handle(
     if open.is_none() && check == Check::Clear && shows_business_intent(msg.inbound.words) {
         return business_reply(db, &step).await;
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let done = match open {
         None => open_request(&mut tx, &step, &decided).await?,
         Some(id) => Some(into_open(&mut tx, &step, (id, sent), (&inbound, decided.then)).await?),
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     if let Some(done) = done {
         return Ok(done);
     }
@@ -217,10 +218,10 @@ async fn handle(
         .await?
         .ok_or(IntakeError::Database)?;
     let sent = consent_sent(db, Some(id)).await?;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let then = plan(sent, &inbound, settings).then;
     let done = into_open(&mut tx, &step, (id, sent), (&inbound, then)).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(done)
 }
 
@@ -323,13 +324,13 @@ pub async fn receive_answer(
     settings: Settings,
     asked: Asked,
 ) -> Result<Handled, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let handled = handle(&mut tx, secret, msg, settings, asked).await?;
     let sent = handled.texts.iter().find(|q| is_consent(q.template));
     if let (Some(consent), Some(id)) = (sent, handled.conversation) {
         record_sms(&mut tx, *consent, (id, msg)).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(handled)
 }
 
@@ -396,12 +397,12 @@ async fn business_reply(
     let inbound = step.msg.inbound;
     let wanted = wanted_language(inbound.words, inbound.ai_spanish);
     let language = consent_language(wanted, step.settings.spanish_conversations_on);
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     request_text(&mut tx, None, TextKind::BusinessSignup).await?;
     let subject = [step.msg.inbox_id];
     let text = (BUSINESS_SIGNUP_TEMPLATE, language);
     let queued = queue(&mut tx, step, text, &subject, &[]).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(handled(None, vec![queued], Then::Nothing, Screened::Clear))
 }
 
@@ -607,15 +608,15 @@ async fn call_back(
     (contact, inbox): (Uuid, Uuid),
     at: Timestamp,
 ) -> Result<(), IntakeError> {
-    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut sp = tx.begin().await.map_err(dberr(IntakeError::Database))?;
     let subject = ("privacy.contact", contact);
     if raise_alert_once(&mut sp, CALL_BACK_ALERT, Severity::High, subject)
         .await
         .is_ok()
     {
-        return sp.commit().await.map_err(|_| IntakeError::Database);
+        return sp.commit().await.map_err(dberr(IntakeError::Database));
     }
-    sp.rollback().await.map_err(|_| IntakeError::Database)?;
+    sp.rollback().await.map_err(dberr(IntakeError::Database))?;
     tracing::warn!(%inbox, "intake: a refused 911 text's call-back alert failed; retry queued");
     let payload = serde_json::json!({ "inbox": inbox });
     let mut task = NewTask::new(SAFETY_CALL_BACK_KIND, payload, at);
@@ -824,7 +825,7 @@ pub async fn screen_for_page(
     (msg, asked): (&TextIn<'_>, Asked),
     settings: Settings,
 ) -> Result<PageScreened, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     page_ok(&mut tx, (session, conversation)).await?;
     let none = SecretString::from(String::new());
     let step = Step {
@@ -835,7 +836,7 @@ pub async fn screen_for_page(
     if matches!(step.check, Check::Match(_)) {
         paused_page_emergency(&mut tx, conversation, msg, settings).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(PageScreened {
         screened,
         replies: shown(said),
@@ -1152,7 +1153,7 @@ async fn answer_soon(
     let Some(urgency) = emergency::urgency(msg.inbound.words) else {
         return Ok((Vec::new(), answered(Vec::new(), None, false)));
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let ids = (conversation, msg.inbox_id);
     let answer = (HOW_SOON_QUESTION, urgency.code());
     models::insert_answer(&mut tx, ids, answer, msg.received_at).await?;
@@ -1171,7 +1172,7 @@ async fn answer_soon(
     } else {
         Vec::new()
     };
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     let mut done = answered(Vec::new(), Some(urgency.code()), false);
     done.choice_after_safe = wants_choice && waiting;
     Ok((said, done))
@@ -1224,7 +1225,7 @@ async fn offer_after_safe(
     conversation: Uuid,
     trade: &Trade<'_>,
 ) -> Result<Vec<Said>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     if models::release_state(&mut tx, conversation)
         .await?
         .waiting_safe
@@ -1232,7 +1233,7 @@ async fn offer_after_safe(
         return Ok(Vec::new());
     }
     let said = offer_choice(&mut tx, step, conversation, trade).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(said)
 }
 
@@ -1278,7 +1279,7 @@ pub async fn answer_choice(
     let Some(choice) = emergency::choice(msg.inbound.words) else {
         return Ok(answered(Vec::new(), None, false));
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let ids = (conversation, msg.inbox_id);
     let answer = (CHOICE_QUESTION, choice.code());
     models::insert_answer(&mut tx, ids, answer, msg.received_at).await?;
@@ -1287,7 +1288,7 @@ pub async fn answer_choice(
     }
     let released = choice == Choice::Emergency
         && release_emergency(&mut tx, conversation, msg.received_at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(answered(Vec::new(), Some(choice.code()), released))
 }
 
@@ -1310,7 +1311,7 @@ pub async fn release_emergency(
     if !(s.consented && !s.waiting_safe && s.emergency && s.property.is_some()) {
         return Ok(false);
     }
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let jobs = crate::cards_out::emergency_jobs(&mut tx, conversation).await?;
     let mut released = jobs.is_empty() && enqueue_release(&mut tx, conversation, None, at).await?;
     for job in jobs {
@@ -1325,7 +1326,7 @@ pub async fn release_emergency(
         )
         .await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(released)
 }
 
@@ -1695,7 +1696,7 @@ pub async fn on_opt_out(
     let Some(conversation) = found.filter(|_| msg.inbound.opt_out) else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -1727,7 +1728,7 @@ pub async fn on_opt_out(
     let task = enqueue_task(&mut tx, &task)
         .await
         .map_err(|_| IntakeError::Database)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(Some(OptOutJobs {
         conversation,
         jobs,
@@ -1793,7 +1794,7 @@ pub async fn answer_text_pick(
     let Some(conversation) = found.filter(|_| in_scope) else {
         return Ok(None);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let (homeowner, _) = models::conversation_state(&mut tx, conversation)
         .await?
         .ok_or(IntakeError::UnknownRequest)?;
@@ -1833,7 +1834,7 @@ pub async fn answer_text_pick(
         };
         record_terms_acceptance(&mut tx, &acceptance).await?;
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(Some(done))
 }
 
@@ -1913,7 +1914,7 @@ async fn read_facts(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(dberr(IntakeError::Database))?;
     Ok(row.map(|r| ReadFacts {
         contact: r.contact_id,
         job: r.job_id,
@@ -1946,7 +1947,7 @@ async fn still_current(db: &mut PgConnection, msg: &MessageCall<'_>) -> Result<b
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// Reads one inbound message through the gated pool entry (AI-008, AI-021, AI-028, AI-029):
@@ -1964,8 +1965,7 @@ pub async fn read_message<T: Transport>(
     ai: (&T, &AiConfig, Environment),
     msg: &MessageCall<'_>,
 ) -> Result<MessageReading, IntakeError> {
-    let db_err = |_| IntakeError::Database;
-    let mut db = pool.acquire().await.map_err(db_err)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     let facts = read_facts(&mut db, msg).await?;
     drop(db);
     let Some(facts) = facts.filter(|f| f.ready) else {
@@ -1998,7 +1998,7 @@ pub async fn read_message<T: Transport>(
         Intake::Reading(reading) => reading,
         Intake::AiOff(off) => return Ok(MessageReading::AiOff(off)),
     };
-    let mut db = pool.acquire().await.map_err(db_err)?;
+    let mut db = pool.acquire().await.map_err(dberr(IntakeError::Database))?;
     Ok(if still_current(&mut db, msg).await? {
         MessageReading::Current(reading)
     } else {

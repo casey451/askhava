@@ -4,6 +4,7 @@
 //! found and an opt-out held through a rotation.
 //! Requirements: PRIV-002, PRIV-024, PRIV-032.
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -190,7 +191,10 @@ pub async fn settle_index_versions(
 ) -> Result<(), IndexVersionsError> {
     let versions = vault.index_versions_sql();
     let purpose = IndexPurpose::HomeownerPhone.label();
-    let mut tx = db.begin().await.map_err(|_| IndexVersionsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IndexVersionsError::Database))?;
     let count = sqlx::query_scalar!(
         r#"SELECT count(DISTINCT i.contact_id) AS "count!" FROM privacy.contact_index i
            WHERE i.purpose = $1 AND NOT EXISTS (SELECT 1 FROM privacy.contact_index j
@@ -200,7 +204,7 @@ pub async fn settle_index_versions(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IndexVersionsError::Database)?;
+    .map_err(database_failure(IndexVersionsError::Database))?;
     if count > 0 {
         let configured = vault.index_versions();
         return Err(IndexVersionsError::Unindexed { configured, count });
@@ -214,6 +218,8 @@ pub async fn settle_index_versions(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| IndexVersionsError::Database)?;
-    tx.commit().await.map_err(|_| IndexVersionsError::Database)
+    .map_err(database_failure(IndexVersionsError::Database))?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IndexVersionsError::Database))
 }

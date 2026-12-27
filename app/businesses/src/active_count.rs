@@ -7,6 +7,7 @@
 
 use std::collections::BTreeMap;
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 
 use crate::models::BusinessesError;
@@ -29,7 +30,7 @@ pub async fn active_in_category(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     Ok(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
@@ -53,7 +54,7 @@ pub async fn waitlist_counts(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     let count = |n: i64| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(rows.into_iter().map(|r| (r.code, count(r.n))).collect())
 }

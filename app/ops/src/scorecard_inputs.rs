@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -90,7 +91,7 @@ pub async fn record_not_a_fit(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(stored.rows_affected() == 1)
 }
 
@@ -124,7 +125,7 @@ pub async fn not_a_fit_counts(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     rows.into_iter()
         .map(|r| {
             Ok(NotAFitCount {
@@ -205,7 +206,7 @@ pub async fn record_minutes(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(())
 }
 
@@ -227,7 +228,7 @@ pub async fn minutes_for_week(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(row.and_then(|r| {
         let part = |n: i32| u32::try_from(n).ok();
         WeekMinutes::new(part(r.recruiting)?, part(r.other)?)

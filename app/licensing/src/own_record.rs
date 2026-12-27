@@ -8,6 +8,7 @@
 //! Requirements: BIZ-002, BIZ-016, LIC-008, LIC-010, LIC-011, LIC-048, PRIV-016.
 
 use laftly_adapters::api::{AdapterError, LicenseRecords};
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Severity, raise_alert_once_a_day};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
@@ -294,7 +295,7 @@ pub async fn bound_roc_number(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ImportError::Database)
+    .map_err(database_failure(ImportError::Database))
 }
 
 /// The worker's version of [`read_own_record`]. Only a failed or
@@ -311,7 +312,10 @@ pub async fn read_own_record_pooled(
     if let Some(read) = lookup(source, list, number).await {
         return Ok(read);
     }
-    let mut conn = pool.acquire().await.map_err(|_| ImportError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ImportError::Database))?;
     unreadable(&mut conn, list).await
 }
 
@@ -350,6 +354,6 @@ pub async fn bound_roc_numbers(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| ImportError::Database)?;
+    .map_err(database_failure(ImportError::Database))?;
     Ok(rows.into_iter().map(|r| (r.business, r.number)).collect())
 }

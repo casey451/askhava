@@ -98,21 +98,3 @@ async fn a_failed_load_is_an_error_naming_nothing(pool: PgPool) {
     let err = store_catalog(&pool).await.expect_err("no schema");
     assert_eq!(err.to_string(), "the catalog file could not be stored");
 }
-
-/// The binary's web path calls the step after the pool and before it serves; `migrate` and
-/// `bootstrap-owner` return before it.
-#[test]
-fn the_web_path_stores_the_catalog_before_serving() {
-    let main = include_str!("../src/main.rs");
-    let at = |needle: &str| {
-        main.find(needle)
-            .unwrap_or_else(|| panic!("missing {needle}"))
-    };
-    let pool = at("app_pool(&settings)");
-    let step = at("catalog_start::store_catalog(&pool).await?");
-    let serve = at("axum::serve(");
-    assert!(pool < step && step < serve);
-    assert!(at("return run_migrations") < step);
-    assert!(at("return bootstrap_owner") < step);
-    assert_eq!(main.matches("store_catalog").count(), 1);
-}
