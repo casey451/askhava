@@ -812,7 +812,7 @@ pub(crate) async fn request_urgent(
 ) -> Result<bool, IntakeError> {
     let how_soon = models::latest_answer(db, conversation, "how_soon").await?;
     let choice = models::latest_answer(db, conversation, "emergency_choice").await?;
-    let keyword = models::has_emergency_keyword(db, conversation).await?;
+    let keyword = models::keyword_event(db, conversation).await?;
     Ok(counts_urgent(
         how_soon.as_deref(),
         keyword,

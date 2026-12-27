@@ -547,14 +547,11 @@ pub(crate) async fn insert_event(
 
 /// INT-023, INT-037. A beep question alone does not count as an emergency
 /// keyword. The call-back deadline needs only the first qualifying match.
-pub(crate) async fn has_emergency_keyword(
-    db: &mut PgConnection,
-    conversation: Uuid,
-) -> Result<bool, IntakeError> {
+pub(crate) async fn keyword_event(db: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
     sqlx::query_scalar!(
         "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 \
          AND matched <> 'beep_question') AS \"matched!\"",
-        conversation
+        id
     )
     .fetch_one(db)
     .await
