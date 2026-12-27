@@ -751,3 +751,24 @@ async fn terminal_give_up_skips_an_unavailable_contact(pool: PgPool) {
     assert!(matches!(gave, Ok(Some(GaveUp::Emailed(_)))));
     assert_eq!(give_up(&mut db, keys, unreadable, now).await, Ok(None));
 }
+
+/// L-2272, TXT-014. A business text must be refused before looking up a homeowner email.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn give_up_checks_stored_kind_before_reading_contact(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let vault = vault();
+    let her = contact(&mut db, &vault, (PHONE, Some("ada@example.com"))).await;
+    let id = fail_four_times(&mut db, &vault, (her, "first_quote")).await;
+    sqlx::query("UPDATE messaging.outbox SET recipient_kind = 'business' WHERE id = $1")
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .expect("business text");
+    let unavailable = vault_with_seal(0x52);
+    let now = at("2026-11-02T17:30:00Z");
+    let wrong = (id, reach(&unavailable, Urgency::NoRush), &homeowner(her));
+    assert_eq!(
+        give_up(&mut db, (&secret(), &postal()), wrong, now).await,
+        Err(OutboxError::RecipientKind)
+    );
+}

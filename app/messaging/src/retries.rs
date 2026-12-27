@@ -160,7 +160,7 @@ pub async fn give_up(
     if audience_kind(to.audience) != reach_kind(reach) {
         return Err(OutboxError::RecipientKind);
     }
-    let Some(recipient) = retry_recipient(db, id).await? else {
+    let Some(recipient) = retry_recipient(db, id, reach_kind(reach)).await? else {
         return Ok(None);
     };
     let on_file = email_on_file(db, reach, recipient).await?;
@@ -206,15 +206,26 @@ pub async fn give_up(
     Ok(Some(outcome))
 }
 
-/// Only a text still eligible for `fail_text` needs a contact read.
-async fn retry_recipient(db: &mut PgConnection, id: Uuid) -> Result<Option<Uuid>, OutboxError> {
-    sqlx::query_scalar!(
-        "SELECT recipient_id FROM messaging.outbox WHERE id = $1 AND status IN ('queued', 'sending')",
+/// Check the stored audience before a homeowner contact read. The locked update
+/// checks it again because another sender can finish the text in between.
+async fn retry_recipient(
+    db: &mut PgConnection,
+    id: Uuid,
+    kind: &str,
+) -> Result<Option<Uuid>, OutboxError> {
+    let row = sqlx::query!(
+        "SELECT recipient_id, recipient_kind FROM messaging.outbox \
+         WHERE id = $1 AND status IN ('queued', 'sending')",
         id
     )
     .fetch_optional(db)
     .await
-    .map_err(database_failure(OutboxError::Database))
+    .map_err(database_failure(OutboxError::Database))?;
+    match row {
+        Some(row) if row.recipient_kind != kind => Err(OutboxError::RecipientKind),
+        Some(row) => Ok(Some(row.recipient_id)),
+        None => Ok(None),
+    }
 }
 
 /// The stored recipient kind a `reach` names.
