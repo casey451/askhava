@@ -154,8 +154,8 @@ async fn latest_list(conn: &mut PgConnection) -> Result<Option<String>, Business
 
 /// BIZ-026: for ROC list `list`, queues one [`RESUME_ONE_KIND`] task per waiting sign-up, at most
 /// `batch`, in business ID order from the one after `after` round to the start, and the next run
-/// carrying the list and the last one queued, all in one transaction. When that next run was
-/// already queued (an earlier attempt committed) it queues nothing. Returns how many it queued.
+/// carrying the list and the last candidate, all in one transaction. When that next run was
+/// already queued (an earlier attempt committed) it queues nothing. Returns the number of new lookup tasks.
 ///
 /// # Errors
 /// [`BusinessesError::Database`].
@@ -177,14 +177,17 @@ pub async fn queue_resumes(
     if !queue_run(&mut tx, now, lists, next).await? {
         return Ok(0);
     }
+    let mut inserted = 0;
     for id in &ids {
         let mut task = NewTask::new(RESUME_ONE_KIND, json!({ "business": id }), now);
         task.dedupe_key = Some(format!("{RESUME_ONE_KIND}.{id}.{list}"));
         let queued = enqueue(&mut tx, &task).await;
-        queued.map_err(|_| BusinessesError::Database)?;
+        if queued.map_err(|_| BusinessesError::Database)?.is_some() {
+            inserted += 1;
+        }
     }
     db(tx.commit().await)?;
-    Ok(ids.len())
+    Ok(inserted)
 }
 
 /// The parts one lookup needs: the license-record source, Verify and the ID secret.
