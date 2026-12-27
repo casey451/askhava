@@ -9,6 +9,7 @@
 use laftly_ai::api::{WriteSources, accept_question};
 use laftly_catalog::api::{Question, QuestionSet};
 use laftly_core::api::brand;
+use std::fmt::Write as _;
 
 use crate::reply_words;
 use crate::rules::fold;
@@ -87,10 +88,12 @@ impl Prompt {
         } else {
             names.short_name()
         };
-        let numbered = self.options.iter().enumerate();
-        numbered.fold(format!("{short}: {}", self.text), |s, (i, o)| {
-            format!("{s} {}) {o}", i + 1)
-        })
+        let mut text = format!("{short}: {}", self.text);
+        for (i, option) in self.options.iter().enumerate() {
+            // Writing to a String is infallible and reuses the question's buffer.
+            let _ = write!(text, " {}) {option}", i + 1);
+        }
+        text
     }
 }
 

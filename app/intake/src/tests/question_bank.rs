@@ -711,3 +711,27 @@ fn negative_smell_choices_leave_the_question_unanswered() {
         Some(Given::Option(2))
     );
 }
+
+/// INT-039, WORD-008. Free text ends at the question. Each added option
+/// gets one space and its own number, in either conversation language.
+#[test]
+fn render_keeps_the_brand_and_numbering_as_options_are_added() {
+    for (spanish, question, first, last) in [
+        (false, "Which room?", "Kitchen", "Not sure"),
+        (true, "¿Qué cuarto?", "Cocina", "No sé"),
+    ] {
+        let mut prompt = Prompt {
+            id: "room".to_owned(),
+            text: question.to_owned(),
+            options: Vec::new(),
+            reworded: false,
+            spanish,
+        };
+        let base = branded(&format!("{{brand_short}}: {question}"), spanish);
+        assert_eq!(prompt.render(), base);
+        prompt.options.push(first.to_owned());
+        assert_eq!(prompt.render(), format!("{base} 1) {first}"));
+        prompt.options.push(last.to_owned());
+        assert_eq!(prompt.render(), format!("{base} 1) {first} 2) {last}"));
+    }
+}
