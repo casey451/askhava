@@ -191,6 +191,17 @@ pub(crate) fn write_once_observed(
     photo: bool,
     observe: &mut dyn FnMut(Step, &Path),
 ) -> Result<(), AdapterError> {
+    write_with_fill(path, bytes, photo, observe, fill)
+}
+
+/// Supply the file writer separately so tests can reproduce a failed write before publication.
+pub(crate) fn write_with_fill(
+    path: &Path,
+    bytes: &[u8],
+    photo: bool,
+    observe: &mut dyn FnMut(Step, &Path),
+    write: impl FnOnce(File, &[u8]) -> std::io::Result<()>,
+) -> Result<(), AdapterError> {
     if path.exists() {
         return same_bytes(path, bytes);
     }
@@ -199,12 +210,16 @@ pub(crate) fn write_once_observed(
     let (temporary, file) = create_temporary(path)?;
     let _guard = photo.then(|| protect_photo(&temporary)).transpose()?;
     observe(Step::Created, &temporary);
-    let written = fill(file, bytes);
-    observe(Step::Written, &temporary);
-    let linked = written.and_then(|()| std::fs::hard_link(&temporary, path));
-    observe(Step::Linked, &temporary);
+    let linked = write(file, bytes).and_then(|()| {
+        observe(Step::Written, &temporary);
+        let result = std::fs::hard_link(&temporary, path);
+        observe(Step::Linked, &temporary);
+        result
+    });
     let removed = std::fs::remove_file(&temporary);
-    observe(Step::Removed, &temporary);
+    if removed.is_ok() {
+        observe(Step::Removed, &temporary);
+    }
     match linked {
         Ok(()) => removed.map_err(|_| AdapterError::OutcomeUnknown),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => removed
