@@ -43,6 +43,24 @@ fn fresh_dir(case: &str) -> PathBuf {
     dir
 }
 
+/// A failed fill leaves only the creation and cleanup steps for the observer.
+#[test]
+fn failed_fill_skips_publication_and_cleans_up() {
+    let dir = fresh_dir("failed-fill");
+    let path = dir.join("object.bin");
+    let mut steps = Vec::new();
+    let result = crate::storage::write_with_fill(
+        &path,
+        b"data",
+        true,
+        &mut |step, _| steps.push(step),
+        |_, _| Err(std::io::Error::other("write failed")),
+    );
+    assert_eq!(result, Err(AdapterError::NotSent));
+    assert_eq!(steps, [Step::Created, Step::Removed]);
+    std::fs::remove_dir(dir).expect("no temporary or published file left");
+}
+
 /// Reads `path` continuously until `stop`; returns each distinct content seen,
 /// in order. Once an object was seen it must never vanish.
 fn watch(path: PathBuf, stop: Arc<AtomicBool>) -> JoinHandle<Vec<Vec<u8>>> {
