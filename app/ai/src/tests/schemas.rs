@@ -173,6 +173,18 @@ fn missing_info_is_capped_and_screened() {
         .map(|n| format!("item {n}"))
         .collect();
     assert_eq!(with(json!(too_many)), Err(Discard::Schema));
+    // Even if screening would remove every item, the raw count decides.
+    let mut items = vec!["see evil.com/pay"; MAX_MISSING_INFO + 1];
+    assert_eq!(with(json!(items)), Err(Discard::Schema));
+    items.pop();
+    items[0] = " Where IS the leak ";
+    assert_eq!(
+        with(json!(items)).unwrap().missing_info,
+        ["where is the leak"]
+    );
+    let long = "x".repeat(65);
+    items[0] = &long;
+    assert_eq!(with(json!(items)), Err(Discard::Schema));
     let reading = with(json!([
         " Where IS the leak ",
         "see evil.com/pay",

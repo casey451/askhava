@@ -240,6 +240,10 @@ pub(crate) const MAX_MISSING_INFO: usize = 8;
 /// whether the category is open now, are checked here; a `none` trade is a discard of its own.
 pub(crate) fn parse_reading(text: &str, open: &OpenTrades) -> Result<IntakeReading, Discard> {
     let raw: RawReading = serde_json::from_str(text).map_err(|_| Discard::Schema)?;
+    // AI-005 limits the raw list, including questions the AI-021 screen would drop.
+    if raw.missing_info.len() > MAX_MISSING_INFO {
+        return Err(Discard::Schema);
+    }
     let in_range = |c: f64| (0.0..=1.0).contains(&c);
     let language = match normalize(&raw.language).as_str() {
         "en" => Language::En,
@@ -256,7 +260,6 @@ pub(crate) fn parse_reading(text: &str, open: &OpenTrades) -> Result<IntakeReadi
         .collect();
     if !in_range(raw.trade_confidence)
         || !in_range(raw.job_type_confidence)
-        || raw.missing_info.len() > MAX_MISSING_INFO
         || missing_info.iter().any(|m| m.chars().count() > 64)
     {
         return Err(Discard::Schema);
