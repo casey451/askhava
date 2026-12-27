@@ -4,6 +4,7 @@
 //! IDs only and stay.
 //! Requirements: CON-034, OPS-036, PRIV-010, PRIV-028, PRIV-032.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -28,5 +29,5 @@ pub async fn contact_has_help_or_alert(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }

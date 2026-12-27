@@ -144,3 +144,7 @@ As in section 2, a shared file merges by itself only when each task adds whole l
 - A plan names lines in plain text, never as a backticked `path:N` (D-6770). Each tagged `(never N)` entry keeps its own line.
 - A compaction map (`docs/reviews/doc-maps/`; its schema is the docstring of `scripts/check_doc_compaction.py`) names every crate `CLAUDE.md` the compaction changes. The acceptance command is `python3 scripts/check_doc_compaction.py --map <map> --base $(git merge-base origin/main HEAD)`; `Ci` runs the check on every map a change adds or edits.
 - A new citation names an ID (requirement, decision, `TD-`) or a heading, plus a few words of what it says. Write `path:N` only for `sources/` and in a spec line's Source part (`scripts/trace_spec.py` needs it there).
+
+## 11. Database errors
+
+Handle expected results such as an already recorded request first. When converting an unexpected SQLx error, use `.map_err(database_failure(the_existing_error))` from `laftly_core::api`. Keep the code and call site. Never log database messages, details, row values or SQL. The source check catches ignored SQLx error parameters. Review closures and generic helpers separately.

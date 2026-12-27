@@ -4,6 +4,7 @@
 //! gives their IDs, the main phone first; `server` looks up the numbers. No number is read here.
 //! Requirements: CALL-002, CALL-012, PRIV-016.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -27,5 +28,5 @@ pub async fn call_back_lines(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| BusinessesError::Database)
+    .map_err(database_failure(BusinessesError::Database))
 }

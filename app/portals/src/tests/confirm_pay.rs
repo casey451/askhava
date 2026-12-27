@@ -7,6 +7,7 @@ use jiff::Timestamp;
 use laftly_payments::api::{AUTHORIZATION_TEXT, ChargeError, ChargeOutcome, Fee, Tier};
 use sqlx::types::Uuid;
 
+use super::ConfirmFailure;
 use super::access::{may_confirm, signed_out};
 use super::charge::{press_outcome, stripes_answer};
 use super::page_view::{ConfirmFacts, FEE_FREE_LINE, NoFee, REFUND_LINE, confirm_page, money};
@@ -51,12 +52,19 @@ fn a_failed_reconcile_never_drops_stripes_answer() {
         ChargeOutcome::Pending,
     ];
     for answer in answers {
-        let kept = press_outcome(Ok(answer.clone()), Err(()));
+        let kept = press_outcome(Ok(answer.clone()), Err(ConfirmFailure::Database));
         assert_eq!(kept, Ok(answer));
     }
-    let down = press_outcome(Err(ChargeError::Stripe), Err(()));
+    let down = press_outcome(Err(ChargeError::Stripe), Err(ConfirmFailure::Database));
     assert_eq!(down, Ok(ChargeOutcome::StripeDown));
-    assert_eq!(press_outcome(Err(ChargeError::Database), Ok(())), Err(()));
+    assert_eq!(
+        press_outcome(Err(ChargeError::Database), Ok(())),
+        Err(ConfirmFailure::Database)
+    );
+    assert_eq!(
+        press_outcome(Err(ChargeError::FeeMismatch), Ok(())),
+        Err(ConfirmFailure::Payment)
+    );
 }
 
 /// Only a database failure after Stripe answered takes Stripe's word, and only

@@ -2382,6 +2382,7 @@ name = "laftly-catalog"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "laftly-core",
  "laftly-ops",
  "serde",
  "serde-saphyr",

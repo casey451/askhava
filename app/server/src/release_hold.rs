@@ -8,6 +8,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::PaymentsAdapter;
+use laftly_core::api::database_failure;
 use laftly_core::api::{HandlerError, NewTask, Registry, enqueue};
 use laftly_ops::api::safe_mode_on;
 use laftly_payments::api::{ReleaseError, StripeWebhook, held_release};
@@ -40,7 +41,7 @@ pub(crate) async fn hold(
 ) -> Result<Released, ReleaseError> {
     if is_released(conn, pick)
         .await
-        .map_err(|_| ReleaseError::Database)?
+        .map_err(database_failure(ReleaseError::Database))?
     {
         return Ok(Released::Already);
     }

@@ -14,7 +14,7 @@ A short written program for Laftly LLC, modeled on the FTC Safeguards Rule (16 C
 
 | Data | Where it lives | Protection |
 |---|---|---|
-| Homeowner names, phone numbers, emails, addresses, on-site contacts, photos and message text | The contact vault only (PRIV-001) | Field-by-field AES-GCM encryption under a key kept apart from the database credentials (PRIV-002); every read logged (PRIV-003); only the messaging and release code can read it (PRIV-004) |
+| Homeowner names, phone numbers, emails, addresses, on-site contacts, photos and message text | The contact vault only (PRIV-001) | Field-by-field AES-GCM encryption under a key kept apart from the database credentials (PRIV-002); every read logged (PRIV-003); each read is limited to the reader, purpose and fields listed in [the access rules](../../app/privacy/src/models.rs) under `GRANTS` (PRIV-004) |
 | Job descriptions with contact details removed | Job records | No contact details (PRIV-006, PRIV-008) |
 | Business and team records | Business records | Signed-in, per-person access (SEC-004); every change logged (SEC-024) |
 | Card data | Stripe only | Never touches Laftly's servers (FEE-014) |

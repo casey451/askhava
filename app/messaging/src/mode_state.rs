@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{
     Actor, AuditEntry, Change, NewAlert, Severity, audit, audit_once, raise_alert,
@@ -121,7 +122,10 @@ pub async fn switch_on(
     audience: Audience,
     (owner, now): (Uuid, Timestamp),
 ) -> Result<bool, ModeStateError> {
-    let mut tx = db.begin().await.map_err(|_| ModeStateError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     lock(&mut tx).await?;
     if audience == Audience::Business && !business_texting_allowed(&mut tx).await? {
         return Err(ModeStateError::NotEligible);
@@ -135,7 +139,9 @@ pub async fn switch_on(
         })
     })
     .await?;
-    tx.commit().await.map_err(|_| ModeStateError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     Ok(changed)
 }
 
@@ -230,7 +236,10 @@ async fn change(
     (owner, now): (Uuid, Timestamp),
     f: impl FnOnce(Stored) -> Result<Stored, ModeError>,
 ) -> Result<bool, ModeStateError> {
-    let mut tx = db.begin().await.map_err(|_| ModeStateError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     lock(&mut tx).await?;
     let now_stored = stored(&mut tx, audience).await?;
     let next = f(now_stored)?;
@@ -248,7 +257,9 @@ async fn change(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| ModeStateError::Database)?;
-    tx.commit().await.map_err(|_| ModeStateError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ModeStateError::Database))?;
     Ok(true)
 }
 
@@ -260,7 +271,7 @@ pub(crate) async fn lock(tx: &mut PgConnection) -> Result<(), ModeStateError> {
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     Ok(())
 }
 
@@ -273,7 +284,7 @@ async fn stored(db: &mut PgConnection, audience: Audience) -> Result<Stored, Mod
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     let Some(row) = row else {
         return Ok(Stored {
             texting_on: audience == Audience::Homeowner,
@@ -328,7 +339,7 @@ async fn insert(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| ModeStateError::Database)
+    .map_err(database_failure(ModeStateError::Database))
 }
 
 /// TXT-023, TXT-024: in the caller's transaction, asks once per inbox `message` for homeowner

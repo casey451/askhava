@@ -15,6 +15,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure;
 use laftly_ops::api::Actor;
 use laftly_privacy::api::read_conversation_for_pick_code;
 use secrecy::{ExposeSecret, SecretString};
@@ -120,7 +121,10 @@ pub async fn send_email_code<V: VerifyAdapter>(
     (at, threshold): (Timestamp, i64),
 ) -> Result<CodeSent, PicksError> {
     let (day, since) = arizona_day(at)?;
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     models::lock_contact(&mut tx, contact).await?;
     let latest = models::latest_code(&mut tx, (job, contact)).await?;
     let tries = match tries_carried(latest.as_ref().map(|code| &code.1), at) {
@@ -138,7 +142,9 @@ pub async fn send_email_code<V: VerifyAdapter>(
         if refused == SendRefused::GlobalCap && models::cap_hit(&mut tx, &day, at).await? {
             cap_alert(&mut tx).await?;
         }
-        tx.commit().await.map_err(|_| PicksError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(PicksError::Database))?;
         return Ok(CodeSent::Refused(refused));
     }
     let id = Uuid::new_v4();
@@ -150,7 +156,9 @@ pub async fn send_email_code<V: VerifyAdapter>(
         (at, tries),
     )
     .await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
     verify
         .send_code(&key, to.0.expose_secret(), CodeChannel::Email)

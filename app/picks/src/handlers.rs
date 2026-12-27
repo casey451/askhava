@@ -16,6 +16,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::{
     NoticePurpose, Roles, away_until, notice_addresses, notice_recipients,
 };
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Guarded, HandlerError, NewTask, add_business_minutes, enqueue, keys_not_queued,
 };
@@ -161,7 +162,7 @@ async fn picked_at(tx: &mut PgConnection, pick: Uuid) -> Result<Timestamp, Picks
         .fetch_one(tx)
         .await
         .map(|at| at.to_jiff())
-        .map_err(|_| PicksError::Database)
+        .map_err(database_failure(PicksError::Database))
 }
 
 /// TXT-035, BIZ-036, BIZ-037: the pick notice's text recipients, built as
@@ -216,7 +217,10 @@ pub async fn notice_sent(
     settings: ConfirmSettings,
 ) -> Result<Option<Timestamp>, PicksError> {
     let start = Timestamp::from_second(sent_at.as_second()).map_err(|_| PicksError::Job)?;
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let (job, business) = models::lock_waiting(&mut tx, pick)
         .await?
         .ok_or(PicksError::MovedOn)?;
@@ -227,7 +231,9 @@ pub async fn notice_sent(
         } else {
             end_dead(&mut tx, (pick, job), start).await?;
         }
-        tx.commit().await.map_err(|_| PicksError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(PicksError::Database))?;
         return Err(PicksError::MovedOn);
     }
     if !awaits_confirm(row.status) {
@@ -240,7 +246,9 @@ pub async fn notice_sent(
         }
         emergency_window(&mut tx, (pick, job), from).await?;
         remind(&mut tx, pick, (start, start), WindowRules::default()).await?;
-        tx.commit().await.map_err(|_| PicksError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(PicksError::Database))?;
         return Ok(None);
     }
     let away = away_until(&mut tx, business, start).await;
@@ -251,7 +259,9 @@ pub async fn notice_sent(
         mark_away_delayed(&mut tx, pick).await?;
     }
     remind(&mut tx, pick, (start, start), WindowRules::default()).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(Some(due))
 }
 
@@ -354,7 +364,7 @@ async fn store_due(tx: &mut PgConnection, pick: Uuid, due: Timestamp) -> Result<
     .execute(tx)
     .await
     .map(drop)
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// BIZ-034, PICK-043: marks waiting pick `pick` as one whose Confirm clock started when
@@ -367,7 +377,7 @@ async fn mark_away_delayed(tx: &mut PgConnection, pick: Uuid) -> Result<(), Pick
     .execute(tx)
     .await
     .map(drop)
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// PICK-043, BIZ-036: queues one [`BUSINESS_NOTICE_KIND`] task at `now` telling pick
@@ -418,7 +428,7 @@ pub(crate) async fn hold_row(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(row.map(|r| HoldRow {
         job: r.job_id,
         business: r.business_id,
@@ -479,13 +489,16 @@ pub async fn hold_pick(
     now: Timestamp,
     rules: WindowRules,
 ) -> Result<Result<Timestamp, TimeRefusal>, PicksError> {
-    let mut tx = db.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let held = hold_locked(&mut tx, pick, by, (now, rules)).await;
     let ended = match held {
         Ok(Ok(_)) => tx.commit().await,
         Ok(Err(_)) | Err(_) => tx.rollback().await,
     };
-    ended.map_err(|_| PicksError::Database)?;
+    ended.map_err(database_failure(PicksError::Database))?;
     held
 }
 

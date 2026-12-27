@@ -10,6 +10,7 @@
 //! Requirements: JOB-003, JOB-006, JOB-014, OPS-004, PRIV-007.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{HandlerError, NewTask, Revival, TaskError, enqueue, revive_dead};
 use laftly_ops::api::{Actor, AuditEntry, Change, Severity, audit, raise_alert_once};
 use serde_json::json;
@@ -91,7 +92,7 @@ pub async fn revive_timers(db: &mut PgConnection, now: Timestamp) -> Result<Back
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let mut done = Backstop::default();
     for id in ids {
         if done.revived >= BATCH {
@@ -120,7 +121,10 @@ async fn check_timer(
         return Ok(None);
     }
     let key = timer_key(id, job.version, job.timer_version);
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let found = revive_dead(&mut tx, &key, now, MOST_REVIVALS)
         .await
         .map_err(|_| JobsError::Database)?;
@@ -156,7 +160,9 @@ async fn left_dead(
     let raised = raise_alert_once(&mut tx, TIMER_DEAD_ALERT, Severity::High, (SUBJECT, id))
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     if raised.is_some() {
         tracing::error!(job = %id, "a job timer died after its last revival");
     }
@@ -179,6 +185,8 @@ async fn revived(
     audit(&mut tx, &entry)
         .await
         .map_err(|_| JobsError::Database)?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Some(true))
 }

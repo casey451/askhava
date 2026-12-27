@@ -10,6 +10,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::COMPLAINT_HOLD_KIND;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, HandlerError, NewTask, TaskError, enqueue, enqueue_all, unfinished,
 };
@@ -290,7 +291,7 @@ pub async fn jobs_of_contact(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| crate::models::IntakeError::Database)
+    .map_err(database_failure(crate::models::IntakeError::Database))
 }
 
 /// The [`PURGE_KIND`](laftly_privacy::api::PURGE_KIND) handler at the wall clock: [`run_purge_at`].

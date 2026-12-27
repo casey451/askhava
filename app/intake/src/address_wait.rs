@@ -7,6 +7,7 @@
 //! Requirements: INT-027, INT-029, PICK-022.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue};
 use laftly_messaging::api::Language;
 use secrecy::SecretString;
@@ -109,7 +110,10 @@ pub async fn ask_again(
     let Some(home) = job_homeowner(db, job).await? else {
         return Ok(AskedAgain::NoRequest);
     };
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     lock_request_homeowner(&mut tx, home.conversation).await?;
     if waiting_picks(&mut tx, home.conversation)
         .await?
@@ -121,7 +125,9 @@ pub async fn ask_again(
     models::insert_plain(&mut tx, home.conversation, (WAIT_MARK, &hex), at).await?;
     if address_stored(&mut tx, home.conversation).await? {
         queue_address_in(&mut tx, pick, at).await?;
-        tx.commit().await.map_err(|_| IntakeError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(IntakeError::Database))?;
         return Ok(AskedAgain::Arrived);
     }
     let msg = TextIn {
@@ -141,7 +147,9 @@ pub async fn ask_again(
     if asked.is_none() {
         return Ok(AskedAgain::NoRequest);
     }
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(AskedAgain::Asked)
 }
 
@@ -211,7 +219,7 @@ async fn waiting_picks(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(marks
         .into_iter()
         .flatten()

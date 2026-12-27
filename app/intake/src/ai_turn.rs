@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_ai::api::{AiConfig, IntakeReading, Transport, open_trades};
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Environment, HandlerError, NewTask, Registry, enqueue as enqueue_task,
 };
@@ -322,7 +323,7 @@ pub(crate) async fn claim(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     if free {
         models::insert_plain(tx, conversation, (&key, TAKEN), msg.received_at).await?;
     }
@@ -352,7 +353,7 @@ pub(crate) async fn pending_since(
     .fetch_one(tx)
     .await
     .map(|at| at.map(|at| at.to_jiff()))
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// AI-029, INT-021: whether a hand-off made at `since` is overdue at `now`: past its
@@ -414,7 +415,7 @@ pub(crate) async fn claim_pending(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     purge_claimed(tx, &claimed).await?;
     Ok(!claimed.is_empty())
 }
@@ -458,7 +459,7 @@ pub(crate) async fn page_stopped(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     if !live {
         return Ok(true);
     }
@@ -490,7 +491,10 @@ async fn read(
     (ai, environment): (&dyn AiReader, Environment),
     hand: &HandOff,
 ) -> Result<Option<AiPick>, IntakeError> {
-    let mut db = pool.acquire().await.map_err(|_| IntakeError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let words = held_words(&mut db, hand.message).await?;
     let open = open_trades(&mut db)
         .await
@@ -525,7 +529,10 @@ async fn apply(
     hand: &HandOff,
     (pick, settings): (Option<AiPick>, Settings),
 ) -> Result<Vec<Queued>, IntakeError> {
-    let mut tx = pool.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let words = held_words(&mut tx, hand.message).await?;
     let msg = hand.message_in(&words);
     let step = crate::order_dispatch::ai_answer(&mut tx, secret, &msg, hand.conversation, settings);
@@ -533,7 +540,9 @@ async fn apply(
     purge_job_text(&mut tx, hand.message)
         .await
         .map_err(|_| IntakeError::Quotes)?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     Ok(texts.unwrap_or_default())
 }
 

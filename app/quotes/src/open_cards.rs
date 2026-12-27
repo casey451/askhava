@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::current_statuses;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -49,7 +50,7 @@ pub async fn card_businesses(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }
 
 /// CARD-022, BIZ-038, PICK-001: each card `business` holds and has not quoted whose
@@ -78,7 +79,7 @@ pub async fn open_cards(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let jobs: Vec<Uuid> = rows.iter().map(|r| r.job_id).collect();
     let statuses = current_statuses(db, &jobs)
         .await

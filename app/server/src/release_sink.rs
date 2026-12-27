@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterMode, MaskedPool, StripePayments, TwilioConfig};
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     ClientIpPolicy, Clock, Environment, HandlerError, NewTask, Registry, Settings, SystemClock,
     Vendor, check_base_url, enqueue,
@@ -123,7 +124,7 @@ impl PickReleaser {
             .pool
             .acquire()
             .await
-            .map_err(|_| ReleaseError::Database)?;
+            .map_err(database_failure(ReleaseError::Database))?;
         if safe_mode_on(&mut conn)
             .await
             .map_err(|_| ReleaseError::Database)?
@@ -163,7 +164,7 @@ impl PickReleaser {
             .pool
             .begin()
             .await
-            .map_err(|_| ReleaseError::Database)?;
+            .map_err(database_failure(ReleaseError::Database))?;
         let settled = settle_at(&mut tx, &cleared, at)
             .await
             .map_err(|_| ReleaseError::Database)?;
@@ -173,7 +174,9 @@ impl PickReleaser {
         if settled == Settled::Left && matches!(cleared.basis(), ReleaseBasis::PaidCharge) {
             moved_on_success(&mut tx, cleared.pick(), at).await?;
         }
-        tx.commit().await.map_err(|_| ReleaseError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(ReleaseError::Database))?;
         let keys = (&self.vault, &self.masked);
         release_settled(&self.pool, keys, (cleared, settled), at).await
     }
@@ -194,7 +197,7 @@ async fn job_went_final(
         Settled::Moved(job) => job,
         Settled::Was(job) => {
             let claimed = is_released(&mut *conn, pick).await;
-            if claimed.map_err(|_| ReleaseError::Database)? {
+            if claimed.map_err(database_failure(ReleaseError::Database))? {
                 return Ok(false);
             }
             job
@@ -215,11 +218,18 @@ async fn leave_final(
     cleared: &Releasable,
     at: Timestamp,
 ) -> Result<Released, ReleaseError> {
-    tx.rollback().await.map_err(|_| ReleaseError::Database)?;
+    tx.rollback()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     if matches!(cleared.basis(), ReleaseBasis::PaidCharge) {
-        let mut tx = pool.begin().await.map_err(|_| ReleaseError::Database)?;
+        let mut tx = pool
+            .begin()
+            .await
+            .map_err(database_failure(ReleaseError::Database))?;
         moved_on_success(&mut tx, cleared.pick(), at).await?;
-        tx.commit().await.map_err(|_| ReleaseError::Database)?;
+        tx.commit()
+            .await
+            .map_err(database_failure(ReleaseError::Database))?;
     }
     Ok(Released::MovedOn)
 }
@@ -266,7 +276,10 @@ async fn release_settled(
 /// Whether the homeowner chose email at the page pick (`picks::api::contact_choice`; PICK-018);
 /// a text pick is a masked call.
 async fn email_chosen(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
-    let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     let choice = contact_choice(&mut conn, pick)
         .await
         .map_err(|_| ReleaseError::Database)?;
@@ -277,7 +290,10 @@ async fn email_chosen(pool: &PgPool, pick: Uuid) -> Result<bool, ReleaseError> {
 /// [`NO_CONTACT_ALERT`] about the pick and `None` (the release is `MovedOn` and nothing
 /// retries it; a person acts on the alert).
 async fn contact_of(pool: &PgPool, pick: Uuid, job: Uuid) -> Result<Option<Uuid>, ReleaseError> {
-    let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     let found = job_homeowner(&mut conn, job)
         .await
         .map_err(|_| ReleaseError::Database)?;
@@ -326,7 +342,10 @@ async fn address_in_due(
     pick: Uuid,
     (at, run_at): (Timestamp, Option<Timestamp>),
 ) -> Result<Released, ReleaseError> {
-    let mut conn = pool.acquire().await.map_err(|_| ReleaseError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     if safe_mode_on(&mut conn)
         .await
         .map_err(|_| ReleaseError::Database)?
@@ -374,7 +393,10 @@ async fn rerelease(
     pick: Uuid,
     at: Timestamp,
 ) -> Result<Released, ReleaseError> {
-    let mut tx = pool.begin().await.map_err(|_| ReleaseError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     let waiting = awaiting_address(&mut tx, pick)
         .await
         .map_err(|_| ReleaseError::Database)?;
@@ -392,7 +414,9 @@ async fn rerelease(
     if job_went_final(&mut tx, settled, pick).await? {
         return leave_final(pool, tx, &cleared, at).await;
     }
-    tx.commit().await.map_err(|_| ReleaseError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(ReleaseError::Database))?;
     release_settled(pool, keys, (cleared, settled), at).await
 }
 

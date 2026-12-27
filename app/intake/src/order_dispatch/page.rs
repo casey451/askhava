@@ -2,6 +2,7 @@
 //!
 //! Requirements: INT-021, INT-032, INT-043, INT-049.
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
@@ -105,9 +106,15 @@ pub(crate) async fn page_preview(
             return Ok(Vec::new());
         }
     }
-    let mut point = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut point = tx
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     let replies = page_steps(&mut point, session, r, settings, true).await;
-    point.rollback().await.map_err(|_| IntakeError::Database)?;
+    point
+        .rollback()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     replies
 }
 

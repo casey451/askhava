@@ -33,6 +33,7 @@ use hmac::Mac;
 use jiff::Timestamp;
 use jiff::tz::{TimeZone, offset};
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{Guarded, IdSecret, NewTask, brand, enqueue as enqueue_task};
 use laftly_jobs::api::quote_token::live_or_issue;
 use laftly_jobs::api::{current, job_facts, job_number, lock_for_quote_change, move_to};
@@ -489,7 +490,7 @@ async fn package_reply(
     quote: usize,
 ) -> Result<(), PicksError> {
     let key = IdSecret::new(1, out.secret.clone()).map_err(|_| PicksError::Job)?;
-    let mut point = tx.begin().await.map_err(|_| PicksError::Database)?;
+    let mut point = tx.begin().await.map_err(dberr(PicksError::Database))?;
     let token = live_or_issue(&mut point, &key, job.job, out.input.at)
         .await
         .map_err(|_| PicksError::Job)?;
@@ -510,7 +511,7 @@ async fn package_reply(
     } else {
         point.rollback().await
     };
-    ended.map_err(|_| PicksError::Database)
+    ended.map_err(dberr(PicksError::Database))
 }
 
 /// The stored price of `business`'s quote on `job`; none when it is withdrawn or its price does
@@ -544,14 +545,14 @@ async fn place(
     by: (Actor, Timestamp),
     inbox: Option<Uuid>,
 ) -> Result<Option<Uuid>, PicksError> {
-    let mut point = tx.begin().await.map_err(|_| PicksError::Database)?;
+    let mut point = tx.begin().await.map_err(dberr(PicksError::Database))?;
     let pick = moved_pick(&mut point, view, quote, by, inbox).await?;
     let ended = if pick.is_some() {
         point.commit().await
     } else {
         point.rollback().await
     };
-    ended.map_err(|_| PicksError::Database)?;
+    ended.map_err(dberr(PicksError::Database))?;
     Ok(pick)
 }
 
@@ -648,7 +649,7 @@ async fn store_tier(
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| PicksError::Database)
+    .map_err(dberr(PicksError::Database))
 }
 
 /// FEE-005, FEE-007, FEE-045, REC-010: the introduction
@@ -938,7 +939,7 @@ pub(crate) async fn stored_tier(
     )
     .fetch_one(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(dberr(PicksError::Database))?;
     Ok(match (row.tier_index, row.tier_name, row.tier_cents) {
         (Some(index), Some(name), Some(cents)) => Some(ChosenTier {
             index: usize::try_from(index).map_err(|_| PicksError::Database)?,
@@ -1200,7 +1201,7 @@ pub async fn send_code<V: VerifyAdapter>(
         .to_zoned(arizona())
         .map_err(|_| PicksError::Database)?
         .timestamp();
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool.begin().await.map_err(dberr(PicksError::Database))?;
     models::lock_contact(&mut tx, to.contact).await?;
     let ids = (to.job, to.contact);
     let latest = models::latest_code(&mut tx, ids).await?;
@@ -1220,7 +1221,7 @@ pub async fn send_code<V: VerifyAdapter>(
         {
             cap_alert(&mut tx).await?;
         }
-        tx.commit().await.map_err(|_| PicksError::Database)?;
+        tx.commit().await.map_err(dberr(PicksError::Database))?;
         return Ok(CodeSent::Refused(refused));
     }
     let (channel, stored) = match ask.via {
@@ -1229,7 +1230,7 @@ pub async fn send_code<V: VerifyAdapter>(
     };
     let row =
         models::insert_code(&mut tx, ids, (Uuid::new_v4(), stored, None), (at, tries)).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit().await.map_err(dberr(PicksError::Database))?;
     let key = IdempotencyKey::derive(secret, "verify.send", &[&row.to_string()]);
     verify
         .send_code(&key, to.to.expose_secret(), channel)
@@ -1251,7 +1252,7 @@ pub(crate) async fn lock_verify_day(tx: &mut PgConnection, day: &str) -> Result<
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| PicksError::Database)
+    .map_err(dberr(PicksError::Database))
 }
 
 pub(crate) async fn cap_alert(tx: &mut PgConnection) -> Result<(), PicksError> {
@@ -1314,7 +1315,7 @@ pub(crate) async fn check_bound_code<V: VerifyAdapter>(
     let Some(code) = parse_code(input) else {
         return Ok(CodeCheck::Malformed);
     };
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool.begin().await.map_err(dberr(PicksError::Database))?;
     models::lock_contact(&mut tx, to.contact).await?;
     let Some((id, row, channel, digest)) =
         models::latest_code(&mut tx, (to.job, to.contact)).await?
@@ -1333,13 +1334,13 @@ pub(crate) async fn check_bound_code<V: VerifyAdapter>(
         CodeState::Used => return Ok(CodeCheck::NoCode),
     }
     let tries = models::count_try(&mut tx, id, at).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit().await.map_err(dberr(PicksError::Database))?;
     let valid = verify
         .check_code(to.to.expose_secret(), code.digits())
         .await
         .map_err(|_| PicksError::Verify)?;
     if valid {
-        let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+        let mut db = pool.acquire().await.map_err(dberr(PicksError::Database))?;
         models::mark_verified(&mut db, id, at).await?;
         return Ok(CodeCheck::Accepted);
     }
@@ -1409,7 +1410,7 @@ pub async fn send_page_code<V: VerifyAdapter>(
     ask: SendAsk,
     when: (Timestamp, i64),
 ) -> Result<CodeSent, PicksError> {
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(PicksError::Database))?;
     let phone = phone_of(&mut db, keys.vault, contact).await?;
     drop(db);
     let to = CodeTo {
@@ -1455,7 +1456,7 @@ pub async fn check_page_code<V: VerifyAdapter>(
     if parse_code(input).is_none() {
         return Ok(CodeCheck::Malformed);
     }
-    let mut db = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut db = pool.acquire().await.map_err(dberr(PicksError::Database))?;
     let Some((id, _, channel, _)) = models::latest_code(&mut db, (job, contact)).await? else {
         return Ok(CodeCheck::NoCode);
     };

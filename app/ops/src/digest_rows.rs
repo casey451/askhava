@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -56,7 +57,7 @@ pub async fn digest_alerts(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| DigestAlert {
@@ -93,7 +94,7 @@ pub async fn trade_active_counts(db: &mut PgConnection) -> Result<Vec<TradeActiv
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     rows.into_iter()
         .map(|r| {
             Ok(TradeActive {
@@ -145,7 +146,7 @@ pub async fn system_status_changes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| StatusChangeRow {
@@ -182,7 +183,7 @@ pub async fn system_moved_to(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// One weekly digest sent to the owner: when it was sent, opened and reminded (OPS-030).
@@ -210,7 +211,7 @@ pub async fn latest_digest(db: &mut PgConnection) -> Result<Option<DigestRow>, O
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(row.map(|r| DigestRow {
         id: r.id,
         sent_at: r.sent_at.to_jiff(),
@@ -231,7 +232,7 @@ pub async fn digest_sent(db: &mut PgConnection, at: Timestamp) -> Result<Uuid, O
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// OPS-030: marks digest `id` opened at `at`, in one statement; only the first open is kept.
@@ -252,7 +253,7 @@ pub async fn digest_opened(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -275,6 +276,6 @@ pub async fn digest_reminded(
     )
     .execute(db)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     Ok(done.rows_affected() == 1)
 }

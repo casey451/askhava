@@ -8,6 +8,7 @@
 //! Requirements: CON-035, PRIV-017, PRIV-021, PRIV-031, TXT-020.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_core::api::scrub_own_text;
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use sqlx::PgConnection;
@@ -54,7 +55,7 @@ pub async fn held_words(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let words = rows
         .into_iter()
         .map(|r| (r.created_at.to_jiff(), scrub_own_text(&r.body)));

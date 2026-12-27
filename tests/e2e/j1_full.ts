@@ -1,9 +1,11 @@
 /// <reference types="node" />
 // T222 J1, TD-BIZ-22/25, TD-PRIV-02; D-5836, D-5979, D-6158, D-6165. Fake data only.
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createInterface } from "node:readline";
 import { expect, type Page, type Locator } from "@playwright/test";
 import type { Control, SentEmail } from "./fixtures";
+import { settleQuoteUpdate } from "./quote_update";
 import { MOUSE, type Driver } from "./j3";
 import { captureLog, logBoundary, proveJourney, allProviderRows } from "./journey_proof";
 import type { Capture, Expected, Observed, Sentinel, Stage, Surface } from "./journey_proof";
@@ -406,6 +408,10 @@ export async function openBusiness(j: Journey, b: Candidate, m: SentEmail, drive
     await p.goto(BASE + "/b/sign-in");
     await drive.type(p.locator("#email"), b.email);
     await drive.press(p.getByRole("button", { name: "Email me a sign-in link" }));
+    // The email can arrive before the POST's page has finished loading. Let the
+    // sentinel capture its document before we follow the emailed link.
+    await expect(p.locator("#signin-sent")).toHaveText("Check your email");
+    await p.waitForLoadState();
   } else { return; }
   const sign = await mail(j, b.email, (e) => !earlier.has(e.id) && /\/b\/sign-in\/[a-zA-Z0-9_-]+/.test(e.text + e.html));
   await p.goto(BASE + pathFrom(sign.text + sign.html, /\/b\/sign-in\/[a-zA-Z0-9_-]+(?:\?job=\d+)?/));
@@ -451,22 +457,6 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
   await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
 }
 /**
- * TXT-017, TXT-025: the count update waits out the 3-hour gap and quiet hours as re-queued (Held)
- * runs; the clock moves forward only to each. With no open run left (the update was not held, or
- * its last run already ended, D-6849), `notice` polls for the text that run queued.
- */
-async function heldUpdate(j: Journey): Promise<Message> {
-  const open = `FROM core.task WHERE kind='quotes.count_update' AND payload->>'job'='${j.job}' AND done_at IS NULL AND dead_at IS NULL`;
-  for (let n = 0; n < 3 && !(await messages(j)).some((m) => m.template === "quote_update"); n += 1) {
-    const runAt = psql(`SELECT max(run_at) ${open}`);
-    if (runAt === "") break;
-    const wait = Math.ceil((Date.parse(runAt) - Date.parse(await j.control.now())) / 1000);
-    if (wait > 0) await j.control.advanceClock(wait + 1);
-    await expect.poll(() => psql(`SELECT count(*) ${open} AND run_at <= '${runAt}'`), { timeout: 60_000 }).toBe("0");
-  }
-  return notice(j, "quote_update");
-}
-/**
  * Both diagnostic quotes through real card emails, no minted tokens. WORD-005: business 1 quotes
  * first at the higher fee, so a page ranked by name, licence number or fee would show business 0
  * first; from here on `j.businesses` starts with the two quoters in arrival order.
@@ -496,7 +486,8 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
       j.path = pathFrom(first.body ?? "", /\/q\/[0-9a-f]+/);
     }
   }
-  const all = await heldUpdate(j);
+  await settleQuoteUpdate(j);
+  const all = await notice(j, "quote_update");
   j.path = pathFrom(all.body ?? "", /\/q\/[0-9a-f]+/);
   await j.page.context().clearCookies();
   await j.page.goto(BASE + j.path);
@@ -690,6 +681,42 @@ async function dueDone(control: Control, where: string): Promise<void> {
   const open = `SELECT count(*) FROM core.task WHERE (${where}) AND done_at IS NULL AND dead_at IS NULL AND run_at <= `;
   await expect.poll(async () => psql(`${open}'${await control.now()}'`), { timeout: 60_000 }).toBe("0");
 }
+/**
+ * D-6968 (9) and the J1 sentinel's exact closing inventory both require DONE/LISTO
+ * to expire a queued check-in. The other J1 variants keep their normal sender.
+ * Hold the sender's next task in this test's database. The worker claims with SKIP LOCKED,
+ * so check-in, final status and email still run. The app alone writes the outbox and
+ * expires the check-in. Ending psql's input rolls back the lock even if a check fails.
+ */
+export async function dayThreeQueued(j: Journey, locale: Locale = ENGLISH): Promise<void> {
+  // The preceding call notice must reach the fake carrier before the sender is held.
+  const call = await notice(j, "whos_calling");
+  await daytime(j.control);
+  await j.control.advanceClock(61);
+  await expect.poll(() => psql(`SELECT status FROM messaging.outbox WHERE id='${call.id}'`),
+    { timeout: 60_000, message: "the call notice was sent before the check-in" }).toBe("sent");
+  const sender = spawn("psql", [process.env.DATABASE_URL ?? "", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]);
+  const closed = new Promise<number | null>((resolve, reject) => {
+    sender.once("close", resolve);
+    sender.once("error", reject);
+  });
+  const lines = createInterface({ input: sender.stdout });
+  try {
+    sender.stdin.write(`BEGIN;
+      SELECT count(*) FROM (SELECT id FROM core.task WHERE kind='messaging.send_due'
+        AND done_at IS NULL AND dead_at IS NULL AND lease_owner IS NULL FOR UPDATE) held;
+`);
+    const held = await lines[Symbol.asyncIterator]().next();
+    expect(Number(held.value), "the next sender is held until DONE or LISTO").toBeGreaterThan(0);
+    await dayThree(j, MOUSE, locale);
+    await expect.poll(() => psql(`SELECT status FROM messaging.outbox
+      WHERE recipient_id='${j.contact}' AND template_id='check_in_day3'`)).toBe("expired");
+  } finally {
+    sender.stdin.end();
+    lines.close();
+    expect(await closed, "the sender lock was released").toBe(0);
+  }
+}
 /** Day-three worker task, real DONE and idempotent second DONE. */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
@@ -706,6 +733,9 @@ export async function dayThree(j: Journey, _drive: Driver = MOUSE, locale: Local
   expect(seconds).toBeGreaterThanOrEqual(0);
   await j.control.advanceClock(seconds + 1);
   await daytime(j.control);
+  // The multi-day jump makes other jobs due too. Let this job's check-in and the
+  // homeowner text it enqueues finish before checking the actual outbox message.
+  await dueDone(j.control, `kind IN ('jobs.check_in','jobs.homeowner_text') AND payload->>'job'='${j.job}' AND payload->>'template'='check_in_day3'`);
   expect((await notice(j, "check_in_day3")).body).toMatch(locale.checkIn);
   const doneSid = await text(j, locale.done);
   await expect.poll(() => psql(`SELECT status FROM jobs.job WHERE id='${j.job}'`)).toBe("done");
@@ -966,12 +996,18 @@ function sentinelClosing(j: Journey, inventory: Inventory): void {
  * person answered (FEE-022), and the other quoter's "no longer active" (PICK-026). Moves the app clock a minute a try until all are sent.
  */
 async function sentinelLate(j: Journey): Promise<void> {
+  // Let the prior minute's senders finish before moving the clock again.
+  const sent = "feedback_request:sent,job_no_longer_active:sent,unreachable_no_talked:sent";
+  let through = "";
   await expect.poll(async () => {
-    await j.control.advanceClock(60);
-    return psql(`SELECT string_agg(template_id || ':' || status, ',' ORDER BY template_id) FROM (
+    if (through && psql(`SELECT count(*) FROM core.task WHERE kind IN ('messaging.send_due','messaging.email_due')
+      AND done_at IS NULL AND dead_at IS NULL AND run_at <= '${through}'`) !== "0") return "waiting for senders";
+    const actual = psql(`SELECT string_agg(template_id || ':' || status, ',' ORDER BY template_id) FROM (
       SELECT template_id, status, subject_ids FROM messaging.outbox UNION ALL SELECT template_id, status, subject_ids FROM messaging.email_outbox) m
       WHERE template_id IN ('feedback_request', 'job_no_longer_active', 'unreachable_no_talked') AND '${j.job}'::uuid = ANY(subject_ids)`);
-  }, { timeout: 90_000, intervals: [1_000] }).toBe("feedback_request:sent,job_no_longer_active:sent,unreachable_no_talked:sent");
+    if (actual !== sent) through = await j.control.advanceClock(60);
+    return actual;
+  }, { timeout: 90_000, intervals: [1_000] }).toBe(sent);
 }
 /** The J1 spec's steps for the sentinel fixture, then the closing checkpoint after its closing checks. */
 export async function runSentinelJourney(options: JourneyOptions): Promise<void> {
@@ -989,7 +1025,7 @@ export async function runSentinelJourney(options: JourneyOptions): Promise<void>
     await step6Pick(j);
     await pay(j);
     await maskedCall(j);
-    await dayThree(j);
+    await dayThreeQueued(j);
     await closingChecks(j);
     sentinelClosing(j, inventory);
     // D-7125: the ROC run's license-change emails name no job; let that due work finish first.

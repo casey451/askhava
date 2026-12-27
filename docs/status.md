@@ -91,13 +91,11 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 - **Refund on cancel.** The business terms promise an automatic refund when the homeowner cancels before talking to the business. The rule is written but not connected (T680), and D-7705 replaces it with one that asks the customer (T1036). The owner can refund by hand.
 - **"Delete my data."** It removes contact details, photos, job text and feedback. It leaves the homeowner's answers and property records until the normal timed clean-up (T945 to T948).
+- **Acceptance by text.** After a homeowner picks a quote, the page says "We'll text you when they accept" even when the homeowner gets updates only by email (PICK-045).
 - **Live license check at each pick.** Licenses are checked against a list loaded daily, not live at the pick (T943).
-- **Away notice.** The home and business pages say they show when the owner is away. There is no such notice, and no task for it.
-- **Accessibility statement.** It says pages working with screen readers is checked automatically. No test uses a screen reader.
 
 ## Known bugs
 
-- The web chat's answer box keeps the label of the first question.
 - After SEND, the web chat answers nothing. The written message that says how many businesses the request went to is stored, but it shows only with the next message the homeowner sends in that chat.
 - A firm quote with no trip fee also says "Free estimate: the business comes out and prices the job on site." Open question: PICK-040 can mean that line for a free visit only.
 - A quote's license line reads "ROC #ROC100001" when the state list puts "ROC" before the number.
@@ -171,4 +169,4 @@ These 11 requirements count as complete, but part of each is missing from the ru
 | BIZ-044 | A switch in the portal to turn the monthly missed-jobs email off (`set_missed_cards_email`). |
 | BIZ-048 | Sending the advertising email to businesses that asked, and the link that stops it (`recruiting_email`, `stop_recruiting`). |
 | CALL-012 | A way for a business to unlink one phone (`unlink_phone`). Removing a team member does unlink theirs. |
-| WEB-021 | The notice on the business page when the owner is away. The page says it shows one. |
+| WEB-022 | The full "Who runs Laftly" section in English and Spanish on the help page. The page has a shorter note in English. |

@@ -10,6 +10,7 @@
 //!
 //! Requirements: BIZ-022, PICK-041, TXT-027, TXT-031.
 
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Severity, raise_alert_once};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -52,7 +53,7 @@ pub async fn public_names(
     )
     .fetch_all(&mut *conn)
     .await
-    .map_err(|_| BusinessesError::Database)?;
+    .map_err(database_failure(BusinessesError::Database))?;
     let mut names: Vec<(Uuid, String)> = Vec::with_capacity(rows.len());
     let mut seen: Vec<Uuid> = Vec::with_capacity(rows.len());
     for row in rows {

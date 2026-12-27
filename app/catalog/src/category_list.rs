@@ -38,8 +38,9 @@ pub struct CategoryList {
     pub not_offered: Vec<String>,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, CatalogError> {
-    r.map_err(|_| CatalogError::Database)
+    r.map_err(laftly_core::api::database_failure(CatalogError::Database))
 }
 
 /// Every stored category with its plural from the compiled-in catalog, and the not-offered kinds

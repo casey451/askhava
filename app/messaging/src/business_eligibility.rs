@@ -12,6 +12,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
@@ -125,7 +126,7 @@ pub async fn business_eligibility(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ModeStateError::Database)?;
+    .map_err(database_failure(ModeStateError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };

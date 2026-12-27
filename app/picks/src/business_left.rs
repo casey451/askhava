@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use laftly_core::api::Guarded;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::{JobStatus, current, move_to};
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
@@ -38,7 +39,7 @@ pub async fn waiting_picks_of(
     )
     .fetch_all(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(rows.into_iter().map(|r| (r.id, r.job_id)).collect())
 }
 
@@ -58,7 +59,7 @@ pub async fn lock_waiting_picks_on(tx: &mut PgConnection, jobs: &[Uuid]) -> Resu
     .fetch_all(tx)
     .await
     .map(drop)
-    .map_err(|_| PicksError::Database)
+    .map_err(database_failure(PicksError::Database))
 }
 
 /// BIZ-051, PICK-047, PICK-046: inside the caller's transaction, ends waiting pick `pick`

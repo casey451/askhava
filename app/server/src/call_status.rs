@@ -20,6 +20,7 @@ use laftly_calls::api::{
     Caller, CallsError, HOMEOWNER_CALL_QUERY, call_start, call_start_confirmed, dialed_line,
     finished_call, line_parties, log_finished_call,
 };
+use laftly_core::api::database_failure;
 use laftly_core::api::enqueue;
 use laftly_picks::api::{Step, accepted_pick, step_task};
 use secrecy::SecretString;
@@ -127,7 +128,11 @@ async fn apply(h: &Webhooks, caller: Caller, params: &[(String, String)]) -> Res
     let Some(event) = event.filter(|_| is_call_sid(sid) && is_call_sid(parent)) else {
         return Ok(());
     };
-    let mut db = h.pool.acquire().await.map_err(|_| CallsError::Database)?;
+    let mut db = h
+        .pool
+        .acquire()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     // Only a business's call dials her number, so only its line can be found from the leg's ends.
     let ends = match caller {
         Caller::Business => (get("From"), get("To")),
@@ -138,12 +143,17 @@ async fn apply(h: &Webhooks, caller: Caller, params: &[(String, String)]) -> Res
         return Ok(());
     };
     let now = h.clock.now();
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     call_start_confirmed(&mut tx, line, parent, sid, now).await?;
     if event == Event::Final {
         log_and_check(&mut tx, (line, caller), params, now).await?;
     }
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 

@@ -12,6 +12,7 @@ use std::sync::Arc;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, IdempotencyKey, SmsBodyDelete};
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue, without_task,
 };
@@ -61,7 +62,7 @@ pub async fn queue_body_deletes(db: &mut PgConnection, now: Timestamp) -> Result
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let sids = without_task(db, DELETE_KIND, &sids)
         .await
         .map_err(|_| OutboxError::Database)?;
@@ -91,7 +92,7 @@ pub async fn queue_contact_body_deletes_now(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     queue_sids(db, sids, now).await
 }
 

@@ -206,6 +206,7 @@ pub use crate::zip_step::{
     ZIP_AGAIN_TEMPLATE, ZIP_QUESTION_TEMPLATE, ZipPlace, ZipStep, answer_zip, answer_zip_for_page,
     ask_zip, ask_zip_for_page, place_zip, read_zip, zip_body,
 };
+use laftly_core::api::database_failure;
 
 /// The pure first-reply rules, for the rules bridge and other crates' property tests.
 pub mod rules {
@@ -242,7 +243,7 @@ pub async fn conversations_of_contact(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// SEC-014, TXT-031: the jobs of the open request of the homeowner whose vault

@@ -10,6 +10,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, NewTask, enqueue};
 use laftly_messaging::api::spanish_switch;
 use laftly_privacy::api::{
@@ -555,7 +556,7 @@ async fn outcomes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| (r.question_id, r.choice))
@@ -598,7 +599,7 @@ pub(crate) async fn job_trade(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-044, CON-009, CON-021: under the homeowner then request lock, revalidate the exact
@@ -612,7 +613,10 @@ async fn drive(
 ) -> Result<(), IntakeError> {
     let (conversation, job) = binding.ids;
     let picture = binding.picture;
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(IntakeError::Database))?;
     if !lock_current(&mut tx, binding, now, false).await? {
         return Ok(());
     }
@@ -641,5 +645,7 @@ async fn drive(
         spanish_on,
     };
     picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(IntakeError::Database))
 }

@@ -13,6 +13,7 @@ use laftly_businesses::api::{
     business as stored_business, same_pending_signup, service_area, signup_progress,
     signup_record_pooled, signup_roc_number, waiting_on_record,
 };
+use laftly_core::api::database_failure;
 use laftly_licensing::api::{normalise_license_number, same_typed_licenses};
 use laftly_messaging::api::{OutboxError, sender_line};
 use laftly_portals::api::{AreaEntered, CookieJar, Entered, PHONE_ON_SIGN_UP, Screen};
@@ -122,7 +123,7 @@ impl Form {
     /// (BIZ-016, LIC-007, LIC-008, SEC-019).
     pub(super) async fn own_record(&self, business: Uuid) -> Result<SignupRecord, BusinessesError> {
         let db = self.pool.acquire().await;
-        let mut db = db.map_err(|_| BusinessesError::Database)?;
+        let mut db = db.map_err(database_failure(BusinessesError::Database))?;
         bind_typed_roc(&mut db, business).await?;
         drop(db);
         let records = Records(self.start.records.as_ref());

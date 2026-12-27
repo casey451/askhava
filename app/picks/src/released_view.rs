@@ -14,6 +14,7 @@
 use std::time::Duration;
 
 use laftly_businesses::api::{TeamMember, lock_member_seat, members};
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{BusinessSessionProof, Field, Vault, VaultError, read_released};
 use sqlx::types::Uuid;
 use sqlx::{Acquire, PgConnection, PgPool};
@@ -107,7 +108,10 @@ pub async fn released_view(
     proof: &BusinessSessionProof,
     pick: Uuid,
 ) -> Result<ViewAnswer, PicksError> {
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let who = (proof.person(), proof.business());
     if viewable(&mut conn, who, pick).await?.is_none() {
         return Ok(ViewAnswer::NotFound);
@@ -115,13 +119,18 @@ pub async fn released_view(
     let mut second = tokio::time::timeout(AUTHORIZE_WAIT, pool.acquire())
         .await
         .map_err(|_| PicksError::Database)?
-        .map_err(|_| PicksError::Database)?;
-    let mut tx = second.begin().await.map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
+    let mut tx = second
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let Some(bound) = authorize(&mut tx, who, pick).await? else {
         return Ok(ViewAnswer::NotFound);
     };
     let answer = open(&mut conn, vault, proof, (pick, &bound)).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(answer)
 }
 
@@ -138,11 +147,11 @@ async fn authorize(
     sqlx::query!("SET LOCAL lock_timeout = '2s'")
         .execute(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR SHARE", pick)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     decide(tx, who, pick, true).await
 }
 

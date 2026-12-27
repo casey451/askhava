@@ -7,6 +7,7 @@
 //!
 //! Requirements: FEE-022, FEE-026, FEE-052.
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -47,7 +48,7 @@ pub async fn refund_state(
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| MoneyEventError::Database)?;
+    .map_err(database_failure(MoneyEventError::Database))?;
     let stored = row.status.as_deref().map(RefundStatus::from_stored);
     Ok(stored.map_or_else(
         || RefundStatus::pick_state(None, row.disputed),

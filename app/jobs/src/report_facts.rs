@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -42,7 +43,7 @@ pub async fn record_question_set(
     .execute(tx)
     .await
     .map(|_| ())
-    .map_err(|_| FactsError::Database)
+    .map_err(database_failure(FactsError::Database))
 }
 
 /// OPS-040: the [`ReportFacts`] of each job in `jobs` that has a facts row, by job ID.
@@ -64,7 +65,7 @@ pub async fn report_facts(
     )
     .fetch_all(conn)
     .await
-    .map_err(|_| FactsError::Database)?;
+    .map_err(database_failure(FactsError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| {

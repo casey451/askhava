@@ -40,8 +40,11 @@ pub enum BusinessesError {
     BadCode,
 }
 
+#[track_caller]
 pub(crate) fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, BusinessesError> {
-    r.map_err(|_| BusinessesError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        BusinessesError::Database,
+    ))
 }
 
 /// The business-reported insurance answer (BIZ-008): never verified, tracked for expiry or used

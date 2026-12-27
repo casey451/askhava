@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::job_numbers;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -45,7 +46,7 @@ pub async fn no_shows(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let jobs: Vec<Uuid> = rows.iter().map(|r| r.job_id).collect();
     let numbers = job_numbers(db, &jobs).await.map_err(|_| PicksError::Job)?;
     rows.into_iter()

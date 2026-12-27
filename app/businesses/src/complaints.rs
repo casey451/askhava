@@ -107,8 +107,9 @@ pub enum ComplaintError {
     Unknown,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
-    r.map_err(|_| ComplaintError::Database)
+    r.map_err(laftly_core::api::database_failure(ComplaintError::Database))
 }
 
 /// OPS-005: a safety word as a whole word, read through `core`'s `fold_text`.

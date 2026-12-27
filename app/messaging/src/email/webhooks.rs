@@ -7,6 +7,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{VerifiedWebhook, WebhookVendor};
+use laftly_core::api::database_failure;
 use laftly_ops::api::{NewAlert, Severity, raise_alert, raise_kind_once};
 use sqlx::{Connection, PgConnection};
 
@@ -76,7 +77,10 @@ pub async fn receive_email_event(
     let Some((event, event_at)) = parse_event(hook.body())? else {
         return Ok(EmailEvent::Ignored);
     };
-    let mut tx = db.begin().await.map_err(|_| EmailError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     let first = models::first_event(&mut tx, (RESEND_SOURCE, key.as_str()), now)
         .await
         .map_err(|_| EmailError::Database)?;
@@ -98,7 +102,9 @@ pub async fn receive_email_event(
     if let (Some(email), "email.bounced") = (about, event.kind.as_str()) {
         bounced(&mut tx, email, now).await?;
     }
-    tx.commit().await.map_err(|_| EmailError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(EmailError::Database))?;
     Ok(EmailEvent::Recorded)
 }
 

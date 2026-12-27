@@ -11,6 +11,7 @@
 //! PICK-044, PICK-048, PICK-051, PICK-052, PICK-053, PICK-056, PRIV-006, PRIV-008, PRIV-011,
 //! REC-010, TXT-016, TXT-017, TXT-031, TXT-032, TXT-033, TXT-040, TXT-042, WORD-011.
 
+use laftly_core::api::database_failure;
 use sqlx::types::Uuid;
 
 use crate::price_words;
@@ -158,7 +159,7 @@ pub async fn page_quotes(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| PageQuote {
@@ -277,7 +278,7 @@ pub async fn quoted_prices(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(rows
         .into_iter()
         .map(|r| QuotedPrice {
@@ -309,7 +310,7 @@ pub async fn record_quote_minutes(
     )
     .execute(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -334,7 +335,7 @@ pub async fn open_card_jobs(
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let kept = retain_quotable(db, &mut jobs).await?;
     jobs.truncate(kept);
     jobs.shrink_to_fit();
@@ -359,7 +360,7 @@ pub async fn earliest_visit(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?
+    .map_err(database_failure(QuotesError::Database))?
     .flatten();
     let day = visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
     Ok(day.and_then(|d| d.in_tz("America/Phoenix").ok().map(|z| z.timestamp())))
@@ -437,7 +438,7 @@ pub async fn accepted_quote(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| QuotesError::Database)?;
+    .map_err(database_failure(QuotesError::Database))?;
     let Some(row) = row else {
         return Ok(None);
     };

@@ -2,6 +2,7 @@
 //! Requirements: FEE-020, FEE-021, PICK-044.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use sqlx::{PgConnection, types::Uuid};
 
 use crate::models::PicksError;
@@ -41,7 +42,7 @@ pub async fn end_intent_if_ended(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     if ended == Some(true) {
         laftly_payments::api::end_pick_intent(tx, pick, at)
             .await
