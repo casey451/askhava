@@ -46,7 +46,7 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | image (`jpeg`, `png`, `webp`, no default features, D-1790) | 0.25.10 (2026-03-10) | MIT OR Apache-2.0 | Photo re-encoding with metadata removed (PRIV-014), under explicit decode limits (PRIV-025). HEIC is not decoded at launch: the upload form accepts `image/jpeg,image/png,image/webp` so phones convert, and a HEIC upload gets the PRIV-025 reply (D-480, D-481) |
 | tracing / tracing-subscriber (`json`, `env-filter`) | 0.1.44 / 0.3.23 | MIT | Structured logs with redaction |
 | sentry (no default features, D-4287: `backtrace`, `contexts`, `debug-images`, `logs`, `metrics`, `panic`, `release-health`, `rustls`, `reqwest`, `tracing`; no `transport`, so no `native-tls`) | 0.49.3 (2026-09-21) | MIT | Error reports with PII off |
-| thiserror / base64 / age | 2.0.21 / 0.23.1 / =0.11.5 (`default-features = false`; never `ssh` or `plugin`, D-4707) | MIT OR Apache-2.0 | Error types; encoding (automod dropped, D-481: `lib.rs` is hand-written and the runner is serial); `age` encrypts the nightly export to an offline X25519 recipient's public key (PRIV-024, T109, D-3883, D-4707; cargo-audit and cargo-deny results in D-4697) |
+| thiserror / base64 / age | 2.0.21 / 0.23.1 / =0.13.0 (`default-features = false`, `legacy` for X25519, never `ssh` or `plugin`, D-4707) | MIT OR Apache-2.0 | Error types; encoding (automod dropped, D-481: `lib.rs` is hand-written and the runner is serial); `age` encrypts the nightly export to an offline X25519 recipient's public key (PRIV-024, T109, D-3883, D-4707; D-7711) |
 
 **Development and checks**
 

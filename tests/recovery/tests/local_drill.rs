@@ -201,6 +201,7 @@ fn export_registry(url: &str, store: &Arc<LocalStorage>, recipient: &str) -> Reg
 /// Runs T109's nightly export of `url` through the worker's registry into a local storage
 /// stand-in, and returns the stored object's name and the plain dump, decrypted with the
 /// test's own identity (PRIV-024: no identity is a setting).
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 async fn snapshot(pool: &PgPool, url: &str, scratch: &Path) -> (String, Vec<u8>) {
     let own = age::x25519::Identity::generate();
     let store = LocalStorage::new(&format!("file://{}", scratch.display())).expect("storage");

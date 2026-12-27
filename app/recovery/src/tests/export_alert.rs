@@ -50,6 +50,7 @@ fn fake_dump(name: &str, body: &str) -> OsString {
 
 /// One nightly run (task `task`) at `clock`'s time with the fake dump on `search`, stored under
 /// a scratch folder.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 async fn run(
     pool: &PgPool,
     (search, clock): (&OsString, &dyn Clock),

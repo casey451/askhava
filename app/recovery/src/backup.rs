@@ -156,6 +156,7 @@ fn dump_command(tool: &PgTool, url: &SecretString) -> Result<Command, RecoveryEr
 }
 
 /// PRIV-018, PRIV-024: `input` encrypted to `recipient` as a binary `age` file.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 fn encrypt_stream(
     mut input: impl Read,
     recipient: &age::x25519::Recipient,
@@ -449,6 +450,7 @@ where
 }
 
 #[cfg(test)]
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 mod tests {
     //! TD-PRIV-09 (export half), TD-PRIV-14, TD-OPS-19 (export half) and the backup-role dump
     //! (PRIV-018, PRIV-024, PRIV-029, OPS-013, OPS-051). Fake data only.
@@ -578,6 +580,20 @@ mod tests {
         let missing = Settings::from_pairs(pairs(&[])).unwrap();
         let err = ExportSettings::from_settings(&missing).unwrap_err();
         assert_eq!(err, RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"));
+    }
+
+    // PRIV-024. This throwaway test identity and the synthetic dump were generated
+    // together with age 0.11.5. Never regenerate the fixture with the current library.
+    #[test]
+    fn td_priv_14_the_offline_key_still_opens_an_age_0_11_5_export() {
+        let own = age::x25519::Identity::from_str(
+            "AGE-SECRET-KEY-10L2HUPN2RDSTTJG0QGN8XHWEEVNHYLDEL25RSGZ5XZGKWA94PE7SSJRA5C",
+        )
+        .unwrap();
+        let sealed = include_bytes!("../../../tests/recovery/fixtures/export-0.11.5.age");
+        let plain = age::decrypt(&own, sealed).unwrap();
+        assert_eq!(plain, b"PGDMP synthetic Laftly export for PRIV-024\n");
+        assert!(age::decrypt(&age::x25519::Identity::generate(), sealed).is_err());
     }
 
     #[test]

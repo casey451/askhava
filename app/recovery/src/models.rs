@@ -79,6 +79,7 @@ impl RecoveryError {
 /// The nightly export's recipient and source database (PRIV-024, OPS-051).
 #[derive(Clone)]
 pub struct ExportSettings {
+    #[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
     pub(crate) recipient: age::x25519::Recipient,
     pub(crate) backup_url: SecretString,
 }
@@ -112,6 +113,7 @@ impl ExportSettings {
 }
 
 /// PRIV-024: an X25519 recipient, or [`RecoveryError::Settings`] for anything else.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 pub(crate) fn parse_recipient(raw: &str) -> Result<age::x25519::Recipient, RecoveryError> {
     age::x25519::Recipient::from_str(raw.trim())
         .map_err(|_| RecoveryError::Settings("LAFTLY_EXPORT_RECIPIENT"))
