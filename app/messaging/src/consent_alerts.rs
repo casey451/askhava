@@ -33,7 +33,7 @@ use laftly_core::api::database_failure;
 use laftly_core::api::{
     Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue, task_dedupe_key,
 };
-use laftly_ops::api::{Severity, audited, raise_alert_once};
+use laftly_ops::api::{Severity, audited_ids, raise_alert_once};
 use serde_json::json;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -239,26 +239,27 @@ async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), Ou
     .fetch_all(&mut *db)
     .await
     .map_err(database_failure(OutboxError::Database))?;
+    // CON-024. Read the business marks once for the week, before counting numbers.
+    let inboxes: Vec<_> = rows.iter().filter_map(|row| row.inbox_id).collect();
+    let marked: HashSet<_> = if inboxes.is_empty() {
+        HashSet::new()
+    } else {
+        audited_ids(db, PHONE_STOPPED, (INBOX_SUBJECT, &inboxes))
+            .await
+            .map_err(|_| OutboxError::Database)?
+            .into_iter()
+            .collect()
+    };
     let (mut homeowners, mut businesses) = (HashSet::new(), HashSet::new());
     for row in rows {
         let number = (row.index_version, row.digest);
-        if is_business(db, row.inbox_id).await? {
+        if row.inbox_id.is_some_and(|id| marked.contains(&id)) {
             businesses.insert(number);
         } else {
             homeowners.insert(number);
         }
     }
     Ok((count(&homeowners), count(&businesses)))
-}
-
-/// An opt-out is a business's when its inbox row has the `phone_stopped` audit row.
-async fn is_business(db: &mut PgConnection, inbox: Option<Uuid>) -> Result<bool, OutboxError> {
-    let Some(inbox) = inbox else {
-        return Ok(false);
-    };
-    audited(db, PHONE_STOPPED, (INBOX_SUBJECT, inbox))
-        .await
-        .map_err(|_| OutboxError::Database)
 }
 
 fn count<T>(set: &HashSet<T>) -> i64 {
