@@ -363,6 +363,20 @@ fn at_once_until(template: &str, v: &Value) -> Option<Option<i64>> {
     Some((template == EMERGENCY_PICK_TEMPLATE).then_some(until))
 }
 
+/// CARD-020. Only a card supplies a quote window. If present, it must
+/// represent a positive duration before the worker can schedule anything.
+fn quote_window(values: &Value) -> Result<Option<SignedDuration>, EmailError> {
+    let Some(value) = values.get("quote_hours") else {
+        return Ok(None);
+    };
+    let window = value
+        .as_i64()
+        .filter(|hours| *hours > 0)
+        .and_then(SignedDuration::try_from_hours)
+        .ok_or(EmailError::Template)?;
+    Ok(Some(window))
+}
+
 fn parse(p: &Value) -> Option<Parsed> {
     let template = p["template"].as_str()?.to_owned();
     let business = uuid(&p["business"])?;
@@ -405,13 +419,7 @@ fn parse(p: &Value) -> Option<Parsed> {
             .as_i64()
             .and_then(|t| Timestamp::from_second(t).ok()),
         job: p["values"]["job"].as_i64(),
-        quote_window: match p["values"].get("quote_hours") {
-            Some(value) => {
-                let hours = value.as_i64().filter(|hours| *hours > 0)?;
-                Some(SignedDuration::try_from_hours(hours)?)
-            }
-            None => None,
-        },
+        quote_window: quote_window(&p["values"]).ok()?,
         to: ids(&p["to"])?,
         texts,
         values: values(&p["values"]),
