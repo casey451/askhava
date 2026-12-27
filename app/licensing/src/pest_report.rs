@@ -8,6 +8,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
@@ -52,7 +53,10 @@ pub async fn report_pest_license_wrong(
     business: Uuid,
     at: Timestamp,
 ) -> Result<PestReport, HolderError> {
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let Some((id, paused)) = pest_row(&mut tx, business).await? else {
         return Ok(PestReport::NoPestLicense);
     };
@@ -66,7 +70,7 @@ pub async fn report_pest_license_wrong(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     log(&mut tx, "licensing.pest_license_paused", id, "paused_at").await?;
     let alert = NewAlert {
         kind: PEST_LICENSE_REPORTED_ALERT,
@@ -76,7 +80,9 @@ pub async fn report_pest_license_wrong(
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| HolderError::Audit)?;
-    tx.commit().await.map_err(|_| HolderError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     Ok(PestReport::Paused)
 }
 
@@ -97,7 +103,10 @@ pub async fn replace_pest_number(
 ) -> Result<PestReplacement, HolderError> {
     let checked =
         PestAttestation::new(true, number, false, false).map_err(|_| HolderError::BadRecord)?;
-    let mut tx = conn.begin().await.map_err(|_| HolderError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     let Some((id, paused)) = pest_row(&mut tx, business).await? else {
         return Ok(PestReplacement::NoPestLicense);
     };
@@ -113,7 +122,7 @@ pub async fn replace_pest_number(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     log(
         &mut tx,
         "licensing.pest_number_replaced",
@@ -121,7 +130,9 @@ pub async fn replace_pest_number(
         "license_number",
     )
     .await?;
-    tx.commit().await.map_err(|_| HolderError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(HolderError::Database))?;
     Ok(PestReplacement::Replaced)
 }
 
@@ -137,7 +148,7 @@ async fn pest_row(
     )
     .fetch_optional(&mut **tx)
     .await
-    .map_err(|_| HolderError::Database)?;
+    .map_err(database_failure(HolderError::Database))?;
     Ok(row.map(|r| (r.id, r.paused)))
 }
 

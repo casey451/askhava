@@ -50,3 +50,29 @@ pub use routes::{
 };
 pub use stripe_calls::{Answer, ApprovalSecret, ConfirmSettings, SecretAnswer};
 pub use wording::{CARD_OFF_LINE, FEE_TERMS_LINE, SAVE_CODE_LABEL};
+
+/// Where the Confirm request stopped. No submitted values or provider messages travel with it.
+/// The routes still give the same generic failure response for each of these cases.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ConfirmFailure {
+    /// The signed-in business could not be read.
+    Session,
+    /// A database operation failed. The shared helper records SQL errors at the call site.
+    Database,
+    /// The job, pick or its state could not be read or changed.
+    Pick,
+    /// A required code could not be checked or sent.
+    Code,
+    /// The terms or the stored fee could not be applied.
+    Terms,
+    /// The payment or release could not be completed.
+    Payment,
+    /// The page could not be prepared or rendered.
+    Page,
+}
+
+/// Record the failing SQL call at its own line before returning the page's database error.
+#[track_caller]
+fn database() -> impl FnOnce(sqlx::Error) -> ConfirmFailure {
+    laftly_core::api::database_failure(ConfirmFailure::Database)
+}

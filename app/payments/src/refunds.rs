@@ -75,8 +75,11 @@ struct Charged {
     amount: i64,
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
-    result.map_err(|_| MoneyEventError::Database)
+    result.map_err(laftly_core::api::database_failure(
+        MoneyEventError::Database,
+    ))
 }
 
 async fn alert(

@@ -29,8 +29,9 @@ pub enum Counted {
     Already,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ComplaintError> {
-    r.map_err(|_| ComplaintError::Database)
+    r.map_err(laftly_core::api::database_failure(ComplaintError::Database))
 }
 
 /// JOB-016, BIZ-011, BIZ-012, BIZ-029, OPS-005, SEC-006: counts a PROBLEM report about

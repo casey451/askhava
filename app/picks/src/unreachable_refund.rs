@@ -16,6 +16,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::PaymentsAdapter;
 use laftly_businesses::api::{NoticePurpose, notice_addresses};
 use laftly_calls::api::{AnsweredBy, CloseReason, LoggedCall, close_line};
+use laftly_core::api::database_failure;
 use laftly_core::api::{Guarded, NewTask, enqueue as enqueue_task};
 use laftly_jobs::api::{JobStatus, TEXT_KIND, current, move_to};
 use laftly_messaging::api::{
@@ -363,7 +364,10 @@ const fn refund_waiting(state: PickRefundState) -> Option<AtNinetySix> {
 
 /// Where `pick`'s refund stands, from `payments::api::refund_state`.
 async fn read_refund(pool: &PgPool, pick: Uuid) -> Result<PickRefundState, PicksError> {
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     refund_state(&mut conn, pick)
         .await
         .map_err(|_| PicksError::Database)
@@ -420,7 +424,10 @@ pub async fn decide_at_96_hours(
             return Ok(AtNinetySix::Decided(decision));
         }
     }
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     if let Some(template) = decision_template(decision) {
         let key = format!("{template}.{}", case.pick);
         tell_business(&mut conn, case, (template, key), now).await?;
@@ -436,8 +443,14 @@ async fn close_unreachable(
     case: &ReleasedPick<'_>,
     now: Timestamp,
 ) -> Result<(), PicksError> {
-    let mut conn = pool.acquire().await.map_err(|_| PicksError::Database)?;
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let arrow = (JobStatus::Connected, JobStatus::Closed);
     let moved = move_to(&mut tx, case.job, arrow, now, Actor::System).await;
     if moved.map_err(|_| PicksError::Job)? == Guarded::MovedOn {
@@ -452,7 +465,9 @@ async fn close_unreachable(
     .await
     .map_err(|_| PicksError::Database)?;
     queue_closed_text(&mut tx, case, now).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))
 }
 
 /// JOB-027: one `jobs.homeowner_text` event for [`UNREACHABLE_CLOSED_TEMPLATE`]
@@ -501,7 +516,10 @@ pub async fn no_call_at_72_hours(
     if no_show(contact, released_at, calls, day3, now) != NoShow::Recorded {
         return Ok(false);
     }
-    let mut tx = conn.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let arrow = (JobStatus::Connected, JobStatus::QuotesReady);
     let moved = move_to(&mut tx, case.job, arrow, now, Actor::System).await;
     if moved.map_err(|_| PicksError::Job)? == Guarded::MovedOn {
@@ -517,7 +535,9 @@ pub async fn no_call_at_72_hours(
     .map_err(|_| PicksError::Database)?;
     let connected = [PickStatus::Paid, PickStatus::Free];
     end_pick(&mut tx, (case.pick, &connected), PickStatus::NoShow, now).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(true)
 }
 
@@ -539,7 +559,7 @@ async fn end_pick(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     if ended.rows_affected() == 0 {
         return Err(PicksError::MovedOn);
     }
@@ -590,9 +610,14 @@ pub async fn fraud_warning(
     if released || refund_waiting(read_refund(pool, pick).await?).is_some() {
         return Ok(false);
     }
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let ended = end_warned(&mut tx, (pick, job), now).await?;
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(ended)
 }
 
@@ -619,7 +644,7 @@ async fn end_warned(
     )
     .fetch_optional(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let Some(row) = row.filter(|r| r.job_id == job) else {
         return Ok(false);
     };
@@ -632,7 +657,7 @@ async fn end_warned(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     if released {
         return Ok(false);
     }
@@ -662,11 +687,14 @@ async fn hold_unreleased(
     released: bool,
     now: Timestamp,
 ) -> Result<bool, PicksError> {
-    let mut tx = pool.begin().await.map_err(|_| PicksError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     let locked = sqlx::query_scalar!("SELECT id FROM picks.pick WHERE id = $1 FOR UPDATE", pick)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     if locked.is_none() {
         return Ok(released);
     }
@@ -676,7 +704,7 @@ async fn hold_unreleased(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     let released = released || row;
     if !released {
         sqlx::query!(
@@ -687,8 +715,10 @@ async fn hold_unreleased(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| PicksError::Database)?;
+        .map_err(database_failure(PicksError::Database))?;
     }
-    tx.commit().await.map_err(|_| PicksError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PicksError::Database))?;
     Ok(released)
 }

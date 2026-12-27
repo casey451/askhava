@@ -21,6 +21,7 @@ use crate::web_update_choice::Choice;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use laftly_core::api::IdSecret;
+use laftly_core::api::database_failure as dberr;
 use laftly_messaging::api::{Language, render};
 use laftly_privacy::api::{InboundWords, Vault, VaultError, read_inbound_for};
 use laftly_privacy::api::{PhotoTaken, issue_link, photo_path};
@@ -54,7 +55,7 @@ pub async fn web_dispatch(
     msg: &TextIn<'_>,
     settings: Settings,
 ) -> Result<WebTurn, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     lock_page_turn(&mut tx, (session, conversation), msg.contact).await?;
     if let Some(job) = photo_job(&mut tx, conversation).await?
         && photos::photo_queue(&mut tx, conversation, job)
@@ -66,7 +67,7 @@ pub async fn web_dispatch(
     }
     let replies =
         dispatch_steps(&mut tx, session, (msg, conversation), settings, None, None).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(WebTurn {
         conversation,
         replies,
@@ -144,7 +145,7 @@ async fn verified_page(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| IntakeError::Database)?
+    .map_err(dberr(IntakeError::Database))?
     .ok_or(IntakeError::UnknownRequest)?;
     Ok((
         row.id,
@@ -220,7 +221,7 @@ pub async fn web_dispatch_with_secret(
     input: &ChatIn<'_>,
     settings: Settings,
 ) -> Result<WebTurn, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let (session, conversation, contact) = lock_verified_page(&mut tx, key).await?;
     let msg = page_input(contact, input);
     let replies = dispatch_steps(
@@ -233,7 +234,7 @@ pub async fn web_dispatch_with_secret(
     )
     .await?;
     let photo = page_photo(&mut tx, conversation, secret, input.received_at, &replies).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(WebTurn {
         conversation,
         replies,
@@ -289,7 +290,7 @@ pub async fn web_photo_turn<S: PageUpload>(
     storage: &S,
     settings: Settings,
 ) -> Result<WebTurn, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     let (session, conversation, contact) = lock_verified_page(&mut tx, key).await?;
     if conversation != post.request
         || !originating_photo_session(&mut tx, session, conversation).await?
@@ -309,7 +310,7 @@ pub async fn web_photo_turn<S: PageUpload>(
     )
     .await?;
     let replies = finish(&mut tx, (conversation, session), replies, settings).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(WebTurn {
         conversation,
         replies,
@@ -338,7 +339,7 @@ async fn originating_photo_session(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(dberr(IntakeError::Database))
 }
 
 /// INT-004, INT-044: while SAFE is pending no photo action or link may run.
@@ -596,12 +597,12 @@ pub async fn web_dispatch_rendered_with_number<R>(
     number: Option<&str>,
     render_page: impl FnOnce(&WebTurn) -> Result<(R, Timestamp), IntakeError>,
 ) -> Result<(WebTurn, R), IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     lock_page_turn(&mut tx, ids, msg.contact).await?;
     let (turn, effects) = prepared_turn(&mut tx, ids, (msg, raw, secret), settings, number).await?;
     let (output, at) = render_page(&turn)?;
     commit_render_effects(&mut tx, ids, effects, at).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok((turn, output))
 }
 
@@ -612,10 +613,10 @@ pub(crate) async fn unrendered_turn(
     input: (&TextIn<'_>, RawReply<'_>, &SecretString),
     settings: Settings,
 ) -> Result<WebTurn, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     lock_page_turn(&mut tx, ids, input.0.contact).await?;
     let (turn, _) = prepared_turn(&mut tx, ids, input, settings, None).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(turn)
 }
 
@@ -688,7 +689,7 @@ async fn commit_render_effects(
         )
         .execute(&mut *tx)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(dberr(IntakeError::Database))?;
     }
     Ok(())
 }
@@ -703,14 +704,14 @@ pub async fn reshow_page_card(
     contact: Uuid,
     settings: Settings,
 ) -> Result<Vec<PageReply>, IntakeError> {
-    let mut tx = db.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(IntakeError::Database))?;
     lock_page_turn(&mut tx, ids, contact).await?;
     let replies = current_card_reply(&mut tx, ids, settings)
         .await?
         .into_iter()
         .collect();
     let replies = finish(&mut tx, (ids.1, ids.0), replies, settings).await?;
-    tx.commit().await.map_err(|_| IntakeError::Database)?;
+    tx.commit().await.map_err(dberr(IntakeError::Database))?;
     Ok(replies)
 }
 
@@ -851,7 +852,7 @@ async fn append_notices(
         )
         .fetch_optional(&mut *tx)
         .await
-        .map_err(|_| IntakeError::Database)?;
+        .map_err(dberr(IntakeError::Database))?;
         let Some(row) = row else {
             continue;
         };
@@ -1302,19 +1303,19 @@ pub(crate) async fn replay(
     if raw.trim().is_empty() {
         return reply(tx, ids, WEB_DESCRIBE_AGAIN_TEMPLATE, raw, settings).await;
     }
-    let mut sp = tx.begin().await.map_err(|_| IntakeError::Database)?;
+    let mut sp = tx.begin().await.map_err(dberr(IntakeError::Database))?;
     let words = match read_inbound_for(&mut sp, vault, contact, raw, &NO_WORDS).await {
         Ok(read) => read.text.as_str().to_owned(),
         Err(VaultError::Database | VaultError::Audit) => return Err(ChatError::Vault),
         Err(_) => String::new(),
     };
     if let Some(stop) = age_stop(&words) {
-        sp.rollback().await.map_err(|_| IntakeError::Database)?;
+        sp.rollback().await.map_err(dberr(IntakeError::Database))?;
         return Ok(Replay::Age(stop));
     }
     let safety = matches!(check(&words, false), Check::Match(_));
     if safety || words.trim().is_empty() {
-        sp.rollback().await.map_err(|_| IntakeError::Database)?;
+        sp.rollback().await.map_err(dberr(IntakeError::Database))?;
         if safety {
             return replay_safety(
                 tx,
@@ -1327,7 +1328,7 @@ pub(crate) async fn replay(
         }
         return reply(tx, ids, WEB_DESCRIBE_AGAIN_TEMPLATE, raw, settings).await;
     }
-    sp.commit().await.map_err(|_| IntakeError::Database)?;
+    sp.commit().await.map_err(dberr(IntakeError::Database))?;
     replay_first(
         tx,
         session,

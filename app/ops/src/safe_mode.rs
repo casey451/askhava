@@ -11,6 +11,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{HandlerError, NewTask, enqueue};
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -70,7 +71,7 @@ pub async fn safe_mode_on(db: &mut PgConnection) -> Result<bool, OpsError> {
     )
     .fetch_one(db)
     .await
-    .map_err(|_| OpsError::Database)
+    .map_err(database_failure(OpsError::Database))
 }
 
 /// OPS-001, OPS-023, TD-OPS-01, TD-OPS-06, TD-OPS-46: sets the stored flag at `now`: on
@@ -82,7 +83,10 @@ pub async fn safe_mode_on(db: &mut PgConnection) -> Result<bool, OpsError> {
 /// # Errors
 /// [`OpsError::Database`].
 pub async fn check_safe_mode(db: &mut PgConnection, now: Timestamp) -> Result<bool, OpsError> {
-    let mut tx = db.begin().await.map_err(|_| OpsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     let cutoff = now.saturating_sub(SAFE_MODE_AFTER).unwrap_or(now);
     let row = sqlx::query!(
         r#"SELECT s."on" AS was_on,
@@ -100,12 +104,14 @@ pub async fn check_safe_mode(db: &mut PgConnection, now: Timestamp) -> Result<bo
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let on = row.overdue || (row.was_on && row.open);
     if on != row.was_on {
         set_flag(&mut tx, on, now).await?;
     }
-    tx.commit().await.map_err(|_| OpsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
     Ok(on)
 }
 
@@ -124,7 +130,7 @@ async fn set_flag(tx: &mut PgConnection, on: bool, now: Timestamp) -> Result<(),
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| OpsError::Database)?;
+    .map_err(database_failure(OpsError::Database))?;
     let entry = AuditEntry {
         actor: Actor::System,
         action: if on {

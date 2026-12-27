@@ -8,6 +8,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{IndexPurpose, Vault, normalize_phone};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -47,12 +48,17 @@ pub async fn link_after_dial(
         return Ok(false);
     };
     let digests = vault.blind_index(IndexPurpose::SenderDir, &phone);
-    let mut tx = db.begin().await.map_err(|_| CallsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     if !request_link(&mut tx, line, caller, now).await? {
         return Ok(false);
     }
     store_pending(&mut tx, line, &digests, now).await?;
-    tx.commit().await.map_err(|_| CallsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(CallsError::Database))?;
     Ok(true)
 }
 
@@ -75,7 +81,7 @@ async fn store_pending(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     let (versions, digests): (Vec<i32>, Vec<Vec<u8>>) = digests
         .iter()
         .map(|(v, d)| (i32::from(*v), d.to_vec()))
@@ -89,7 +95,7 @@ async fn store_pending(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(())
 }
 
@@ -110,6 +116,6 @@ pub async fn link_request_backlog(db: &mut PgConnection, active: u16) -> Result<
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(count.cast_unsigned())
 }

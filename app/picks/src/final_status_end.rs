@@ -9,6 +9,7 @@
 //! Requirements: FEE-021, PICK-038, QH-007.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::JobStatus;
 use laftly_ops::api::Actor;
 use sqlx::PgConnection;
@@ -42,7 +43,7 @@ pub async fn end_for_final(
     )
     .fetch_all(&mut *tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     for &pick in &picks {
         end_pending(tx, (pick, job), PendingEnd::JobFinal, (Actor::System, at)).await?;
     }

@@ -38,13 +38,13 @@ use std::sync::{Arc, LazyLock};
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::SmsAdapter;
+use laftly_core::api::database_failure as dberr;
 use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, TaskError, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, NewAlert, Severity, audit, raise_alert};
 use laftly_privacy::api::{Field, Purpose, Reader, Vault, VaultError, read_contact};
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::json;
-use sqlx::types::Uuid;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool, types::Uuid};
 
 use crate::business_notices::{SendChecks, held_until};
 use crate::email::{
@@ -498,11 +498,11 @@ async fn must_expire(
 
 /// Marks row `id` `expired` with one system audit row, in one transaction.
 pub(crate) async fn expire(db: &mut PgConnection, id: Uuid) -> Result<(), OutboxError> {
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OutboxError::Database))?;
     if models::expire(&mut tx, id).await? {
         audit_expired(&mut tx, id).await?;
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit().await.map_err(dberr(OutboxError::Database))
 }
 
 /// The one system [`EXPIRED_ACTION`] audit row of expired row `id`.
@@ -557,12 +557,12 @@ pub async fn expire_job_rows(
     closed_at: Timestamp,
 ) -> Result<usize, OutboxError> {
     let exempt = CLOSE_TEXTS.map(str::to_owned);
-    let mut tx = conn.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(OutboxError::Database))?;
     let ids = models::expire_job_rows(&mut tx, (job, closed_at), &exempt).await?;
     for &id in &ids {
         audit_expired(&mut tx, id).await?;
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit().await.map_err(dberr(OutboxError::Database))?;
     Ok(ids.len())
 }
 
@@ -579,12 +579,12 @@ pub async fn expire_answered_rows(
     about: Uuid,
     templates: &[&str],
 ) -> Result<usize, OutboxError> {
-    let mut tx = conn.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = conn.begin().await.map_err(dberr(OutboxError::Database))?;
     let ids = models::expire_answered_rows(&mut tx, about, templates).await?;
     for &id in &ids {
         audit_expired(&mut tx, id).await?;
     }
-    tx.commit().await.map_err(|_| OutboxError::Database)?;
+    tx.commit().await.map_err(dberr(OutboxError::Database))?;
     Ok(ids.len())
 }
 
@@ -676,7 +676,7 @@ pub(crate) async fn rate_limited(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?
+    .map_err(dberr(OutboxError::Database))?
     .flatten()
     .map(|t| t.to_jiff());
     models::hold(db, row.id, now + rate_hold(row.queued_at, held)).await
@@ -740,7 +740,7 @@ async fn copy_recipient(
     )
     .fetch_optional(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(dberr(OutboxError::Database))?;
     let Some(recipient) = contact else {
         return Ok(None);
     };
@@ -765,7 +765,7 @@ async fn settle_unknown<C, G, P>(
     } else {
         None
     };
-    let mut tx = db.begin().await.map_err(|_| OutboxError::Database)?;
+    let mut tx = db.begin().await.map_err(dberr(OutboxError::Database))?;
     if crate::send_cleanup::known(&mut tx, id).await? {
         return Ok(());
     }
@@ -798,7 +798,7 @@ async fn settle_unknown<C, G, P>(
     raise_alert(&mut tx, &alert)
         .await
         .map_err(|_| OutboxError::Database)?;
-    tx.commit().await.map_err(|_| OutboxError::Database)
+    tx.commit().await.map_err(dberr(OutboxError::Database))
 }
 
 /// QH-001, QH-004, QH-008: the existing explicit-time APIs use

@@ -49,6 +49,7 @@ LIST_B = [
 ] + [_PHONES.TEN_DIGIT, _PHONES.SEVEN_DIGIT, _PHONES.TEL_LINK]  # fmt: skip
 
 REQUIRED = [
+    "No one has tested the site with a screen reader yet.",
     "WCAG 2.2 Level AA", "Known limits", "by text", f"by email at help@{DOMAIN}", "the help page's form",
     "If you use a relay service, you can reach us by text or email.", "usually replies within 2 days",
 ]  # fmt: skip

@@ -78,6 +78,7 @@ pub use crate::whos_calling::{
     her_language, her_sms, queue_whos_calling, run_whos_calling, run_whos_calling_consented,
     run_whos_calling_in, send_whos_calling,
 };
+use laftly_core::api::database_failure;
 
 /// Whether job `job` ever had a masked line, open or closed (CALL-001, CALL-010): the
 /// release's line retry (`picks.line_retry`) opens one only when this is false, so a line closed
@@ -96,7 +97,7 @@ pub async fn job_had_line(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 /// The newest masked line of job `job` between business `business` and homeowner contact
@@ -121,7 +122,7 @@ pub async fn job_line(
     .fetch_optional(db)
     .await
     .map(|row| row.map(|r| (r.id, r.pool_number)))
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 pub use crate::voice::recover_safety_dials;

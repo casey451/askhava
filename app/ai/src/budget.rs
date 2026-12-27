@@ -8,6 +8,7 @@
 //!
 //! Requirements: AI-008, AI-021, AI-028, AI-029.
 
+use laftly_core::api::database_failure;
 use laftly_core::api::{Environment, SettingsError};
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection, PgPool};
@@ -284,12 +285,15 @@ pub(crate) async fn reserve_one(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| AiError::Database)
+    .map_err(database_failure(AiError::Database))
 }
 
 /// Reserves every item of `list` in one short transaction, or none of them (AI-028, AI-029).
 async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, AiError> {
-    let mut tx = db.begin().await.map_err(|_| AiError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     let mut last = 1;
     for item in list {
         if item.first_only && last != 1 {
@@ -298,13 +302,17 @@ async fn reserve_all(db: &mut PgConnection, list: &[Reserve]) -> Result<bool, Ai
         match reserve_one(&mut tx, &item.key, item.limit, item.daily).await? {
             Some(used) => last = used,
             None => {
-                tx.rollback().await.map_err(|_| AiError::Database)?;
+                tx.rollback()
+                    .await
+                    .map_err(database_failure(AiError::Database))?;
                 touch(db, list).await?;
                 return Ok(false);
             }
         }
     }
-    tx.commit().await.map_err(|_| AiError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(AiError::Database))?;
     Ok(true)
 }
 
@@ -327,14 +335,16 @@ async fn touch(db: &mut PgConnection, list: &[Reserve]) -> Result<(), AiError> {
     .execute(db)
     .await
     .map(drop)
-    .map_err(|_| AiError::Database)
+    .map_err(database_failure(AiError::Database))
 }
 
 /// Takes one pool connection for a short step (AI-029).
 pub(crate) async fn connection(
     pool: &PgPool,
 ) -> Result<sqlx::pool::PoolConnection<sqlx::Postgres>, AiError> {
-    pool.acquire().await.map_err(|_| AiError::Database)
+    pool.acquire()
+        .await
+        .map_err(database_failure(AiError::Database))
 }
 
 /// The record of a call that was not made, with its scope (AI-024, AI-028).

@@ -83,7 +83,7 @@ The business page's fee card, same markup and words (D-7035): "Your quote" again
 > Job requests and picks come by email. We don't text or call businesses. (WEB-024)
 
 ## Home · who runs Laftly (homeowner, fixed)
-> Laftly is run by Laftly LLC, a Lake Havasu City business. Its owner lives in Havasu. The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, help and charge questions usually within 2 days, and this page shows when the owner is away. (WEB-022, WEB-021)
+> Laftly is run by Laftly LLC, a Lake Havasu City business. Its owner lives in Havasu. The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, and help and charge questions usually within 2 days. (WEB-022, WEB-021)
 
 ## Home · 911 note (homeowner, fixed)
 > Laftly isn't an emergency service and doesn't judge what needs an emergency response. If your message mentions gas, smoke, fire, a CO alarm going off, a downed power line or someone hurt or trapped, we send one automatic reminder to call 911. Don't rely on Laftly in an emergency: call 911. (WEB-022)

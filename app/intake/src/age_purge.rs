@@ -5,6 +5,7 @@
 //! Requirements: INT-038.
 
 use jiff::Timestamp;
+use laftly_core::api::database_failure;
 use laftly_privacy::api::{purge_contact, purge_photos};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -23,7 +24,7 @@ pub(crate) async fn own_jobs(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| IntakeError::Database)
+    .map_err(database_failure(IntakeError::Database))
 }
 
 /// INT-038, PRIV-007, PRIV-008, PRIV-027: remove every request's content under the
@@ -71,7 +72,7 @@ pub(crate) async fn purge_sender(
     )
     .execute(&mut *tx)
     .await
-    .map_err(|_| IntakeError::Database)?;
+    .map_err(database_failure(IntakeError::Database))?;
     purge_contact(tx, contact)
         .await
         .map_err(|_| IntakeError::Vault)?;

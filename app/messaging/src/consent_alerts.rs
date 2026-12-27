@@ -29,6 +29,7 @@ use std::sync::Arc;
 use jiff::civil::{Date, Time};
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Clock, HandlerError, NewTask, Registry, TaskError, arizona_time, enqueue, task_dedupe_key,
 };
@@ -197,7 +198,7 @@ pub async fn weekly_optout_rates(
     )
     .fetch_one(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     let (homeowners, businesses) = new_optouts(db, week).await?;
     Ok(OptOutRates {
         week,
@@ -237,7 +238,7 @@ async fn new_optouts(db: &mut PgConnection, week: Week) -> Result<(i64, i64), Ou
     )
     .fetch_all(&mut *db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     // CON-024. Read the business marks once for the week, before counting numbers.
     let inboxes: Vec<_> = rows.iter().filter_map(|row| row.inbox_id).collect();
     let marked: HashSet<_> = if inboxes.is_empty() {

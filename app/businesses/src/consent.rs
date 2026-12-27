@@ -123,8 +123,9 @@ pub enum ConsentError {
     Audit,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ConsentError> {
-    r.map_err(|_| ConsentError::Database)
+    r.map_err(laftly_core::api::database_failure(ConsentError::Database))
 }
 
 /// CON-019: the box's wording for `channels`, naming each one and saying no calls.

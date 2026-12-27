@@ -135,8 +135,11 @@ pub struct EmailCheck {
     pub reply_received: bool,
 }
 
+#[track_caller]
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
-    r.map_err(|_| EmailCheckError::Database)
+    r.map_err(laftly_core::api::database_failure(
+        EmailCheckError::Database,
+    ))
 }
 
 /// Queues one `kind` task to the person's main address (IDs and a time only, PRIV-001).

@@ -13,6 +13,7 @@
 
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, CodeChannel, IdempotencyKey, VerifyAdapter};
+use laftly_core::api::database_failure;
 use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -194,7 +195,11 @@ pub async fn send_code_pooled(
     seen: RecordSeen<'_>,
     now: Timestamp,
 ) -> Result<Option<Step>, SignupError> {
-    let take = || async { pool.acquire().await.map_err(|_| BusinessesError::Database) };
+    let take = || async {
+        pool.acquire()
+            .await
+            .map_err(database_failure(BusinessesError::Database))
+    };
     let next = next_send(&mut *take().await?, secret, business, seen, now).await?;
     let NextSend::Send(send) = next else {
         return Ok(None);
@@ -332,7 +337,9 @@ async fn episode(
         step.code(),
         dest
     );
-    q.fetch_one(db).await.map_err(|_| BusinessesError::Database)
+    q.fetch_one(db)
+        .await
+        .map_err(database_failure(BusinessesError::Database))
 }
 
 /// BIZ-002, BIZ-016: checks the code entered for the step reached and, when right and the episode
@@ -371,7 +378,11 @@ pub async fn check_code_pooled(
     record: &RecordContacts,
     (code, now): (&str, Timestamp),
 ) -> Result<bool, SignupError> {
-    let take = || async { pool.acquire().await.map_err(|_| BusinessesError::Database) };
+    let take = || async {
+        pool.acquire()
+            .await
+            .map_err(database_failure(BusinessesError::Database))
+    };
     let Some(checking) = Checking::begin(&mut *take().await?, business).await? else {
         return Ok(false);
     };
@@ -444,7 +455,7 @@ async fn take_try(db: &mut PgConnection, business: Uuid) -> Result<Option<i32>, 
     );
     q.fetch_optional(db)
         .await
-        .map_err(|_| BusinessesError::Database)
+        .map_err(database_failure(BusinessesError::Database))
 }
 
 /// Refuses a code send or check unless the sign-up is still waiting.
@@ -499,7 +510,10 @@ pub async fn settle(
     business: Uuid,
     now: Timestamp,
 ) -> Result<AccountStatus, SignupError> {
-    let mut tx = db.begin().await.map_err(|_| BusinessesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(BusinessesError::Database))?;
     let checks = models::signup_state(&mut tx, business).await?.checks();
     let held = !checks.flagged && signup_email_waits(&mut tx, business).await?;
     let moved = if held {
@@ -520,7 +534,9 @@ pub async fn settle(
     };
     models::start_review(&mut tx, business, now).await?;
     welcome(&mut tx, business, now).await?;
-    tx.commit().await.map_err(|_| BusinessesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(BusinessesError::Database))?;
     Ok(status)
 }
 
@@ -552,11 +568,16 @@ pub async fn approve(
     if signup_email_waits(db, business).await? {
         return Err(BusinessesError::Refused.into());
     }
-    let mut tx = db.begin().await.map_err(|_| BusinessesError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(BusinessesError::Database))?;
     let checks: Checks = models::signup_state(&mut tx, business).await?.checks();
     let event = Event::OwnerApproved(checks);
     let status = apply(&mut tx, business, event, Actor::Owner(owner), now).await?;
     welcome(&mut tx, business, now).await?;
-    tx.commit().await.map_err(|_| BusinessesError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(BusinessesError::Database))?;
     Ok(status)
 }

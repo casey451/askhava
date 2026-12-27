@@ -35,6 +35,7 @@ use super::routes::{ConfirmRoute, Served};
 use super::save_card::{plan_and_save_unpaid, with_save};
 use super::stripe_calls::ConfirmSettings;
 use super::wording::{CARD_OFF_REPLY, CODE_LINE, CONFIRMED_LINE, FEE_TERMS_ENDED, NO_CARD_LINE};
+use super::{ConfirmFailure, database};
 use crate::code_challenge::ConfirmCodeProof;
 use crate::confirm_moves::{Stop, press_move, recheck};
 use crate::confirm_waiver::{ConfirmFee, ConfirmWaiverError, decide_at_confirm, release_no_fee};
@@ -112,7 +113,7 @@ where
     let code_passed = match code_gate(&served, &mine, (site, &form.code)).await {
         Ok(Ok(passed)) => passed,
         Ok(Err(reply)) => return Json(reply).into_response(),
-        Err(()) => return failed(),
+        Err(reason) => return failed(reason),
     };
     // Used for this press alone. What the browser posts here is never stored.
     let card = form.payment_method.as_str();
@@ -120,7 +121,7 @@ where
     let customer = match customer_for(route, &settings.secret, &mine, card).await {
         Ok(Some(customer)) => customer,
         Ok(None) => return Json(said("try_later", CARD_OFF_REPLY, None)).into_response(),
-        Err(()) => return failed(),
+        Err(reason) => return failed(reason),
     };
     let attempt = Attempt {
         terms,
@@ -134,7 +135,7 @@ where
     };
     match pressed(route, settings, &mine, attempt).await {
         Ok(reply) => Json(reply).into_response(),
-        Err(()) => failed(),
+        Err(reason) => failed(reason),
     }
 }
 
@@ -148,14 +149,14 @@ async fn customer_for<S, R>(
     secret: &SecretString,
     mine: &Mine,
     card: &str,
-) -> Result<Option<bool>, ()>
+) -> Result<Option<bool>, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
     let hooks = &route.hooks;
     let paid = card.starts_with("pm_");
-    let mut db = hooks.pool.acquire().await.map_err(|_| ())?;
+    let mut db = hooks.pool.acquire().await.map_err(database())?;
     let checked = fee_terms_accepted(&mut db, mine.fee.business, mine.pick).await;
     drop(db);
     let owed = matches!(checked, Err(ConfirmError::NewAuthorizationNeeded));
@@ -177,18 +178,18 @@ async fn pressed<S, R>(
     settings: &ConfirmSettings,
     mine: &Mine,
     attempt: Attempt<'_>,
-) -> Result<PressReply, ()>
+) -> Result<PressReply, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
 {
     let now = attempt.now;
-    let mut tx = route.hooks.pool.begin().await.map_err(|_| ())?;
+    let mut tx = route.hooks.pool.begin().await.map_err(database())?;
     let at = waiting(&mut tx, mine).await?;
     // Not waiting, or paused: say where the last attempt stands and change nothing.
     let Some((job, false)) = at else {
         let reply = attempt_state(&mut tx, mine.pick, (at, now)).await?;
-        tx.rollback().await.map_err(|_| ())?;
+        tx.rollback().await.map_err(database())?;
         return Ok(reply);
     };
     if !consume_press_code(
@@ -198,7 +199,7 @@ where
         route.hooks.clock.real_now(),
     )
     .await
-    .map_err(|_| ())?
+    .map_err(|_| ConfirmFailure::Code)?
     {
         return Ok(said("ended", CODE_LINE, None));
     }
@@ -206,16 +207,19 @@ where
     match authorized(&mut tx, mine, now).await {
         Ok(()) => {}
         Err(ConfirmError::FeeModeChanged) => return fee_terms_changed(tx, mine, job, now).await,
-        Err(_) => return Err(()),
+        Err(_) => return Err(ConfirmFailure::Terms),
     }
     // A lapsed license or suspended account ends the pick here, before any money moves.
-    let mut tx = match recheck(tx, pressed_of(mine, job, now)).await? {
+    let mut tx = match recheck(tx, pressed_of(mine, job, now))
+        .await
+        .map_err(|()| ConfirmFailure::Pick)?
+    {
         Ok(tx) => tx,
         Err(outcome) => return Ok(press_reply(&outcome, Uuid::new_v4(), None)),
     };
     let people = (mine.fee.business.0, mine.who.member());
     let stored = record_confirm_terms(&mut tx, people, mine.pick, attempt.terms, now).await;
-    stored.map_err(|_| ())?;
+    stored.map_err(|_| ConfirmFailure::Terms)?;
     decide_and_pay(route, settings, mine, tx, attempt).await
 }
 
@@ -261,15 +265,15 @@ async fn fee_terms_changed(
     mine: &Mine,
     job: Uuid,
     now: Timestamp,
-) -> Result<PressReply, ()> {
+) -> Result<PressReply, ConfirmFailure> {
     let by = (Actor::Business(mine.fee.business.0), now);
     let ended = end_for_fee_terms(&mut tx, (mine.pick, job), false, by).await;
-    if matches!(ended.map_err(|_| ())?, Backup::Done) {
+    if matches!(ended.map_err(|_| ConfirmFailure::Pick)?, Backup::Done) {
         let reply = attempt_state(&mut tx, mine.pick, (Some((job, false)), now)).await?;
-        tx.rollback().await.map_err(|_| ())?;
+        tx.rollback().await.map_err(database())?;
         return Ok(reply);
     }
-    tx.commit().await.map_err(|_| ())?;
+    tx.commit().await.map_err(database())?;
     Ok(said("ended", FEE_TERMS_ENDED, None))
 }
 
@@ -277,9 +281,13 @@ async fn fee_terms_changed(
 /// Stripe call is needed: it is unconfirmed and holds no money. `false` when a charge may still
 /// succeed; the caller then rolls the $0 decision back, so no pick is both charged and free
 /// (FEE-010, FEE-013, FEE-016, PICK-022).
-async fn intent_ended(tx: &mut PgConnection, pick: Uuid, now: Timestamp) -> Result<bool, ()> {
+async fn intent_ended(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    now: Timestamp,
+) -> Result<bool, ConfirmFailure> {
     let ended = end_intent_unless_charging(tx, pick, now).await;
-    ended.map_err(|_| ())
+    ended.map_err(|_| ConfirmFailure::Pick)
 }
 
 /// Decides between $0 and the charge, then does it. The $0 decision, the end of any open
@@ -292,7 +300,7 @@ async fn decide_and_pay<S, R>(
     mine: &Mine,
     mut tx: sqlx::Transaction<'static, sqlx::Postgres>,
     attempt: Attempt<'_>,
-) -> Result<PressReply, ()>
+) -> Result<PressReply, ConfirmFailure>
 where
     S: IntentStripe + Send + Sync,
     R: ReleaseSink,
@@ -306,25 +314,28 @@ where
         Ok(ConfirmFee::Charge) if attempt.free_preview => return Ok(review_fee()),
         Ok(ConfirmFee::Charge) => Some((attempt.card, attempt.customer)),
         Err(ConfirmWaiverError::FreeWin(FreeWinError::Race)) => return Ok(review_fee()),
-        Err(_) => return Err(()),
+        Err(_) => return Err(ConfirmFailure::Terms),
     };
     // $0, but an earlier charge may still go through: undo the $0 decision and say so.
     if paid.is_none() && !intent_ended(&mut tx, mine.pick, attempt.now).await? {
         let reply = attempt_state(&mut tx, mine.pick, (None, attempt.now)).await?;
-        tx.rollback().await.map_err(|_| ())?;
+        tx.rollback().await.map_err(database())?;
         return Ok(reply);
     }
     let pressed = pressed_of(mine, mine.fee.job, attempt.now);
     // Commits the press and moves the job to Payment pending, unless no charge will be attempted.
-    if let Some(stop) = press_move(tx, &route.hooks.pool, pressed, paid).await? {
+    if let Some(stop) = press_move(tx, &route.hooks.pool, pressed, paid)
+        .await
+        .map_err(|()| ConfirmFailure::Pick)?
+    {
         return Ok(stopped(stop));
     }
     if paid.is_some() {
         return charge(route, settings, mine, attempt).await;
     }
-    let mut db = route.hooks.pool.acquire().await.map_err(|_| ())?;
+    let mut db = route.hooks.pool.acquire().await.map_err(database())?;
     let released = release_no_fee(&mut db, &route.hooks.sink, pick).await;
-    released.map_err(|_| ())?;
+    released.map_err(|_| ConfirmFailure::Payment)?;
     drop(db);
     let (plan, saved) = plan_and_save_unpaid(route, settings, mine, attempt).await;
     let reply = said("confirmed", CONFIRMED_LINE, Some(PORTAL_LINK));

@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -60,7 +61,7 @@ pub async fn record_contact_choice(
     )
     .execute(tx)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(stored.rows_affected() == 1)
 }
 
@@ -80,7 +81,7 @@ pub async fn contact_choice(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PicksError::Database)?;
+    .map_err(database_failure(PicksError::Database))?;
     Ok(match row.as_deref() {
         Some("email") => ContactChoice::Email,
         _ => ContactChoice::Call,

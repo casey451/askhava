@@ -6,6 +6,7 @@
 //! [`EntryKind`] says which way the money went. The caller's key makes a repeated task write once.
 //! Requirements: FEE-028, FEE-032.
 
+use laftly_core::api::database_failure;
 use laftly_core::api::sha256_hex;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -333,7 +334,7 @@ pub async fn ledger_append(
     )
     .fetch_optional(&mut *conn)
     .await
-    .map_err(|_| LedgerError::Database)?;
+    .map_err(database_failure(LedgerError::Database))?;
     if let Some(id) = inserted {
         return Ok(Appended::New(id));
     }
@@ -344,7 +345,7 @@ pub async fn ledger_append(
     )
     .fetch_one(&mut *conn)
     .await
-    .map_err(|_| LedgerError::Database)?;
+    .map_err(database_failure(LedgerError::Database))?;
     let same = row.kind == entry.code()
         && row.business_id == entry.business
         && row.job_id == entry.job

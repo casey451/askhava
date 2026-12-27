@@ -7,6 +7,7 @@
 //! Requirements: INT-004, PRIV-006.
 
 use jiff::{SignedDuration, Timestamp};
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Severity, raise_alert_once};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -63,5 +64,5 @@ async fn message_at(db: &mut PgConnection, id: Uuid) -> Result<Option<Timestamp>
     .fetch_optional(db)
     .await
     .map(|at| at.map(|at| at.to_jiff()))
-    .map_err(|_| OutboxError::Database)
+    .map_err(database_failure(OutboxError::Database))
 }

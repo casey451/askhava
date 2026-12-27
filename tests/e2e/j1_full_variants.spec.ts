@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import {
-  ENGLISH, MOUSE, closingChecks, dayThree, daytime, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
+  ENGLISH, MOUSE, closingChecks, dayThreeQueued, daytime, dropHvac, journey, jobOf, maskedCall, messages, notice, pay, postForm,
   seedHvac, start, step2Zip, step3Questions, step5Quotes, step6Pick, text, type Journey, type Locale,
 } from "./j1_full";
 import { keyedUrl, psql } from "./keyed";
@@ -343,7 +343,7 @@ test("TXT-002 TXT-039 Spanish homeowner: served switch, every text from the Span
     await test.step("PICK-016/017 Spanish Terms line, call code", () => step6Pick(j, MOUSE, SPANISH));
     await test.step("PICK-022/023 SEC-017 payment and release", () => pay(j));
     await test.step("CALL-007 person-placed masked call", () => maskedCall(j));
-    await test.step("JOB-017 PICK-026 day-three LISTO", () => dayThree(j, MOUSE, SPANISH));
+    await test.step("JOB-017 PICK-026 day-three LISTO", () => dayThreeQueued(j, SPANISH));
     await test.step("TD-PRIV-02 TD-BIZ-22/25 closing evidence", () => closingChecks(j));
     await test.step("TXT-002 every text exactly Spanish", () => spanishEvidence(j));
   } finally {

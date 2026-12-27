@@ -11,6 +11,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::PoolNumber;
+use laftly_core::api::database_failure;
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
@@ -81,7 +82,7 @@ pub async fn line_parties(
     .fetch_optional(db)
     .await
     .map(|row| row.map(|r| (r.job_id, r.business_id)))
-    .map_err(|_| CallsError::Database)
+    .map_err(database_failure(CallsError::Database))
 }
 
 /// One finished masked call: its line, who called, who answered and its length (CALL-008).
@@ -172,7 +173,7 @@ pub async fn log_finished_call(
     )
     .execute(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(done.rows_affected() == 1)
 }
 
@@ -223,7 +224,7 @@ pub async fn call_start_confirmed(
     )
     .fetch_one(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     Ok(started.to_jiff())
 }
 
@@ -243,7 +244,7 @@ pub async fn call_log(db: &mut PgConnection, line: Uuid) -> Result<Vec<LoggedCal
     )
     .fetch_all(db)
     .await
-    .map_err(|_| CallsError::Database)?;
+    .map_err(database_failure(CallsError::Database))?;
     rows.into_iter()
         .map(|r| {
             Ok(LoggedCall {

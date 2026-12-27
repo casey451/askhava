@@ -15,6 +15,7 @@ use laftly_adapters::api::{
     AdapterError, Charge, IdempotencyKey, ListedIntent, PaymentIntent, PaymentsAdapter,
     StripeRefund,
 };
+use laftly_core::api::database_failure;
 use secrecy::SecretString;
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
@@ -135,7 +136,7 @@ pub async fn saved_card_of(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
 /// One PICK-048 charge: the pick, its business and job, the fee fixed at the pick and the saved
@@ -192,7 +193,10 @@ pub async fn charge_off_session(
     if !charge.answer_filed {
         return Ok(OffSessionOutcome::NotFiled);
     }
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     if saved.as_deref() != Some(charge.payment_method) {
         return Ok(OffSessionOutcome::CardChanged);
@@ -242,7 +246,7 @@ async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), C
     .execute(pool)
     .await
     .map(|_| ())
-    .map_err(|_| ChargeError::Database)
+    .map_err(database_failure(ChargeError::Database))
 }
 
 /// PICK-056: a charge that moved on reads the saved card again: the attempt's own
@@ -252,7 +256,10 @@ async fn moved_on(
     pool: &PgPool,
     charge: &OffSessionCharge<'_>,
 ) -> Result<OffSessionOutcome, ChargeError> {
-    let mut conn = pool.acquire().await.map_err(|_| ChargeError::Database)?;
+    let mut conn = pool
+        .acquire()
+        .await
+        .map_err(database_failure(ChargeError::Database))?;
     let saved = saved_card_of(&mut conn, charge.business).await?;
     Ok(if saved.as_deref() == Some(charge.payment_method) {
         OffSessionOutcome::FellBack

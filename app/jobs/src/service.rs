@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_ops::api::{Actor, AuditEntry, Change, audit};
 use serde_json::json;
@@ -47,7 +48,10 @@ pub async fn create(
     emergency: bool,
     actor: Actor,
 ) -> Result<Uuid, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let id = models::insert_job(&mut tx, at, emergency).await?;
     issue_number(&mut tx, id, at).await?;
     let entry = AuditEntry {
@@ -61,7 +65,9 @@ pub async fn create(
         .await
         .map_err(|_| JobsError::Database)?;
     queue_timer(&mut tx, id, JobStatus::Intake, (0, 0, emergency), at).await?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(id)
 }
 
@@ -79,7 +85,7 @@ async fn issue_number(db: &mut PgConnection, id: Uuid, at: Timestamp) -> Result<
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     if done.rows_affected() == 1 {
         Ok(())
     } else {
@@ -96,7 +102,7 @@ pub async fn job_number(db: &mut PgConnection, id: Uuid) -> Result<i64, JobsErro
     sqlx::query_scalar!("SELECT number FROM jobs.job_number WHERE job_id = $1", id)
         .fetch_optional(db)
         .await
-        .map_err(|_| JobsError::Database)?
+        .map_err(database_failure(JobsError::Database))?
         .ok_or(JobsError::NotFound)
 }
 
@@ -115,7 +121,7 @@ pub async fn job_numbers(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     all_found(ids, rows.into_iter().map(|r| (r.job_id, r.number)))
 }
 
@@ -132,7 +138,7 @@ pub async fn status_times(
     let rows = sqlx::query!("SELECT id, status_at FROM jobs.job WHERE id = ANY($1)", ids)
         .fetch_all(db)
         .await
-        .map_err(|_| JobsError::Database)?;
+        .map_err(database_failure(JobsError::Database))?;
     all_found(ids, rows.into_iter().map(|r| (r.id, r.status_at.to_jiff())))
 }
 
@@ -167,7 +173,7 @@ pub async fn raise_number_floor(
     )
     .execute(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     Ok(())
 }
 
@@ -208,7 +214,10 @@ pub(crate) async fn apply(
         tracing::error!(job = %id, from, to, "bug: a job move with no arrow was refused");
         return Err(JobsError::RefusedMove(from, to));
     }
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let Some(fenced) = models::guarded_move(&mut tx, id, (from, fence), to, at).await? else {
         return Ok(Guarded::MovedOn);
     };
@@ -224,7 +233,9 @@ pub(crate) async fn apply(
         let values = json!({ "job": number });
         handlers::queue_text(&mut tx, id, (template, fenced.0), values, at).await?;
     }
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Guarded::Applied(()))
 }
 
@@ -242,12 +253,17 @@ pub async fn restart_timer(
     id: Uuid,
     (status, from): (JobStatus, Timestamp),
 ) -> Result<Guarded<()>, JobsError> {
-    let mut tx = db.begin().await.map_err(|_| JobsError::Database)?;
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     let Some(fenced) = models::restart_wait(&mut tx, id, status, from).await? else {
         return Ok(Guarded::MovedOn);
     };
     queue_timer(&mut tx, id, status, fenced, from).await?;
-    tx.commit().await.map_err(|_| JobsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(JobsError::Database))?;
     Ok(Guarded::Applied(()))
 }
 

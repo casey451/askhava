@@ -9,6 +9,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use laftly_core::api::database_failure;
 use sqlx::PgConnection;
 use sqlx::types::Uuid;
 
@@ -97,7 +98,7 @@ pub async fn left_connected(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)
+    .map_err(database_failure(JobsError::Database))
 }
 
 /// BIZ-025: the DONE, NO and third figures for one business in `[from, to)` from its
@@ -146,7 +147,7 @@ pub(crate) async fn connected_moves(
     )
     .fetch_all(db)
     .await
-    .map_err(|_| JobsError::Database)?;
+    .map_err(database_failure(JobsError::Database))?;
     let moves = rows.into_iter().filter_map(|r| {
         Some(Move {
             job: r.job_id,

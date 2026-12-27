@@ -608,3 +608,26 @@ async fn an_unreachable_database_is_refused_in_fixed_words() {
         "the database could not be reached"
     );
 }
+
+#[test]
+fn restore_startup_names_the_missing_setting_without_printing_the_other_url() {
+    let settings = Settings::from_pairs(pairs(
+        "test",
+        &[
+            ("LAFTLY_ALLOW_LIST_TEST", TEST_LIST),
+            (
+                "LAFTLY_BACKUP_DATABASE_URL",
+                "postgres://fake@localhost/backup",
+            ),
+        ],
+    ))
+    .expect("settings");
+    let failure = super::super::registry_recovery::restore_start_error(
+        &settings,
+        laftly_recovery::api::RestoreError::Settings,
+    );
+    for message in [failure.to_string(), format!("{failure:?}")] {
+        assert!(message.contains("LAFTLY_RESTORE_ADMIN_URL"));
+        assert!(!message.contains("postgres://"));
+    }
+}

@@ -4,6 +4,7 @@
 // picks the remaining quote at once, the lapse text's PICK-016 Terms line recorded (TD-PICK-27).
 import { createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { settleQuoteUpdate } from "./quote_update";
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { journey, faucet, mail, fillQuote, notice, messages, pathFrom, pickQuote, digestSlot, daytime, text, type Journey, type Candidate } from "./j2_full";
@@ -162,15 +163,16 @@ async function verifyStarts(j: Journey): Promise<string[]> {
 /** Use delivered digest links and the shared form and pick helpers, never insert a lifecycle row. */
 async function quotePick(j: Journey, n = 1): Promise<void> {
   await cardDelivery(j);
+  let latest: string | null = null;
   for (const [i, b] of j.businesses.entries()) {
     await quotePage(j, b);
     await fillQuote(j, false, `Install fixture option ${String(i + 1)}`);
     expect(psql(`SELECT format || '|' || amount_cents FROM quotes.quote WHERE job_id='${j.job}' AND business_id='${b.id}'`)).toBe("firm|65000");
-    await notice(j, i === 0 ? "first_quote" : "quote_update");
+    if (i > 0) await settleQuoteUpdate(j);
+    latest = (await notice(j, i === 0 ? "first_quote" : "quote_update")).body;
   }
-  const latest = (await messages(j)).filter((m) => /\/q\/[0-9a-f]+/.test(m.body ?? "")).at(-1);
   if (!latest) throw new Error("Missing actual quote page link");
-  j.path = pathFrom(latest.body ?? "", /\/q\/[0-9a-f]+/);
+  j.path = pathFrom(latest, /\/q\/[0-9a-f]+/);
   // D-6895: T851's pickQuote now presses "Call me with the code instead" itself (D-6816).
   const before = (await verifyStarts(j)).length;
   await pickQuote(j, n);

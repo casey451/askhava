@@ -16,6 +16,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_businesses::api::rules::next;
 use laftly_businesses::api::{Event, Roles, business as business_record, current_member};
 use laftly_core::api::brand;
+use laftly_core::api::database_failure;
 use laftly_picks::api::{HoldAsk, hold_allowed};
 use secrecy::SecretString;
 use sha2::{Digest, Sha256};
@@ -449,7 +450,7 @@ async fn unused_target(
         )
         .fetch_optional(&mut *db)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(database_failure(PortalsError::Database))?;
         if let Some(row) = row {
             return Ok(ActionTarget {
                 kind,
@@ -491,7 +492,7 @@ pub async fn used_action_link(
         )
         .fetch_optional(&mut *db)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(database_failure(PortalsError::Database))?;
         let Some(row) = row else { continue };
         let (member, business) = (row.member_id, row.business_id);
         if has_left(db, business).await? {

@@ -13,6 +13,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use laftly_core::api::database_failure;
 use laftly_core::api::{Clock, SystemClock, arizona_time};
 use laftly_ops::api::away_until;
 use laftly_privacy::api::normalize_phone;
@@ -242,7 +243,7 @@ async fn help_recipient(db: &mut PgConnection, msg: &InboundText<'_>) -> Result<
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| OutboxError::Database)?;
+    .map_err(database_failure(OutboxError::Database))?;
     Ok(line.unwrap_or(msg.contact))
 }
 

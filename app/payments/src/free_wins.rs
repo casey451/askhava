@@ -33,6 +33,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::IdempotencyKey;
+use laftly_core::api::database_failure;
 use laftly_ops::api::{Severity, raise_alert_once};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::types::Uuid;
@@ -91,7 +92,7 @@ pub async fn record_entity_keys(
         )
         .execute(&mut *conn)
         .await
-        .map_err(|_| FreeWinError::Database)?;
+        .map_err(database_failure(FreeWinError::Database))?;
     }
     sqlx::query!(
         "INSERT INTO payments.free_win_claim (kind, digest, business_id)
@@ -103,7 +104,7 @@ pub async fn record_entity_keys(
     )
     .execute(&mut *conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(())
 }
 
@@ -128,7 +129,10 @@ pub async fn record_card_fingerprint(
         EntityKind::CardFingerprint,
         fingerprint.expose_secret(),
     )?;
-    let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     record_entity_keys(&mut tx, business, std::slice::from_ref(&key)).await?;
     let shared = sqlx::query_scalar!(
         r#"SELECT (EXISTS (SELECT 1 FROM payments.free_win WHERE business_id = $1)
@@ -142,14 +146,16 @@ pub async fn record_card_fingerprint(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     if shared {
         let subject = (BUSINESS_SUBJECT, business.0);
         raise_alert_once(&mut tx, SHARED_CARD_ALERT, Severity::Normal, subject)
             .await
             .map_err(|_| FreeWinError::Database)?;
     }
-    tx.commit().await.map_err(|_| FreeWinError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     Ok(shared)
 }
 
@@ -300,7 +306,7 @@ async fn decided(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(row.map(|r| match (r.kind.as_str(), r.waived_cents) {
         ("free-first-win", Some(waived_cents)) => Waiver::FreeFirstWin {
             entry: Appended::Already(r.id),
@@ -328,7 +334,7 @@ async fn fee_free_entry(
     )
     .fetch_one(&mut *conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     if fee_free {
         append_zero(conn, secret, EntryKind::FeeFreeJobType, check).await?;
     }
@@ -358,7 +364,7 @@ async fn is_repeat(conn: &mut PgConnection, check: &Standing<'_>) -> Result<bool
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(found.unwrap_or(false))
 }
 
@@ -378,7 +384,7 @@ async fn win_blocked(conn: &mut PgConnection, business: BusinessId) -> Result<bo
     )
     .fetch_one(conn)
     .await
-    .map_err(|_| FreeWinError::Database)?;
+    .map_err(database_failure(FreeWinError::Database))?;
     Ok(taken.unwrap_or(false))
 }
 
@@ -400,7 +406,10 @@ async fn use_win(
     check: &WinCheck<'_>,
 ) -> Result<Waiver, FreeWinError> {
     let waived_cents = i64::try_from(check.fee_cents).map_err(|_| LedgerError::Amount)?;
-    let mut tx = conn.begin().await.map_err(|_| FreeWinError::Database)?;
+    let mut tx = conn
+        .begin()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     let entry = append_zero(&mut tx, secret, EntryKind::FreeFirstWin, check).await?;
     let (Appended::New(entry_id) | Appended::Already(entry_id)) = entry;
     let won = sqlx::query!(
@@ -426,10 +435,14 @@ async fn use_win(
     .await
     .map_err(|e| claim_error(&e))?;
     if won.rows_affected() != 1 || claims.keys != claims.added {
-        tx.rollback().await.map_err(|_| FreeWinError::Database)?;
+        tx.rollback()
+            .await
+            .map_err(database_failure(FreeWinError::Database))?;
         return Err(FreeWinError::Race);
     }
-    tx.commit().await.map_err(|_| FreeWinError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(FreeWinError::Database))?;
     Ok(Waiver::FreeFirstWin {
         entry,
         waived_cents,

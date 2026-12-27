@@ -6,6 +6,7 @@
 //! Requirements: LIC-019, LIC-025, PICK-053.
 
 use laftly_catalog::api::category;
+use laftly_core::api::database_failure;
 use laftly_jobs::api::job_facts;
 use laftly_licensing::api::LicenseKind;
 use sqlx::PgConnection;
@@ -74,5 +75,5 @@ async fn card_handyman(
     )
     .fetch_optional(conn)
     .await
-    .map_err(|_| QuotesError::Database)
+    .map_err(database_failure(QuotesError::Database))
 }

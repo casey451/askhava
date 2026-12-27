@@ -24,6 +24,7 @@ use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{CodeChannel, IdempotencyKey, VerifyAdapter};
 use laftly_businesses::api::businesses_of_mailbox;
 use laftly_businesses::api::{business_not_left, capabilities, lock_business_not_left, members};
+use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, IdSecret, LinkKind, LinkSalt, LinkToken, link_token,
 };
@@ -734,7 +735,10 @@ async fn send_one<M: SignInMail>(
     to: SignInAddress,
     timing: LinkTiming,
 ) -> Result<(), PortalsError> {
-    let mut db = pool.acquire().await.map_err(|_| PortalsError::Database)?;
+    let mut db = pool
+        .acquire()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     if let Some(link) = prepare_link(&mut db, to, timing).await? {
         mail.send_link_pooled(pool, db, to, &link).await?;
     }
@@ -1102,7 +1106,7 @@ async fn remember_device(
     )
     .execute(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     let age = DEVICE_LIFE.as_secs();
     let line =
         format!("{DEVICE_COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}");
@@ -1170,7 +1174,10 @@ async fn start(
     now: Timestamp,
     remember: bool,
 ) -> Result<Option<(CookieJar, bool)>, PortalsError> {
-    let mut tx = pool.begin().await.map_err(|_| PortalsError::Database)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     let Some((member, business)) = use_link_of_staying(&mut tx, token, now).await? else {
         return Ok(None);
     };
@@ -1196,7 +1203,9 @@ async fn start(
     } else {
         jar
     };
-    tx.commit().await.map_err(|_| PortalsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     Ok(Some((jar, unset)))
 }
 
@@ -1214,7 +1223,7 @@ async fn link_candidate(
     )
     .fetch_optional(db)
     .await
-    .map_err(|_| PortalsError::Database)?;
+    .map_err(database_failure(PortalsError::Database))?;
     Ok(row.map(|r| (r.id, r.member_id, r.business_id)))
 }
 
@@ -1257,14 +1266,16 @@ async fn admit_staying(
 ) -> Result<bool, PortalsError> {
     let mut tx = sqlx::Connection::begin(&mut *db)
         .await
-        .map_err(|_| PortalsError::Database)?;
+        .map_err(database_failure(PortalsError::Database))?;
     let open = lock_business_not_left(&mut tx, ids.1).await;
     if !open.map_err(|_| PortalsError::Database)?
         || !models::admit_link(&mut tx, token, ids, window, (LINKS_PER_LIFE, once)).await?
     {
         return Ok(false);
     }
-    tx.commit().await.map_err(|_| PortalsError::Database)?;
+    tx.commit()
+        .await
+        .map_err(database_failure(PortalsError::Database))?;
     Ok(true)
 }
 

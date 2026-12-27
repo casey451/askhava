@@ -83,8 +83,11 @@ pub enum AutoConfirmError {
     Database,
 }
 
+#[track_caller]
 fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, AutoConfirmError> {
-    result.map_err(|_| AutoConfirmError::Database)
+    result.map_err(laftly_core::api::database_failure(
+        AutoConfirmError::Database,
+    ))
 }
 
 /// PICK-048, PICK-056, FEE-042: stores `tick` on the business's live quote for `job`, replacing
