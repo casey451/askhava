@@ -233,8 +233,7 @@ async fn handle(
 async fn consent_sent(db: &mut PgConnection, open: Option<Uuid>) -> Result<bool, IntakeError> {
     match open {
         None => Ok(false),
-        Some(id) => Ok(models::sms_consented(db, id).await?
-            || models::consent_records(db, id).await?.is_empty()),
+        Some(id) => Ok(models::sms_consented(db, id).await? || !has_consent_record(db, id).await?),
     }
 }
 
@@ -371,7 +370,7 @@ pub(crate) async fn consent_on_first_reply(
 ) -> Result<Option<Queued>, IntakeError> {
     if !models::lock_conversation(tx, id).await?
         || models::sms_consented(tx, id).await?
-        || models::consent_records(tx, id).await?.is_empty()
+        || !has_consent_record(tx, id).await?
     {
         return Ok(None);
     }
@@ -1531,7 +1530,18 @@ pub async fn consent_records_of(
 ///
 /// [`IntakeError::Database`].
 pub async fn card_allowed(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
-    Ok(!models::consent_records(db, conversation).await?.is_empty())
+    has_consent_record(db, conversation).await
+}
+
+/// CON-005: either channel counts here. Only sms_consented permits a carrier text.
+async fn has_consent_record(db: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.consent_record WHERE conversation_id = $1) AS \"ok!\"",
+        id
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| IntakeError::Database)
 }
 
 /// Whether vault contact `contact` may be texted as a homeowner: only someone who wrote first and
