@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT business_id, job_id, emergency FROM payments.pick_intent WHERE pick_id = $1",
+  "query": "SELECT i.business_id, i.job_id, i.emergency, a.press_id\n             FROM payments.pick_intent i JOIN payments.charge_attempt a USING (pick_id)\n             WHERE i.pick_id = $1 AND a.try_no = $2",
   "describe": {
     "columns": [
       {
@@ -35,18 +35,31 @@
             "name": "emergency"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "press_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "payments.charge_attempt",
+            "name": "press_id"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Int4"
       ]
     },
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "9061c858a086ea357dc4a68167ccb59bd749f68d07b7784b71ef36f0f17bad1e"
+  "hash": "5da8bb97e2f38e31b9cf75424ca28989a1b62e36d00ba326ad2b372135941584"
 }

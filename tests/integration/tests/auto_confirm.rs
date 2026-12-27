@@ -486,6 +486,27 @@ async fn td_fee_30_a_decline_falls_back_to_confirm(pool: PgPool) {
     assert_ne!(key(w.pick, 1), key(w.pick, 2));
 }
 
+/// PICK-048, FEE-020: only the business's own declined press asks for a replacement card.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn repair_notice_only_for_a_manual_decline(pool: PgPool) {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let mut stripe = FakeStripe::new(declined);
+    let notices = "SELECT count(*) FROM core.task WHERE kind = 'payments.card_needs_fix'
+                   AND payload->>'pick' = $1::text";
+    let result = w.run(&stripe, PickProof::PageCode).await;
+    assert_eq!(result, AutoConfirmed::Tried(OffSessionOutcome::FellBack));
+    assert_eq!(w.count(notices).await, 0);
+    stripe.press = Some(declined);
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(120)).await;
+    assert!(matches!(manual, Ok(ChargeOutcome::Declined(_))));
+    assert_eq!(w.count(notices).await, 1);
+    let mut db = w.pool.acquire().await.expect("db");
+    let window = card_fix_window(&mut db, w.pick).await.expect("window");
+    assert!(matches!(window, CardFixWindow::Running(_)));
+}
+
 /// D-2784: a card-fix window left open by a failed stop (simulated by reopening it) is ended by
 /// the next run, which answers from the recorded attempt and never calls Stripe again.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

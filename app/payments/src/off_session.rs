@@ -222,14 +222,9 @@ pub async fn charge_off_session(
     })
 }
 
-/// PICK-048: ends the card-fix window a declined off-session attempt opened, so its end
-/// never runs and its notice, read after this, sends nothing; the pick keeps the normal Confirm
-/// window (PICK-019). It runs just after `confirm_and_pay` commits the decline (and queues the
-/// notice task), not in that transaction, so a worker that runs the notice in between can still
-/// send it, and a failure here leaves the window open; a rerun of [`charge_off_session`] answers
-/// from the recorded attempt and ends the window again, never sending to Stripe. Only
-/// while the pick's latest attempt is the off-session one (press ID = pick ID): a window a later
-/// press of the business opened is never ended here.
+/// PICK-048: repair a legacy open window on replay only while this off-session
+/// attempt is still the latest. New declines record a closed window atomically
+/// and queue no card-fix notice.
 async fn stop_card_fix(pool: &PgPool, pick: Uuid, at: Timestamp) -> Result<(), ChargeError> {
     sqlx::query!(
         "UPDATE payments.pay_timer SET ended_at = $2

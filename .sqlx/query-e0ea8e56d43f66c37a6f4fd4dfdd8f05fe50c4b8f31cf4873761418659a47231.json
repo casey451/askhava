@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO payments.pay_timer (pick_id, kind, business_clock, due_at, ended_at)\n         VALUES ($1, 'card-fix', $2, $3, $4) ON CONFLICT (pick_id, kind) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e0ea8e56d43f66c37a6f4fd4dfdd8f05fe50c4b8f31cf4873761418659a47231"
+}

@@ -182,11 +182,17 @@ async fn effects(
     }
     if status.needs_card_fix() {
         let row = db(sqlx::query!(
-            "SELECT business_id, job_id, emergency FROM payments.pick_intent WHERE pick_id = $1",
-            pick
+            "SELECT i.business_id, i.job_id, i.emergency, a.press_id
+             FROM payments.pick_intent i JOIN payments.charge_attempt a USING (pick_id)
+             WHERE i.pick_id = $1 AND a.try_no = $2",
+            pick,
+            try_no
         )
         .fetch_one(&mut *tx)
         .await)?;
+        if row.press_id == pick {
+            return closed_card_fix(tx, pick, !row.emergency, at).await;
+        }
         let timer = (CARD_FIX, !row.emergency);
         let fix_by = start_timer(tx, pick, timer, CARD_FIX_SECONDS, at).await?;
         let payload = json!({"pick": pick, "business": row.business_id, "job": row.job_id,
@@ -198,6 +204,29 @@ async fn effects(
         let check_at = at.saturating_add(CHECK_AFTER).unwrap_or(at);
         queue_check(tx, pick, try_no, 0, check_at).await?;
     }
+    Ok(())
+}
+
+/// PICK-048. A declined automatic charge falls back to ordinary Confirm. Record a
+/// closed window in the outcome transaction, without a notice or timer task. Preserve
+/// an existing window from a manual press (FEE-020).
+async fn closed_card_fix(
+    tx: &mut PgConnection,
+    pick: Uuid,
+    business_clock: bool,
+    at: Timestamp,
+) -> Result<(), ChargeError> {
+    let due = due_after(at, business_clock, CARD_FIX_SECONDS);
+    db(sqlx::query!(
+        "INSERT INTO payments.pay_timer (pick_id, kind, business_clock, due_at, ended_at)
+         VALUES ($1, 'card-fix', $2, $3, $4) ON CONFLICT (pick_id, kind) DO NOTHING",
+        pick,
+        business_clock,
+        due.to_sqlx() as _,
+        at.to_sqlx() as _,
+    )
+    .execute(tx)
+    .await)?;
     Ok(())
 }
 
