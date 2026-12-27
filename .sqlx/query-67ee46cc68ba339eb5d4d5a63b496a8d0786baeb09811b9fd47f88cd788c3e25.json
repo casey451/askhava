@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT shown_number AS \"shown_number!\", business_id, withdrawn_at IS NOT NULL AS \"withdrawn!\", unavailable_at IS NOT NULL AS \"unavailable!\", format, amount_cents, low_cents, high_cents, tier_names, tier_cents, period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, earliest_visit::text AS visit, visit_part FROM quotes.quote WHERE job_id = $1 AND confirmed ORDER BY shown_number",
+  "query": "SELECT shown_number AS \"shown_number!\", business_id, withdrawn_at IS NOT NULL AS \"withdrawn!\", unavailable_at IS NOT NULL AS \"unavailable!\", format, amount_cents, low_cents, high_cents, tier_names, tier_cents, period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part FROM quotes.quote WHERE job_id = $1 AND confirmed ORDER BY shown_number",
   "describe": {
     "columns": [
       {
@@ -171,9 +171,14 @@
       },
       {
         "ordinal": 16,
-        "name": "visit",
-        "type_info": "Text",
-        "origin": "Expression"
+        "name": "visit?: jiff_sqlx::Date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "quotes.quote",
+            "name": "earliest_visit"
+          }
+        }
       },
       {
         "ordinal": 17,
@@ -209,9 +214,9 @@
       true,
       true,
       false,
-      null,
+      true,
       true
     ]
   },
-  "hash": "b722955b5a197ac27aff21cdb983b66e95177e0d917f90889d566702573f5c28"
+  "hash": "67ee46cc68ba339eb5d4d5a63b496a8d0786baeb09811b9fd47f88cd788c3e25"
 }

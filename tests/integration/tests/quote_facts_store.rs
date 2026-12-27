@@ -211,6 +211,11 @@ async fn td_pick_63_last_facts_per_business_and_job_type(mut db: Db) {
         let saved = submit_quote_with_facts(&mut db, (job_id, a), &quote(32_500), &f, now).await;
         assert_eq!(saved, Ok(Submitted::Saved));
     }
+    // L-2911. Read both the latest and the stored answers with German date formatting.
+    sqlx::query("SET DateStyle = 'German, DMY'")
+        .execute(&mut *db)
+        .await
+        .expect("non-ISO dates");
     assert_eq!(last_facts(&mut db, a, "fake_leak").await, Ok(Some(newer)));
     assert_eq!(
         last_facts(&mut db, a, "fake_drain").await,

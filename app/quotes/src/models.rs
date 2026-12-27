@@ -561,7 +561,7 @@ pub(crate) async fn stored_cards(
     let rows = sqlx::query!(
         "SELECT business_id, format, amount_cents, low_cents, high_cents, tier_names, tier_cents, \
          period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site, \
-         original, earliest_visit::text AS visit, visit_part, edited_at FROM quotes.quote \
+         original, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part, edited_at FROM quotes.quote \
          WHERE job_id = $1 AND business_id = ANY($2) AND confirmed AND withdrawn_at IS NULL",
         job,
         businesses
@@ -571,7 +571,7 @@ pub(crate) async fn stored_cards(
     .map_err(|_| QuotesError::Database)?;
     let cards = rows.into_iter().map(|row| {
         let part = row.visit_part.as_deref().and_then(DayPart::from_code);
-        let date = row.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
+        let date = row.visit.map(jiff_sqlx::Date::to_jiff);
         let format = Format::from_code(&row.format).ok_or(QuotesError::Database)?;
         let price = price_of(PriceColumns {
             format,
@@ -634,7 +634,7 @@ struct ListColumns {
     hours_low: Option<i32>,
     hours_high: Option<i32>,
     confirm_on_site: bool,
-    visit: Option<String>,
+    visit: Option<jiff_sqlx::Date>,
     visit_part: Option<String>,
 }
 
@@ -663,7 +663,7 @@ impl ListColumns {
         })
         .ok_or(QuotesError::Database)?;
         let part = self.visit_part.as_deref().and_then(DayPart::from_code);
-        let date = self.visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
+        let date = self.visit.map(jiff_sqlx::Date::to_jiff);
         let pickable = Pickable {
             business: self.business_id,
             price,
@@ -745,7 +745,7 @@ pub(crate) async fn list_rows(
         "SELECT shown_number AS \"shown_number!\", business_id, withdrawn_at IS NOT NULL AS \"withdrawn!\", \
          unavailable_at IS NOT NULL AS \"unavailable!\", format, amount_cents, low_cents, \
          high_cents, tier_names, tier_cents, period, setup_cents, hourly_rate_cents, hours_low, \
-         hours_high, confirm_on_site, earliest_visit::text AS visit, visit_part FROM quotes.quote \
+         hours_high, confirm_on_site, earliest_visit AS \"visit?: jiff_sqlx::Date\", visit_part FROM quotes.quote \
          WHERE job_id = $1 AND confirmed ORDER BY shown_number",
         job
     )
