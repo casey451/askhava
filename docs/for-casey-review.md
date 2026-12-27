@@ -4212,3 +4212,5 @@ Items kept for after launch under the scope freeze (D-4824). Each is a note, not
   - A fall counts too: "my mom fell in the shower" gets the 911 text, but "my mom fell and we need grab bars" is treated as a job.
   - It can't catch every way to say it, and it will sometimes answer a message that was no emergency, such as "my husband is injured and can't mow".
   - It does not answer illness, such as a heart attack, chest pain or an overdose, or someone writing about suicide, unless the message also says the person is unconscious or not breathing. Tell us if you want a 911 text for those too.
+
+- **D-7703, provider terms.** If a save loses its response, resending that same form records the review once. Open a fresh form for a new review or a correction. This also lets you deliberately record unchanged terms again.
