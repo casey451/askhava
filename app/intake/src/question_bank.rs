@@ -191,15 +191,52 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     found
 }
 
-/// INT-039: a numbered answer that names a smell without naming its kind ("Strange noise
-/// or smell"); "Fuel smell" names its kind and gets nothing extra (TD-INT-24).
+/// Words that name a smell's kind when they come right before "smell" or "odor" ("Fuel smell").
+const SMELL_KINDS: &[&str] = &[
+    "gas",
+    "fuel",
+    "propane",
+    "burning",
+    "burnt",
+    "burned",
+    "smoke",
+    "smoky",
+    "electrical",
+    "sewer",
+    "sewage",
+    "rotten",
+    "egg",
+    "eggs",
+    "musty",
+    "mold",
+    "moldy",
+    "mildew",
+    "chemical",
+    "exhaust",
+];
+
+/// INT-039, INT-004: a numbered answer that names a smell without naming its kind ("Strange
+/// noise or smell", "Unusual odor"); "Fuel smell" names its kind and gets nothing extra
+/// (TD-INT-24). Every smell word counts, and one counts as unnamed unless a [`SMELL_KINDS`] word
+/// comes right before it, so an unforeseen wording asks rather than skips the check.
 #[must_use]
 pub fn asks_smell_kind(option_en: &str) -> bool {
     let folded = fold(option_en);
     let words: Vec<&str> = folded.split(' ').collect();
-    words.iter().position(|w| *w == "smell").is_some_and(|at| {
-        at == 0 || matches!(words[at - 1], "or" | "a" | "strange" | "odd" | "weird")
-    })
+    let unnamed = |at: usize| is_smell_word(words[at]) && !named_before(&words, at);
+    (0..words.len()).any(unnamed)
+}
+
+/// "smell" or "odor" as a whole folded word.
+fn is_smell_word(word: &str) -> bool {
+    matches!(word, "smell" | "odor" | "odour")
+}
+
+/// Whether the word right before the smell word at `at` names its kind.
+fn named_before(words: &[&str], at: usize) -> bool {
+    at.checked_sub(1)
+        .and_then(|b| words.get(b))
+        .is_some_and(|w| SMELL_KINDS.contains(w))
 }
 
 fn is_smell(q: &Question) -> bool {
