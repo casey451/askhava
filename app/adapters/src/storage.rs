@@ -161,6 +161,8 @@ pub(crate) fn remove_once(
     sync: &mut dyn FnMut(&Path) -> Result<(), AdapterError>,
 ) -> Result<(), AdapterError> {
     match std::fs::remove_file(path) {
+        // A file in place of a parent means the child is absent and there is no folder to sync.
+        Err(error) if error.kind() == std::io::ErrorKind::NotADirectory => return Ok(()),
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             return Err(AdapterError::NotSent);
         }
