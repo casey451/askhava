@@ -81,8 +81,8 @@ fn db<T>(result: Result<T, sqlx::Error>) -> Result<T, MoneyEventError> {
 /// FEE-027: records a `charge.dispute.created` once. A new dispute writes one ledger `dispute`
 /// entry of the amount plus [`DISPUTE_FEE_CENTS`], an audit row, a High alert to the owner and the
 /// [`SUBMIT_KIND`] task at the due date less [`SUBMIT_BEFORE`], and two [`DISPUTE_OPENED_KIND`]
-/// runs, now and at that same time (FEE-050); a repeated event returns `false`
-/// and writes nothing. From then on the charge's refunds are blocked (FEE-026): the insert holds
+/// runs, now and at that same time (FEE-050). An existing dispute returns `false`, even when
+/// gaining its first usable deadline. To block refunds (FEE-026), the insert holds
 /// the pick's `pick_intent` row lock, as a refund claim does, so the two never interleave.
 /// Both `dp_` and `du_` dispute IDs are accepted, as in the dispute table.
 ///
@@ -126,6 +126,8 @@ pub(crate) async fn record_opening(
     .fetch_optional(&mut *tx)
     .await)?;
     let Some(id) = inserted else {
+        attach_deadline(&mut tx, (dispute, pick, amount), due_at, now).await?;
+        db(tx.commit().await)?;
         return Ok(false);
     };
     let key = dispute_key("dispute", dispute);
@@ -142,11 +144,41 @@ pub(crate) async fn record_opening(
     let judge = (id, dispute, pick);
     queue_opened(&mut tx, judge, now, "").await?;
     if let Some(due) = due_at {
-        queue_opened(&mut tx, judge, due - SUBMIT_BEFORE, ".due").await?;
-        queue_submit(&mut tx, id, due - SUBMIT_BEFORE, "").await?;
+        queue_deadline(&mut tx, judge, due).await?;
     }
     db(tx.commit().await)?;
     Ok(true)
+}
+
+/// Fill a missing evidence deadline once, without recording the dispute again.
+async fn attach_deadline(
+    conn: &mut PgConnection,
+    (dispute, pick, amount): (&str, Uuid, i64),
+    due_at: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<(), MoneyEventError> {
+    // An escalation can reach us before the event carrying the evidence date.
+    let Some(due) = due_at.filter(|at| *at > now) else {
+        return Ok(());
+    };
+    let updated = db(sqlx::query_scalar!(
+        "UPDATE payments.dispute SET due_at = $4
+              WHERE stripe_dispute_id = $1 AND pick_id = $2 AND amount_cents = $3
+                AND due_at IS NULL AND submitted_at IS NULL RETURNING id",
+        dispute,
+        pick,
+        amount,
+        due.to_sqlx() as _,
+    )
+    .fetch_optional(&mut *conn)
+    .await)?;
+    if let Some(id) = updated {
+        // The opening check may already have run while automatic submission was disabled.
+        let judge = (id, dispute, pick);
+        queue_opened(conn, judge, now, ".dated").await?;
+        queue_deadline(conn, judge, due).await?;
+    }
+    Ok(())
 }
 
 fn vendor_id(id: &str, prefixes: &[&str]) -> bool {
@@ -226,6 +258,17 @@ pub async fn charge_disputed(conn: &mut PgConnection, pick: Uuid) -> Result<bool
     )
     .fetch_one(conn)
     .await)
+}
+
+/// Install the reminder and evidence tasks together when a deadline first becomes known.
+async fn queue_deadline(
+    conn: &mut PgConnection,
+    judge: (Uuid, &str, Uuid),
+    due: Timestamp,
+) -> Result<(), MoneyEventError> {
+    let at = due - SUBMIT_BEFORE;
+    queue_opened(conn, judge, at, ".due").await?;
+    queue_submit(conn, judge.0, at, "").await
 }
 
 /// Queues the [`SUBMIT_KIND`] task of dispute `id` at `at`, once per `suffix`.

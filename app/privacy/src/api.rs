@@ -36,13 +36,13 @@ pub use crate::handlers::{
     PURGE_KIND, RECHECK_KIND, purge_target, run_complaint_hold, run_complaint_hold_at,
     run_purge_due, run_purge_due_after, run_purge_due_after_at, run_purge_due_at,
 };
-pub use crate::media_fetch::prepare_upload;
 pub use crate::media_fetch::{
     CONCEPT_CHANGES, CONCEPT_LABEL, Concept, ConceptImageAdapter, DEFAULT_MIN_SHORT_SIDE,
     MAX_PROJECT_FILE, MediaState, PhotoKeys, PictureText, PictureTextMedia, PreparedPicture,
     ProjectFile, Taken as PhotoTaken, delete_picture_text, fetch_twilio_media, make_concept,
     prepare_picture_text, shorter_side, store_prepared_picture, take_picture_text, take_upload,
 };
+pub use crate::media_fetch::{prepare_job_upload, prepare_upload};
 pub use crate::message_body::delete_job_words;
 pub use crate::message_body::{
     CUT_WORDS_KIND, ProblemWords, WORDS_KEPT_FOR, cut_problem_words, keep_problem_words,
@@ -53,6 +53,7 @@ pub use crate::models::{
     PhotoError, PurgeStage, Purpose, Reader, UsPhone, VaultError, grant_for, normalize_phone,
     phone_shaped,
 };
+pub use crate::photo_generation::{PhotoAdmission, admit_photo};
 pub use crate::photos::{
     CleanPhoto, DECODE_PERMITS, DECODE_TIMEOUT, LINK_TTL_SECS, MAX_ALLOC, MAX_PHOTO_BYTES,
     MAX_PIXELS, MAX_SIDE, PhotoKind, PhotoSeal, clean, delete_photo, issue_link, job_photos,

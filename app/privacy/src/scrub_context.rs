@@ -9,10 +9,11 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use crate::conversation_email::{generation, still_current};
 use laftly_ops::api::Actor;
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::PgConnection;
 use sqlx::types::Uuid;
+use sqlx::{Acquire, PgConnection};
 
 use crate::models::{Field, Purpose, Reader, VaultError, grant_for};
 use crate::reader::{Inbound, InboundWords, read_inbound};
@@ -44,6 +45,7 @@ pub async fn read_inbound_for(
     raw: &str,
     words: &InboundWords<'_>,
 ) -> Result<Inbound, VaultError> {
+    let admitted = generation(db, contact).await?;
     let grant = grant_for(Reader::Messaging, Purpose::Inbound, &[Field::Name])
         .unwrap_or_else(|| unreachable!());
     let gate = (grant, Actor::System, None);
@@ -59,17 +61,27 @@ pub async fn read_inbound_for(
     };
     let mut memory = NameMemory::default();
     let read = read_inbound(raw, words, &known, &mut memory);
+    let names = newly_stated(raw, &common, &mut memory);
+    if names.is_empty() && !raw.contains('@') {
+        return Ok(read);
+    }
+    let mut tx = db.begin().await.map_err(db_err)?;
+    if !still_current(&mut tx, contact, admitted).await? {
+        return Ok(read);
+    }
+    let db = &mut *tx;
     // One name is one row, however its accents are typed, in earlier texts and in this one.
     let mut held: HashSet<Vec<String>> = stored
         .iter()
         .map(|n| name_parts(n.expose_secret()))
         .collect();
-    for word in newly_stated(raw, &common, &mut memory) {
+    for word in names {
         if held.insert(name_parts(&word)) {
             store(db, vault, contact, &word).await?;
         }
     }
     crate::conversation_email::capture(db, vault, contact, raw).await?;
+    tx.commit().await.map_err(db_err)?;
     Ok(read)
 }
 

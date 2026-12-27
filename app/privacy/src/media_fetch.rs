@@ -23,7 +23,8 @@ use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
 use crate::models::PhotoError;
-use crate::photos::{CleanPhoto, PhotoSeal, clean, store_photo};
+use crate::photo_generation::{PhotoAdmission, admit_photo, snapshot};
+use crate::photos::{CleanPhoto, PhotoSeal, clean, store_admitted};
 use crate::scrub::ScrubbedText;
 
 /// The shorter side, in pixels, under which a photo gets the one re-ask; a setting (INT-044).
@@ -141,12 +142,9 @@ pub async fn take_upload<S: StorageAdapter>(
     min_side: u32,
     at: Timestamp,
 ) -> Result<Taken, PhotoError> {
-    match prepare_photo(upload, min_side).await? {
-        Ok(photo) => store_photo(db, keys, job, &photo, at)
-            .await
-            .map(Taken::Stored),
-        Err(taken) => Ok(taken),
-    }
+    let admission = snapshot(db, job).await?;
+    let prepared = prepare_upload(upload, min_side).await?.admitted(admission);
+    store_prepared_picture(db, keys, job, prepared, at).await
 }
 
 /// INT-044, PRIV-014, PRIV-025: one cleaning and classification path for both upload sources.
@@ -171,16 +169,25 @@ async fn prepare_photo(
 /// INT-044, SEC-041, PRIV-014: a bounded, cleaned picture or its refusal, not yet stored.
 /// Only privacy can construct the cleaned-photo variant; no raw carrier bytes escape.
 pub struct PreparedPicture {
+    admission: Option<PhotoAdmission>,
     photo: Result<CleanPhoto, Taken>,
     media: MediaState,
     fetched: bool,
 }
 
 impl PreparedPicture {
+    /// Bind the snapshot taken before the fetch to the bytes that will be attached.
+    #[must_use]
+    pub fn admitted(mut self, admission: PhotoAdmission) -> Self {
+        self.admission = Some(admission);
+        self
+    }
+
     /// SEC-041: a malformed carrier tail, with no network request or deletion.
     #[must_use]
     pub fn declined() -> Self {
         Self {
+            admission: None,
             photo: Err(Taken::Refused),
             media: MediaState::NothingToDelete,
             fetched: false,
@@ -211,6 +218,7 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
 ) -> Result<PreparedPicture, PhotoError> {
     match media.fetch_media(url).await {
         Ok(bytes) => Ok(PreparedPicture {
+            admission: None,
             photo: prepare_photo(bytes, min_side).await?,
             media: MediaState::DeletePending,
             fetched: true,
@@ -229,17 +237,32 @@ pub async fn prepare_picture_text<M: PictureTextMedia>(
 /// [`PhotoError::Busy`] when the cleaner cannot finish in time.
 pub async fn prepare_upload(upload: Vec<u8>, min_side: u32) -> Result<PreparedPicture, PhotoError> {
     Ok(PreparedPicture {
+        admission: None,
         photo: prepare_photo(upload, min_side).await?,
         media: MediaState::NothingToDelete,
         fetched: false,
     })
 }
 
+/// Capture the job counter before decoding an upload outside a checkout (PRIV-009).
+///
+/// # Errors
+/// Returns a database or photo preparation error.
+pub async fn prepare_job_upload(
+    pool: &PgPool,
+    job: Uuid,
+    upload: Vec<u8>,
+    min_side: u32,
+) -> Result<PreparedPicture, PhotoError> {
+    let admission = admit_photo(pool, job).await?;
+    Ok(prepare_upload(upload, min_side).await?.admitted(admission))
+}
+
 /// INT-044, PRIV-014: attach only after the caller has revalidated the request under its lock.
 /// Does not delete carrier media; the caller commits its transaction before cleanup.
 ///
 /// # Errors
-/// The storage and database errors of [`store_photo`].
+/// The storage and database errors of [`crate::photos::store_photo`].
 pub async fn store_prepared_picture<S: StorageAdapter>(
     db: &mut PgConnection,
     keys: PhotoKeys<'_, S>,
@@ -248,9 +271,13 @@ pub async fn store_prepared_picture<S: StorageAdapter>(
     at: Timestamp,
 ) -> Result<Taken, PhotoError> {
     match prepared.photo {
-        Ok(photo) => store_photo(db, keys, job, &photo, at)
-            .await
-            .map(Taken::Stored),
+        Ok(photo) => {
+            let Some(admission) = prepared.admission.filter(|a| a.job == job) else {
+                return Ok(Taken::Refused);
+            };
+            let id = store_admitted(db, keys, admission, &photo, at).await?;
+            Ok(id.map_or(Taken::Refused, Taken::Stored))
+        }
         Err(taken) => Ok(taken),
     }
 }
@@ -286,6 +313,7 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
     (job, url): (Uuid, &str),
     (min_side, at): (u32, Timestamp),
 ) -> Result<PictureText, PhotoError> {
+    let admission = snapshot(db, job).await?;
     let bytes = match media.fetch_media(url).await {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -294,7 +322,8 @@ pub async fn take_picture_text<S: StorageAdapter, M: PictureTextMedia>(
             return Ok(PictureText { taken, media });
         }
     };
-    let taken = take_upload(db, keys, (job, bytes), min_side, at).await?;
+    let prepared = prepare_upload(bytes, min_side).await?.admitted(admission);
+    let taken = store_prepared_picture(db, keys, job, prepared, at).await?;
     let media = delete_picture_text(media, keys.2, (job, url)).await;
     Ok(PictureText { taken, media })
 }
@@ -377,6 +406,7 @@ pub async fn make_concept<S: StorageAdapter, A: ConceptImageAdapter>(
         Ok(round) => round,
         Err(skip) => return Ok(skip),
     };
+    let admission = admit_photo(pool, job).await?;
     let Some(image) = prepare_concept(keys.2, adapter, (job, changes), project).await else {
         return Ok(Concept::Failed);
     };
@@ -387,9 +417,10 @@ pub async fn make_concept<S: StorageAdapter, A: ConceptImageAdapter>(
     match concept_round(current()) {
         Err(skip) => Ok(skip),
         Ok(round) if round != changes => Ok(Concept::Failed),
-        Ok(_) => store_photo(&mut db, keys, job, &image, at)
-            .await
-            .map(Concept::Made),
+        Ok(_) => {
+            let id = store_admitted(&mut db, keys, admission, &image, at).await?;
+            Ok(id.map_or(Concept::Failed, Concept::Made))
+        }
     }
 }
 

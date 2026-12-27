@@ -356,7 +356,13 @@ async fn fetch_and_keep<P: PictureSource>(
 ) -> Result<Option<String>, HandlerError> {
     let fail = |_| HandlerError(FAILED);
     let (conversation, job) = binding.ids;
-    let prepared = source.fetch(tail, DEFAULT_MIN_SHORT_SIDE).await;
+    let admission = laftly_privacy::api::admit_photo(db, job)
+        .await
+        .map_err(|_| HandlerError(FAILED))?;
+    let prepared = source
+        .fetch(tail, DEFAULT_MIN_SHORT_SIDE)
+        .await
+        .map(|image| image.map(|p| p.admitted(admission)));
     let legacy = matches!(&prepared, Ok(None));
     let mut tx = db.begin().await.map_err(fail)?;
     if !lock_current(&mut tx, binding, now, legacy)

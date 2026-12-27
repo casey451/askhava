@@ -588,7 +588,15 @@ async fn append(
     facts: PickFacts,
     (kind, cents): (EntryKind, i64),
 ) -> Result<(), MoneyEventError> {
-    let (key, stripe_id) = key_and_id(charge, facts, kind);
+    let (mut key, stripe_id) = key_and_id(charge, facts, kind);
+    if kind == EntryKind::Refund && facts.own_intent {
+        // A replacement after a reversal has a new ledger entry even if its cents match.
+        // The pick lock protects this count, and the per-pick prefix lets a retry see it.
+        let (refunds, reversals) = crate::refunds::held(conn, facts.pick).await?;
+        if reversals > 0 && refunds == reversals {
+            key = format!("{key}.replacement.{reversals}");
+        }
+    }
     let entry = LedgerEntry::new(NewEntry {
         kind,
         business: Some(facts.business),

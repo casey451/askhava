@@ -91,7 +91,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 ## Behavior to know
 
 - The pick page promises a text only when texting is available. Otherwise it directs the homeowner to the page for updates.
-- Confirmed deletion now covers answers and properties. A hold can delay deletion. Late uploads and email updates still need a safeguard (T947).
+- Confirmed deletion now covers answers and properties. A hold can delay deletion. Laftly checks for a deletion before saving a delayed photo or conversation email (T947).
 
 - Web chat acknowledges SEND right away. If the worker finishes within three seconds the page also shows the business count. Otherwise it can appear on the next turn.
 - For web-only picks, the private chat shows the caller and callback number on the next turn while the masked line is active. The number stays out of conversation history.

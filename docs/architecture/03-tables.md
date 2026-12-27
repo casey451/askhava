@@ -55,6 +55,7 @@ A pull request that adds a table adds its line here. `tests/docs/test_architectu
 - `privacy.conversation_email`: the address a homeowner gave in the conversation, sealed.
 - `privacy.message_body`: scrubbed words kept for a reason, such as a problem report. Deleted after 30 days.
 - `privacy.photo`: each photo's job and storage key. The encrypted photo is in object storage, never here (PRIV-023).
+- `privacy.photo_generation`: a counter for each job that stops a delayed upload from undoing a deletion.
 - `privacy.photo_link`: short-lived links to a photo, stored as hashes.
 - `privacy.read_count`: how many times the vault was read, by hour and purpose.
 - `privacy.retention_hold`: records that must not be deleted yet.

@@ -639,3 +639,25 @@ async fn failed_refund_is_reversed_only_after_confirmation(pool: PgPool) {
     assert_eq!(scalar(&pool, stored, "failed").await, 1);
     assert_eq!(entries(&pool, "refund-reversal").await, 1);
 }
+
+/// A dashboard replacement after a reversal needs its own key even at the original amount.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_replacement_after_a_reversal_is_booked_once(pool: PgPool) {
+    picks(&pool, 1, true).await;
+    evidence(&pool).await;
+    let stripe = FakeStripe::default();
+    stripe.add(NOW, own(1));
+    assert_eq!(run(&pool, &stripe, night(0)).await.refunded, 1);
+    stripe.charges.lock().expect("lock")[0].1.refunded_cents = 0;
+    *stripe.read_status.lock().expect("lock") = Some("failed");
+    assert!(run(&pool, &stripe, night(1)).await.matched());
+    stripe.charges.lock().expect("lock")[0].1.refunded_cents = 7500;
+    for day in [2, 3] {
+        let report = run(&pool, &stripe, night(day)).await;
+        assert!(report.matched(), "{report:?}");
+        assert_eq!(report.ledger.refunded, 7500);
+        assert_eq!(report.refunded, 0);
+    }
+    assert_eq!(entries(&pool, "refund").await, 2);
+    assert_eq!(entries(&pool, "refund-reversal").await, 1);
+}

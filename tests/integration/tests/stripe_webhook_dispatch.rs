@@ -887,3 +887,44 @@ async fn inquiries_only_move_money_on_escalation(pool: PgPool) {
         assert!(has(&rows, line), "{rows:?}");
     }
 }
+
+/// An earlier undated event must not discard a later deadline or duplicate the chargeback.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_later_event_adds_the_first_deadline_once(pool: PgPool) {
+    use laftly_payments::api::{list_disputes, mark_auto_submit};
+    charged(&pool, 1, None).await;
+    let hooks = hooks(pool.clone(), &[], Sink::default());
+    let mut body = json!({"id":"dp_Dated", "payment_intent":"pi_Fake1",
+        "amount":7500, "status":"needs_response"});
+    let first = send(
+        &hooks,
+        "evt_Undated",
+        "charge.dispute.funds_withdrawn",
+        body.clone(),
+    )
+    .await;
+    assert_eq!(first, StatusCode::OK);
+    let due = NOW + 864_000;
+    for (id, date) in [("evt_Date", due), ("evt_OtherDate", due + 1)] {
+        body["evidence_details"] = json!({"due_by":date});
+        let status = send(&hooks, id, "charge.dispute.updated", body.clone()).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let rows = snapshot(&pool).await;
+    for line in [
+        "ledger dispute 1",
+        "task picks.dispute_opened 3",
+        "task payments.dispute_submit 1",
+    ] {
+        assert!(has(&rows, line), "{rows:?}");
+    }
+    let mut db = pool.acquire().await.expect("connection");
+    let now = Timestamp::from_second(NOW).expect("now");
+    let disputes = list_disputes(&mut db, now).await.expect("digest");
+    assert_eq!(disputes.len(), 1);
+    assert_eq!(
+        disputes[0].due_at,
+        Some(Timestamp::from_second(due).expect("date"))
+    );
+    assert_eq!(mark_auto_submit(&mut db, "dp_Dated", now).await, Ok(true));
+}

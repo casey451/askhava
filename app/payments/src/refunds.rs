@@ -547,7 +547,10 @@ async fn queue_check(
 
 /// The pick's `refund` and `refund-reversal` ledger entries so far (FEE-028): the ledger
 /// holds a refund when the first count is higher.
-async fn held(conn: &mut PgConnection, pick: Uuid) -> Result<(i64, i64), MoneyEventError> {
+pub(crate) async fn held(
+    conn: &mut PgConnection,
+    pick: Uuid,
+) -> Result<(i64, i64), MoneyEventError> {
     let row = db(sqlx::query!(
         r#"SELECT count(*) FILTER (WHERE kind = 'refund') AS "refunds!",
                   count(*) FILTER (WHERE kind = 'refund-reversal') AS "reversals!"

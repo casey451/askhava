@@ -54,7 +54,7 @@ use laftly_portals::api::{
 };
 use laftly_privacy::api::{
     DEFAULT_MIN_SHORT_SIDE, HomeownerSessionProof, MAX_PHOTO_BYTES, PhotoError, PhotoSeal,
-    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_upload,
+    PhotoTaken, UsPhone, find_by_phone, issue_link, open_link, photo_path, prepare_job_upload,
 };
 use laftly_quotes::api::held_quotes;
 use secrecy::SecretString;
@@ -1043,7 +1043,7 @@ async fn data_link_press(
 /// The path of a photo's short-lived link: the token in the path only (PRIV-014, PRIV-028).
 pub const PHOTO_LINK_ROUTE: &str = "/photos/{token}";
 /// The room the upload's body limit leaves past `MAX_PHOTO_BYTES` for the form's own parts, so a
-/// file just over the limit reaches `prepare_upload` and gets the page's error (PRIV-025).
+/// file just over the limit reaches `prepare_job_upload` and gets the page's error (PRIV-025).
 const FORM_SLACK: usize = 64 * 1024;
 /// Where photos are stored: a local folder until real storage is built (see `docs/status.md`).
 const STORAGE_BASE_URL: &str = "LAFTLY_STORAGE_BASE_URL";
@@ -1277,7 +1277,7 @@ async fn taken(
     let Some(photos) = state.photos.as_deref() else {
         return Err(Box::new(failed("photo keys")));
     };
-    let prepared = prepare_upload(file, DEFAULT_MIN_SHORT_SIDE)
+    let prepared = prepare_job_upload(&state.pool, job, file, DEFAULT_MIN_SHORT_SIDE)
         .await
         .map_err(|_| Box::new(failed("photo upload")))?;
     let her = her(state, jar).await?;
@@ -1382,12 +1382,12 @@ async fn store_upload(
     let taken =
         laftly_privacy::api::store_prepared_picture(&mut tx, keys, job, prepared, now).await;
     let taken = taken.map_err(|_| Box::new(failed("photo upload")))?;
-    let PhotoTaken::Stored(photo) = taken else {
-        return Ok(upload_screen(taken, String::new));
-    };
     tx.commit()
         .await
         .map_err(|_| Box::new(failed("photo upload")))?;
+    let PhotoTaken::Stored(photo) = taken else {
+        return Ok(upload_screen(taken, String::new));
+    };
     let Ok(mut db) = state.pool.acquire().await else {
         return Err(Box::new(failed("connection")));
     };
