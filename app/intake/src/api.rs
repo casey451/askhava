@@ -246,6 +246,26 @@ pub async fn conversations_of_contact(
     .map_err(database_failure(IntakeError::Database))
 }
 
+/// CON-026. The language of this contact's last request, including closed
+/// requests. Break ties in the same order as [`conversations_of_contact`].
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] if the request cannot be read.
+pub async fn latest_request_language(
+    db: &mut sqlx::PgConnection,
+    contact: sqlx::types::Uuid,
+) -> Result<Option<String>, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT c.language FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id
+         WHERE h.contact_id = $1 ORDER BY c.opened_at DESC, c.id DESC LIMIT 1",
+        contact,
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(|_| IntakeError::Database)
+}
+
 /// SEC-014, TXT-031: the jobs of the open request of the homeowner whose vault
 /// contact is `contact` (its first job and every job it linked), or `None` when she has no open
 /// request. The inbound text route counts SEC-014's new-request limit only on `None`, and reads

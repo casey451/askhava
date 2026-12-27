@@ -35,7 +35,7 @@ use laftly_adapters::api::{
 use laftly_businesses::api::public_names;
 use laftly_core::api::{Clock, Environment, IdSecret, LinkToken, Settings, SystemClock};
 use laftly_intake::api::{
-    Admission, PhotoPress, card_went_out, consent_records_of, conversation, conversations,
+    Admission, PhotoPress, card_went_out, consent_records_of, conversations,
     conversations_of_contact, jobs_of_contact, photo_answer, photo_job_is_hers, press_photo,
 };
 use laftly_jobs::api::job_by_number;
@@ -446,12 +446,12 @@ async fn signed_in(
 
 /// CON-026: whether her latest request's texts are in Spanish; `false` with no request.
 async fn spanish(db: &mut PgConnection, contact: Uuid) -> Result<bool, &'static str> {
-    let ids = conversations_of_contact(db, contact).await;
-    let Some(latest) = ids.map_err(|_| "requests")?.pop() else {
-        return Ok(false);
-    };
-    let row = conversation(db, latest).await.map_err(|_| "request")?;
-    Ok(row.is_some_and(|r| r.language == "es"))
+    // Home and request links need just one language. The download still
+    // reads every request for the contact's complete consent history.
+    laftly_intake::api::latest_request_language(db, contact)
+        .await
+        .map(|language| language.as_deref() == Some("es"))
+        .map_err(|_| "requests")
 }
 
 /// PRIV-021: her home page, read through her own proof alone; no number on file is signed out.
