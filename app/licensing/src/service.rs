@@ -83,13 +83,7 @@ pub async fn import_roc_list(
 ) -> Result<ImportSummary, ImportError> {
     let mut list = imports::parse_roc_list(text)?;
     let before = list.rows.len();
-    let key = |r: &RocRow| {
-        let lenient = r.status.is_active();
-        (r.license_number.clone(), r.class_code.clone(), lenient)
-    };
-    list.rows.sort_by_key(key);
-    list.rows
-        .dedup_by(|a, b| a.license_number == b.license_number && a.class_code == b.class_code);
+    dedup_roc_rows(&mut list.rows);
     let mut tx = db(conn.begin().await)?;
     let Some(id) = start_import(&mut tx, "roc", list_date, &list, before).await? else {
         return existing_summary(&mut tx, "roc", list_date).await;
@@ -97,6 +91,12 @@ pub async fn import_roc_list(
     insert_roc_rows(&mut tx, id, list_date, &list.rows).await?;
     db(tx.commit().await)?;
     Ok(summary(&list, before))
+}
+
+/// Compare the number and class by reference. For equal pairs, inactive
+/// sorts before active so the first record has the stricter status.
+fn roc_key(row: &RocRow) -> (&str, &str, bool) {
+    (&row.license_number, &row.class_code, row.status.is_active())
 }
 
 /// Records the day's city business-license list (LIC-010, LIC-011).
@@ -511,4 +511,37 @@ async fn existing_summary(
     stored_summary(tx, source, list_date)
         .await?
         .ok_or(ImportError::Database)
+}
+
+/// Keep the first entry with the strictest status for each license and class.
+/// A stable sort preserves file order when only the original issue dates differ.
+fn dedup_roc_rows(rows: &mut Vec<RocRow>) {
+    rows.sort_by(|a, b| roc_key(a).cmp(&roc_key(b)));
+    rows.dedup_by(|a, b| a.license_number == b.license_number && a.class_code == b.class_code);
+}
+
+/// Repeated classes keep the stricter record and the first date at equal status.
+#[test]
+fn roc_import_preserves_equal_status_order_and_counts() {
+    let text = "license_number,class,status,issued_on\n\
+        ROC900011,R-37,Active,\n\
+        ROC900010,R-39,Active,\n\
+        ROC900010,R-37,Active,2002-01-01\n\
+        roc 900010,r-37,Suspended,2018-05-02\n\
+        ROC900010,R-37,Inactive,2010-06-01\n";
+    let mut list = imports::parse_roc_list(text).expect("test list");
+    let before = list.rows.len();
+    dedup_roc_rows(&mut list.rows);
+    let keys: Vec<_> = list.rows.iter().map(roc_key).collect();
+    assert_eq!(
+        keys,
+        [
+            ("ROC900010", "R-37", false),
+            ("ROC900010", "R-39", true),
+            ("ROC900011", "R-37", true),
+        ]
+    );
+    assert_eq!(list.rows[0].issued_on, Some(jiff::civil::date(2018, 5, 2)));
+    let import = summary(&list, before);
+    assert_eq!((import.recorded, import.skipped), (3, 2));
 }
