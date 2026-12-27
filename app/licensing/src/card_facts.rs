@@ -19,8 +19,8 @@ use thiserror::Error;
 
 use crate::city_list::{CityEntry, candidates, names_of};
 use crate::lines::{Issuer, LicenseFacts, NoLicenseFacts};
-use crate::models::{Agency, CityListStanding, CityRecord, LicenseKind};
-use crate::rules::city_list_standing;
+use crate::models::{Agency, CityRecord, LicenseKind};
+use crate::rules::CityMatch;
 
 /// Why a card's license facts could not be read. No variant carries a value (PRIV-016).
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -121,9 +121,8 @@ pub async fn card_facts_of(
     Ok(Some(found))
 }
 
-/// LIC-024, LIC-038: the no-license card of each business, matched against the
-/// latest city list by its names; the rows that may match any of them are read once, and only when
-/// one has names to match (none after an ROC lapse).
+/// LIC-024, LIC-038. Read candidate city rows once for the page. A lapsed ROC
+/// record contributes no names and can never obtain a city match.
 async fn no_license(
     conn: &mut PgConnection,
     businesses: &[(Uuid, Option<&CityRecord>)],
@@ -132,6 +131,7 @@ async fn no_license(
     let list = candidates(conn, asked.flat_map(names_of))
         .await
         .map_err(|_| CardFactsError::Database)?;
+    let list = prepare_entries(list);
     let cards = businesses.iter().map(|(id, names)| {
         let city = names.and_then(|names| city_year(&list, names));
         let facts = NoLicenseFacts {
@@ -213,16 +213,59 @@ async fn agency_facts(
     Ok(held.collect())
 }
 
+/// Build the comparison keys once, before matching the businesses on the page.
+fn prepare_entries(list: impl IntoIterator<Item = CityEntry>) -> Vec<(CityMatch, Option<i16>)> {
+    list.into_iter()
+        .map(|entry| (CityMatch::new(&entry.record), entry.year))
+        .collect()
+}
+
 /// LIC-038: none when no entry of `list` matches `names` by the LIC-011 rule, else the
 /// earliest issue year of the matching entries (none when none has a date).
-fn city_year(list: &[CityEntry], names: &CityRecord) -> Option<Option<i16>> {
-    let years: Vec<Option<i16>> = list
+fn city_year(list: &[(CityMatch, Option<i16>)], names: &CityRecord) -> Option<Option<i16>> {
+    if list.is_empty() {
+        return None;
+    }
+    let own = CityMatch::new(names);
+    let mut years = list
         .iter()
-        .filter(|entry| {
-            let row = std::slice::from_ref(&entry.record);
-            city_list_standing(names, row) == CityListStanding::Matched
-        })
-        .map(|entry| entry.year)
-        .collect();
-    (!years.is_empty()).then(|| years.into_iter().flatten().min())
+        .filter_map(|(row, year)| own.matches(row).then_some(*year))
+        .peekable();
+    // A match without a year still establishes that the business is listed.
+    years.peek()?;
+    Some(years.flatten().min())
+}
+
+/// Each list row and each business needs its names compared only once per page.
+/// A matching undated row still counts, while a conflicting number never does.
+#[test]
+fn city_aliases_keep_the_earliest_matching_year() {
+    use crate::rules::NAME_READS;
+
+    let record = |name: &str, number: &str| CityRecord {
+        business_name: name.to_owned(),
+        license_number: Some(number.to_owned()),
+        ..CityRecord::default()
+    };
+    let business = CityRecord {
+        trade_name: Some("Sample Air".to_owned()),
+        owner_name: Some("Sample Owner".to_owned()),
+        ..record("Sample LLC", "A-1")
+    };
+    NAME_READS.set(0);
+    let list = [
+        ("SAMPLE  AIR", "a 1", Some(2018)),
+        ("Sample Owner", "a 1", Some(2014)),
+        ("Sample LLC", "other", Some(2001)),
+        ("Sample LLC", "a 1", None),
+    ]
+    .map(|(name, number, year)| CityEntry {
+        record: record(name, number),
+        year,
+    });
+    let list = prepare_entries(list);
+    assert_eq!(city_year(&list, &business), Some(Some(2014)));
+    assert_eq!(city_year(&list, &record("Sample LLC", "a 1")), Some(None));
+    assert_eq!(city_year(&list, &record("Other", "a 1")), None);
+    assert_eq!(NAME_READS.get(), list.len() + 3);
 }

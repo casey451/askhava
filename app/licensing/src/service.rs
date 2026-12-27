@@ -17,7 +17,7 @@ use crate::city_list::{candidates, names_of};
 use crate::handlers::arizona_day;
 use crate::imports::{self, CityRow, ImportError, ParsedList, RocRow};
 use crate::models::{CityListStanding, CityRecord};
-use crate::rules::city_list_standing;
+use crate::rules::standing_for;
 
 fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, ImportError> {
     r.map_err(|_| ImportError::Database)
@@ -497,8 +497,10 @@ pub async fn city_standing(
     business: &CityRecord,
 ) -> Result<CityListStanding, ImportError> {
     let found = candidates(conn, names_of(business)).await?;
-    let rows: Vec<CityRecord> = found.into_iter().map(|entry| entry.record).collect();
-    Ok(city_list_standing(business, &rows))
+    Ok(standing_for(
+        business,
+        found.iter().map(|entry| &entry.record),
+    ))
 }
 
 /// An import conflict means a completed summary must exist. A continuation
