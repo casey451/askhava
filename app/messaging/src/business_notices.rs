@@ -272,7 +272,7 @@ struct Parsed {
     deadline: Option<Timestamp>,
     subject: Vec<Uuid>,
     job: Option<i64>,
-    quote_hours: Option<i64>,
+    quote_window: Option<SignedDuration>,
     to: Vec<Uuid>,
     texts: Vec<(Uuid, Uuid)>,
     values: Vec<(String, String)>,
@@ -405,7 +405,13 @@ fn parse(p: &Value) -> Option<Parsed> {
             .as_i64()
             .and_then(|t| Timestamp::from_second(t).ok()),
         job: p["values"]["job"].as_i64(),
-        quote_hours: p["values"]["quote_hours"].as_i64(),
+        quote_window: match p["values"].get("quote_hours") {
+            Some(value) => {
+                let hours = value.as_i64().filter(|hours| *hours > 0)?;
+                Some(SignedDuration::try_from_hours(hours)?)
+            }
+            None => None,
+        },
         to: ids(&p["to"])?,
         texts,
         values: values(&p["values"]),
@@ -691,8 +697,9 @@ async fn set_time(
     if n.values.iter().any(|(k, _)| k == "time") {
         return Ok(true);
     }
-    let due = if let Some(hours) = n.quote_hours {
-        Some(now + SignedDuration::from_hours(hours))
+    let due = if let Some(window) = n.quote_window {
+        // A valid duration can still put the deadline beyond the clock's range.
+        Some(now.checked_add(window).map_err(|_| EmailError::Template)?)
     } else if PICK_TEMPLATES.contains(&n.template.as_str()) {
         let pick = n.pick.ok_or(EmailError::Template)?;
         match checks.accept_by(db, pick, now).await? {
@@ -857,7 +864,7 @@ mod token_tests {
             deadline: None,
             subject: Vec::new(),
             job: Some(1042),
-            quote_hours: None,
+            quote_window: None,
             to: Vec::new(),
             texts: Vec::new(),
             values: vec![("job".to_owned(), "1042".to_owned())],
