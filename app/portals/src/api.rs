@@ -58,7 +58,7 @@ pub use crate::business_auth::{
 };
 pub use crate::business_left::{
     CardDetach, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Left, PAUSE_REASON_ROUTE, leave,
-    leave_page, pause_reason, run_card_detach,
+    leave_page, leave_pooled, pause_reason, run_card_detach,
 };
 pub use crate::business_portal::{
     BILLING_ROUTE, BUSINESS_HOME_ROUTE, BillingChangeError, COMPLAINT_REPLY_ROUTE,
