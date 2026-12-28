@@ -4259,3 +4259,7 @@ I limited the initial privacy hint to the first question so it does not contradi
 ## Business review links (D-7716, December 28, 2026)
 
 A Google or Yelp link with more than three layers of encoding is refused even if the underlying text is harmless. A business can use its direct profile link instead.
+
+## Interrupted payment checks and quote updates (D-7715, December 28, 2026)
+
+The nightly comparison can resume after a long listing without starting over. The prices and refund rules stay the same. The quote page now announces edits and explains that customers choose a package on the page after getting a link by text.

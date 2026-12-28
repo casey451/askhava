@@ -148,6 +148,8 @@ enum Mode {
     Stuck,
     /// Three pages name each other in turn (L-0709).
     Cycle,
+    /// The fifth filtered page repeats the first step’s cursor.
+    AcrossSteps,
 }
 
 struct Probe<'a> {
@@ -199,6 +201,16 @@ impl ReconcileStripe for Probe<'_> {
                 charges: Vec::new(),
                 next: Some("ch_FakeT334stuck".to_owned()),
             }),
+            Mode::AcrossSteps => {
+                let mut seen = self.seen.lock().expect("lock");
+                let next = format!("ch_FakeFiltered{}", seen.len() % 4);
+                seen.push((0, 0));
+                assert!(seen.len() <= 5);
+                Ok(ChargePage {
+                    charges: Vec::new(),
+                    next: Some(next),
+                })
+            }
             Mode::Cycle => {
                 let mut seen = self.seen.lock().expect("lock");
                 seen.push((0, 0));
@@ -666,6 +678,98 @@ async fn a_replacement_after_a_reversal_is_booked_once(pool: PgPool) {
     }
     assert_eq!(entries(&pool, "refund").await, 2);
     assert_eq!(entries(&pool, "refund-reversal").await, 1);
+}
+
+async fn listing_step(pool: &PgPool) -> serde_json::Value {
+    sqlx::query_scalar(
+        "SELECT payload FROM core.task WHERE kind = 'payments.reconcile'
+         AND payload ? 'step' ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(pool)
+    .await
+    .expect("listing continuation")
+}
+
+/// FEE-029, FEE-030: interrupted worker listings keep the original window, cursor and
+/// running totals. Only the final step can publish the comparison and checkpoint.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn interrupted_listing_resumes_without_recounting_the_prefix(pool: PgPool) {
+    use laftly_payments::api::run_reconcile;
+
+    picks(&pool, 17, false).await;
+    let stripe = FakeStripe::default();
+    for i in 1..=17 {
+        stripe.add(night(-7).as_second(), own(i));
+    }
+    let key = secret();
+    run_reconcile(&pool, &stripe, &key, &serde_json::json!({}), night(0))
+        .await
+        .expect("first batch");
+    assert_eq!(entries(&pool, "charge").await, 8);
+    assert_eq!(checkpoint(&pool).await, None);
+    let first = listing_step(&pool).await;
+    *stripe.down_after.lock().expect("lock") = Some(stripe.reads().len());
+    assert!(
+        run_reconcile(&pool, &stripe, &key, &first, night(1))
+            .await
+            .is_err()
+    );
+    assert_eq!(listing_step(&pool).await, first);
+    *stripe.down_after.lock().expect("lock") = None;
+    run_reconcile(&pool, &stripe, &key, &first, night(1))
+        .await
+        .expect("resume");
+    assert_eq!(entries(&pool, "charge").await, 16);
+    assert_eq!(checkpoint(&pool).await, None);
+    let tail = listing_step(&pool).await;
+    let reads = stripe.reads();
+    run_reconcile(&pool, &stripe, &key, &first, night(1))
+        .await
+        .expect("stale");
+    assert_eq!(stripe.reads(), reads);
+    run_reconcile(&pool, &stripe, &key, &tail, night(1))
+        .await
+        .expect("tail");
+    assert_eq!(checkpoint(&pool).await, Some(NOW));
+    assert_eq!(entries(&pool, "charge").await, 17);
+    let value: serde_json::Value =
+        sqlx::query_scalar("SELECT report FROM payments.reconcile_progress WHERE step IS NULL")
+            .fetch_one(&pool)
+            .await
+            .expect("finished");
+    let report: ReconcileReport = serde_json::from_value(value).expect("report");
+    assert_eq!((report.seen, report.auto_matched), (17, 17));
+    assert_eq!(report.stripe.charged, 17 * 7500);
+    assert!(report.matched());
+}
+
+/// FEE-029: a cycle starting in a previous worker step cannot complete a run or
+/// queue a further step, even when the provider filters out every charge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn listing_rejects_a_cursor_from_the_previous_step(pool: PgPool) {
+    use laftly_payments::api::run_reconcile;
+
+    let stripe = FakeStripe::default();
+    run(&pool, &stripe, night(-9)).await;
+    let probe = Probe {
+        inner: &stripe,
+        pool: pool.clone(),
+        mode: Mode::AcrossSteps,
+        seen: Mutex::new(Vec::new()),
+    };
+    let key = secret();
+    run_reconcile(&pool, &probe, &key, &serde_json::json!({}), night(0))
+        .await
+        .expect("filtered prefix");
+    let step = listing_step(&pool).await;
+    assert!(
+        run_reconcile(&pool, &probe, &key, &step, night(1))
+            .await
+            .is_err()
+    );
+    assert_eq!(listing_step(&pool).await, step);
+    assert_eq!(alerts(&pool, RECONCILE_GAP_ALERT).await, 1);
+    assert_eq!(checkpoint(&pool).await, Some(night(-9).as_second()));
 }
 
 /// FEE-030: a smaller dashboard total is a discrepancy, not proof of a reversal.

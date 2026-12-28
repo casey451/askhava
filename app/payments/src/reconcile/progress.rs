@@ -17,8 +17,7 @@ use sqlx::{PgConnection, PgPool};
 
 use super::{
     MoneyEventError, OpenWhy, RECONCILE_KIND, ReconcileReport, ReconcileStripe, StripeCharge,
-    add_totals, alert_open, complete, db, listed, next_reconcile_task, open_rows, record,
-    retry_charge,
+    add_totals, alert_open, complete, db, next_reconcile_task, open_rows, record, retry_charge,
 };
 
 /// Leave over half the two-minute handler budget for the last call and the page commit.
@@ -27,7 +26,7 @@ const RETRY_BUDGET: Duration = Duration::from_secs(45);
 type Attempt = (StripeCharge, Option<OpenWhy>);
 
 /// A nightly retry resumes the unfinished pass, even after a dead continuation.
-/// A null report means the Stripe listing has not yet completed.
+/// A null report starts a listing. A saved cursor continues it.
 pub(super) async fn start(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
@@ -58,7 +57,7 @@ pub(super) async fn advance(
     nightly: Option<Timestamp>,
 ) -> Result<(), MoneyEventError> {
     let Some(run) = db(sqlx::query!(
-        "SELECT started_at, report FROM payments.reconcile_progress WHERE step = $1",
+        "SELECT started_at, report, listing_cursors FROM payments.reconcile_progress WHERE step = $1",
         step,
     )
     .fetch_optional(pool)
@@ -67,22 +66,62 @@ pub(super) async fn advance(
         return Ok(());
     };
     let now = run.started_at.to_jiff();
-    let (report, attempts) = if let Some(value) = run.report {
-        // A regular night recovering a dead step must still check the checkpoint gap.
-        if let Some(at) = nightly {
-            super::read_from(pool, at).await?;
-        }
-        let mut report = serde_json::from_value(value).map_err(|_| MoneyEventError::Database)?;
-        let rows = open_rows(pool, now).await?;
-        let page = retry_page(pool, stripe, secret, (now, &mut report), rows).await?;
-        (report, page)
-    } else {
-        (
-            listed(pool, stripe, secret, (now, nightly.unwrap_or(now))).await?,
-            Vec::new(),
+    let listing = run.report.is_none() || run.listing_cursors.is_some();
+    let mut report = run
+        .report
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|_| MoneyEventError::Database)?
+        .unwrap_or_default();
+    let mut cursors = run.listing_cursors.unwrap_or_default();
+    let attempts = if listing {
+        // Only a regular night checks the gap. Keep the original cutoff on every step.
+        let since = super::read_from(pool, now, nightly).await?;
+        listing_batch(
+            pool,
+            stripe,
+            secret,
+            (now, since),
+            &mut report,
+            &mut cursors,
         )
+        .await?
+    } else {
+        if let Some(at) = nightly {
+            super::read_from(pool, now, Some(at)).await?;
+        }
+        let rows = open_rows(pool, now).await?;
+        retry_page(pool, stripe, secret, (now, &mut report), rows).await?
     };
-    publish(pool, step, now, report, &attempts).await
+    publish(pool, step, now, report, &attempts, &cursors).await
+}
+
+/// FEE-029: a disputed charge can cost another provider read and an unknown
+/// charge can require a refund. Limit each read to two charges, checking the
+/// time between reads. Keep provider cursors even for empty filtered pages.
+async fn listing_batch(
+    pool: &PgPool,
+    stripe: &impl ReconcileStripe,
+    secret: &SecretString,
+    (now, since): (Timestamp, Timestamp),
+    report: &mut ReconcileReport,
+    cursors: &mut Vec<String>,
+) -> Result<Vec<Attempt>, MoneyEventError> {
+    let began = Instant::now();
+    let mut attempts = Vec::new();
+    for _ in 0..4 {
+        let page = super::read_page(stripe, since, cursors, 2).await?;
+        attempts.extend(super::one_page(pool, stripe, secret, (&page.charges, now), report).await?);
+        let Some(next) = page.next else {
+            cursors.clear();
+            break;
+        };
+        cursors.push(next);
+        if began.elapsed() >= RETRY_BUDGET {
+            break;
+        }
+    }
+    Ok(attempts)
 }
 
 /// Only a bounded page of Stripe facts is retained. A slow prefix is cut short,
@@ -129,6 +168,7 @@ async fn publish(
     now: Timestamp,
     mut report: ReconcileReport,
     attempts: &[Attempt],
+    cursors: &[String],
 ) -> Result<(), MoneyEventError> {
     let mut tx = db(pool.begin().await)?;
     let next = db(sqlx::query_scalar!(
@@ -151,7 +191,7 @@ async fn publish(
     .await)?;
     // Only alert after all provider retries. A full page and its continuation
     // share the same step fence, so the next page sees only unmarked rows.
-    let more = more || alert_open(&mut tx, now).await?;
+    let more = !cursors.is_empty() || more || alert_open(&mut tx, now).await?;
     if more {
         let mut task = NewTask::new(RECONCILE_KIND, json!({"step": next}), now);
         task.dedupe_key = Some(format!("{RECONCILE_KIND}.{next}"));
@@ -163,9 +203,10 @@ async fn publish(
     }
     let value = serde_json::to_value(report).map_err(|_| MoneyEventError::Database)?;
     db(sqlx::query!(
-        "UPDATE payments.reconcile_progress SET report = $1, step = $2 WHERE id",
+        "UPDATE payments.reconcile_progress SET report = $1, step = $2, listing_cursors = $3 WHERE id",
         value,
         more.then_some(next),
+        (!cursors.is_empty()).then_some(cursors),
     )
     .execute(&mut *tx)
     .await)?;

@@ -428,10 +428,12 @@ async fn only_a_quote_without_packages_can_be_an_automatic_backup(pool: PgPool) 
     let mut page = Page::new(&pool, token);
     let plus = radio(&page.quote_page("").await, 2);
     let (_, tiered) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    assert!(tiered.contains("or reply 1 YES to get a link. Use the link to choose a package."));
     assert!(tiered.contains(r#"<option value="2">Quote #2</option>"#));
 
     let (_, firm) = page.post("", &[("quote", "2")]).await;
     assert!(firm.contains("Amount: $190"));
+    assert!(firm.contains("or reply 2 YES</p>"));
     assert!(!firm.contains(r#"name="backup""#));
 
     // A stale review may still offer quote 1. It cannot bind that choice.

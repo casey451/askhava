@@ -101,6 +101,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - A business reviews a price-dependent fee before sending a quote. A change to the displayed fee or its basis requires another review. A firm price with no trip fee no longer implies an on-site estimate.
 - A later request in the same trade can open a second job. At the two-hour mark, Laftly checks how many words match the earlier description. Fewer than half starts a new job, even if the homeowner meant the same problem (INT-009, INT-010).
 - If a business enters a texting number already in use, the general error protects the other business’s privacy (D-7682).
+- After a restore, replay checks Stripe charges and Twilio texts only. Email sent since the backup can go out again. Before starting either program, compare outstanding email and tasks that could recreate it with the provider’s records. Keep both programs stopped if any delivery is uncertain or already happened. See [runbook section 8, step 9](runbook.md).
 - Recovery reserves job numbers visible in the carrier’s sent texts. Redacted messages or missing records can hide a number. Before resuming intake, check any gaps in the log. A text with an uncertain match stays on hold, even after a restart. Recovery cannot match business recipients. There is no owner screen or command to release held texts yet. See [restore step 12](runbook.md).
 - A failed complaint task holds the affected homeowner’s records. If the task is damaged and its job cannot be identified safely, all contact deletions wait for review.
 

@@ -65,7 +65,7 @@
 <p><a href="data:text/vcard;charset=utf-8,BEGIN%3AVCARD%0D%0AVERSION%3A3.0%0D%0AFN%3A{{ brand.display_name()|urlencode_strict }}%0D%0AORG%3A{{ brand.legal_name()|urlencode_strict }}%0D%0AURL%3Ahttps%3A%2F%2F{{ brand.domain()|urlencode_strict }}%0D%0AEND%3AVCARD%0D%0A" download="{{ brand.display_name().to_lowercase().replace(' ', "-") }}.vcf">Add {{ brand.display_name() }} to your contacts (contact card)</a></p>
 </section>
 {% endif %}
-<p id="quote-status" role="status" data-one="1 new quote added below." data-many="{n} new quotes added below." data-gone-one="1 quote is no longer available." data-gone-many="{n} quotes are no longer available."></p>
+<p id="quote-status" role="status" data-one="1 new quote added below." data-many="{n} new quotes added below." data-edited-one="1 quote changed. Check the updated quote." data-edited-many="{n} quotes changed. Check the updated quotes." data-gone-one="1 quote is no longer available." data-gone-many="{n} quotes are no longer available."></p>
 {% if let Some(card) = self.preview() %}
 <section aria-labelledby="request-preview-title" id="request-preview">
 <h2 id="request-preview-title">Your request</h2>
@@ -104,13 +104,13 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="quote" value="{{ q.number }}">
 <input type="hidden" name="business" value="{{ q.quote.business }}">
-{% let packages = self.packages(q.number) %}{% if !packages.is_empty() %}<fieldset{% if self.choose_again(q.number) %} aria-describedby="quote-{{ q.number }}-tier-error"{% endif %}>
+{% let packages = self.packages(q.number) %}{% let has_packages = !packages.is_empty() %}{% if has_packages %}<fieldset{% if self.choose_again(q.number) %} aria-describedby="quote-{{ q.number }}-tier-error"{% endif %}>
 <legend>Choose a package</legend>
 {% if self.choose_again(q.number) %}<p id="quote-{{ q.number }}-tier-error" class="field-error">Error: Choose one package, then press Pick #{{ q.number }}. If you already chose one, the business has since changed its packages. Check the prices and choose again.</p>
 {% endif %}{% for p in packages %}<p><input type="radio" id="quote-{{ q.number }}-tier-{{ loop.index }}" name="tier" value="{{ p.value }}"> <label for="quote-{{ q.number }}-tier-{{ loop.index }}">{{ p.label }}</label></p>
 {% endfor %}</fieldset>
 {% endif %}<button type="submit" class="button button-wide">Pick #{{ q.number }}</button>
-<p class="reply">or reply {{ q.number }} YES</p>
+<p class="reply">or reply {{ q.number }} YES{% if has_packages %} to get a link. Use the link to choose a package.{% endif %}</p>
 </form>
 {% endif %}
 {% endif %}
