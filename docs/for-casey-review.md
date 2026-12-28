@@ -4255,3 +4255,7 @@ The owner approved 48 hours after the latest successful verification. The daily 
 ## Requests and package choices (D-7712, December 28, 2026)
 
 I limited the initial privacy hint to the first question so it does not contradict a later address request. The quote page stops promising updates once a request closes. If a backup quote requires a package, the homeowner must pick that package themselves. The saved backup identifies only a business, so Laftly cannot safely choose a price for them.
+
+## Business review links (D-7716, December 28, 2026)
+
+A Google or Yelp link with more than three layers of encoding is refused even if the underlying text is harmless. A business can use its direct profile link instead.
