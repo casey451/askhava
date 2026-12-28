@@ -127,13 +127,13 @@ async fn seed(pool: &PgPool, started: bool) {
     }
 }
 
-fn listed(status: &str) -> ListedIntent {
+fn listed(intent: &PaymentIntent) -> ListedIntent {
     ListedIntent {
-        id: ID.to_owned(),
-        pick_id: Some(PICK.to_string()),
-        status: status.to_owned(),
-        amount: 7500,
-        currency: "usd".to_owned(),
+        id: intent.id.clone(),
+        pick_id: Some(intent.metadata.pick_id.clone()),
+        status: intent.status.clone(),
+        amount: intent.amount,
+        currency: intent.currency.clone(),
     }
 }
 
@@ -182,7 +182,7 @@ async fn no_create_needs_no_lookup(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn recovery_needs_a_unique_live_match_or_a_confirmed_cancellation(pool: PgPool) {
     seed(&pool, true).await;
-    let active = listed("requires_confirmation");
+    let active = listed(&payment());
     let other = ListedIntent {
         pick_id: None,
         id: "pi_Unrelated".into(),
@@ -194,7 +194,8 @@ async fn recovery_needs_a_unique_live_match_or_a_confirmed_cancellation(pool: Pg
     };
     let done = ListedIntent {
         id: "pi_Old".into(),
-        ..listed("canceled")
+        status: "canceled".to_owned(),
+        ..active.clone()
     };
     for list in [
         None,
@@ -252,7 +253,7 @@ async fn recovery_compares_all_payment_facts_before_cancelling(pool: PgPool) {
     ] {
         cleanup(
             &pool,
-            Some(vec![listed("requires_confirmation")]),
+            Some(vec![listed(&payment())]),
             Some(mismatch),
             Err(ChargeError::FeeMismatch),
             0,
@@ -275,7 +276,7 @@ async fn recovery_compares_all_payment_facts_before_cancelling(pool: PgPool) {
     ] {
         cleanup(
             &pool,
-            Some(vec![listed("requires_confirmation")]),
+            Some(vec![listed(&payment())]),
             Some(answer),
             Ok(()),
             0,
@@ -287,7 +288,14 @@ async fn recovery_compares_all_payment_facts_before_cancelling(pool: PgPool) {
             status: state.into(),
             ..payment()
         };
-        cleanup(&pool, Some(vec![listed(state)]), Some(response), Ok(()), 1).await;
+        cleanup(
+            &pool,
+            Some(vec![listed(&response)]),
+            Some(response),
+            Ok(()),
+            1,
+        )
+        .await;
     }
 }
 
@@ -309,7 +317,7 @@ async fn save_intent(pool: &PgPool) {
 async fn local_create_committing_during_provider_read_stops_cancellation(pool: PgPool) {
     seed(&pool, true).await;
     let provider = Provider {
-        listed: Some(vec![listed("requires_confirmation")]),
+        listed: Some(vec![listed(&payment())]),
         fetched: Some(payment()),
         cancellations: AtomicUsize::new(0),
         late_create: Some(pool.clone()),
