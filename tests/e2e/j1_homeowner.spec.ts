@@ -203,7 +203,7 @@ async function quotePath(control: Control, chat: Chat): Promise<string> {
 /**
  * The first-quote text is no reply, so quiet hours (8 p.m. to 8 a.m. in Arizona, QH-001) hold it:
  * outside them the worker queues it within seconds; inside them the shared app clock moves once to
- * 8:30 a.m., the one forward move this file makes (a later spec that seeds a short-lived link
+ * 8:30 a.m. if step 1 did not already advance it (a later spec that seeds a short-lived link
  * after it at night is the hazard; D-5717, D-5720). The path is read once no newer text names her page.
  */
 async function quoteTextQueued(control: Control, chat: Chat): Promise<string> {

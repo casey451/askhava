@@ -1530,7 +1530,7 @@ pub async fn consent_records_of(
 ///
 /// [`IntakeError::Database`].
 pub async fn card_allowed(db: &mut PgConnection, conversation: Uuid) -> Result<bool, IntakeError> {
-    has_consent_record(db, conversation).await
+    Ok(!models::consent_records(db, conversation).await?.is_empty())
 }
 
 /// CON-005: either channel counts here. Only sms_consented permits a carrier text.
