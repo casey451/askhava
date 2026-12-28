@@ -1,6 +1,6 @@
-# Decisions through D-4081: search it, don't read it whole
+# Decisions through D-4339: search it, don't read it whole
 
-Through D-4081. Later decisions are not here: search `docs/decisions.md` for them. The main rules in force are in `docs/constitution.md`. This page is a short layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava, and entries before D-7603 write `askhava` and `ASKHAVA_*` where the code now says `laftly` and `LAFTLY_*`.
+Through D-4339. Later decisions are not here: search `docs/decisions.md` for them. The main rules in force are in `docs/constitution.md`. This page is a short layer over the append-only `docs/decisions.md` (D-3856, D-4447), shaped by `docs/reviews/decision-digest-plan.md` and checked by `python3 scripts/check_decision_digest.py`. One line per rule in force; the log keeps the full entry (`grep -n '^- \*\*D-####\*\* ' docs/decisions.md`). "The brand" is Laftly (D-3347); older entries say Ask Hava, and entries before D-7603 write `askhava` and `ASKHAVA_*` where the code now says `laftly` and `LAFTLY_*`.
 
 ## Product and scope
 
@@ -126,6 +126,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3333 (intake) A pest request while pest control is switched off closes early (not Not covered) with a fixed fee-free pointer to the state license list in words, no link and no demand row.
 - D-3437, D-3438 (intake) Hazard match strips addresses case-blind; `NOT_STREET_WORDS` holds joining words only; no house number, no street name; a real hazard is never cleared; after a house number only `names_a_street` words go: one smoke or flame word, never two, "fire", a plural or a verb (D-7400).
 - D-3703, D-3704, D-3705 (intake) The name-and-address answer skips the 911 screen only when `reads_as_address` holds (name, digits-only house number, clean street, or a short one `names_a_street` allows, D-7400), else screened like any reply; SAFE is never her answer; route passes `[removed]`.
+- D-4142 (intake) INT-038: clear open non-HELP/non-opt-out reply stops after hear, before close/name-address; else screen 911 before age text. Under 13 lock homeowner first, atomically purge request and vault contact (including earlier contact; paid job/pick unchanged). Ages 13–17 keep contact.
 
 ## Businesses and licensing
 
@@ -146,7 +147,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-190, D-267 (licensing) Trust lines: "<Agency> license since <year>" from the record, the city-license year only if listed; a screened 140-character About line; no rating, review, hire count or ranking (WORD-016).
 - D-191 (licensing) BIZ-023: team members have "Cards and quotes" or "Confirm and billing" roles (owner has both); sign-in, consent and language are per person.
 - D-198, D-259 (licensing) BIZ-028: PAUSE, RESUME and BUSY <n> (1 to 60 days), with Spanish forms, only from the owner or a "Confirm and billing" member; never read as opt-outs and vice versa.
-- D-199 (licensing) LIC-008: when status is unknown the business stays as it was up to 72 hours, warned at 24, then paused; it cannot Confirm meanwhile.
+- D-199 (licensing) LIC-008: unknown standing retains status up to 72 h (setting), warns at 24 h (setting), then pauses; cannot Confirm while unknown. Exact check-based warning and pause instants in D-941.
 - D-250 (licensing) BIZ-025's "Your numbers" panel adds "Picked, then finished" from DONE, NO and OTHER replies.
 - D-230, D-282 (licensing) LIC-039: a list failing 12 hours alerts; the throttled live lookup covers active businesses meanwhile; still failing after 24 hours joins the OPS-032 push, before LIC-008's pause.
 - D-253 (licensing) BIZ-020: sign-up status messages (never the code) also go to the sign-up email and, with consent, the phone entered.
@@ -186,8 +187,8 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-903, D-906 (licensing) Checks record the latest ROC list's status per license number; a card needs that license's latest check `active` within the caller's freshness limits.
 - D-938 (licensing) A pick makes one live lookup, never retried; a failure or misread records nothing; a lookup never yields `not_listed`.
 - D-939, D-940, D-942 (licensing) Limits are passed in (24 h warn, 72 h pause, alerts at 12 h and 24 h, 2 s between lookups); list-failure alerts are `normal`, never High.
-- D-941 (licensing) `businesses` holds each pause and unknown-since instant and applies `licensing`'s clocks.
-- D-948 (licensing) License lines are pure `licensing::api` functions over caller facts, wording in `license_lines.json` (EN/ES); a pest license gets no check line, only the LIC-037 since-line; insurance only on no-license cards, as reported.
+- D-941 (licensing) T655 plan: businesses keeps pauses/unknown-since. Warn at min(failure+24 h,last Active+72 h), pause at last Active checked_at+72 h (settings). If first run then, warn in pause txn. Daily recheck license-paused ROC against latest list, resume on Active without review; system audit rows.
+- D-948 (licensing) Pure licensing API facts, license_lines.json (EN/ES); pest LIC-037 since-line only; insurance only no-license cards as reported. T653: BTR typed_unchecked no line/card; Active claim needs agency-source check's day, never sign-up day. No verified, certified by Laftly or vetted.
 - D-953, D-969, D-970, D-971 (licensing) `businesses::status::next` is the only status move; insurance never moves it; removed is final, takes no change; self pause resumes only by `resume_self`; every rule pause (complaints, license, no job type, Casey) uses `pause_for_rule`, replacing a self pause, never another rule's.
 - D-954 (licensing) `set_job_types` takes the allowed set from the caller (license-map coverage plus BIZ-049 no-license types), refuses others, stores category code and job type name; an empty list is allowed.
 - D-955 (licensing) `night_count(category, town)` counts active after-hours businesses; INT-033's trade is the catalog category; BIZ-007's conditions on the tick are T150's.
@@ -230,6 +231,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3641, D-3676 (businesses) Sign-up door opens only an exact list of step paths, never a prefix; each step reads its sign-up only from the MAC-bound `__Host-askhava-signup` cookie (30 days), acting only while Pending or NeedsReview; out-of-order steps change nothing; no sample pick in sign-up.
 - D-3682, D-3683 (businesses) A returned notice address is told only to the owner's main address (while it gets notices) and verified backup, never members; Approve link for a member-linked phone: 7 days, single use, bound to owner and line.
 - D-3743 (businesses) Sign-up email code sends (first and each resend) capped at 10 per IP an hour, 5 per business an Arizona day; a refused send opens no check, sends nothing; the earlier code keeps working.
+- D-4093 (businesses) Report active trade losses in the license transaction before pausing. A lapsed ROC with no agency license hides city listing and year. A missing check alone does not.
 
 ## Matching, quotes and picks
 
@@ -262,11 +264,14 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-270 (matching) PICK-044: an emergency job's Confirm and card-fix windows run 60 minutes clock time at any hour; "Now" is the default call window; cards show "Takes after-hours calls".
 - D-286 (matching) PICK-021 and PICK-037 show the contact choice, call window and refund condition; a delivery failure never counts against the business; BIZ-035 per-job call log.
 - D-332 (matching) The quote window stays 24 hours from send; a pick whose every notice email bounced or failed gets 1 more business hour once; BIZ-045 notice log per job.
+- D-4230 (matching) Quote confirmation under job lock returns MovedOn, no write, if business card missing or window closed. Queue quotes.count_update in quote tx on hidden→shown only if pre-write Quotes ready; dedupe job/business. Latest quote text by creation counts at first delivery, else sent, else queued.
 - D-345 (matching) PICK-019: the non-emergency Confirm window is 4 business hours from the pick email, with reminders 1 hour after and 1 hour before the end; PICK-045 tells the homeowner at the pick.
 - D-363 (matching) PICK-017's review step shows the Confirm end time before the pick, warns when it runs past 8 p.m., and may offer a switch to emergency; the window is unchanged.
 - D-365 (matching) Confirm and pay are one on-session step with one "Confirm and pay" button; no off-session charge or background retry; details release only after the server sees the payment succeed, once (PICK-022).
 - D-380, D-462 (matching) BIZ-042 sample-pick alert test when a person first opens a real card (never blocks activation); PICK-037 hourly Confirm reminders with the Hold link; CARD-022 up to two open-cards times a day.
 - D-400 (matching) PICK-047: she may name one backup quote (none preselected); a pick ending without acceptance moves to it at once; Laftly never chooses it.
+- D-4175 (matching) PICK-047 names the backup business via the picks API. After the last move, queue moved text or, if no backup and job unpaused, lapsed text. Use the job's resulting version and quiet-hours plan. Dedupe per pick and template. Moved text has no link or email fallback.
+- D-4186, D-4187 (matching) Confirm expiry and late notice on Quotes ready share the lapse and backup path. A due task lapses Quotes ready or matching Awaiting confirm at max(due, worker now). Emergency notices queue one 60-minute timer from job timer_from. Other lost states expire only.
 - D-420 (matching) Homeowner Terms are accepted by picking (clickwrap beside Pick, or a text pick whose offer says so), logged with time, version, request and channel.
 - D-440 (matching) Laftly schedules nothing: no lockbox or call-window questions; calls 8 a.m. to 8 p.m. Arizona time (any hour on emergencies); the business and homeowner set the time.
 - D-442 (matching) PICK-052: one 300-character job-only notes box; contact details, links and off-platform offers bounce; with AI on, steering notes go back to the business.
@@ -292,7 +297,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1050 (matching) `parse_quote` takes only the job's format; hourly with hours is a range, without hours only in `diagnostic_visit`; amounts above $0 to $10 million; the handyman limit checks the top, never the setup charge; `quotes` computes no fee.
 - D-1051 (matching) Quote notes, wording, tier names bounce on anything `final_gate` would cut or a restricted phrase; each quote queues a `quotes.windows_end` task calling `all_windows_ended` once; `picks` marks a failed pick's quote `mark_unavailable`, never choosable again.
 - D-1111 (matching) `QuoteCard::lines(language)` takes no viewer: business preview equals the homeowner's card (PICK-005); fixed order: no-ranking line, night line only with the tick, facts in PICK-040 order, then the business's own words.
-- D-1201 (matching) `answer_close` cancels only named open jobs as `Actor::Homeowner` under the homeowner lock; intent with several jobs asks "Close which?"; opt-out or HELP changes no job; `close_from_page` closes one job, no text.
+- D-1201, D-4121 (matching) Clear non-HELP/non-opt-out to answer_close after check-in, LIST, hear and age-stop, before name/address. Close sole open job on intent, else resolve “Close which?” by number or ALL. Cancel under homeowner lock as Homeowner. Page close is silent. JOB-023 follows intake texts before step 11.
 - D-1200, D-1203 (matching) Close: "CLOSE/CERRAR <n>", "CLOSE ALL/CERRAR TODO"; intent only when a whole clause is a fixed intent or need phrase, or "close", "cerrar" or "ya no" is the whole message; a clause about someone else or any other cancel word ("cancel" alone too) gets JOB-023's line, nothing closes.
 - D-1243 (matching) `app/picks` holds `PickStatus` and the one `JobStatus`-to-`Stage` match in `status.rs`; a text pick replies with the next step, not that the business has her details (released only once paid).
 - D-1245 (matching) A sole CANCEL withdraws waiting picks via `picks::api::withdraw_paused` (`end_reason = paused`, a `picks.pick_withdrawn` event) with no job status change; a YES during the pause picks nothing.
@@ -320,7 +325,8 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2332 (matching) A tiers quote is picked on the page with one named tier stored on `picks.pick`; the fee uses that tier's price, no default; a text pick of a tiers quote stores nothing, replying with the quote-page link.
 - D-2334 (matching) Quote text is bounced if either the line view or a whitespace-folded view of the whole field is cut (notes, original wording, tier names); cards keep their lines.
 - D-2510, D-2708, D-2710 (matching) Cards skip, via `capable_pool`, businesses whose largest job is below the band floor or that refused recurring work (no capability row: no skip); quote POST warns above the largest job, passing only with the warned cents posted.
-- D-2632, D-2900, D-2912, D-2987, D-2988, D-2991 (matching) A quote keeps one shown number; edits and withdrawals take the job's row lock, stopping once a pick moves the job; withdrawn quotes keep their place, unavailable, words blanked; LIST uses page numbers; a chunk with nothing pickable is not sent.
+- D-2632, D-2900, D-2912, D-2987, D-2988, D-2991 (matching) A quote keeps one shown number; edits and withdrawals take the job lock until picked. Withdrawn slots stay blank and unavailable; skip chunks with nothing pickable.
+- D-4099 (matching) LIST, lapse texts, text picks and opted-out YES use shown numbers. Until T441 the page used arrival order; stored quote_number remains arrival place. Waiting comparisons use business_id; stale shown-number binding returns Taken. Recheck under job lock.
 - D-2661, D-2662, D-2664 (matching) A backup counts only when bound with the pick after its code passed; a pick ending without acceptance moves once to an available backup via `page_pick`; a paused job takes none; a text pick has no backup.
 - D-2897 (matching) A job type's quote format is its own, else `firm` for a one-time job type of a recurring category, else the category's (`quotes::api::format_for`); the form shows only that format's fields.
 - D-2899 (matching) Quote note: at most 300 characters; card gate's bounces, off-platform phrases (call, text or email me or us; cash; Venmo; Zelle; outside the brand), then the AI screener while AI is on; re-checked on every edit.
@@ -330,14 +336,16 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3074, D-3075, D-3076, D-3077, D-3078 (matching) Confirm's settle move queues one `picks.accepted_quote` task (IDs only, per pick); its email says "picked", reads her address only at send time, adds no text template; the quote page shows the picked quote while `paid` or `free`.
 - D-3190, D-3191, D-3192 (matching) A quote's facts row keeps the first code of the job's latest facts (NULL when none, never a refusal), is upserted on edit and never deleted; `save_quote` must write the facts before it serves edits.
 - D-3180, D-3182 (matching) Card sender sends once: a stored card only while `approved_card` holds (emergency: the marked card), after consent check and SAFE hold; the send moves Intake to Open under the job lock; any later status sends nothing.
-- D-3181, D-3183 (matching) The card pool: businesses serving the job's town that `receives_cards` and `may_get_cards`; the town is her newest property's (gap: per-job property); CARD-015 freshness and town switches not applied there yet (gaps).
+- D-3181, D-3183 (matching) Pool businesses serving job town, receives_cards and may_get_cards. Town from newest property (per-job property gap). T654: latest recorded ROC check Active within 72 h, list_date ≥ Arizona day of window; check active ROC businesses after each recorded list. Town switch gap.
 - D-3359, D-3360, D-3362 (matching) CARD-024 reach: towns-only functions call `*_in_reach` twins with `Reach::default()`; the pool adds businesses elsewhere whose radius reaches the job's ZIP centroid (inclusive); a told coverage count must use `coverage_in_reach` on the same pool.
+- D-4328 (matching) Read all stored service areas sorted by business ID in one businesses API query, using the single-area conversion. Outside-town reach skips businesses already serving job town and bases without a centroid. Reach and eligibility unchanged.
 - D-3426 (matching) PICK-048's auto-confirm wording names the brand's legal name; `AUTO_CONFIRM_VERSION` is 2, so a tick stored under version 1 never fires.
 - D-3452 (matching) `pick_notice` and `pick_notice_emergency` carry " Can't take it: {cant_take}" after the accept line (Spanish "¿No puede aceptarlo? {cant_take}") as plain text, not a link.
 - D-3462 (matching) A withdrawn pick sends its business one `pick_withdrawn` notice per pick (job number only, not charged), never `pick_expired` or `job_no_longer_active`.
-- D-3569, D-3570, D-3571, D-3572, D-3579 (matching) `payments.pick_ended` ends only a still-waiting pick as `payment_failed`; one PICK-046 `pick_lapsed` text per ended pick (keyed job and pick) omits every business whose pick there expired or failed payment; an emergency job's goes at once.
+- D-3569, D-3570, D-3571, D-3572, D-3579, D-4131 (matching) Only waiting picks end `payment_failed`. One PICK-046/job/pick (emergency at once); omit businesses with expired/payment-failed picks from choices. No consent, opt-out or failed area check: email if on file and postal set; `/q/` only if quotes left; no amounts or other business details.
 - D-3574, D-3575, D-3580 (matching) A tiers quote is picked only by `page_pick_tier` with the package's place, name and price as shown (else `Choose`); `page_pick` refuses one; a text pick of one stores nothing, replying `text_pick_package` with the quote link.
 - D-3722 (matching) A fee-terms change at Confirm ends the waiting pick `cancelled` (`fee_terms_changed`) only when `end_intent_unless_charging` finds no attempt in flight (lock `picks.pick`, then `payments.pick_intent`); her PICK-046 text queues after the job's move, never in `backup_choice`.
+- D-4136 (matching) Pick, review and code forms bind the fixed shown number to its business. A bad binding returns to the card with no write, notice or charge. A package pick rechecks under the job lock before commit; backup, share and waiting calls use arrival place internally.
 
 ## Money
 
@@ -407,7 +415,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2302, D-2713 (money) `no_fee_release` reads the pick's `payments.pick_fee` row, refusing when missing or naming another business or job; the $0 ledger entry is checked against that row's pair, whatever its kind.
 - D-2303, D-2971, D-2972 (money) Only full refunds; a succeeded USD refund with a differing amount books Stripe's amount, High alert, no "refunded in full" notice; another currency or missing amount books the charge amount with an alert; reversals use the latest refund entry's amount.
 - D-2210, D-2331, D-3547, D-3548, D-3549 (money) Fee uses the quote's price and the job's latest `job_facts` row (`resolve_fee_facts`); no row, unknown code or mixed categories refuse a non-emergency pick; emergency gets one-time $25 defaults, High alert; fee-free candidate frees it; visit-fee or no-hours hourly is diagnostic.
-- D-2333, D-2898, D-3020 (money) A per-visit price needs its visit schedule (weekly, every two weeks, monthly, quarterly, yearly); any other schedule entered as a monthly amount; schedule stored beside `Price::Monthly`, never inside it; the pick maps visit and schedule to the fee period.
+- D-2333, D-2898, D-3020 (money) Per-visit schedule weekly, every two weeks, monthly, quarterly, yearly; other schedules entered monthly. Store beside Price::Monthly, never inside it; pick maps visit/schedule to fee period. T588 plan: save or clear schedule atomically with quote, including served form.
 - D-2623, D-3653, D-3658 (money) A success stores the `ch_` ID, appends one `charge` entry at the intent amount under `charge.<pick>` (differing stored fee: High `payments.charge_fee_mismatch`), queues the receipt; fee-free job types write their $0 entry at Confirm; a charge refunded before release is no introduction.
 - D-2624 (money) A PaymentIntent carries a description and a statement-descriptor suffix with the job number from `IntentText`, never a brand literal in the adapter.
 - D-2625, D-2768, D-2771 (money) A dispute inquiry is an audit row and a High alert only; escalation (`charge.dispute.updated`) records the dispute once; a won one appends `countering-fee-return` and `dispute-reversal`; the reconcile counts only open or lost disputes.
@@ -419,6 +427,9 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3018, D-3065, D-3067 (money) Webhook, check and reconcile refunds book via one reading (`amount_against`); reconcile holds what the refund path booked; `unreachable_refunded` notice goes only when `refund_in_full` is true (missing amount or `NotSent` read counts as full).
 - D-3064, D-3066 (money) Reconcile reads pages of at most 100 by charge ID, each charge in its own transaction; a listed charge with an open row older than 7 days is settled by the retry; `payments.reconcile_checkpoint` only moves forward, written after the match.
 - D-3150, D-3151 (money) 3-D Secure counts only Stripe's `authenticated` result (anything else, null or missing is not); read once per pick after the charge and stored as a boolean only.
+- D-4270 (money) Only `book_success` and `waive_at_confirm` write production Confirm fees. `record_fee_at_confirm` is test-only. Read and release the DB connection before asking Stripe about 3-D Secure, then store once on a fresh connection.
+- D-4305 (money) Rebuild locks newest charge attempt, then pick intent (both FOR UPDATE, separate statements). Check evidence and latest try in third fresh READ COMMITTED snapshot; roll back and retry if newer attempt. Booked means book_success returned after evidence read absent under both locks.
+- D-4316 (money) Confirm 401/403 and stored-intent re-read 401/403/404 mean Unreachable. Confirm 404 still re-reads; other read failures keep after_refusal(None). Read-only key can become Declined with card-fix window at 4 h release if intent reads requires_payment_method.
 - D-3397, D-3425 (money) Confirm needs an accepted authorization at or above `required_version` (stored terms lifted to `AUTHORIZATION_VERSION`) and current `AUTHORIZATION_TEXT` byte for byte; text names Laftly LLC at version 2; a mode switch writes above it.
 - D-3487, D-3488, D-3490 (money) FEE-022: the missed-call text waits for her window (email copy when untextable); the notice counts once queued (`picks.missed_call_notice_queued`); an emailed YES keeps the fee; a day-3 NO is `Step::DayThreeNo`; a missing Stripe part fails loudly.
 - D-3510 (money) FEE-050's dispute auto-submit counts only the business's calls on the masked line opened for the pick's release, never her own calls.
@@ -463,6 +474,8 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1686 (privacy) The read-back (first word of the name, address before its first comma) goes only to the paid business's linked phone on an A-attested call after two wrong PINs, connected on a key press.
 - D-1690, D-1691 (privacy) Only `human` counts as a person answering, `unknown` never; every bridge uses `dial_twiml` with `record="do-not-record"`; the log takes the dialed leg's own final callback.
 - D-1694, D-1695 (privacy) `close_line` closes and audits by reason; only a cancel tells the business; no strike; lines close at 30 days; a member-linked phone not yet approved is treated as unlinked.
+- D-4338 (privacy) T662 plan: queue version-keyed close on any applied cancel or Connected PROBLEM/NO transition in job txn (Cancelled/Complaint/NoShow). Sweep daily at 30 days. No strike, only cancel notice; no retry reopens final job. Filed complaint intake and Connected transition gaps at plan point.
+- D-4293 (privacy) Help form/email data requests open HELP only, send /h/sign-in. Admit form first: 5/IP/h (/64 v6), 200/day + High alert; opt-out mobile out of help record/log/UI, same confirmation. HELP followup: 911, commands, then word match. Worker-only URLs: read-only backup and isolated PG16 restore.
 - D-1697, D-1704 (privacy) The main number greets in English then Spanish and hangs up (no record, dial or voicemail); the PIN prompt waits `ASKHAVA_PIN_WAIT_SECONDS` (10 to 60), repeats once and plays only to the caller.
 - D-1705, D-1707 (privacy) Safety voice call only on a 911-list match with the switch on, claimed once per emergency; Casey's bridge rings from a pool number; "press 9" suppresses with channel `owner`, detected `voice:press_9`.
 - D-1789, D-1790, D-1791, D-1793, D-1838 (privacy) Photos are re-encoded to metadata-free JPEG (15 MiB, 40 MP, 2 decodes, 20 s), sealed under the vault key, opened only by 10-minute `/photos/<token>` links whose audit commits before bytes return.
@@ -478,6 +491,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2491, D-2639 (privacy) A masked-call read-back confirm connects only the line bound to the try, still open and the caller's business's; every other case fails closed.
 - D-2621, D-3276, D-3277, D-3278 (privacy) Scrubber never takes an opt-out, HELP or START word (English or Spanish) as a stated, sign-off or known name, judged on whole word or every hyphen part ("Ortiz-de-la-Rosa" still goes); its list is tested against messaging's so they cannot drift.
 - D-2622, D-3314, D-3315, D-3316, D-3317 (privacy) Scrubber and CARD-008 gate catch gate codes (cut from the cue word), lower-case house numbers after a cue (never before a measure), spoken "dash" phones, "it's X", "it is X" or "X here" names only after a greeting, sign-offs, (at)/(dot) emails; corpus only gains cases. D-7641 widens codes.
+- D-4327 (privacy) T658 plan: Spanish-cued addresses and ≥¾-capitals messages use same measure/common-word checks; known SMS commands aren't streets; 1–2-digit numbers never houses. T660 quote note AI reads scrubbed text. T661 bare_address rejects whitespace, controls, comma, semicolon and angle brackets.
 - D-2626 (privacy) Key rotation re-seals photos in bounded batches (new object before the row moves, old deleted after commit); the drill runs contacts and photos until both return 0.
 - D-2872 (privacy) A picture text's media is fetched only via the SEC-041 guard, taken like an upload, then deleted at Twilio whatever the checks said; a refused fetch stores and deletes nothing; a failed delete is retried.
 - D-3019, D-3021, D-3022 (privacy) Quote text gated as written and as a folded view rejoining split domains (known endings), keeping line breaks only in number lists not phone-shaped (no stretch of 7, 10 or 11 digits, under 3 number words); privacy wins over bare lists. More endings: D-7641.
@@ -490,7 +504,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3521 (privacy) A problem reply's scrubbed words live in `privacy.message_body` (one row per inbox row), read only with an owner session proof, cut daily after 30 days and purged at the job's `text` stage.
 - D-3542, D-3543, D-3546 (privacy) Photo key rotation writes a fresh object under the active key, moves the row by compare-and-set, deletes the old object after commit; photos open only under their row's version; a bad row blocks the run, so the old key is never dropped early.
 - D-3592 (privacy) The data download masks a 7-or-more digit run joined by `( ) + - . / _`, any whitespace or Unicode dashes (fullwidth digits count); `,`, `:` and `$` end a run.
-- D-3753 (privacy) CON-022 purges of append-only consent and opt-out rows run only via `SECURITY DEFINER` functions (no DELETE grant), deleting a number's rows only when its last message is over 1,827 days old by database clock; newest opt-out event stays.
+- D-3753, D-4168 (privacy) CON-022: DB clock, >1,827 days since last inbound/outbound (sent, else queued); only aged opt-out/log rows. Consent/opt-out purge by `SECURITY DEFINER`, no direct DELETE. Keep newest and suppression-linked opt-outs. Purge before log deletion in one transaction; keep webhook dedupe rows.
 
 ## Texting and email
 
@@ -521,7 +535,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-297 (texting) TXT-021, TXT-034: every step can be done by web chat, quote page, portal and email alone; every journey has a zero-texts test; web chat always available.
 - D-298 (texting) CON-032: before Gate C a build-time check confirms the opt-out rules meet the FCC rule, re-checked and logged.
 - D-303 (texting) TXT-035 Option A: per-audience channels; homeowners SMS; business texting off by default until Casey files Twilio's written answer and a separate business campaign is registered.
-- D-304 (texting) TERMS-011, TERMS-013: the homeowner campaign covers homeowner texts only; a test fails if any business template could be sent from it.
+- D-304, D-4147 (texting) TERMS-011/013: the homeowner sender routes no business template except `business_signup_reply`. The unregistered campaign draft’s six English samples and Spanish consent sample match templates with brand tokens filled; TD-TERMS-02 checks routing; test_campaign.py checks samples.
 - D-313 (texting) TXT-038: every pick, identity and sign-in code goes only through Twilio Verify, never the outbox.
 - D-315 (texting) CON-033: toll-free verification for the homeowner stream only with Casey's go and only after a refused registration.
 - D-340 (texting) TXT-032: when the card went to 1 or 2 businesses, the first text warns quotes may be slow or may not come.
@@ -529,7 +543,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-366 (texting) No call of any kind to a business: business Verify voice withdrawn; codes go by text or the person's sign-in email; a homeowner gets a voice code only on request; HELP keeps "replies within 2 days".
 - D-372 (texting) CON-035: every revocation channel feeds one suppression list checked before every text and automated call (within 10 business days); only START re-subscribes; PARAR, ALTO, CANCELAR, BAJA opt out.
 - D-384 (texting) The safety voice call stays off until CALL-022's six conditions are built and tested; WEB-026: homeowner pages state the $25, $75 or $199 fee the business pays.
-- D-385 (texting) SEC-028 email footer (LLC postal address, never a home; manage link; no promotions); INT-038 under-18 senders refused, under-13 data deleted; code calls read the main number; no announcement on bridged calls.
+- D-385 (texting) SEC-028 email footer (LLC postal address, never a home; manage link; no promotions); failed-text email manage link absolute on-domain /h (T580). INT-038 under-18 refused, under-13 data deleted; code calls read main number; no announcement on bridged calls.
 - D-397 (texting) TXT-032: "Sent to N" counts businesses whose card notice was accepted, minus all-hard-bounced; the first text adds "Not every business answers."
 - D-413 (texting) CALL-024: masked pool numbers get SHAKEN/STIR A attestation, the caller name where allowed and carrier-reputation registration.
 - D-419, D-423 (texting) Her first inbound text or web-chat start is the opt-in, no OK reply; the short consent reply (STOP, HELP, Terms, Privacy) goes first; a web-chat phone is texted only after a Verify code.
@@ -567,8 +581,8 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1307, D-1308, D-1310 (texting) Twilio webhooks: one transaction per delivery (500 only on a database error); dedupe, opt-out, HELP, then `receive_reply`; LIST with no names falls back in a savepoint.
 - D-1378 (texting) Failed texts retry at 10, 20 and 30 min, then the row is `failed`; an important text goes to the portal and email, or with no email a call-back alert (24 h urgent, 4 days otherwise).
 - D-1379 (texting) Email daily count is rows sent since midnight UTC; Bulk mail waits above 90% of the limit, notices always go; a 429 waits to the reset at the limit, else 1 minute.
-- D-1380 (texting) One email pipeline: `messaging.email_outbox` keyed by IDs, no address stored; Askama layout with `lang`, SEC-028 footer and a plain-text part; the update channel defaults to text.
-- D-1381 (texting) Resend events stored once per Svix ID; status is the latest by event time; a complaint raises an alert; the silence alert counts only emails sent at least 1 h earlier; non-email events are ignored.
+- D-1380 (texting) One email pipeline: messaging.email_outbox keyed by IDs, no address stored; Askama layout with lang, SEC-028 footer, plain-text part; updates default to text. T470: 5xx/408/409/timeout/crash back off 1 min doubling to 60; no lease count drops mail; one alert per dropped row.
+- D-1381 (texting) T659: Resend verify signature before parse; dedupe Svix ID, apply bounce/complaint/suppression to mailbox at signed event time and clear silence atomically. Complaint alerts; status latest event, ignore non-email; silence counts sends ≥1h old. No secret: route off Dev/CI; Test/Live won't start.
 - D-1559 (texting) The receipt email uses the T094 layout and business footer, "Tax included." and the "Why was I charged?" link; English until the recipient's language reaches the event.
 - D-1599 (texting) `first_quote` is a linked job text (fresh quote-page token at send) whose values are the job number only.
 - D-1804, D-1806 (texting) While homeowner texting is paused, updates go by email, else Casey's call list if no email; businesses never called; the toll-free fallback is refused while suspended or restored-waiting, never carrying business templates.
@@ -587,7 +601,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2630, D-3195 (texting) A number is Canadian when its area-code zones in `area_codes.json` (the quiet-hours zone table) are Canadian (382, 683, 753, 942 added); a drift test keeps one source; a new Canadian zone must join `CANADIAN_ZONES`.
 - D-2707 (texting) A business's text consent is per phone number version: `change_phone` raises it and `may_text` counts only the current one.
 - D-2761 (texting) Every SMS create sends `StatusCallback` = the public base URL + `/webhooks/twilio/status`; the fake calls back only to that URL.
-- D-2762 (texting) Voice creates carry inline TwiML (no number in a URL) and a status callback; the safety call is decided only by machine detection or a final status; its key presses reach a signed `/webhooks/twilio/voice/safety-key` route.
+- D-2762, D-4088 (texting) Inline TwiML, status callback, no phone in URL. Machine detection/final status decides safety call. Signed `/webhooks/twilio/voice/safety-key` write failure queues 8 tries/alert. Queue failure: redirect digits up to 3 times at 2 s, then STOP instructions; lost key raises one High alert if possible.
 - D-2765 (texting) A suppressed or failed email counts as not reached and shows in the notice log; the fake Resend keeps a suppression list.
 - D-2769 (texting) Every one-time code, email included, goes through Twilio Verify (its SendGrid integration is Casey's setup); a 60202 or 60203 answer becomes the flow's cooldown.
 - D-3095 (texting) The email footer's postal line is `ASKHAVA_POSTAL_ADDRESS`, checked as a P.O. box or private mailbox; without it dev and CI register no email sender and test and live refuse to start.
@@ -599,7 +613,9 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3477, D-3478, D-3479 (texting) While texting is paused or her line is off, suspended or waiting, every new opt-out (provider words too) is confirmed by email only (CON-030); opt-out follow-up emails go via one `messaging.optout_followup` task holding IDs only.
 - D-3505, D-3507, D-3508 (texting) TXT-027: one `calls.whos_calling` task per pick, queued after the release claim (even if the line failed), sent in her window (emergency at once); a business with no public name is "The business you picked".
 - D-3603 (texting) A vault `Database` or `Audit` error on the send's phone read holds the outbox row (retried every 30 minutes, no alert); `NotFound`, `Sealed`, `BadPhone` and a missing phone still expire it.
-- D-3750 (texting) Resend runs `stand_in` or `live` (only in live); D-7668 adds `test_allow_list` (test only, listed recipients) after T1030; mailers share one daily limit (`ASKHAVA_EMAIL_DAILY_LIMIT`, 100); `messaging.email_due` leases rows `SKIP LOCKED`, dropping credential-marked and left-business rows.
+- D-3750 (texting) Resend stand_in or live (Live only); D-7668 test_allow_list (Test, listed, after T1030). Shared ASKHAVA_EMAIL_DAILY_LIMIT (default 100). email_due SKIP LOCKED: drop credential/left-business/400/422; 401/403/404 backoff deduped alert. Drop first unsure lease+23h or queued+72h if none; no clock reset.
+- D-4082 (texting) CON-024: new opt-outs by index version+digest (START resets) per audience/Arizona week (Mon 00:00, UTC-7); distinct sent recipient IDs by kind. Only inbox businesses.phone_stopped audit counts business; carrier/email/portal count homeowner; rotation can overcount.
+- D-4109 (texting) Privacy policy names SendGrid as receiving email-code addresses. SMS terms include TERMS-011 business sentences and quote consent, STOP and START from English templates. Spanish consent text needs paid native review before sending.
 
 ## AI
 
@@ -627,7 +643,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-041 (pages) The Stage 0.5 publication puts every public page live as static pages with "requests open soon"; no texting number shown and nothing takes requests before Gate C.
 - D-180 (pages) WEB-019: the business page, sign-up and business-terms summary exist in Spanish, marked for native review.
 - D-249 (pages) WEB-020 adds the city-license guide to handyman and no-license sample cards, a solo-worker safety tip and a waiting count for coming-later trades.
-- D-317 (pages) A11Y-023: action pages and their emails meet A11Y-001 to A11Y-019: link text names action and job, plain-text part, end times not countdowns, each action shows what it will do first.
+- D-317 (pages) A11Y-023: action pages/emails meet A11Y-001–019: link names action and job, plain-text part, end times not countdowns, explain actions first. T520: check-in email has one HTML anchor per answer; plain link URL in plain-text part, no duplicate HTML link.
 - D-379 (pages) A11Y-020: the accessibility statement offers text, email or the help form, never a phone line.
 - D-409 (pages) WEB-021/022 "Who runs" blocks link the LLC's ACC record and city license number from settings (omitted while empty); never a personal name online.
 - D-466 (pages) JOB-017 an unticked box lets feedback show with first name and town (no reward); WEB-028 computed home-page numbers; PICK-054 "Add to contacts", never in a text.
@@ -644,12 +660,21 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2269, D-2270 (pages) `docs/architecture.md` section 13 lists one row per served or path-fixed route (`Wired` `yes` or the queued task); `route_wiring.rs` probes each; the task wiring a route adds its row or marks it `yes`.
 - D-2633, D-3241, D-3242 (pages) `/static/<crate>/`: one `ServeDir` mount per crate under security headers (no listing; directories, unknown crates and `..` 404; GET and HEAD only); hashed names cache a year, immutable, others no-cache; folder `ASKHAVA_STATIC_DIR`, else image's (test, live) or repo's (dev, CI).
 - D-3331 (pages) The look is DESIGN_SPEC V6 "Daylight and evergreen": ivory page, white cards, one evergreen action color, Gelasio and DM Sans, photo and button on the first phone screen, no text under 16 px, focus ring `#A8581E`; hero form opens the CON-025 chat start.
-- D-3144 (pages) Status banner on site pages only; `/categories` and `/events` answer 200 with the home page, other old paths 404; `/healthz` is down only when a task waited due and unleased over 10 minutes; a release held in safe mode re-fetches the intent before settling.
-- D-3155 (pages) Signed-in business pages extend `business_layout.html` (get-help link); sign-in and sign-up keep `base.html`; `/accessibility` renders the legal statement; OPS-040's "needed more information" quotes are `confirm_on_site` or diagnostic visits.
+- D-3144 (pages) Status banner on site pages only; /categories and /events answer 200 with the home page, other old paths 404; a release held in safe mode re-fetches the intent before settling.
+- D-3155 (pages) Signed-in business pages use business_layout with Get help. Sign-in and sign-up use base. OPS-040's “needed more information” quotes are confirm_on_site or diagnostic visits.
+- D-4213 (pages) /accessibility renders one legal draft, with the relay line in Ally. docs/a11y links it and scripts Gate B VoiceOver for homeowner flow, embedded Stripe card entry and Confirm/Hold email.
 - D-3700, D-3832 (pages) A page with native checkboxes, radios or answer buttons links `/static/portals/forms.css` (served by `portals`; 24px boxes, 2px `#1f1d1b` edge, hint and error spans as blocks, `button{min-height:24px}`) first in `main`, until the site stylesheet.
 - D-3836, D-3838 (pages) A task that flips a route's section 13 row to `yes` adds its `PAGE_STATES` entry in the same change; a page that loads a third-party script is an Ally state only once the suite stubs that script.
 - D-3890 (pages) Every owner route constant is a fixed path under `/owner/` with no path parameter, IDs in the form body (`door_matrix.rs`); serving tasks put build notes in `app/server/NOTES.md` or `app/portals/NOTES.md` (server `CLAUDE.md` at its cap).
-- D-3901 (pages) `app/site/templates/base.html` links `/static/site/site.css` as the first element of `body`, never in `head` (render-blocking sheet delays `autofocus`, A11Y-030); site static files answer `Cache-Control: public, max-age=3600`.
+- D-3901 (pages) Link `/static/site/site.css` as the first element of `body` for A11Y-030 autofocus. Keep the stylesheet link unchanged and its public cache at 3,600 s.
+- D-4246 (pages) WEB-029/030 V6 colors, fonts, photo and copy unchanged; no new site JS. Reduced motion disables all motion. One decorative arrow only on eligible primary buttons, never Pick or test-read raw label/markup; CSS external-link mark. Home ≤280 KB, hero ≤100 KB, CSS ≤25 KB gzip; LCP <1.5s, CLS <0.05 warn.
+- D-4252 (pages) Menu in flow; English lang=en; forced-colors native checkboxes/radios. prefers-contrast:more stronger edge/text, no shadows. Request card ≥1024px; entrance quote cards only ≤900ms. CSS raw ≤60KB. Site assets strong ETag/coding, 304; immutable fonts, no-cache photo/mark/icons; compress CSS/SVG only.
+- D-4326 (pages) T656/T657 plan: failed /request POSTs focus linked error summary first in main, Error: title, aria-invalid, refill words/number. Successful turns no script/announcement. Quote flags first faulty field; owner sign-in marks both factors or neither. Fee table labelled role=region tabindex=0 scroll.
+- D-4098 (pages) Bulk-read home figures in two statements. Cache only successful figures for 60 s per router. Use catalog market names. English home /, /categories and /events post with CSRF to `/request` to prefill escaped, length-limited text only. No storage, logging, tasks or AI. All four responses no-store.
+- D-4104 (pages) `/services` claims licensing only for licensed kinds. `/coverage` separates open trades from off and unoffered kinds. Catalog failure gives bare 500. `/help` posts message, optional email/mobile and CSRF.
+- D-4114 (pages) `/request` asks one question per page. Scrub text before intake. Public site door: reject cross-site; bad POST token 403 + one csrf_rejected. No-store. Without verification keys, number and code steps send and store nothing.
+- D-4174 (pages) /request puts the branded 18+ line below English consent on every step. Preserve POST when rebuilding the CSRF body. Router tests accept valid same-site POST with zero events, and require 403 plus one csrf_rejected for cross-site or missing/empty/wrong/other-cookie tokens.
+- D-4126 (pages) English and Spanish business pages show sample cards for open trades and waiting counts for others. Read failure bare 500. City license guide for license_kind=none (incl. handyman); empty city-license/owner settings unset. Spanish needs native review.
 
 ## Security
 
@@ -675,7 +700,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-946 (security) `security_headers` is outermost, replacing handler headers; the first page needing its own CSP (Confirm, a nonce) makes it keep the handler's CSP, with a `headers.rs` test that the default still applies elsewhere.
 - D-1064 (security) The PII scanner's `MAX_BYTES` is 12,000,000 (raised by D-3563); `docs/decisions.md` is never skip-listed; a growing file past 75% of it is warned, and `gen_prompts.py --check --strict` fails past 90% (D-1075).
 - D-1244 (security) Verify code caps count per Arizona calendar day and per vault contact ID (no number stored), the 9 p.m. to 8 a.m. voice rule by Arizona hour; a refused send raises one `picks.verify_daily_cap` alert a day; failed sends still count.
-- D-1250 (security) Chromium sends `Origin: null` on same-origin POSTs under `no-referrer`, so `is_cross_site` refuses them; proposed fix: trust `Sec-Fetch-Site: same-origin`, Origin only when absent (null = cross-site); until then the e2e spec re-sends with the https Origin.
+- D-1250, D-4292, D-4339 (security) Keep no-referrer. Present Sec-Fetch-Site alone decides (same-origin only); absent it, https://<Host> or null Origin reaches cookie-bound token check. Own-post test fails on CSRF 403/event; probe null+wrong token/no SFS on all POSTs incl skipped doors. T645 chat STOP/age/language; T646 client IP.
 - D-1288 (security) Nightly `stripe-ips` compares the committed Stripe webhook IP copy with the published list after proving it refuses a planted extra and missing address; the app never fetches the list (SEC-049).
 - D-1302, D-1306, D-1311 (security) Vault keys: blank is unset; both unset means no sender or routes in dev and CI, an error in test and live; one alone is an error everywhere naming the missing key; route errors log step and variant only.
 - D-1377 (security) The client-IP header is `ASKHAVA_CLIENT_IP_HEADER` (default `x-real-ip`); its measured value is recorded by the deploy task (T135), not the rate-limit task.
@@ -687,24 +712,28 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1899, D-1913 (security) Every guarded business change calls `require_step_up` first (a code within 5 minutes; a refusal is one `authz_denied` event); billing changes check the role before it.
 - D-1917, D-1921 (security) Owner: argon2id password plus passkey or TOTP; 12-hour session, 30-minute idle; SEC-043 actions need a factor within 5 minutes (recovery code never counts); `owner_power` gates pause, refund, release; no owner route before T089's limits.
 - D-1918 (security) The owner is created once by `server bootstrap-owner` in Casey's own terminal as the migration role; the app role can neither insert nor delete an owner.
-- D-1919, D-1920 (security) Passkey ceremony state stays server-side in `portals.owner_challenge` (5 minutes, single use, at most 20 live); passwords are checked against an offline breached list.
+- D-1919, D-1920 (security) Passkey ceremony state lives server-side in `portals.owner_challenge` (5 minutes, single use). Passwords are checked against an offline breached list.
+- D-4294 (security) Step-up cap per session/IP; end session past cap. Verified passkeys skip password bucket; bad counted/refused, no Argon2. Challenge issue per IP, 10k row cap (both /64 v6). Verified chat vaults open name/address answers, scrubs by contact; under-13 purges session, job photos/text atomically.
 - D-1934 (security) The homeowner portal signs in by a texted Verify code into a 30-day session and is not served before T089's send caps.
 - D-1945, D-1946, D-1948 (security) The auth matrix is generated from every `.route` and `*_ROUTE` in source; serving a `/h` or `/b` route fails `Ci` until a harness task extends it; webhook signature failures and realm refusals still owe security-event rows.
 - D-1950, D-1953 (security) Rate limits go through `intake::api::admit` over `core.rate_limit`, narrowest first, keyed by IP, record ID or everyone, never a phone or email; one alert per scope and window (per-phone Normal, others High).
 - D-1951, D-1954 (security) Each route's owner calls its `admit_*` first and does nothing on a refusal; unknown and known numbers spend the same counter writes.
 - D-1955, D-1956 (security) Email action links live in `portals.login_link`, hashed with kind and object, single use, voided with the member, never a sign-in; each action has its role; Confirm without a session needs a code.
 - D-2144 (security) `.cargo/audit.toml` ignores RUSTSEC-2026-0459 (`libsqlite3-sys`, never built: sqlx is Postgres-only) with its proof; remove when sqlx allows `libsqlite3-sys` 0.39 or later, review by 2027-01-31.
+- D-4223 (security) CI and prehandin fail closed on npm audit errors and all severities. Only picomatch GHSA-fc5q-39xc-vjpf on the nine known lint-chain packages is excused. Warn after 2026-12-17; remove by plan change when a compatible fix is available.
+- D-4241 (security) Inbound-email Svix timestamps fresh within ±300 s inclusive: checked subtraction then unsigned absolute distance. Overflow or larger gap is stale before key or HMAC work.
+- D-4258 (security) SEC-010 reject unknowns except signed provider hooks verified pre-parse, webauthn-rs parsed/verified passkeys, D-3028/D-3645 named shape-checked queries ignoring extras. WORD-002 full statement right after quote h1; WORD-007 home privacy verbatim incl. “Your number is never shared.” Closed scans.
 - D-2206 (security) Every served route calls its `admit_*` limit first; a new request by text is admitted in the delivery's transaction; a business's public name is the one it gave at sign-up, screened (D-2943).
-- D-2208 (security) Live and sandbox refuse to start without an explicit, proved `ASKHAVA_CLIENT_IP_HEADER`; panics answer 500 with security headers, no panic text; base URL has no path; CON-022 rows go 1,827 days after a number's last message, except a suppressed number's opt-out records.
+- D-2208 (security) Live and sandbox refuse to start without an explicit, proved `ASKHAVA_CLIENT_IP_HEADER`; panics answer 500 with security headers, no panic text; base URL has no path; CON-022 retention is detailed under D-3753/D-4168.
 - D-2306 (security) A daily `core.rate_limit_prune` deletes rate-limit windows older than the longest window plus a day, in batches of at most 5,000; rows with client addresses kept no longer than that plus about a day.
 - D-2347, D-3050 (security) Every external `uses:` in every workflow is pinned to a full commit SHA, version in a trailing comment (SEC-045); Dependabot watches `github-actions`, proposing updates; T121's test fails on any not pinned.
 - D-2348, D-2349 (security) Every Verify code binds to a stored challenge of its purpose (homeowner sign-in, requests: `portals.code_challenge`, 10 minutes, 5 tries reserved before Verify; business: one reserved `portals.code_send` per link); no connection or transaction held across a Verify call.
 - D-2410 (security) "This inbox is shared" needs a text phone to turn on and a fresh code to turn on or off; while shared, Confirm needs a fresh code; Quote, Hold and session actions never do.
 - D-2412 (security) The quote form's GET stamps the notice's first open once and never changes the link; no pixel or redirect.
 - D-2440 (security) Every served path of the doors (realms, public, action link, owner, `/c` link) has a section 13 `yes` row, probed over HTTP by `app/server/tests/door_matrix.rs` with six actors; a new path parameter gets its fill by plan change.
-- D-2634, D-2635 (security) SEC-014's per-IP code limits cover the pick's code step; remembered-device rows never count toward the sign-in link limit.
+- D-2634, D-2635, D-4157 (security) SEC-014: before Verify, pick code sends/resends and well-formed tries check per-IP limits with configured IP policy, no contact. Refusal shows daily cap; count errors give bare 500; same waiting quote sends no code. Remembered devices never count toward sign-in link limits.
 - D-2740 (security) `docs/compliance/` is draft ISO 27001 documentation only: nothing marked approved or certified, no secrets or identifiers, no build gate (R-21 is post-launch).
-- D-3025, D-3026, D-3027, D-3028 (security) A release-notice link's GET shows only a button; its POST emails the usual one-time link per membership; `?job=` (digits only) sends a finished sign-in to `/b/jobs/<n>`; query read leniently, never a 400; without `with_notice_links`, plain sign-in.
+- D-3025, D-3026, D-3027, D-3028 (security) Release-notice GET only button; T382: POST checks per-IP/business limits (same check-email page, no send on refusal), emails usual one-time link per membership. ?job= digits redirects finished sign-in to /b/jobs/<n>; lenient query, never 400. Without with_notice_links, plain sign-in.
 - D-3038, D-3039, D-3040, D-3041 (security) Sign-in admission: the link cap counts and inserts under a per-member advisory lock, mailing after commit; code tries reserved in `portals.code_try` (5) and one code send per link in `portals.code_send` before Verify; no connection held across Verify.
 - D-3069 (security) A Confirm code goes by Verify SMS only to the person's own phone (email-only: none sent); accepted only after this pick and person's own send within 10 minutes, as Verify keys codes by phone alone; network failures never say the code ran out.
 - D-3085, D-3087 (security) SEC-014's new-request count runs only for a homeowner with no open request, in a savepoint of the delivery's transaction just before `receive_reply`; 911-list texts and a START lifting a listing never count; a refusal ends 200, inbox row kept.
@@ -722,7 +751,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 
 - D-016, D-200, D-222, D-280 (ops) Complaints: 3 in 90 days pauses; each shows in the portal with a 5-day reply box; digest-only unless 2+ in 90 days or a safety word, which alerts at once; TXT-029 PROBLEM reply.
 - D-024 (ops) Hosting: Railway Pro if it has point-in-time recovery, else Render; no backup person.
-- D-075, D-278 (ops) Safe mode starts only when a High alert that pushed is unacknowledged 24 hours after its push; delivery alerts and failed test restores never start it.
+- D-075, D-278 (ops) Safe mode requires an eligible alert unacknowledged 24 h after its push. Delivery alerts and failed test restores never start it.
 - D-087 (ops) The DNS record set keeps any existing google-site-verification record.
 - D-133 (ops) Safe mode pauses charges and releases only; texts keep going; each paused item goes ahead after FEE-017's check (OPS-024).
 - D-134, D-163 (ops) The delivery alert fires under 90% of the last 50 or 95% of the last 200 texts; one open at a time; recovery and auto-acknowledgement at 97% of 200.
@@ -730,21 +759,31 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-207 (ops) OPS-026: an owner "away until <date>" setting tells businesses when reviews will be answered; no timer changes.
 - D-218 (ops) OPS-029: Casey works a weekly window plus a mid-week check; only four things push to his phone; only critical alerts break Do Not Disturb.
 - D-219 (ops) OPS-030: a weekly digest email of activations, auto-cleared alerts, pauses, complaints and the rest, never homeowner contact details.
+- D-4197 (ops) Digest uses [from,to). Count alerts raised or resolved in it and only system acks as self-acks. Read system status moves or named fields, including rule pause over self-pause. Use latest active counts per trade. Keep first open, mark one reminder if unopened, with no audit rows.
+- D-4202, D-4218 (ops) Only leaving.rs may name leave_reason in app Rust. T528 reads ops rows. T605 reads IDs and answer codes without free text, license-paused IDs, distinct uncovered requests per trade and no-shows by ended_at with job numbers. T524 supplies half-open Arizona week bounds.
+- D-4224 (ops) /healthz no-store. DB down: worker unknown. Worker down if pending unleased task overdue >ASKHAVA_WORKER_DOWN_SECS (60–86400, default 600). Activity: last completion or lease start. Liveness checks every 10s, exits 1 after ASKHAVA_LIVENESS_LIMIT_SECS (150–3600, default 180) stalled.
 - D-220 (ops) OPS-023: Stripe, webhook, health and ledger alerts clear and acknowledge automatically when the condition ends, logged in the digest.
 - D-221 (ops) OPS-009: a monthly spot check of 10 random cards; flags shown in the monthly review; LIC-023 blocks alone.
 - D-232 (ops) OPS-013: the test-restore result is in the digest; a failed restore raises a High alert.
-- D-277 (ops) OPS-032: at 9 a.m. and 3 p.m. one push lists open urgent call-backs, urgent HELP, safety complaints, Twilio restored and long list failures; never breaks Do Not Disturb.
+- D-277, D-4087 (ops) At 9 a.m. and 3 p.m. push open urgent call-backs (High, never Normal, `messaging.call_back_due`), urgent HELP, safety complaints, Twilio restored and long list failures. Respect Do Not Disturb.
 - D-279 (ops) OPS-033: the weekly window and mid-week check are at most 4 days apart; the host restarts the app on a failed health check.
 - D-314 (ops) OPS-035: alerts to Casey go as email to his alert address, never a text; a critical safety alert also places one automated call to him.
-- D-348 (ops) OPS-036: each help request sends one email notification to the alert address at once, with a link to an owner-portal page to fix and reply.
-- D-381 (ops) OPS-004 email-limit alert at 70% daily or 80% monthly, pushed once a day; OPS-038 above 90% bulk emails wait; a limit-refused email is queued, never dropped; "sent" windows start on actual send.
+- D-348 (ops) OPS-036 each new HELP request sends one immediate alert email any hour up to 10/Arizona day; never text/call, respect Do Not Disturb. CON-034 plain-word common follow-up questions auto-answer; then open request only on further message. Away reply gives return time and 911.
+- D-4275 (ops) Same asker joins open HELP within 1h of opening, no extra notice; email never joins. After cap, open without email and push shows now; notified push shows due−24h. Due 48h, urgent/emergency homeowner job 24h. Close clears push; reopen shows now. HELP keyword timestamp/contact for CON-034's 24h.
+- D-4276 (ops) HELP alerts carry codes, deadline and scrubbed words after final gate, no contact detail or bearer quote link. Link only to signed-in owner request. Last automated message by template ID. T133 inbound email route with sender address sends its auto-reply.
+- D-4278 (ops) Serialize help opens under a transaction lock. Repeat charge/inbox body_ref joins even after close or elapsed time, no writes. Concurrent opens share budgets; use worker clock for charge-help timing: urgent 24 h due, push show_from, Arizona-day reset.
+- D-381 (ops) OPS-004 email-limit alert at 70% daily or 80% monthly, pushed once/day; OPS-038 above 90% bulk emails wait. Limit-refused mail queued, not immediately dropped; T470's age cutoff applies even across quota holds (D-3750). Sent windows start on actual send.
 - D-458 (ops) OPS-039 adds requests by source, paid introductions against 15 / 50 / 115 a month, net per introduction, intake drop-off, activation time, leave reasons and Casey's minutes.
+- D-4264 (ops) OPS-039 readers use half-open windows and Arizona Monday weeks. Routed trade is a proxy for routable, and current active status within 15 min is a lower bound. Source totals lack trade splits. Count person-answered calls only and signup once per reported trade.
+- D-4311 (ops) Trade median in tenths: count confirmed quotes received before month end on jobs whose first card sent that month, incl zeroes. Lapsed=expired, wins=paid/free by picked_at. Repeat: ≥N conversations opened in-window per vault ID, no pick of any status on those jobs; IDs/counts only.
 - D-699 (ops) Role timeouts: app statement 15 s, lock 10 s, idle in transaction 30 s; migrator lock 10 s, idle 60 s.
 - D-708, D-710 (ops) `core.task`: IDs-only payloads, 5 attempts, owner-and-attempt fence, backoff to 1 h, 2-minute timeout; `Worker::run` runs 4 at once and drains 20 s on shutdown.
 - D-729 (ops) `ops.audit_log` is append-only, IDs and code names only, written in the caller's transaction; pause switches log history and audit.
 - D-734, D-735, D-737 (ops) Audit rows, request lines and AI readings stream off-database by a task queued in the writing transaction; the audit copy is hash-chained and checked nightly; request lines never delay a response.
 - D-1309 (ops) `ASKHAVA_PUBLIC_BASE_URL` is optional and https to a non-local host in live; unset means no Twilio routes in dev and CI and a start-up error in test and live.
 - D-1706 (ops) `ops::api::acknowledge_alert` resolves a critical alert with an audit row; a person answering the safety call acknowledges it.
+- D-4282 (ops) Fee mode/settings need passkey or TOTP ≤5 min; pause/ack need owner session. Forms post change,target,to to matching route; trade toggles use category ID, no towns. Open pushed non-delivery alerts resolve with Casey ack + audit in one tx, repeat no-op. Home: last 4 whole AZ weeks' opt-out rates.
+- D-4283 (ops) Owner alert cards show the ack timestamp or the alert's resolution time as seen, covering a safety-call ack without an ack row. Hide the ack button for seen cards and delivery-low cards. Explain that delivery-low clears when texts recover.
 - D-2207 (ops) An inbound text stopped by a non-database error raises one body-free High alert; one open alert per kind and subject; security events capped per kind, address, route per minute (never below 50); webhook 403s are security events; expired sessions swept daily.
 - D-2640, D-2850, D-2852, D-3281 (ops) A dead-lettered task kind raises one High alert per kind and UTC day (audit mark, not again after resolve), hourly for no handler; a daily `jobs.timer_backstop` revives a non-final job's current timer (50 per run) at most twice, then one High `jobs.timer_dead` alert.
 - D-2641, D-3447, D-3481 (ops) Daily purge, retention, session and rate-limit sweeps queue tomorrow's run first, then delete in batches, reading only final jobs or due rows (`core::api::keys_not_queued`), on the worker's clock (`*_at` twins); purge sweeps run under `alert_if_last`.
@@ -755,8 +794,13 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3292, D-3320, D-3342 (ops) Performance goals (ZIP p95 <100 ms, matching <250 ms, errors <0.1%, lab LCP <2.5 s, INP <200 ms, CLS <0.1) are non-blocking until war games and Gate C; `Ci`'s perf step only warns; fixes need before and after numbers; never trade privacy, auth or payments for speed.
 - D-3332, D-3334, D-3336 (ops) A not-covered request queues `intake.not_covered` (IDs, trade, town, request number, month count; no contact); one owner email per request and trade; until an owner-inbox sender exists the handler has none, retrying.
 
-- D-4000 (ops) Safe mode starts when an unresolved High or critical alert (not `ops.delivery_low`) has a 24-hour-old push, ends when none is open, one system audit row per change; `safe_mode_on` = flag OR overdue push, never failing open; email sending-limit alerts stay below High.
+- D-4000 (ops) Start safe mode after an eligible open alert's push is 24 h old. End it when none is open. Write one system audit row per change. safe_mode_on = flag OR overdue eligible push, failing closed. Email-limit alerts stay below High.
+- D-4310 (ops) T652 plan: safe-mode eligible = critical OR (High AND kind in ops.vendor_errors, ops.health_check_failed, payments.ledger_mismatch, messaging.number_suspended). Keep vault and urgent call-back pushes. Delivery recovery hold uses resolved alerts for same audience only; one-open unchanged.
 - D-4015 (ops) A check run on a schedule raises its alert once while its condition lasts (`ops::api::raise_alert_once`, or subject-less `raise_kind_once`); `raise_alert` stays one alert per event.
+- D-4084 (ops) Push critical, suspension/email-limit/vault spike/unregistered at once; health after 10 min open (15 min from first failed check). 09:00/15:00 Arizona slots once each; unresolved alerts/items persist, no volume_high mark. Hourly silence/email checks; Normal email-limit once/day (D-381).
+- D-4085 (ops) Queue deduped critical call before email; try all pushes before returning the first send error. Newest open ledger mismatch pushes once when another open mismatch is at least 12 h earlier, not again until cleared. Skip slots over 1 h late.
+- D-4152 (ops) Not-a-fit: one tap, one answer per card holder/job, no free text or routing/fee changes. `POST /b/not-a-fit/{object}/{token}` uses the Quote token. Monthly count by reason and first sent card’s trade; append minutes by Arizona Monday, latest wins, each part ≤10,080.
+
 ## Code and architecture
 
 - D-036 (code) `scripts/check_catalog.py` restates the fee rules, recomputes the worked examples and scans the catalog for superseded values and banned words.
@@ -786,10 +830,11 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1495, D-1520, D-1537, D-1617, D-1632 (code) Every schema's default app-role table privilege is SELECT, INSERT; wider access is an explicit GRANT in the table's migration; a `core` migration may name other schemas only for REVOKE-only defaults.
 - D-1677, D-1875 (code) Migrations and query macros hold no dynamic SQL (`DO`, `EXECUTE` of a string, `format` or `quote_*`) except paths in `DYNAMIC_SQL_ALLOWED` with a reason (T252, TD-SEC-36).
 - D-1592 (code) `rules_bridge` (a `server` binary) answers the twin in JSON lines: fee, quiet_hours, transition, card, job_types; a hand-written schema and subset validator, no JSON-schema crate.
-- D-1643, D-1666 (code) A cargo-audit advisory in an unused transitive crate is fixed by a patch bump in `Cargo.lock`, never an ignore; follow-up: `sentry` with `default-features = false`.
+- D-1643, D-1666, D-4115, D-4127, D-4141 (code) Fix unused transitive advisories in `Cargo.lock` without ignores when a patched release is in range (optional `sentry-actix` keeps unbuilt `actix-http`; 3.21.3 for RUSTSEC-2026-0552 to -0554).
+- D-4287 (code) Pin Sentry 0.49.3 with defaults off, restore the default features except transport, and enable rustls, reqwest and tracing. Ban native-tls in deny.toml. Keep openssl-sys for webauthn-rs-core.
 - D-1867, D-2248 (code) Files compiled in by `include_*!` (folders, or the single files `docs/copy/mail-app-steps.md` and `scripts/pii_scan.py`) must match `Ci`'s Rust path rules and `RUST_PATHS`; else `scripts/check_include_paths.py` fails.
 - D-2285 (code) Every task kind the app can queue is registered in the production worker or listed in `tests/task_kinds_deferred.json` with owner and reason (only a harness task adds one); an hourly server check raises one High `core.task_no_handler` alert per kind.
-- D-2849, D-2853 (code) Worker registrations live in `server::worker_registry` (`lib.rs`), which `worker.rs` calls; only `tests/integration/tests/task_registry.rs` compiles `lib.rs` into a test crate (a logged mint exception).
+- D-2849, D-2853, D-4083 (code) Worker registration is server::worker_registry (lib.rs), called by worker.rs. Each test compiling lib.rs via #[path] needs its own logged exception (e.g. task_registry.rs, alert_routing.rs). Test the real registry, not direct sender calls.
 - D-3304, D-3308 (code) Crate `CLAUDE.md` files are condensed by joining bullets, never by rewording or dropping an ID, D-number or path.
 - D-3307 (code) A tracked text line starting `<<<<<<< ` or `>>>>>>> `, or exactly `=======`, fails `Ci`, smoke and prehand-in (`scripts/check_conflict_markers.py`).
 - D-3474, D-3582 (code) Each crate `CLAUDE.md` is a guide (`## Purpose`, `## Never break` with guarding tests, `## Detail`), at most 8,192 bytes; detail in `app/<crate>/NOTES.md`, one entry per line, union-merged, shared like the guide; a task appends lines, never lengthens another's.
@@ -844,6 +889,12 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3892 (testing) T536's late Playwright project holds every clock-advancing journey (`j1_full*`, `j2_full*`, `j3_*`, `j4_*`, `j_full_keyboard*`); iterate on one late spec with `--no-deps`; a test-layer crate never depends on `askhava-server` (such tests live in `app/server/tests/`).
 - D-3963 (testing) Browser specs make no wrong owner-password try (per-IP limit tested only in the route test); `signInOwner` reuses the cached owner session; a run's owner specs sign out or idle out at most 4 times.
 - D-3974 (testing) Files outside `payments`, `privacy` and `licensing` that move money, release or delete personal data or check a webhook signature have per-file floors in `tests/coverage_floor.json`: 95.0, or the measurement rounded down less 2 when below 95.
+- D-4119 (testing) TERMS-010 closed-list scan of both terms, SMS terms and privacy policy: forbidden phone or opt-in sharing claims block even if missed; other patterns logged. D-7705 later approves chosen phone OR email only to picked business after it accepts and pays.
+- D-4173 (testing) T523's direct email day-3 NO test change applies only to its tests. Keep T097's followups.rs unchanged. Without Verify, admitted POST /h/sign-in/code shows the wrong-code page without a Verify call. Confirm with no card for that business on the job returns MovedOn.
+- D-4229 (testing) T104 scans reader-visible copy with closed lists, planted cases and T112's sharing grammar plus Spanish. Missed listed failures, false positives on must-pass or scanned text, and rule departures block. Off-list proposals are notes. Real forbidden copy blocks as a PLAN GAP.
+- D-4240 (testing) T115 closed scans: true phone/relay phrases pass; scan doc/template text once, check rendered parity and no tel link or number. Require nonempty plain parts; HTML no images, meaningful link text. Off-list absent variants are notes. Actual forbidden copy blocks; outside ownership is a PLAN GAP.
+- D-4253 (testing) Decode arrows in copy blocks, template text/attrs, CSS content (.css, template style, Rust …_CSS constants). Only exact single Unicode-arrow text in a closed direct span aria-hidden=true, last text of labeled button class button not button-quiet. Typed arrows never exempt; block/attr arrows fail.
+
 ## Runner and governance
 
 - D-001 (runner) Requirements are one testable sentence each with a stable area-prefixed ID and `path:LINE` citations, checked by `scripts/trace_spec.py`.
@@ -921,7 +972,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-1760, D-1835, D-2101, D-2116 (runner) `docs/integration-closure.md` registers cross-module handoffs; `stage_exit.py` fails open security, money or privacy rows owned only by finished tasks, unowned, or closed without Evidence naming a commit or PR and a test; audit findings get dispositions files.
 - D-1869 (runner) A task whose owned files or route rows are missing on `main` at close still goes DONE, with an `owned_gap` mark and one outbox item.
 - D-1986 (runner) Workflow release downloads retry (`--retry 5 --retry-all-errors`), keeping every SHA-256 check; gitleaks falls back to a pinned `go install` checked by module hash; only the backup job's nightly and cargo-llvm-cov are best effort.
-- D-2007 (runner) The backup job warms the smoke build before the session (`python3 -m runner --warm-smoke`: smoke.sh's compile steps in `target/smoke`, 1,200 s cap, continue-on-error, always exits 0, no secrets).
+- D-2007, D-4300, D-4301 (runner) Before backup session read recorded smoke state; --warm-smoke compiles in target/smoke unless pre-smoke reuse accepts head. Unreadable/malformed still warms. Reuse skips worktree, seed and Cargo. Caps: 1,200s compile/25 min job, best-effort; never writes state or lease.
 - D-2028 (runner) The start-routine smoke runs before the session (`python3 -m runner --pre-smoke`, 1,500 s, `target/smoke-pre.json`); the session uses it only when its job and SHA match main's fetched head, else runs smoke.sh itself.
 - D-2054 (runner) T242 lists every outbound vendor call site (texts, voice, Verify, email, Stripe, Lob, license sources, storage, AI) as holding a database connection across the await or not, with file:line; T297's overload scenario runs every war-games round.
 - D-2200, D-2284, D-2301, D-2329, D-2346 (runner) Each outside audit (fourth to seventh, the pentest) gets one disposition line per finding (taken with its task and decision, already owned, or declined with a reason) in its `docs/archive/reviews/2026-11-*-dispositions.md`.
@@ -930,6 +981,15 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-2540, D-2591, D-3082 (runner) Claim order: a resync first, then `claim_first` ids, then the longest open dependent chain, then (with `prefer_disjoint_crates`) a task sharing no crate with work in flight, state order breaking ties; ordering only, failing safe to state order.
 - D-2550 (runner) Plan-health check (d) (`scripts/plan_pins.py`) warns, report-only, when a task's goal adds rows or routes that a test it cannot edit pins by exact list or count.
 - D-2560 (runner) A start routine may reuse the last green smoke on main's head (at most 6 h old, no red or timeout since, `main_red` unset); `main_red` clears only on the runner's own new green; moved heads smoke in background; a lane yields its unfinished smoke to a same-head green (D-3058).
+- D-4180 (runner) Keep seven lanes. Bring plan and hand-off PRs up to date just before merging. Land them after a task merge and before the next update push, or when no MERGE_PENDING round is in flight.
+- D-4235 (runner) Only after closing a merge, early --resolve-merges runs normal turn rules for current open PRs and pushes state once. No closure means no write or update; preserve red-main, order and update rules. Leave auto-merge unchanged.
+- D-4281 (runner) Proven-parent/train skips need green job proofs for unchanged relevant inputs; doubt compiles. Trains preview the next update during the turn. Real heads run Ci/Twin/Ally; train refs never count for DONE; squash tree = tested head. Refill at keeper wake after blocker/pacer/week stop.
+- D-4321 (runner) Read exactly one regex from real Ci step; require one SHA proof and complete exact-head/repo/workflow push history incl all job attempts. Fail closed on ambiguity. Include indirect inputs, all tests subdirs, nested Rust config/manifests, ESLint and brand data. Git before API (10s timeout).
+- D-4333 (runner) Keeper refills free lanes with claimable work while others run. Cap starts at free slots minus one per live run on a free or unreadable lane. Reuse runner settings without stage gate, refuse plan_gap tasks, fall back if kit unreadable and read last cycle of any session at wake.
+- D-4269 (runner) 4-hour advisory watch runs Ci audits with same ignores/exceptions; malformed reports fail. Dedupe info alerts by ID including sent. Dispatch notify for new alerts or valid unsent outbox files >30 min old; at most daily per file. Watch failures never gate main or claims.
+- D-4295 (runner) Advisory watch reads pinned Rust and npm report shapes; dedupe by (ID,package,version), one outbox file per ID listing all versions. Stamp new files as dispatched for the daily limit; unexpected cargo-deny output exits 2.
+- D-4208 (runner) Keep own running smoke on a qualifying ancestor if head reuse is unavailable. Wait unclaimed and record once. Green enables normal reuse. Red doubts the ancestor and smokes the head. Only head red sets main red. Lost or timed-out smoke ends the call without a claim or strike.
+- D-4196 (runner) Drain due held self-sender mail, drop held sign-in links/codes silently, send held coverage to the owner inbox and leave alerts to self-retry. Audit tasks T599–T604 cover lapsed-email tests, worker clocks, batched service areas, inbound-email timestamps, vitals and twin, and Sentry rustls.
 - D-3058, D-3156 (runner) Start smoke may reuse a green up to `smoke_ancestry_reuse` (5) first-parent merges back: DONE squashes or merges whose tree a green `Ci`/`Twin`/`Ally` PR head proves (base ≤6 h; D-2560's refusals apply). Casey (Nov 11): decisions for him go to a logged Fable agent; never §16 stops or rule 1's go.
 - D-2620, D-2631, D-2700 (runner) Code-review findings are checked against `main` and become new tasks or fold into the queued owner through the review gate; dispositions in `docs/archive/reviews/2026-11-10-code-review-dispositions.md`.
 - D-2782, D-3142, D-3143, D-4071 (runner) CI caches save only on `main` (worker cache restore-only, seeded from smoke build, older entries dropped first; smoke entry at most 24 GiB); pytest has its own `Python` job; `Ci` green only when Checks, Lint and slow tests, Python, Coverage, E2e all succeed; YAML loads with `CSafeLoader`.
@@ -950,6 +1010,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - D-3443 (runner) A session dying of an Anthropic API error (401, 403, 429, 5xx) before any hand-in, branch unmoved, is requeued without using an attempt, at most 2 in a row; 3 deaths in an hour write one `api-deaths` outbox item an hour.
 - D-3444 (runner) Fix rounds get findings verbatim, diff stat, first report, IDs, hand-in time; read only Scope, Rules, End routine; smoke once. Output ≤ 4,000 chars, grep context ≤ 3, ≤ 120 lines a read; `crate_cap` 2; edit only needed crate `CLAUDE.md` lines; condense one only with no task on that crate in flight.
 - D-3445, D-3468, D-3497, D-3805, D-3967 (runner) A split keeps half A under the original ID, B under a new ID depending on A; each half compiles alone with own tests, no dead code; split only where a clean seam cuts context; queued tasks likely over about 80 builder turns split, same requirements and tests.
+- D-4280 (runner) Only unclaimed entries change. T523 readers to T619; T158 lines/panels to T621/T622; T518 auth/health to T623/T624; order later owners. Group startup seeds. Health chain dedupes 5-min slots; next=max(run,now)+1; queue next with result and raise/clear in one tx; dead letter stops until restart.
 - D-3446 (runner) A dependency stands only for code, data or a co-owned file; leftover chaining and edges resting on shared paths are dropped to shorten the critical path; gates and owner stops stay.
 - D-3475, D-3500, D-3536, D-3728 (runner) Tokens count each `message.id` once (`usage_counting`); old unmarked `usage.by_task` entries scale by 0.6; `--after` needs a reviewer's last line `REVIEW-VERDICT: APPROVED <head>` for the exact head and each commit's `[branch abbrev]` line in a worker transcript.
 - D-3496 (runner) Plan health check (e), `scripts/plan_symbols.py`, reports unowned users of changed symbols, pinned values and named tests; report-only, it never holds a task.
@@ -1265,7 +1326,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - T101: D-3877, D-3900
 - T221: D-3878, D-4027, D-4028, D-4030
 - T521: D-3879, D-3881, D-3945
-- T113: D-3880
+- T113: D-3880, D-4167
 - T518: D-3882
 - T528: D-3883
 - T517: D-3884
@@ -1291,7 +1352,7 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - T408: D-4020, D-4021, D-4026
 - T523: D-4032, D-4037, D-4053
 - T373: D-4039, D-4040
-- T204: D-4044
+- T204: D-4044, D-4086
 - T364: D-4045
 - T469: D-4046
 - T580: D-4052
@@ -1301,3 +1362,10 @@ Through D-4081. Later decisions are not here: search `docs/decisions.md` for the
 - T586: D-4065
 - T584: D-4072
 - T591: D-4077
+- T489: D-4120
+- T479: D-4153
+- T594: D-4162
+- T595: D-4181
+- T151: D-4277
+- T203: D-4259
+- T603: D-4247
