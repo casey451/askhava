@@ -337,6 +337,9 @@ async fn td_fee_70_no_or_stale_package_shows_the_choices_and_stores_nothing(pool
         StatusCode::SEE_OTHER,
         "a passed code with a stale package"
     );
+    let mut reviewed = finish.to_vec();
+    reviewed.push(("reviewed_package", plus.as_str()));
+    assert_eq!(page.post("/code", &reviewed).await.0, StatusCode::SEE_OTHER);
     let (status, _) = page
         .post("/pick", &[("quote", "1"), ("share", "yes")])
         .await;
@@ -374,6 +377,47 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     );
     assert!(confirm.contains("Your $800.00 quote makes this a medium job."));
     assert!(confirm.contains("Confirm and pay $75"));
+}
+
+/// PICK-053, D-7712: a second tab changes the cookie after the first shows its code form.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn finish_keeps_the_package_on_its_own_code_form(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let card = page.quote_page("").await;
+    let (basic, plus) = (radio(&card, 1), radio(&card, 2));
+    let (status, _) = page.post("", &[("quote", "1"), ("tier", &basic)]).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, code) = page
+        .post(
+            "/pick",
+            &[("quote", "1"), ("share", "yes"), ("tier", &basic)],
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(code.contains(&format!(r#"name="reviewed_package" value="{basic}""#)));
+    let first = page.tier.clone();
+    let (status, _) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(first, page.tier);
+    let form = [
+        ("quote", "1"),
+        ("code", CODE),
+        ("reach", "call"),
+        ("send", "pick"),
+        ("reviewed_package", &basic),
+    ];
+    let (status, body) = page.post("/code", &form).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains(DONE));
+    let stored: (String, i64) =
+        sqlx::query_as("SELECT tier_name, tier_cents FROM picks.pick WHERE job_id = $1")
+            .bind(job)
+            .fetch_one(&mut *db)
+            .await
+            .expect("pick");
+    assert_eq!(stored, (String::from("Basic"), 10_000));
 }
 
 /// PICK-047, PICK-053: an automatic backup must not decide a package for the homeowner.

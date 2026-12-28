@@ -1303,8 +1303,9 @@ fn page(html: String) -> Response {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CodeForm {
+    // Only the review form takes the card’s raw tier field (TD-SEC-14).
     #[serde(default)]
-    tier: String,
+    reviewed_package: Option<String>,
     #[serde(default)]
     csrf: String,
     quote: usize,
@@ -1448,7 +1449,7 @@ impl CodeView {
     /// The step on arrival from the final Pick: no check, no line yet.
     fn arrival(request: i64, quote: usize, token: String, csrf: String) -> Self {
         let form = CodeForm {
-            tier: String::new(),
+            reviewed_package: None,
             csrf: String::new(),
             quote,
             code: String::new(),
@@ -1597,6 +1598,32 @@ fn empty_code_line(view: &mut CodeView) {
     view.code_error_spanish = view.spanish();
 }
 
+/// Resolve the current quote before checking its package or sending a code.
+async fn code_target<V>(
+    flow: &PickFlow<V>,
+    raw: &str,
+    form: &CodeForm,
+) -> Result<(Uuid, i64, Bound, Vec<Numbered>), Box<Response>> {
+    let quote = form.quote;
+    match pickable(flow, raw, form).await {
+        Ok(Pickable::Open {
+            job,
+            request,
+            bound,
+            quotes,
+            ..
+        }) => Ok((job, request, bound, quotes)),
+        Ok(Pickable::Confirmed { job, request }) if flow.keys.is_some() => {
+            let link = (code_language(flow, job).await, raw.to_owned());
+            Err(Box::new(render(CodeView::line_only(
+                request, quote, link, CONFIRMED,
+            ))))
+        }
+        Ok(_) => Err(Box::new(back(raw, quote))),
+        Err(status) => Err(Box::new(status.into_response())),
+    }
+}
+
 /// `POST /q/{token}/code`: the code-and-contact step for a quote that can still be picked
 /// (PICK-013, PICK-018); a bad link is a bare 404, a quote that can't be picked goes back to its
 /// card. Without keys it sends and stores nothing and says so; with them "Send a new
@@ -1613,28 +1640,25 @@ where
 {
     let csrf = csrf_token(&jar).unwrap_or_default();
     let quote = form.quote;
-    let found = pickable(&flow, &raw, &form).await;
-    let (job, request, bound, quotes) = match (found, flow.keys.is_some()) {
-        (
-            Ok(Pickable::Open {
-                job,
-                request,
-                bound,
-                quotes,
-                ..
-            }),
-            _,
-        ) => (job, request, bound, quotes),
-        (Ok(Pickable::Confirmed { job, request }), true) => {
-            let link = (code_language(&flow, job).await, raw);
-            return render(CodeView::line_only(request, quote, link, CONFIRMED));
-        }
-        (Ok(_), _) => return back(&raw, quote),
-        (Err(status), _) => return status.into_response(),
+    let (job, request, bound, quotes) = match code_target(&flow, &raw, &form).await {
+        Ok(target) => target,
+        Err(response) => return *response,
     };
-    let send = form.send.clone();
-    let given = posted_tier(&jar, &raw, quote, &form.tier);
+    let (send, reviewed) = (form.send.clone(), form.reviewed_package.clone());
     let mut view = CodeView::checked(request, raw, csrf, form);
+    let finishing = send == "pick" && !view.failed && flow.keys.is_some();
+    let given = match package::code_package(
+        &flow,
+        (job, quote, &quotes),
+        (&jar, &view.token),
+        reviewed.as_deref(),
+        finishing,
+    )
+    .await
+    {
+        Ok(tier) => tier,
+        Err(no) => return no.answer(&view.token, quote),
+    };
     view.package = given.as_ref().map(Package::from);
     view.bound = bound.business.to_string();
     view.language = code_language(&flow, job).await;
@@ -1653,10 +1677,7 @@ where
     let tiered = given.is_some();
     match send.as_str() {
         "new" | "call" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
-        "pick" if !view.failed => match tier_or_again(&flow, (job, quote, &quotes), given).await {
-            Ok(tier) => finish(&flow, (&keys, ip), (job, bound, tier), view).await,
-            Err(no) => no.answer(&view.token, quote),
-        },
+        "pick" if !view.failed => finish(&flow, (&keys, ip), (job, bound, given), view).await,
         _ => render(view),
     }
 }
@@ -1991,7 +2012,7 @@ mod code_tests {
     /// A Finish with `code` and `email` by email (fake values).
     fn finish(code: &str, email: &str) -> String {
         let form = CodeForm {
-            tier: String::new(),
+            reviewed_package: None,
             csrf: String::new(),
             quote: 2,
             code: code.to_owned(),

@@ -37,6 +37,30 @@ pub(super) fn posted_tier(
     }
 }
 
+/// Validate the code form's own selection before redisplay or delivery. Only older
+/// forms without the field may use a cookie, checked again on Finish (PICK-053).
+pub(super) async fn code_package<V>(
+    flow: &super::PickFlow<V>,
+    source: (super::Uuid, usize, &[super::Numbered]),
+    (jar, raw): (&CookieJar, &str),
+    reviewed: Option<&str>,
+    finishing: bool,
+) -> Result<Option<ChosenTier>, super::NoTier> {
+    use super::{NoTier, tier_or_again};
+    let Some(value) = reviewed else {
+        let given = cookie_tier(jar, raw, source.1);
+        return if finishing {
+            tier_or_again(flow, source, given).await
+        } else {
+            Ok(given)
+        };
+    };
+    match tier_or_again(flow, source, read_tier(value)).await {
+        Ok(None) => Err(NoTier::Again),
+        result => result,
+    }
+}
+
 /// The cookie that keeps the package she chose on the card for the final Pick and the code step:
 /// `__Host-` attributes, an hour long, its value bound to this link (a SHA256 prefix of `raw`)
 /// and to quote `quote` (PICK-053, SEC-009). It holds no contact detail.
@@ -118,6 +142,7 @@ mod tests {
         code.package = Some(Package::from(&given));
         code.call_offer = true;
         let html = code.render().expect("code");
+        let field = format!("name=\"reviewed_package\" value=\"{value}\"");
         assert_eq!(html.matches(&field).count(), 2);
         assert!(html.contains("Basic, $100.00"));
         assert_eq!(posted_tier(&jar, "link", 1, &value), Some(basic));
