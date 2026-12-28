@@ -1792,18 +1792,23 @@ mod tests {
     #[test]
     fn answer_points_to_the_last_question() {
         let mut page = chat_page(Ask::Message, None);
-        assert!(
-            page.render()
-                .expect("first")
-                .contains("What job do you need done?")
-        );
+        let first = page.render().expect("first");
+        assert!(first.contains("What job do you need done?"));
+        assert!(first.contains("Leave out your name, phone and address."));
+        assert!(tag(&first, "chat-words").contains("aria-describedby=\"chat-words-hint\""));
         page.turn
             .reply(laftly_intake::api::rules::SAFETY_TEMPLATE, "Call 911.");
         assert!(!page.turn.answering());
         page.turn.add(true, "Where is the leak?");
         let html = page.render().expect("question");
         assert!(html.contains(">Your answer</label>"));
-        assert!(tag(&html, "chat-words").contains("chat-question chat-words-hint"));
+        assert!(tag(&html, "chat-words").contains("aria-describedby=\"chat-question\""));
+        page.turn
+            .add(true, "What is your first name and street address?");
+        let html = page.render().expect("address");
+        assert!(!html.contains("Leave out your name"));
+        assert!(!html.contains("chat-words-hint"));
+        assert!(tag(&html, "chat-words").contains("aria-describedby=\"chat-question\""));
         assert_eq!(html.matches("id=\"chat-question\"").count(), 1);
     }
 

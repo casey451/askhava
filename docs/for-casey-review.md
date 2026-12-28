@@ -4251,3 +4251,7 @@ If Stripe sends a dispute without a deadline, Laftly records it, blocks refunds 
 ## Unused phone numbers in web chat (D-7708, December 27, 2026)
 
 The owner approved 48 hours after the latest successful verification. The daily cleanup can therefore remove an unused number two to three days after verification. Active chats, pending work, recent use, holds, consent, opt-outs and linked records still protect it. Older verified numbers without a tracking record have no reliable verification time. This change leaves them alone. The privacy policy needs review before launch.
+
+## Requests and package choices (D-7712, December 28, 2026)
+
+I limited the initial privacy hint to the first question so it does not contradict a later address request. The quote page stops promising updates once a request closes. If a backup quote requires a package, the homeowner must pick that package themselves. The saved backup identifies only a business, so Laftly cannot safely choose a price for them.

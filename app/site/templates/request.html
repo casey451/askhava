@@ -90,9 +90,9 @@
 {%- when Ask::Message %}
 <input type="hidden" name="step" value="message">
 <p><label for="chat-words">{% if turn.answering() %}Your answer{% else %}What job do you need done?{% endif %}</label></p>
-<p id="chat-words-hint">Say what's wrong and where in the house. Leave out your name, phone and address.</p>
+{% if !turn.answering() %}<p id="chat-words-hint">Say what's wrong and where in the house. Leave out your name, phone and address.</p>{% endif %}
 <p class="note-911" data-fixed="WEB-009">If anyone is hurt or in danger, call 911 now. <span lang="es">Si alguien está herido o en peligro, llame al 911 ahora.</span></p>
-<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="{% if turn.answering() %}chat-question {% endif %}chat-words-hint{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
+<p><textarea id="chat-words" name="words" rows="3" maxlength="{{ crate::chat::WORDS_MAX_CHARS }}" aria-describedby="{% if turn.answering() %}chat-question{% else %}chat-words-hint{% endif %}{% if error %} chat-notice{% endif %}"{% if error %} aria-invalid="true"{% endif %}>
 {{ words }}</textarea></p>
 <p><button class="button" type="submit">Send</button></p>
 {%- when Ask::Number %}

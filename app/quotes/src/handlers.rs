@@ -93,6 +93,34 @@ pub async fn windows_ended(
     Ok(WindowsCheck::Ended(done))
 }
 
+/// JOB-025: when a pick fails after the last quote window ended, the window
+/// timer may already have run while the job awaited confirmation. Close at
+/// the failure time only if no choice remains. Never resend the all-quotes text.
+/// Run inside the same transaction as the failed pick.
+///
+/// # Errors
+/// Returns [`QuotesError::Job`] on a job failure and [`QuotesError::Database`] on a failed count.
+pub async fn close_after_failed_pick(
+    db: &mut PgConnection,
+    job: Uuid,
+    at: Timestamp,
+) -> Result<bool, QuotesError> {
+    let status = lock_for_quote_change(db, job)
+        .await
+        .map_err(|_| QuotesError::Job)?;
+    if !status.awaits_pick() {
+        return Ok(false);
+    }
+    let state = models::window_state(db, job).await?;
+    if state.windows.choosable != 0 || last_end(&state).is_none_or(|end| end > at) {
+        return Ok(false);
+    }
+    let closed = all_windows_ended(db, job, state.windows, at)
+        .await
+        .map_err(|_| QuotesError::Job)?;
+    Ok(closed.applied().is_some())
+}
+
 /// The [`WINDOWS_KIND`] handler: runs [`windows_ended`] at the payload's time in one transaction.
 ///
 /// # Errors

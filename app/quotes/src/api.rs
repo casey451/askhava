@@ -43,7 +43,9 @@ pub use crate::formats::{
     VisitSchedule, format_for, parse_price, visit_schedule_of,
 };
 pub use crate::gate::final_gate;
-pub use crate::handlers::{WINDOWS_KIND, WindowsCheck, run_windows_end, windows_ended};
+pub use crate::handlers::{
+    WINDOWS_KIND, WindowsCheck, close_after_failed_pick, run_windows_end, windows_ended,
+};
 pub use crate::health_figures::{CardFigures, SpotCard, card_figures, spot_check_cards};
 pub use crate::home_numbers::{HomeNumbers, home_numbers, median_wait};
 pub use crate::intake::{

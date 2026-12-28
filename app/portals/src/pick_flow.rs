@@ -23,7 +23,8 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::post;
-use axum_extra::extract::cookie::{Cookie, CookieJar};
+mod package;
+use axum_extra::extract::cookie::CookieJar;
 use jiff::Timestamp;
 use laftly_adapters::api::{CodeChannel, VerifyAdapter};
 use laftly_businesses::api::{homeowner_texting_number, public_names};
@@ -46,8 +47,10 @@ use laftly_picks::api::{
     store_backup, tick_share, waiting_quote,
 };
 use laftly_privacy::api::{Vault, replaces_shared_email, store_shared_email};
+pub(crate) use package::tier_value;
+use package::{Package, posted_tier, read_tier, tier_cookie};
 use secrecy::SecretString;
-use sha2::{Digest, Sha256};
+
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgPool, Postgres};
@@ -169,6 +172,7 @@ pub(crate) struct ReviewView {
     texted: bool,
     /// The type and amount of the quote she is picking (PICK-002, PICK-017); none leaves both out.
     price: Option<[String; 2]>,
+    package: Option<Package>,
     /// The picked business's name for the share box; `None` names it by its quote number.
     business: Option<String>,
     /// The business quote `quote` was shown for, carried by the final form (PICK-008).
@@ -194,6 +198,7 @@ impl ReviewView {
             language: PageLanguage::En,
             texted: true,
             price: None,
+            package: None,
             business: None,
             bound: String::new(),
         }
@@ -493,7 +498,8 @@ async fn final_pick<V>(
 where
     V: VerifyAdapter + Send + Sync,
 {
-    let (csrf, given) = pressed_with(&jar, &raw, form.quote);
+    let csrf = csrf_token(&jar).unwrap_or_default();
+    let given = posted_tier(&jar, &raw, form.quote, &form.tier);
     let found = pickable(&flow, &raw, &form).await;
     if let (
         Ok(Pickable::Open {
@@ -529,8 +535,8 @@ where
         Err(status) => return status.into_response(),
     };
     let choices = (job, bound, backup_place(&form.backup, &backups));
-    let tiered = match prepare(&flow, (&csrf, ip), choices, (given, &quotes)).await {
-        Ok(tier) => tier.is_some(),
+    let tier = match prepare(&flow, (&csrf, ip), choices, (given, &quotes)).await {
+        Ok(tier) => tier,
         Err(NoTier::Capped) => {
             let link = (code_language(&flow, job).await, raw);
             return render(CodeView::line_only(request, form.quote, link, TOO_MANY));
@@ -539,14 +545,9 @@ where
     };
     let mut view = CodeView::arrival(request, form.quote, raw, csrf);
     view.bound = bound.business.to_string();
+    view.package = tier.as_ref().map(Package::from);
     view.language = code_language(&flow, job).await;
-    started(&flow, (&keys, ip), (job, bound, tiered), view).await
-}
-
-/// The browser's CSRF token and the package it last chose for quote `quote` behind link `raw`.
-fn pressed_with(jar: &CookieJar, raw: &str, quote: usize) -> (String, Option<ChosenTier>) {
-    let csrf = csrf_token(jar).unwrap_or_default();
-    (csrf, cookie_tier(jar, raw, quote))
+    started(&flow, (&keys, ip), (job, bound, tier.is_some()), view).await
 }
 
 /// The final Pick of quote `quote` without Verify keys: the review again, in the request's
@@ -591,61 +592,6 @@ async fn prepare<V>(
         true => Ok(tier),
         false => Err(NoTier::Capped),
     }
-}
-
-// --- The chosen package -------------------------------------------------------------------------
-// A quote with packages needs one chosen. The choice is checked against the quote's packages as
-// they are now and kept in a cookie tied to this link and quote. No choice, or one that has changed
-// since, sends the card back with its choices.
-
-/// The cookie that keeps the package she chose on the card for the final Pick and the code step:
-/// `__Host-` attributes, an hour long, its value bound to this link (a SHA256 prefix of `raw`)
-/// and to quote `quote` (PICK-053, SEC-009). It holds no contact detail.
-fn tier_cookie(raw: &str, quote: usize, tier: &ChosenTier) -> Cookie<'static> {
-    let value = tier_value(tier.index, &tier.name, tier.cents);
-    let tag = link_tag(raw);
-    Cookie::parse(format!(
-        "{TIER_COOKIE}={tag}.{quote}.{value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600"
-    ))
-    .unwrap_or_else(|_| unreachable!("hex, digits and dots always make a valid cookie"))
-}
-
-/// The package cookie's name.
-const TIER_COOKIE: &str = "__Host-laftly-tier";
-
-/// The first 8 bytes of the SHA256 of link `raw`, in hex: the cookie names the link without
-/// holding it.
-fn link_tag(raw: &str) -> String {
-    Sha256::digest(raw.as_bytes())[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// The package the cookie holds for quote `quote` behind link `raw`, if any (PICK-053).
-fn cookie_tier(jar: &CookieJar, raw: &str, quote: usize) -> Option<ChosenTier> {
-    let value = jar.get(TIER_COOKIE)?.value();
-    read_tier(value.strip_prefix(&format!("{}.{quote}.", link_tag(raw)))?)
-}
-
-/// A package as the card's radio posts it: `<place>.<cents>.<hex of the name>` (PICK-053).
-pub(crate) fn tier_value(index: usize, name: &str, cents: u64) -> String {
-    let hex: String = name.bytes().map(|b| format!("{b:02x}")).collect();
-    format!("{index}.{cents}.{hex}")
-}
-
-/// The package [`tier_value`] wrote, or `None` for anything else (an empty or forged value).
-fn read_tier(value: &str) -> Option<ChosenTier> {
-    let mut parts = value.splitn(3, '.');
-    let index = parts.next()?.parse().ok()?;
-    let cents = parts.next()?.parse().ok()?;
-    let hex = parts.next()?;
-    let bytes = (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
-        .collect::<Option<Vec<u8>>>()?;
-    let name = String::from_utf8(bytes).ok()?;
-    Some(ChosenTier { index, name, cents })
 }
 
 /// PICK-053: the package `given` for quote `quote` of `job` when the quote has packages
@@ -712,6 +658,7 @@ async fn review_view<V>(
 ) -> ReviewView {
     let mut view = ReviewView::review(request, quote, link.0, link.1);
     view.bound = bound.business.to_string();
+    view.package = tier.as_ref().map(Package::from);
     let read = review_reads(flow, job, bound.business, tier).await;
     let Some(((language, name), price, texted)) = read else {
         return view;
@@ -1329,6 +1276,8 @@ fn page(html: String) -> Response {
 #[serde(deny_unknown_fields)]
 struct CodeForm {
     #[serde(default)]
+    tier: String,
+    #[serde(default)]
     csrf: String,
     quote: usize,
     #[serde(default)]
@@ -1363,6 +1312,7 @@ impl CsrfField for CodeForm {
 #[derive(Template)]
 #[template(path = "pick_code.html")]
 struct CodeView {
+    package: Option<Package>,
     /// The request (job) number.
     request: i64,
     /// The quote's number on the page.
@@ -1470,6 +1420,7 @@ impl CodeView {
     /// The step on arrival from the final Pick: no check, no line yet.
     fn arrival(request: i64, quote: usize, token: String, csrf: String) -> Self {
         let form = CodeForm {
+            tier: String::new(),
             csrf: String::new(),
             quote,
             code: String::new(),
@@ -1503,6 +1454,7 @@ impl CodeView {
         let mut view = Self {
             request,
             quote: form.quote,
+            package: None,
             token,
             csrf,
             code: form.code,
@@ -1653,8 +1605,9 @@ where
         (Err(status), _) => return status.into_response(),
     };
     let send = form.send.clone();
-    let given = cookie_tier(&jar, &raw, quote);
+    let given = posted_tier(&jar, &raw, quote, &form.tier);
     let mut view = CodeView::checked(request, raw, csrf, form);
+    view.package = given.as_ref().map(Package::from);
     view.bound = bound.business.to_string();
     view.language = code_language(&flow, job).await;
     let Some(keys) = flow.keys.clone() else {
@@ -2010,6 +1963,7 @@ mod code_tests {
     /// A Finish with `code` and `email` by email (fake values).
     fn finish(code: &str, email: &str) -> String {
         let form = CodeForm {
+            tier: String::new(),
             csrf: String::new(),
             quote: 2,
             code: code.to_owned(),

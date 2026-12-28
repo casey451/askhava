@@ -222,7 +222,16 @@ pub(crate) async fn queue_backup_text(
 ) -> Result<(), PicksError> {
     match backup {
         Backup::Moved(moved) => queue_moved_text(tx, (job, pick, moved, business), at).await,
-        Backup::NoBackup if !paused => queue_lapsed_text(tx, (job, pick, business), at).await,
+        Backup::NoBackup if !paused => {
+            // JOB-025: a close queues its own notice instead of promising more quotes.
+            if laftly_quotes::api::close_after_failed_pick(tx, job, at)
+                .await
+                .map_err(|_| PicksError::Quotes)?
+            {
+                return Ok(());
+            }
+            queue_lapsed_text(tx, (job, pick, business), at).await
+        }
         Backup::NoBackup | Backup::Done => Ok(()),
     }
 }

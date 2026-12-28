@@ -72,8 +72,8 @@
 {% for line in card.lines() %}<p>{{ line }}</p>{% endfor %}
 </section>
 {% endif %}
-{% if quotes.is_empty() %}
-<p id="no-quotes">No quotes yet. New quotes show up here as they come in, and {{ laftly_core::api::brand().display_name() }} texts you when the first one arrives.</p>
+{% if quotes.is_empty() && !self.just_closed() %}
+<p id="no-quotes">{% if live %}No quotes yet. New quotes show up here as they come in.{% else %}This request is closed. No quotes came in.{% endif %}</p>
 {% endif %}
 </div>
 <ol id="quotes" data-live="{{ live }}" class="quote-list">

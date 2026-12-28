@@ -81,7 +81,7 @@
   "scripts/prehandin_ally.py": "7b7a0f0e06b986a41e7b870896ae22dc618f7053fea57fe85ac16317dcf8e918",
   "scripts/progress.py": "6a31a132e709c974e5e71468a8e6fa8c212b753bad7501713250f39c0e5d08be",
   "scripts/quota_probe.py": "170dea64111ec1d981a89bbbb8189ac1451f17f097eb0c3afa8a141c40538895",
-  "scripts/run_named_mutants.py": "325ff572d79be0e8e1a23026cbfd81cd50b7671f743f1f550390bd4569ac4f59",
+  "scripts/run_named_mutants.py": "7b0798c23dddde68e26755ded53d7a413500ba003f0248bc8493e6c0c2ae0765",
   "scripts/smoke.sh": "ff71dd2b126b40acd8f1d7618902ec8616f53874365129ca85eb538e5646d54b",
   "scripts/split_arch_notes.py": "256084557f40e3477c12371319c80e5e7bad970e3fc8fd9e2d1b414e9e39f69b",
   "scripts/split_crate_doc.py": "9a01aead037ba1c4249fc076dce86987b731defd23e5a68ee8f72e7ba8595a17",

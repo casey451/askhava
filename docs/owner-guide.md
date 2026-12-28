@@ -40,7 +40,9 @@ Laftly is not a contractor and does not perform, bid on or supervise work. It pa
 5. **The business pays and gets the job.** The business pays an introduction fee by job size ($25, $75 or $199). Only once the payment succeeds (or a $0 fee applies, such as a first win) are her first name, job address and photos released to that business, with a masked call line. Her phone number is never given out.
 6. **Follow-up.** A check-in a few days later asks how it went, and her feedback is kept.
 
-Texting rules the system enforces for you: texts go only between 8 a.m. and 8 p.m. in the stricter of Arizona time and the time zone of the phone's area code. A text that is only an opt-out word, in English or Spanish (including "cancel"), stops all texts to that phone. "Cancel" alone never closes a job. Every text kind has a Spanish version.
+Most texts go out only when it is between 8 a.m. and 8 p.m. both in Arizona and in the time zone of the phone's area code. Overnight exceptions include 911 warnings, STOP, HELP and START replies, pick codes, direct replies within 15 minutes of an incoming text and certain emergency job updates. See [the full list of exceptions (QH-004)](spec/quiet-hours.md).
+
+A text that is only an opt-out word, in English or Spanish (including "cancel"), stops all texts to that phone. "Cancel" alone never closes a job. Every text kind has a Spanish version.
 
 Behind the scenes, a health check runs every 5 minutes, a nightly check looks for any difference in the money ledger, and the database is backed up. When something needs you, an alert is raised (section 4).
 
@@ -80,21 +82,21 @@ Only critical safety alerts are meant to break through Do Not Disturb; the email
 
 ## 5. Where each owner tool lives
 
-The owner home links to five pages: Category settings (`/owner/settings`), Sign-in methods (`/owner/security`), Problem reports (`/owner/problem-reports`), AI switch (`/owner/ai`) and Weekly digest (`/owner/digest`). Every other page is reached by typing its path. A change marked "code" needs an authenticator code or your passkey from the last 5 minutes; confirm at `/owner/step-up`.
+The owner home links to five pages: Category settings (`/owner/settings`), Sign-in methods (`/owner/security`), Problem reports (`/owner/problem-reports`), AI switch (`/owner/ai`) and Weekly digest (`/owner/digest`). For other pages, type the page path in your browser. Some paths in the table are used by buttons and forms. Use those controls on the page named in the description. For a change marked "code", confirm at `/owner/step-up` with an authenticator code or your passkey within 5 minutes before the change.
 
 | Path | What it is |
 |---|---|
 | `/owner/sign-in`, `/owner/sign-in/passkey` | Sign in with password and code, or with a passkey. |
 | `/owner/step-up`, `/owner/step-up/passkey` | Enter a fresh code or use your passkey; also "Sign out" (`/owner/sign-out`) and "Sign out everywhere" (`/owner/sign-out-everywhere`). |
 | `/owner/security`, `/owner/security/passkey/options`, `/owner/security/passkey`, `/owner/security/authenticator`, `/owner/security/authenticator/confirm`, `/owner/security/remove` | Your sign-in methods: add a passkey or an authenticator app, or remove one (code). Keep at least two; your paper recovery codes work only then. |
-| `/owner/security/password` | Change your password (code, then your current password). Every other device is signed out. Forgot it? Run `server reset-owner-password` on the server: a new password twice, then an authenticator code or one unused paper code (paper codes need two sign-in methods). |
+| `/owner/security/password` | Change your password (code, then your current password). Every other device is signed out. Forgot it? On the host, run `laftly-server reset-owner-password`. For a local build, run `server reset-owner-password`. Enter a new password twice, then an authenticator code or one unused paper code (paper codes need two sign-in methods). |
 | `/owner/home` | Owner home: the alerts and the sections below. |
 | `/owner/alert-ack` | "I've seen this alert" on the owner home. |
 | `/owner/call-homeowner` | "Call from the Laftly number" on a critical alert about a text: we ring you, read you the safety text, then connect you; she sees our number, never yours (code). |
-| `/owner/pause` | Pause or resume everything, a town, a trade, charging or texting. |
-| `/owner/fee-mode` | Switch the introduction fee between tiers and a flat fee per job type (code). |
-| `/owner/texting` | Homeowner texting on or off, the launch channel, and recording a number suspension or its end. |
-| `/owner/banner` | Hide the status banner. |
+| `/owner/pause` | On `/owner/home`, find "Pause or resume". Pause or resume everything, a town, a trade, charging or texting. |
+| `/owner/fee-mode` | On `/owner/home`, find "Introduction fee". Switch the introduction fee between tiers and a flat fee per job type (code). |
+| `/owner/texting` | On `/owner/home`, find "Homeowner texts". Homeowner texting on or off, the launch channel, and recording a number suspension or its end. |
+| `/owner/banner` | On `/owner/home`, find "Status banner". Hide the status banner. |
 | `/owner/settings` | Category settings: one switch per category (code). |
 | `/owner/category` | Each category switch on the settings page. |
 | `/owner/opt-out` | Record an opt-out you were told about, on the settings page. |

@@ -27,17 +27,17 @@ function addQuote(hash: string, minutes: number): void {
     FROM jobs.quote_token WHERE token_hash = decode('${hash}', 'hex')`);
 }
 
-/** A job in Quotes ready with one quote; returns the page path and the token's hash. */
-function seedQuotePage(): { path: string; hash: string } {
+/** An open job or a job in Quotes ready with one quote; returns the page path and the token's hash. */
+function seedQuotePage(status: "open" | "quotes_ready" = "quotes_ready"): { path: string; hash: string } {
   const token = randomBytes(32).toString("hex");
   const hash = createHash("sha256").update(token).digest("hex");
   psql(`WITH j AS (INSERT INTO jobs.job (status, emergency, created_at, status_at, timer_from)
-      VALUES ('quotes_ready', false, now(), now(), now()) RETURNING id),
+      VALUES ('${status}', false, now(), now(), now()) RETURNING id),
     n AS (UPDATE jobs.job_number_next SET next = next + 1 RETURNING next - 1 AS n),
     num AS (INSERT INTO jobs.job_number (number, job_id, issued_at) SELECT n.n, j.id, now() FROM n, j)
     INSERT INTO jobs.quote_token (job_id, salt, key_version, token_hash, issued_at)
       SELECT id, decode(md5(random()::text), 'hex'), 1, decode('${hash}', 'hex'), now() FROM j`);
-  addQuote(hash, 1);
+  if (status === "quotes_ready") addQuote(hash, 1);
   return { path: `/q/${token}`, hash };
 }
 
@@ -65,6 +65,23 @@ test("TD-SEC-62 PICK-009 A11Y-033 SEC-012: the quote page's script loads with no
   await expect(page.locator("#quotes li[data-number]")).toHaveCount(2);
   await expect(status).toHaveText("1 new quote added below.");
   expect(errors, "console errors").toEqual([]);
+});
+
+test("A11Y-033: closing before the first quote ends the wait and announces closure", async ({ page }) => {
+  await page.clock.install();
+  const { path, hash } = seedQuotePage("open");
+  await page.goto(path);
+  await expect(page.locator("#no-quotes")).toHaveText("No quotes yet. New quotes show up here as they come in.");
+  await expect(page.locator("#close-request")).toBeVisible();
+  psql(`UPDATE jobs.job SET status = 'closed', status_at = now()
+    WHERE id = (SELECT job_id FROM jobs.quote_token WHERE token_hash = decode('${hash}', 'hex'))`);
+  await page.clock.runFor(30_000);
+  const closed = "This request is closed. No quotes came in.";
+  await expect(page.locator("#quote-status")).toHaveText(closed);
+  await expect(page.locator("#no-quotes, #close-request, #updates")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#no-quotes")).toHaveText(closed);
+  await expect(page.locator("#quote-status")).toBeEmpty();
 });
 
 // The poller reads only headers on error. Chromium can leave the unused body

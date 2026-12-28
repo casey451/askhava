@@ -8,7 +8,7 @@
 //! and makes a new page pick with its own notice and window.
 //! Rows hold the quote's kept shown number, never its place on the page: a place moves when an
 //! earlier quote is confirmed later, and would then name another business.
-//! Requirements: PICK-008, PICK-044, PICK-046, PICK-047, SEC-014.
+//! Requirements: JOB-025, PICK-008, PICK-044, PICK-046, PICK-047, SEC-014.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -335,6 +335,11 @@ pub async fn backup_choice(
     if awaits_charge(status) {
         return Err(PicksError::Job);
     }
+    // JOB-025: ended_pick excludes replacements and homeowner pauses.
+    // The guarded update is idempotent even when a quote was already withdrawn.
+    let _marked = laftly_quotes::api::mark_unavailable(tx, (job, business), at)
+        .await
+        .map_err(|_| PicksError::Quotes)?;
     if paused || models::waiting_pick(tx, job).await?.is_some() {
         record(tx, pick, None, at).await?;
         return Ok(Backup::Done);
@@ -408,6 +413,18 @@ async fn backup_place(
     let backup = shown
         .into_iter()
         .find(|&(n, _)| i32::try_from(n) == Ok(named));
+    // PICK-053: an old backup can name a business without naming a package.
+    // Keep the manual choice open instead of rolling back the failed pick.
+    if let Some((_, who)) = backup {
+        let prices = laftly_quotes::api::quoted_prices(tx, job)
+            .await
+            .map_err(|_| PicksError::Quotes)?;
+        if prices.iter().any(|q| {
+            q.business == who && matches!(&q.price, Some(laftly_quotes::api::Price::Tiers(_)))
+        }) {
+            return Ok(None);
+        }
+    }
     let quotes: Vec<(Uuid, bool)> = page_quotes(tx, job)
         .await
         .map_err(|_| PicksError::Quotes)?

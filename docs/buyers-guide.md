@@ -46,7 +46,7 @@ None of these has been used for real. Every price is on record in this repositor
 | Railway, or Render | Hosting and database | `Dockerfile` only | About $20 to $35 a month, test and live together |
 | Backblaze B2 | Backups, photos, audit copy | Not built | Not recorded |
 | Twilio | Texts, masked calls, sign-in codes | Built, tested with a fake | $0.0083 a text plus about $0.004 carrier fee; $1.15 a month per number; calls $0.0085 in and $0.014 out a minute; $0.05 a code; texting registration $19.50 once and $1.50 a month |
-| SendGrid | Codes by email, through Twilio | Set up at Twilio, no code here | Not recorded |
+| SendGrid | Codes by email, through Twilio | Pending [account and setup in Twilio Verify](account-checklist.md#sendgrid-for-twilio-verify-email-test) | Not recorded |
 | Stripe | The introduction fee | Built, tested with a fake | 2.9% + 30¢ a charge, $15 a dispute |
 | Resend | Outgoing email. Incoming is not built | Built, tested with a fake | Free to 3,000 emails a month (100 a day), then $20 a month |
 | Anthropic (Claude) | Reads job text with contact details removed | Built, tested with a fake | $0.10 in and $0.50 out per million tokens (Haiku 5.5) |

@@ -124,14 +124,20 @@ async function refresh(list: HTMLElement, status: HTMLElement): Promise<number |
   // This merge runs on every fetch, including the last one that finds the job no longer live,
   // so the final state is shown before polling stops.
   const batch = merge(list, fresh);
-  if (batch.added > 0) {
+  const live = fresh.getAttribute("data-live") === "true";
+  if (batch.added > 0 || !live) {
     document.getElementById("no-quotes")?.remove();
   }
-  const line = summary(status, batch);
+  if (!live) {
+    document.getElementById("close-request")?.remove();
+    document.getElementById("updates")?.remove();
+  }
+  // Announce an empty request closing in the same status region as new quotes.
+  const closed = live ? null : page.getElementById("no-quotes");
+  const line = closed?.textContent ?? summary(status, batch);
   if (line !== "") {
     status.textContent = line;
   }
-  const live = fresh.getAttribute("data-live") === "true";
   list.dataset.live = String(live);
   return live ? POLL_MS : null;
 }
