@@ -145,7 +145,7 @@ Latest recorded [runner status](https://github.com/casey451/askhava/blob/b809a9c
 
 The cost of finishing is not recorded anywhere here.
 
-These 12 requirements have known runtime gaps and every task naming them in the current graph is DONE. Eleven were counted complete in the December 25 report; CARD-016 was added here after checking its wiring on December 28. They are not an exhaustive list, nor a claim that all 12 are currently counted verified. Many "none yet" rows above still need the same check.
+These 12 requirements have known runtime gaps and every task naming them in the current graph is DONE. The December 25 version of this page listed eleven; CARD-016 was added here after checking its wiring on December 28. They are not an exhaustive list, nor a claim that all 12 are currently counted verified. Many "none yet" rows above still need the same check.
 
 | Requirement | What is missing |
 |---|---|
