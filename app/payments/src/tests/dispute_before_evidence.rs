@@ -219,3 +219,97 @@ async fn every_money_event_before_the_evidence_row_is_resent(pool: PgPool) {
         .expect("rows");
     assert_eq!(rows, 0);
 }
+
+/// FEE-027: an inquiry is neither an opening nor a chargeback reversal. Replayed
+/// deliveries and a second update in the same state must leave refunds available.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn inquiry_updates_only_record_the_event_for_a_known_payment(pool: PgPool) {
+    let hooks = hooks(pool.clone());
+    let mut object = dispute_object(INTENT);
+    object["status"] = json!("warning_needs_response");
+    let created = "charge.dispute.created";
+    let answer = send(&hooks, "evt_FirstInquiry", created, object).await;
+    assert_eq!(answer, StatusCode::OK);
+    assert_eq!(stored(&pool).await, (0, 0, 0));
+
+    opened(&pool).await;
+    evidenced(&pool).await;
+    let updated = "charge.dispute.updated";
+    for (index, (kind, status)) in [
+        (created, "warning_needs_response"),
+        (updated, "warning_under_review"),
+        (updated, "warning_closed"),
+        ("charge.dispute.closed", "warning_closed"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let event = format!("evt_Inquiry{index}");
+        let mut object = dispute_object(INTENT);
+        object["status"] = json!(status);
+        for _ in 0..2 {
+            assert_eq!(
+                send(&hooks, &event, kind, object.clone()).await,
+                StatusCode::OK
+            );
+        }
+    }
+    assert_eq!(stored(&pool).await, (0, 4, 0));
+    let mut db = pool.acquire().await.expect("db");
+    assert!(
+        !crate::disputes::charge_disputed(&mut db, PICK)
+            .await
+            .expect("refund check")
+    );
+}
+
+/// FEE-027, FEE-050: a missing or unusable deadline blocks the refund but never
+/// authorizes submission. The first usable deadline wins, even across a replay.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn escalation_gets_its_first_real_deadline_only_once(pool: PgPool) {
+    use crate::disputes::{charge_disputed, disputes_of, list_disputes, mark_auto_submit};
+
+    opened(&pool).await;
+    evidenced(&pool).await;
+    let hooks = hooks(pool.clone());
+    let now = Timestamp::from_second(NOW).expect("clock");
+    let mut db = pool.acquire().await.expect("db");
+    let number = "dp_FakeL755";
+    for (index, due) in [None, Some(0), Some(NOW - 1), Some(NOW)]
+        .into_iter()
+        .enumerate()
+    {
+        let mut object = dispute_object(INTENT);
+        object["evidence_details"] = json!({"due_by": due});
+        object["status"] = json!("needs_response");
+        let event = format!("evt_Undated{index}");
+        let answer = send(&hooks, &event, "charge.dispute.funds_withdrawn", object).await;
+        assert_eq!(answer, StatusCode::OK);
+        assert!(charge_disputed(&mut db, PICK).await.expect("refund check"));
+        assert!(!mark_auto_submit(&mut db, number, now).await.expect("mark"));
+        let open = list_disputes(&mut db, now).await.expect("open");
+        assert_eq!(open.len(), 1);
+        assert_eq!(open[0].due_at, None);
+        assert!(!open[0].auto_submit);
+    }
+    for (index, days) in [7, 9].into_iter().enumerate() {
+        let mut object = dispute_object(INTENT);
+        object["status"] = json!("under_review");
+        object["evidence_details"] = json!({"due_by": NOW + days*86_400});
+        let event = format!("evt_Dated{index}");
+        let answer = send(&hooks, &event, "charge.dispute.updated", object).await;
+        assert_eq!(answer, StatusCode::OK);
+        let rows = disputes_of(&mut db, PICK).await.expect("disputes");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(
+            rows[0].due_at,
+            Timestamp::from_second(NOW + 7 * 86_400).ok()
+        );
+        assert_eq!(rows[0].amount_cents, 7500);
+        assert_eq!(
+            mark_auto_submit(&mut db, number, now).await.expect("mark"),
+            index == 0
+        );
+    }
+    assert_eq!(stored(&pool).await, (1, 6, 0));
+}

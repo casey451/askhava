@@ -151,12 +151,52 @@ async fn an_automatic_decline_cannot_mask_a_newer_manual_payment(pool: PgPool) {
     settle_manual(w, stripe).await;
 }
 
-/// PICK-048, FEE-016. Both callers saw no attempt. The first gets its create response
-/// only after the second has found the same intent, confirmed it and recorded the decline.
+/// A prior manual payment can become a decline at the payment layer's second check.
+/// The new automatic charge is ineligible, but the business still needs its manual repair window.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn a_decline_before_the_intent_lock_falls_back_for_both_callers(pool: PgPool) {
+async fn a_delayed_manual_decline_keeps_its_repair_window(pool: PgPool) {
+    use laftly_payments::api::{OffSessionCharge, charge_off_session};
+
     let w = ready(pool).await;
-    let mut stripe = FakeStripe::new(declined);
+    let mut stripe = FakeStripe::new(|| intent("requires_payment_method"));
+    stripe.press = Some(|| intent("processing"));
+    let press = w.press();
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &press, at(55)).await;
+    assert_eq!(manual, Ok(ChargeOutcome::Pending));
+    let calls = stripe.calls();
+    let charge = OffSessionCharge {
+        pick: press.pick,
+        business: press.business,
+        job: press.job,
+        amount_cents: press.amount_cents,
+        payment_method: press.payment_method,
+        emergency: press.emergency,
+        answer_filed: false,
+    };
+    let replay = charge_off_session(&w.pool, &stripe, &secret(), &charge, at(60)).await;
+    assert_eq!(replay, Ok(OffSessionOutcome::FellBack));
+    assert_eq!(stripe.calls(), calls);
+    let mut db = w.pool.acquire().await.expect("db");
+    assert!(matches!(
+        card_fix_window(&mut db, w.pick).await,
+        Ok(CardFixWindow::Running(_))
+    ));
+    assert_eq!(w.count(REPAIR_NOTICES).await, 1);
+}
+
+/// PICK-048, FEE-016. Both callers saw no attempt. The first gets its create response
+/// only after the second has found the same intent and attempted to charge it.
+async fn during_create(
+    pool: PgPool,
+    answer: fn() -> Answer,
+    expected: OffSessionOutcome,
+    manual: bool,
+) {
+    let w = ready(pool).await;
+    let mut stripe = FakeStripe::new(answer);
+    if manual {
+        stripe.press = Some(answer);
+    }
     stripe.delayed = Some(DelayedIntent {
         pick: w.pick,
         created: tokio::sync::Notify::new(),
@@ -169,16 +209,56 @@ async fn a_decline_before_the_intent_lock_falls_back_for_both_callers(pool: PgPo
         () = delay.created.notified() => {},
         _ = &mut first => panic!("first caller never reached intent creation"),
     }
-    let fallback = AutoConfirmed::Tried(OffSessionOutcome::FellBack);
-    assert_eq!(w.run(&stripe, PickProof::PageCode).await, fallback);
+    let result = AutoConfirmed::Tried(expected);
+    let channel = if manual {
+        let manual_press = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(60)).await;
+        assert_eq!(manual_press, Ok(ChargeOutcome::StripeDown));
+        "on_session"
+    } else {
+        assert_eq!(w.run(&stripe, PickProof::PageCode).await, result);
+        "off_session"
+    };
     delay.release.notify_one();
-    assert_eq!(first.await, fallback);
+    assert_eq!(first.await, result);
     assert_eq!(
         stripe.calls(),
         [
             "create 7500".to_owned(),
-            format!("off_session {} pi_FakeT209 {CARD}", key(w.pick, 1))
+            format!("{channel} {} pi_FakeT209 {CARD}", key(w.pick, 1))
         ]
     );
     assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_decline_before_the_intent_lock_falls_back_for_both_callers(pool: PgPool) {
+    during_create(pool, declined, OffSessionOutcome::FellBack, false).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_success_before_the_intent_lock_is_paid_for_both_callers(pool: PgPool) {
+    let charged = OffSessionOutcome::Charged("pi_FakeT209".to_owned());
+    during_create(pool, succeeded, charged, false).await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unreachable_automatic_attempt_keeps_both_callers_waiting(pool: PgPool) {
+    during_create(
+        pool,
+        || Err(AdapterError::NotSent),
+        OffSessionOutcome::Undecided,
+        false,
+    )
+    .await;
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn an_unreachable_manual_attempt_prevents_an_automatic_retry(pool: PgPool) {
+    during_create(
+        pool,
+        || Err(AdapterError::NotSent),
+        OffSessionOutcome::FellBack,
+        true,
+    )
+    .await;
 }

@@ -420,11 +420,11 @@ pub trait PaymentsAdapter {
     /// Older test adapters keep their scripted refund behavior.
     fn send_pick_refund(
         &self,
-        key: &IdempotencyKey,
+        idempotency: &IdempotencyKey,
         intent: &str,
         _expected: (&str, i64),
     ) -> impl Future<Output = Result<StripeRefund, AdapterError>> + Send {
-        self.send_refund(key, intent)
+        self.send_refund(idempotency, intent)
     }
 
     /// FEE-026: re-reads the Refund `re_…` with Stripe's status now. The provided body
@@ -833,11 +833,11 @@ impl PaymentsAdapter for StripePayments {
 
     async fn send_pick_refund(
         &self,
-        key: &IdempotencyKey,
+        idempotency: &IdempotencyKey,
         intent: &str,
         expected: (&str, i64),
     ) -> Result<StripeRefund, AdapterError> {
-        refund_recovery::send(self, key, intent, expected).await
+        refund_recovery::send(self, idempotency, intent, expected).await
     }
 
     async fn read_refund(&self, id: &str) -> Result<StripeRefund, AdapterError> {
@@ -909,6 +909,8 @@ impl StripePayments {
 mod tests {
     //! The two Confirm-page calls against a one-request scripted vendor that records the
     //! request (FEE-014); fake data only.
+
+    mod reconciliation;
 
     use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
     use std::net::{TcpListener, TcpStream};

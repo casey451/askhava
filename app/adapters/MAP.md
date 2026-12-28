@@ -15,6 +15,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/payments.rs`: The payments adapter: every call the app makes to Stripe, behind one trait.
 - `src/payments/cancel.rs`: Cancels an unconfirmed Stripe payment under its retry key.
 - `src/payments/refund_recovery.rs`: Recovers a lost refund answer after the provider forgets a request key.
+- `src/payments/tests/reconciliation.rs`: Checks charge, dispute and refund reconciliation against a local scripted vendor.
 - `src/refusal.rs`: Says which adapter errors prove that a message never left, so sending again is safe.
 - `src/resend_config.rs`: Reads the Resend email settings once, when a program starts.
 - `src/signatures.rs`: Checks the signature of every incoming webhook before any other code sees it.

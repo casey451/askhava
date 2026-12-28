@@ -17,9 +17,9 @@ use std::sync::Mutex;
 use jiff::Timestamp;
 use laftly_adapters::api::{AdapterError, Charge, IdempotencyKey, PaymentIntent, PaymentsAdapter};
 use laftly_payments::api::{
-    ChargePage, MISMATCH_ALERT, MoneyEventError, MoneyTotals, PAGE_SIZE, RECONCILE_GAP_ALERT,
-    REFUND_MISMATCH_ALERT, REFUND_UNCONFIRMED_ALERT, ReconcileReport, ReconcileStripe,
-    StripeCharge, StripeRefund, reconcile,
+    ChargePage, EntryKind, LedgerEntry, MISMATCH_ALERT, MoneyEventError, MoneyTotals, NewEntry,
+    PAGE_SIZE, RECONCILE_GAP_ALERT, REFUND_MISMATCH_ALERT, REFUND_UNCONFIRMED_ALERT,
+    ReconcileReport, ReconcileStripe, StripeCharge, StripeRefund, ledger_append, reconcile,
 };
 use secrecy::SecretString;
 use sqlx::PgPool;
@@ -37,6 +37,7 @@ struct FakeStripe {
     reads: Mutex<Vec<i64>>,
     down_after: Mutex<Option<usize>>,
     read_status: Mutex<Option<&'static str>>,
+    read_override: Mutex<Option<(&'static str, &'static str)>>,
     refund_reports: Mutex<Option<(i64, &'static str)>>,
 }
 
@@ -78,12 +79,17 @@ impl PaymentsAdapter for FakeStripe {
 
     async fn read_refund(&self, id: &str) -> Result<StripeRefund, AdapterError> {
         let status = (*self.read_status.lock().expect("lock")).ok_or(AdapterError::NotSent)?;
+        let (refund, intent) = self
+            .read_override
+            .lock()
+            .expect("lock")
+            .unwrap_or((id, "pi_FakeT334p001"));
         Ok(StripeRefund {
-            id: id.to_owned(),
+            id: refund.to_owned(),
             status: status.to_owned(),
             amount: Some(7500),
             currency: Some("usd".to_owned()),
-            payment_intent: Some("pi_FakeT334p001".to_owned()),
+            payment_intent: Some(intent.to_owned()),
         })
     }
 
@@ -660,4 +666,107 @@ async fn a_replacement_after_a_reversal_is_booked_once(pool: PgPool) {
     }
     assert_eq!(entries(&pool, "refund").await, 2);
     assert_eq!(entries(&pool, "refund-reversal").await, 1);
+}
+
+/// FEE-030: a smaller dashboard total is a discrepancy, not proof of a reversal.
+/// Neither the pick's intent nor an extra charge has a local refund to verify.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn smaller_dashboard_totals_without_local_refunds_stay_open(pool: PgPool) {
+    picks(&pool, 1, false).await;
+    let pick: Uuid = sqlx::query_scalar("SELECT pick_id FROM payments.pick_intent")
+        .fetch_one(&pool)
+        .await
+        .expect("pick");
+    let stripe = FakeStripe::default();
+    for mut c in [own(1), charge("extra", "extra")] {
+        c.pick = Some(pick);
+        c.refunded_cents = 2000;
+        stripe.add(NOW, c);
+    }
+    let first = run(&pool, &stripe, night(0)).await;
+    assert!(first.matched(), "{first:?}");
+    assert_eq!(first.ledger.refunded, 4000);
+    for (_, c) in stripe.charges.lock().expect("lock").iter_mut() {
+        c.refunded_cents = 1000;
+    }
+    let next = run(&pool, &stripe, night(1)).await;
+    assert_eq!((next.open, next.failed, next.refunded), (2, 0, 0));
+    assert_eq!((next.stripe.refunded, next.ledger.refunded), (2000, 4000));
+    assert_eq!(entries(&pool, "refund").await, 2);
+    assert_eq!(entries(&pool, "refund-reversal").await, 0);
+}
+
+/// FEE-026: neither another refund nor another intent settles a cancellation.
+/// The matching cancellation alone reverses the stored refund.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn only_a_matching_cancellation_reverses_a_refund(pool: PgPool) {
+    picks(&pool, 1, true).await;
+    evidence(&pool).await;
+    let stripe = FakeStripe::default();
+    stripe.add(NOW, own(1));
+    assert_eq!(run(&pool, &stripe, night(0)).await.refunded, 1);
+    stripe.charges.lock().expect("lock")[0].1.refunded_cents = 0;
+    *stripe.read_status.lock().expect("lock") = Some("canceled");
+    let stored = "SELECT count(*) FROM payments.refund WHERE status = $1";
+    for (day, refund, intent) in [
+        (1, "re_other", "pi_FakeT334p001"),
+        (2, "re_FakeT334p001", "pi_other"),
+    ] {
+        *stripe.read_override.lock().expect("lock") = Some((refund, intent));
+        let report = run(&pool, &stripe, night(day)).await;
+        assert_eq!((report.open, report.refunded), (1, 0));
+        assert_eq!(scalar(&pool, stored, "succeeded").await, 1);
+        assert_eq!(entries(&pool, "refund-reversal").await, 0);
+    }
+    *stripe.read_override.lock().expect("lock") = None;
+    let last = run(&pool, &stripe, night(3)).await;
+    assert!(last.matched(), "{last:?}");
+    assert_eq!((last.open, last.refunded), (0, 0));
+    assert_eq!(scalar(&pool, stored, "canceled").await, 1);
+    assert_eq!(entries(&pool, "refund-reversal").await, 1);
+}
+
+/// FEE-028: simulate a ledger with mixed key scopes. A charge-keyed refund and
+/// a pick-keyed reversal cancel in cents, but the pick's original refund key is
+/// still free. A later refund must use it so another writer can identify it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_charge_keyed_refund_does_not_consume_the_first_pick_refund_key(pool: PgPool) {
+    picks(&pool, 1, false).await;
+    let (pick, job): (Uuid, Uuid) =
+        sqlx::query_as("SELECT pick_id, job_id FROM payments.pick_intent")
+            .fetch_one(&pool)
+            .await
+            .expect("pick");
+    let mut c = own(1);
+    let original = LedgerEntry::new(NewEntry {
+        kind: EntryKind::Refund,
+        business: Some(BUSINESS),
+        job: Some(job),
+        amount_cents: 1200,
+        stripe_id: Some(&c.payment_intent),
+        idempotency_key: &format!("reconcile.refund.{}", c.id),
+    })
+    .expect("charge refund");
+    let reversal = original
+        .reversal(&format!("refund-reversal.{pick}.re_earlier"))
+        .expect("reversal");
+    let mut db = pool.acquire().await.expect("db");
+    ledger_append(&mut db, &original)
+        .await
+        .expect("append refund");
+    ledger_append(&mut db, &reversal)
+        .await
+        .expect("append reversal");
+    drop(db);
+    c.refunded_cents = 2200;
+    let stripe = FakeStripe::default();
+    stripe.add(NOW, c);
+    for day in [0, 1] {
+        let report = run(&pool, &stripe, night(day)).await;
+        assert!(report.matched(), "{report:?}");
+        assert_eq!((report.ledger.refunded, report.refunded), (2200, 0));
+    }
+    let key = "SELECT amount_cents FROM payments.ledger_entry WHERE idempotency_key = $1";
+    assert_eq!(scalar(&pool, key, &format!("refund.{pick}")).await, 2200);
+    assert_eq!(entries(&pool, "refund").await, 2);
 }
