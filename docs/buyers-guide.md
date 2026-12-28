@@ -10,7 +10,7 @@ What exists is the software, its tests and its written rules. There are no custo
 
 ## What a buyer can verify today
 
-Run the [demo](../README.md#see-it-running) to inspect sample jobs and quotes. Compare those examples with the [browser tests](test-evidence.md) and the [list of disconnected features](status.md#built-and-tested-but-not-connected-yet). Before relying on the operating costs or recovery plan, ask for a hosted trial, a restore on a second machine and results from the actual providers. None of those trials has happened yet.
+Run the [demo](../README.md#see-it-running) to inspect sample jobs and quotes. Compare those examples with the [browser tests](test-evidence.md) and the [list of remaining integration gaps](status.md#built-with-gaps-in-how-the-parts-are-reached-or-used). Before relying on the operating costs or recovery plan, ask for a hosted trial, a restore on a second machine and results from the actual providers. None of those trials has happened yet.
 
 ## Where to look
 
