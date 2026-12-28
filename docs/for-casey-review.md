@@ -2,6 +2,10 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Runner input checks (D-7710, December 27, 2026)
+
+Unreadable transcript lines cannot supply review evidence. The runner still reads later records, ignores negative and non-integer token counts, and distinguishes an absent task list from an empty one. Approval and spending rules stay in place.
+
 ## Published migration order (D-7709, December 27, 2026)
 
 You approved a separate scheduling correction. I split out the offline timing calculation so the account work no longer puts older database changes behind newer ones. The full exercise still waits for the drivers and approvals and remains required in all three rounds. No database change is needed.

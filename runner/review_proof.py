@@ -122,12 +122,8 @@ def read(path: str) -> Transcript:
     texts: list[str] = []
     results: list[str] = []
     order: list[tuple[str, str]] = []
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        message = record.get("message") if isinstance(record, dict) else None
+    for record in verify.transcript_records(lines):
+        message = record.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         for block in content if isinstance(content, list) else []:
             if not isinstance(block, dict):
@@ -154,12 +150,8 @@ def _quiet_calls(lines: list[str]) -> list[tuple[int, str]]:
     """T897: only unique assistant Bash calls with one later successful user result."""
     calls: dict[str, list[tuple[int, str] | None]] = {}
     results: dict[str, list[bool]] = {}
-    for line in lines:
-        try:
-            record = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(record, dict) or not isinstance(message := record.get("message"), dict):
+    for record in verify.transcript_records(lines):
+        if not isinstance(message := record.get("message"), dict):
             continue
         content = message.get("content")
         for block in content if isinstance(content, list) else []:
