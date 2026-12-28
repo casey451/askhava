@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The late journeys, each alone (D-6860, T973): every spec file of Playwright's `late` project runs in
 # its own `npx playwright test --project late --no-deps <file>` invocation against its own new, empty
-# database `<DATABASE_URL's name>_late_<n>`, which tests/e2e/webserver.ts migrates; each invocation
+# database `<DATABASE_URL's name>_late_<run>_<n>`, which tests/e2e/webserver.ts migrates; each invocation
 # also gets its own scratch directory and so a fresh, forward-only test clock and new per-run secrets.
 # No journey sees another spec's rows, rate-limit counts (counted on the real hour, D-5998), queued
 # mail or moved clock. Ci's E2e job runs `--project main` once and then this script, so a worker
@@ -21,6 +21,8 @@ name="${name%%\?*}"
 [[ "$name" =~ ^[a-z_][a-z0-9_]{0,40}$ ]] || { echo "unsafe database name in DATABASE_URL" >&2; exit 1; }
 work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
+# Local runs can share a cluster. CREATE must succeed before we own a database.
+run_id="$(python3 -I -c 'import secrets; print(secrets.token_hex(5))')" || exit 1
 reporters="list,json"
 [ -z "${CI:-}" ] || reporters="list,github,json"
 
@@ -58,8 +60,10 @@ print("passed %d" % stats["expected"])
 
 # Runs one late spec ($2) on new database number $1; returns non-zero on any failure.
 run_one() {
-  local n="$1" spec="$2" db="${name}_late_$1" rc=0 start
-  psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)" \
+  local n="$1" spec="$2" db="${name}_late_${run_id}_$1" rc=0 start
+  # PostgreSQL truncates identifiers longer than 63 bytes.
+  [ "${#db}" -le 63 ] || return 1
+  psql "$DATABASE_URL" -q -v ON_ERROR_STOP=1 \
     -c "CREATE DATABASE ${db}" || return 1
   start=$(date +%s)
   echo "::group::late ${n}: ${spec} (database ${db})"

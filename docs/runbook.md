@@ -159,8 +159,11 @@ export key (PRIV-024).
 **Before you start, have these on the owner's computer.** Use one with disk
 encryption on, since step 4 makes a plain copy of the whole database.
 
-- The repository at the version that was live, for
-  `scripts/bootstrap_roles.sql` and the program.
+- The release history and the repository for the export and target
+  releases. Check which migrations had finished when the dump began.
+  Use a replay program compatible with that schema. Replay queries the
+  restored tables immediately, without applying later migrations. If
+  compatibility is uncertain, have the developer check it before replay.
 - The `laftly-server` program: build the image (`docker build -t laftly .`)
   or build it from source (README).
 - `age`, and PostgreSQL 16's client tools (`psql`, `pg_restore`). The
@@ -292,13 +295,24 @@ nothing makes a second copy of them yet.
    This check covers existing rows only. Review outstanding tasks that
    could recreate mail sent since the backup too.
 
-   Switch web and worker to the restored database (OPS-014). Start web
-   only. Check that `/healthz` reports `database` as `up` and the worker
+   Switch web and worker to the restored database (OPS-014). Set
+   `LAFTLY_DATABASE_URL` on web, worker and migrate, and point
+   `LAFTLY_MIGRATION_DATABASE_URL` on migrate and
+   `LAFTLY_BACKUP_DATABASE_URL` on worker at that same database with
+   their own roles. Check pending migrations and queued tasks against
+   the target release (deploy guide section 6). Run that release's
+   `laftly-server migrate` before starting either program. Stop on error.
+
+   Keep public access and vendor webhooks blocked at the host until
+   step 12. Allow operator access only. If the host cannot do this,
+   arrange isolation with the developer before starting web. The two
+   pauses alone leave intake open. Start web only.
+   Check that `/healthz` reports `database` as `up` and the worker
    state is known. A backlog over 10 minutes old can give a 503 with
    `worker` marked `down`. Check the owner portal and turn on both charging
    and texting pauses again. The backup restored their earlier values.
-   Once both pauses are confirmed, start the worker. Wait for the queue
-   to catch up and `/healthz` to return 200 before continuing.
+   Confirm both pauses. Keep the worker stopped through the opt-out
+   check.
 10. Opt-out check before ending the pause: `server replay` rebuilds only from
     Twilio's sent log and Stripe's charges
     (`app/server/src/registry_recovery.rs:91`), never opt-outs (OPS-015,
@@ -307,7 +321,9 @@ nothing makes a second copy of them yet.
     email and web opt-outs received in the same window (the email provider's
     inbound log, the help-page messages), and check each number against the
     suppression list. Record any missing one with `/owner/opt-out` before
-    texting resumes.
+    texting resumes. If records are incomplete, stop for review.
+    Then start the worker. Wait for the queue to catch up and
+    `/healthz` to return 200 before continuing.
 11. If step 6 put v1 back: redo the rotation (section 9, steps 2 to 5),
     then drop v1.
 12. Review the run's entries in `recovery.replay_item` with the owner (OPS-019).
@@ -319,8 +335,10 @@ nothing makes a second copy of them yet.
     uncertain deliveries on hold and do not send replacements.
     Before reopening intake, check for gaps or redactions in the log that
     could hide request numbers. A number mentioned in the message can also
-    move the next number higher than necessary. You can end the pauses after
-    accounting for gaps and reviewing the list.
+    move the next number higher than necessary. Account for gaps, review
+    the list and recheck opt-outs through cutover. Only then end the pauses
+    and reopen public access and webhooks. Verify that the next
+    nightly export succeeds against the restored database.
     Record the drill or restore in the proof log of `docs/deploy.md`:
     snapshot time, restore time, data-loss window and the no-double-send
     and no-double-charge result.

@@ -54,7 +54,7 @@
 <button type="submit" id="final-pick">Pick #{{ quote }}</button>
 <p id="terms-line" lang="{{ terms.0 }}">{{ terms.1 }} <a href="/terms">{{ terms.2 }}</a></p>
 </form>
-<p>or reply {{ quote }} YES</p>
+<p>or reply {{ quote }} YES{% if package.is_some() %} to get a link. Use the link to choose a package.{% endif %}</p>
 <p><a href="/q/{{ token }}?#quote-{{ quote }}">Go back</a></p>
 {% endif %}
 {% endblock %}

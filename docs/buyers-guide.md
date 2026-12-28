@@ -4,7 +4,9 @@ December 26, 2026. For someone deciding whether to take over Laftly, and the eng
 
 ## What it is, and what it isn't
 
-Laftly passes a homeowner's repair request to local businesses in Lake Havasu City, Arizona, and charges the chosen business a fixed fee. What exists is the software, its tests and its written rules. There are no customers, no income, no running service, no vendor accounts and no company yet. The product is unfinished: [status.md](status.md) says exactly what works and what doesn't.
+Laftly passes a homeowner's repair request to local businesses in Lake Havasu City, Arizona. The chosen business pays $25, $75 or $199 by job size when it confirms. [The fee rules](spec/fees.md) exempt eligible first wins, qualifying repeat customers and certain job types.
+
+What exists is the software, its tests and its written rules. There are no customers, no income, no running service, no vendor accounts and no company yet. The product is unfinished: [status.md](status.md) says exactly what works and what doesn't.
 
 ## What a buyer can verify today
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT started_at, report FROM payments.reconcile_progress WHERE step = $1",
+  "query": "SELECT started_at, report, listing_cursors FROM payments.reconcile_progress WHERE step = $1",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "report"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "listing_cursors",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "payments.reconcile_progress",
+            "name": "listing_cursors"
+          }
+        }
       }
     ],
     "parameters": {
@@ -33,8 +44,9 @@
     },
     "nullable": [
       false,
+      true,
       true
     ]
   },
-  "hash": "11db3437025403e9f664da4571447b88c32e81b47551f971f43111a88c6f5136"
+  "hash": "7f116dd1fb2995e8ef590d866bae7bfcb337c9f23fb246889602f5f260694c93"
 }
