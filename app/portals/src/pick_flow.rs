@@ -501,16 +501,14 @@ where
     let csrf = csrf_token(&jar).unwrap_or_default();
     let given = posted_tier(&jar, &raw, form.quote, &form.tier);
     let found = pickable(&flow, &raw, &form).await;
-    if let (
-        Ok(Pickable::Open {
+    if form.share != "yes"
+        && let Ok(Pickable::Open {
             job,
             request,
             bound,
             backups,
             ..
-        }),
-        false,
-    ) = (&found, form.share == "yes")
+        }) = &found
     {
         let place = (*job, *request, bound);
         let view = review_view(&flow, place, (form.quote, given), (raw, csrf)).await;
@@ -1155,12 +1153,11 @@ async fn pickable<V>(
     let request = job_number(&mut db, job)
         .await
         .map_err(|_| failed("number"))?;
-    let backups = quotes
-        .iter()
-        .filter(|q| q.number != quote)
-        .filter_map(|q| bound_at(&quotes, &arrival, (q.number, "")).filter(|b| b.open))
-        .map(|b| (b.number, b.place))
-        .collect();
+    let backups = if form.chooses_backup() && quotes.len() > 1 {
+        automatic_backups(&mut db, job, quote, &quotes, &arrival).await?
+    } else {
+        Vec::new()
+    };
     Ok(Pickable::Open {
         job,
         request,
@@ -1168,6 +1165,26 @@ async fn pickable<V>(
         backups,
         quotes,
     })
+}
+
+/// PICK-053: a backup names a quote, never a package. Use the same choices
+/// for the review and the final press, including posts from older pages.
+async fn automatic_backups(
+    db: &mut sqlx::PgConnection,
+    job: Uuid,
+    quote: usize,
+    quotes: &[Numbered],
+    arrival: &[Uuid],
+) -> Result<Vec<(usize, usize)>, StatusCode> {
+    let packages = quote_packages(db, job, quotes)
+        .await
+        .map_err(|_| failed("backup packages"))?;
+    Ok(quotes
+        .iter()
+        .filter(|q| q.number != quote && !packages.iter().any(|(n, _)| *n == q.number))
+        .filter_map(|q| bound_at(quotes, arrival, (q.number, "")).filter(|b| b.open))
+        .map(|b| (b.number, b.place))
+        .collect())
 }
 
 /// The businesses of `quotes` in arrival order, whose places `picks`' page calls resolve.
@@ -1226,15 +1243,26 @@ struct Bound {
 trait Posted {
     /// `(quote, business)` as posted.
     fn posted(&self) -> (usize, &str);
+
+    /// Only review and final Pick forms need the available backup quotes.
+    fn chooses_backup(&self) -> bool;
 }
 
 impl Posted for PickForm {
+    fn chooses_backup(&self) -> bool {
+        true
+    }
+
     fn posted(&self) -> (usize, &str) {
         (self.quote, &self.business)
     }
 }
 
 impl Posted for CodeForm {
+    fn chooses_backup(&self) -> bool {
+        false
+    }
+
     fn posted(&self) -> (usize, &str) {
         (self.quote, &self.business)
     }

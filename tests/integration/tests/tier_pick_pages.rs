@@ -376,6 +376,34 @@ async fn td_fee_70_package_two_reaches_the_confirm_page(pool: PgPool) {
     assert!(confirm.contains("Confirm and pay $75"));
 }
 
+/// PICK-047, PICK-053: an automatic backup must not decide a package for the homeowner.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn only_a_quote_without_packages_can_be_an_automatic_backup(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, token) = ready(&mut db).await;
+    let mut page = Page::new(&pool, token);
+    let plus = radio(&page.quote_page("").await, 2);
+    let (_, tiered) = page.post("", &[("quote", "1"), ("tier", &plus)]).await;
+    assert!(tiered.contains(r#"<option value="2">Quote #2</option>"#));
+
+    let (_, firm) = page.post("", &[("quote", "2")]).await;
+    assert!(firm.contains("Amount: $190"));
+    assert!(!firm.contains(r#"name="backup""#));
+
+    // A stale review may still offer quote 1. It cannot bind that choice.
+    let posted = [("quote", "2"), ("backup", "1"), ("share", "yes")];
+    let (status, code) = page.post("/pick", &posted).await;
+    assert_eq!(status, StatusCode::OK, "{code}");
+    let backup = sqlx::query_scalar::<_, Option<i32>>(
+        "SELECT backup_quote FROM picks.backup_choice WHERE job_id = $1 AND for_quote = 2",
+    )
+    .bind(job)
+    .fetch_one(&mut *db)
+    .await
+    .expect("recorded choice");
+    assert_eq!(backup, None);
+}
+
 /// PICK-002, PICK-017, PICK-053: the review step says what the quote costs: the chosen package's
 /// price alone, a firm quote's amount, and both again when the share box comes back unticked. A
 /// Spanish request reads it in Spanish.
