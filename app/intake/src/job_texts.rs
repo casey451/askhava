@@ -149,7 +149,9 @@ pub struct JobText {
     pub version: i32,
     /// One of [`JOB_TEXT_TEMPLATES`].
     pub template: &'static str,
-    /// The numbers the template needs: `job`, and for TXT-042 `quoted` and `count`.
+    /// Template values include the request number and TXT-042's quote counts.
+    /// An immediate JOB-025 close also carries `pick` and `business` UUIDs for the
+    /// PICK-046 email fallback only. Neither ID belongs in the closure text.
     pub values: Value,
 }
 
@@ -261,7 +263,7 @@ pub async fn job_text_step(
                 done_by_email(db, keys, text, (contact, &language), now).await?;
             } else if matches!(text.template, CHECK_IN_DAY3 | CHECK_IN_DAY14) {
                 check_in_by_email(db, keys, text, (contact, &language), now).await?;
-            } else if text.template == PICK_LAPSED_TEMPLATE {
+            } else if text.template == PICK_LAPSED_TEMPLATE || closed_by_lapse(text) {
                 lapsed_by_email(db, keys, text, (contact, &language), now).await?;
             }
             return Ok(JobTextStep::Skipped(skip));
@@ -440,6 +442,14 @@ pub(crate) async fn first_quote_now(
     }
 }
 
+/// JOB-025, PICK-046: only an immediate close after a failed pick carries both IDs.
+/// Ordinary closures stay text-only. The lapse notice goes to the contact email.
+fn closed_by_lapse(text: &JobText) -> bool {
+    text.template == "closed_no_quote_left"
+        && id_value(&text.values, "pick").is_some()
+        && id_value(&text.values, "business").is_some()
+}
+
 /// PICK-046, CON-028, CON-021, PRIV-004: PICK-046's text could not go, so with
 /// the postal line set and an email on file (read before the transaction: the vault refuses one)
 /// one [`PICK_LAPSED_EMAIL`] keyed on the job and the pick, in one transaction with its link
@@ -463,12 +473,7 @@ async fn lapsed_by_email(
         return Ok(());
     }
     let language = language_from_code(language);
-    let (name, lines) = lapsed_parts(&mut tx, text, language, now).await?;
-    let link = if lines.is_empty() {
-        None
-    } else {
-        Some(quote_link(&mut tx, keys, text.job, now).await?)
-    };
+    let (name, link) = lapse_email_parts(&mut tx, keys, text, language, now).await?;
     let manage = MANAGE.to_string();
     let to = Recipient {
         id: contact,
@@ -479,6 +484,7 @@ async fn lapsed_by_email(
     let notice = Notice::PickLapsed {
         business: &name,
         quotes_link: link.as_deref(),
+        closed: closed_by_lapse(text),
     };
     let subject = [text.job, pick];
     let email = NewEmail {
@@ -496,6 +502,27 @@ async fn lapsed_by_email(
             .map_err(database_failure(IntakeError::Database))?;
     }
     Ok(())
+}
+
+/// JOB-025, PICK-046: a closed request needs only the business name. Issue a
+/// quote-page link only when the homeowner still has a choice.
+async fn lapse_email_parts(
+    tx: &mut PgConnection,
+    keys: &JobTextKeys,
+    text: &JobText,
+    language: Language,
+    now: Timestamp,
+) -> Result<(String, Option<String>), IntakeError> {
+    if closed_by_lapse(text) {
+        return Ok((event_business_name(tx, text, language).await?, None));
+    }
+    let (name, lines) = lapsed_parts(tx, text, language, now).await?;
+    let link = if lines.is_empty() {
+        None
+    } else {
+        Some(quote_link(tx, keys, text.job, now).await?)
+    };
+    Ok((name, link))
 }
 
 /// PICK-046, TXT-034: require a checked footer and a contact email on file
@@ -533,7 +560,9 @@ pub(crate) async fn quote_link(
 /// QH-004: PICK-046's and PICK-047's texts of a job the homeowner chose as an
 /// emergency may go outside the window; the choice is read from the job now, never from the event.
 async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
-    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE) {
+    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE)
+        && !closed_by_lapse(text)
+    {
         return Ok(false);
     }
     let row = current(db, text.job).await.map_err(|_| IntakeError::Job)?;
@@ -960,6 +989,7 @@ pub fn job_text_body(
         .chain(
             text.values["business"]
                 .as_str()
+                .filter(|_| text.template != "closed_no_quote_left")
                 .map(|b| ("business", b.to_owned())),
         )
         .chain(link.map(|l| ("link", l.to_owned())))
@@ -970,6 +1000,19 @@ pub fn job_text_body(
         .map_err(|_| IntakeError::Template)
 }
 
+/// PICK-045, PICK-046: use the public name or a generic description, never the event's UUID.
+async fn event_business_name(
+    tx: &mut PgConnection,
+    text: &JobText,
+    language: Language,
+) -> Result<String, IntakeError> {
+    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
+    let names = public_names(tx, &[business])
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(name_or(&names, business, picked_name(language)).to_owned())
+}
+
 /// PICK-045: render the selected business's public name, never the event's UUID as text.
 async fn done_body(
     tx: &mut PgConnection,
@@ -977,16 +1020,12 @@ async fn done_body(
     language: Language,
     template: &str,
 ) -> Result<String, IntakeError> {
-    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
-    let names = public_names(tx, &[business])
-        .await
-        .map_err(|_| IntakeError::Database)?;
-    let name = name_or(&names, business, picked_name(language));
+    let name = event_business_name(tx, text, language).await?;
     render(
         template,
         language,
         language == Language::Es,
-        &[("business", name)],
+        &[("business", &name)],
     )
     .map(|t| t.body)
     .map_err(|_| IntakeError::Template)

@@ -433,16 +433,28 @@ async fn job_025_last_quote_lapsing_after_windows_end_closes_at_lapse(pool: PgPo
     let row = current(&mut db, job).await.expect("job");
     assert_eq!(row.status.code(), "closed");
     assert_eq!(row.status_at, due);
-    let notes: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM core.task WHERE kind = $1 AND payload->>'job' = $2 \
+    let notes: Vec<Value> = sqlx::query_scalar(
+        "SELECT payload->'values' FROM core.task WHERE kind = $1 AND payload->>'job' = $2 \
          AND payload->>'template' = 'closed_no_quote_left'",
     )
     .bind(TEXT_KIND)
     .bind(job.to_string())
-    .fetch_one(&mut *db)
+    .fetch_all(&mut *db)
     .await
     .expect("closing notes");
-    assert_eq!(notes, 1);
+    let pick: Uuid = sqlx::query_scalar("SELECT id FROM picks.pick WHERE job_id = $1")
+        .bind(job)
+        .fetch_one(&mut *db)
+        .await
+        .expect("expired pick");
+    let number = laftly_jobs::api::job_number(&mut db, job)
+        .await
+        .expect("job number");
+    assert_eq!(
+        notes,
+        [serde_json::json!({"job": number, "pick": pick, "business": business(1)})]
+    );
+    assert!(events(&mut db, pick, "pick_lapsed").await.is_empty());
 }
 
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]

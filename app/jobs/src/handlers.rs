@@ -17,7 +17,7 @@ use sqlx::types::Uuid;
 
 use crate::models::{self, JobsError};
 use crate::rules::{CheckIn, Contact, Reply, Windows, WindowsEnd, after_windows, connected_move};
-use crate::service::{apply, job_number, move_to};
+use crate::service::{apply_with_lapse, job_number, move_to};
 use crate::status::JobStatus;
 
 /// The `core.task` kind of a homeowner text a job event asks for.
@@ -28,7 +28,7 @@ const ALL_QUOTES_IN: &str = "all_quotes_in";
 const CLOSED_NONE_LEFT: &str = "closed_no_quote_left";
 
 /// Queues the homeowner text `template` about job `id` at `at`, tagged with the job's `version`.
-/// `values` holds numbers only, never a name, phone or link (PRIV-002, SEC-037). A
+/// `values` holds numbers and record IDs only, never a name, phone or link (PRIV-002, SEC-037). A
 /// template already queued for this job is not queued again (TXT-042 "sent once per job").
 pub(crate) async fn queue_text(
     db: &mut PgConnection,
@@ -59,9 +59,8 @@ pub async fn text_due(db: &mut PgConnection, id: Uuid, version: i32) -> Result<b
 /// On a Quotes ready job with no choosable quote left the job closes with its closing note; with one
 /// or more it queues the one all-quotes-in text (TXT-042) and the job keeps waiting for a pick under
 /// its 3-day timer (JOB-012, JOB-025). Any other status, after a pick or a close, changes
-/// nothing and sends nothing ([`Guarded::MovedOn`]). `picks` calls it again when a pick fails after
-/// every window has ended, so the job then closes if that pick was the last choosable quote; the
-/// all-quotes-in text is never queued twice.
+/// nothing and sends nothing ([`Guarded::MovedOn`]). A later pick failure that leaves no choice
+/// uses [`close_after_lapse`] instead.
 ///
 /// # Errors
 ///
@@ -74,7 +73,7 @@ pub async fn all_windows_ended(
 ) -> Result<Guarded<WindowsEnd>, JobsError> {
     let end = after_windows(windows);
     if end == WindowsEnd::Close {
-        return close_none_left(db, id, at).await;
+        return close_none_left(db, id, None, at).await;
     }
     let job = models::load(db, id).await?;
     if !job.status.awaits_pick() {
@@ -86,6 +85,22 @@ pub async fn all_windows_ended(
     Ok(Guarded::Applied(end))
 }
 
+/// JOB-025, PICK-046: after `quotes` checks under the job lock that all windows ended
+/// and no quote remains, close with one notice. Include the failed pick and business IDs
+/// so the sender can use the email fallback without a second task.
+///
+/// # Errors
+///
+/// [`JobsError::NotFound`] or [`JobsError::Database`].
+pub async fn close_after_lapse(
+    db: &mut PgConnection,
+    id: Uuid,
+    lapse: (Uuid, Uuid),
+    at: Timestamp,
+) -> Result<Guarded<WindowsEnd>, JobsError> {
+    close_none_left(db, id, Some(lapse), at).await
+}
+
 /// Closes a job still awaiting a pick with the no-quote-left note (JOB-025). The
 /// close is fenced on the version and timer version it loaded; if the row changed in between (a
 /// restarted wait bumps the timer version) it loads once more and tries again while the job still
@@ -93,6 +108,7 @@ pub async fn all_windows_ended(
 async fn close_none_left(
     db: &mut PgConnection,
     id: Uuid,
+    lapse: Option<(Uuid, Uuid)>,
     at: Timestamp,
 ) -> Result<Guarded<WindowsEnd>, JobsError> {
     for _ in 0..2 {
@@ -102,7 +118,15 @@ async fn close_none_left(
         }
         let fence = Some((job.version, job.timer_version));
         let step = (job.status, fence, JobStatus::Closed);
-        let moved = apply(db, id, step, (at, Actor::System), Some(CLOSED_NONE_LEFT)).await?;
+        let moved = apply_with_lapse(
+            db,
+            id,
+            step,
+            (at, Actor::System),
+            Some(CLOSED_NONE_LEFT),
+            lapse,
+        )
+        .await?;
         if moved.applied().is_some() {
             return Ok(Guarded::Applied(WindowsEnd::Close));
         }

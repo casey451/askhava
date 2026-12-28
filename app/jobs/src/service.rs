@@ -205,9 +205,21 @@ pub async fn move_to(
 pub(crate) async fn apply(
     db: &mut PgConnection,
     id: Uuid,
+    step: (JobStatus, Option<(i32, i32)>, JobStatus),
+    by: (Timestamp, Actor),
+    text: Option<&'static str>,
+) -> Result<Guarded<()>, JobsError> {
+    apply_with_lapse(db, id, step, by, text, None).await
+}
+
+/// Keep a failed pick's delivery context on the versioned closing task (JOB-025, PICK-046).
+pub(crate) async fn apply_with_lapse(
+    db: &mut PgConnection,
+    id: Uuid,
     (from, fence, to): (JobStatus, Option<(i32, i32)>, JobStatus),
     (at, actor): (Timestamp, Actor),
     text: Option<&'static str>,
+    lapse: Option<(Uuid, Uuid)>,
 ) -> Result<Guarded<()>, JobsError> {
     if let Err(refused) = check_move(from, to) {
         let (from, to) = (refused.from.code(), refused.to.code());
@@ -230,7 +242,10 @@ pub(crate) async fn apply(
     queue_final_status(&mut tx, id, to, at).await?;
     if let Some(template) = text {
         let number = job_number(&mut tx, id).await?;
-        let values = json!({ "job": number });
+        let values = match lapse {
+            Some((pick, business)) => json!({"job": number, "pick": pick, "business": business}),
+            None => json!({"job": number}),
+        };
         handlers::queue_text(&mut tx, id, (template, fenced.0), values, at).await?;
     }
     tx.commit()

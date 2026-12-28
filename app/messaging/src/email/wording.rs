@@ -1,7 +1,7 @@
 //! Writes what each email says: the subject, the lines and the footer, in the one layout.
 //!
 //! [`render`] turns a [`Notice`] into its HTML and plain text. Nothing here reads or sends.
-//! Requirements: A11Y-034, BIZ-044, CARD-022, PICK-046, PRIV-031, SEC-028, TXT-014, TXT-018.
+//! Requirements: A11Y-034, BIZ-044, CARD-022, JOB-025, PICK-046, PRIV-031, SEC-028, TXT-014, TXT-018.
 
 use askama::Template;
 
@@ -77,18 +77,12 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
             };
             (subject, text.body)
         }
-        Notice::StillOpen(n) if es => (
-            format!("{short}: La solicitud {n} sigue abierta"),
-            format!("Su solicitud {n} sigue abierta. Ciérrela en su página de cotizaciones."),
-        ),
-        Notice::StillOpen(n) => (
-            format!("{short}: Request {n} is still open"),
-            format!("Your request {n} is still open. Close it on your quote page."),
-        ),
+        Notice::StillOpen(n) => still_open_lines(n, to.language),
         Notice::PickLapsed {
             business,
             quotes_link,
-        } => pick_lapsed_lines(business, quotes_link, to.language),
+            closed,
+        } => pick_lapsed_lines(business, quotes_link, closed, to.language),
         Notice::OpenCards { subject, lines } => (
             subject.to_owned(),
             format!("{}\n{}", lines.join("\n"), browser_line(to.language)),
@@ -110,6 +104,21 @@ fn notice_lines(notice: Notice<'_>, to: &Recipient<'_>) -> Result<(String, Strin
             line.to_owned(),
         ),
     })
+}
+
+/// CON-028: a text opt-out leaves a live request open.
+fn still_open_lines(n: i64, language: Language) -> (String, String) {
+    let short = short_name(language);
+    match language {
+        Language::Es => (
+            format!("{short}: La solicitud {n} sigue abierta"),
+            format!("Su solicitud {n} sigue abierta. Ciérrela en su página de cotizaciones."),
+        ),
+        Language::En => (
+            format!("{short}: Request {n} is still open"),
+            format!("Your request {n} is still open. Close it on your quote page."),
+        ),
+    }
 }
 
 /// OPS-036, A11Y-034: the subject and body of the owner's reply email in her language;
@@ -204,11 +213,27 @@ fn browser_line(language: Language) -> &'static str {
     }
 }
 
-/// PICK-046: the subject and message of the lapsed-pick email, PICK-046's text with
-/// "email" for "text": her quote-page link while other quotes remain, else the wait-or-call line.
-fn pick_lapsed_lines(business: &str, link: Option<&str>, language: Language) -> (String, String) {
+/// PICK-046, JOB-025: only an open request can offer other quotes or promise more.
+fn pick_lapsed_lines(
+    business: &str,
+    link: Option<&str>,
+    closed: bool,
+    language: Language,
+) -> (String, String) {
     let short = short_name(language);
     match (language, link) {
+        (Language::En, _) if closed => (
+            format!("{short}: {business} couldn't take it this time"),
+            format!(
+                "{business} couldn't take it this time. Your request is closed because no quotes are still available."
+            ),
+        ),
+        (Language::Es, _) if closed => (
+            format!("{short}: {business} no pudo tomarlo esta vez"),
+            format!(
+                "{business} no pudo tomarlo esta vez. Su solicitud se cerró porque ya no hay cotizaciones disponibles."
+            ),
+        ),
         (Language::En, Some(link)) => (
             format!("{short}: {business} couldn't take it this time"),
             format!(
