@@ -14,7 +14,7 @@ One image, built from the [`Dockerfile`](../Dockerfile), runs in three ways. Pos
 | `web` | `laftly-server` | On failure, at least 10 tries | Serves the pages and the vendors' webhooks on `PORT` |
 | `worker` | `worker` (it replaces the image's entrypoint) | On failure, at least 10 tries | Texts, emails, timers, charges, checks and backups. It has no web address |
 | PostgreSQL 16 | the host's own | the host's own | The one database |
-| Throwaway PostgreSQL 16 | the host's own | the host's own | Only the monthly test restore uses it. Never put real data there |
+| Throwaway PostgreSQL 16 | the host's own | the host's own | The monthly restore test copies the full app database here. In live, protect it like the primary database |
 
 `web` and `worker` stop themselves when the database has not answered for 3 minutes, so the restart rule matters. Start with one copy of each. Give `worker` at least 30 seconds to stop, because it finishes its running jobs first. Set the host's health check on `web` to `/healthz`. The names above are the image's. A local build calls the first program `server`, and older pages say `server migrate` for the same thing.
 
@@ -26,7 +26,7 @@ The planned host is Railway, or Render ([runbook](runbook.md) section 1). No hos
 - **License lists.** The code asks one address for `roc`, `city` and single records. No such address exists for the real state and city lists (T134). Until a list is loaded, no business in a licensed trade can finish signing up.
 - **Incoming email.** Nothing receives it (T133, T659, T742). See runbook section 11.
 - **Email from a test host.** Outside live, the email client talks only to a fake email service on the same machine, so a test site sends no email (T1030).
-- **A test run on `main`.** The full tests run on `claude/**` branches, never on `main` itself. Before you deploy a commit, open its pull request and check that every check passed.
+- **Checks for the release.** The [nightly workflow](../.github/workflows/nightly-main.yml) schedules tests on `main`. It can skip commits between runs. Before deploying, check the pull request results and confirm which commit each green run covered. You can also run the nightly workflow manually on `main` and verify that its commit matches the release.
 
 ## 3. Settings
 
@@ -95,7 +95,7 @@ The code accepts more: AI limits, scorecard and review numbers, city license fac
 
 Work on the test project first. You need Docker, PostgreSQL 16's client tools, `openssl` and `age` on your own computer.
 
-1. **Create the two databases:** PostgreSQL 16 for the app, and the throwaway one.
+1. **Create two separate PostgreSQL 16 services** for the app and monthly restore tests. The worker creates a temporary database on the second service, loads a fresh dump from the first and tries to drop the database even on failure. After a failed drill, check for leftover `laftly_restore_*` databases and verify cleanup.
 2. **Create the database roles.** Invent three long passwords made of letters and numbers only. Run this against the app database as the host's database admin. Run it only where the server doesn't log statements (`SHOW log_statement` says `none` and `SHOW log_min_duration_statement` says `-1`), since the passwords are in them.
 
    ```
@@ -154,7 +154,7 @@ The app gives Twilio its status addresses by itself. The retry settings and the 
 
 **Upgrade.** Pick a commit whose pull request passed every check. Read its new files in `migrations/`. Compare the tasks both versions enqueue and handle, including changes to the fields each task carries. The registry test checks one version at a time. A worker can claim a task it does not recognize and exhaust its five default attempts in about 7 minutes and 30 seconds (`app/core/src/tasks.rs`).
 
-Run `migrate`, then deploy `worker`. If task formats change, this worker must accept old and new tasks and still produce tasks the old workers understand. Wait for every old worker to stop before enabling new task formats in either program. Split the release if needed. Then deploy `web` and check `/healthz`. Keep support for older tasks until even delayed and retried work has finished. The old version keeps running while `migrate` works, so each migration must leave the old version working. That is a rule for the people who write them. No test runs an old version against a newer database.
+Record the commit, migration versions and deployment times so the operator can identify the schema of an earlier export. Run `migrate`, then deploy `worker`. If task formats change, this worker must accept old and new tasks and still produce tasks the old workers understand. Wait for every old worker to stop before enabling new task formats in either program. Split the release if needed. Then deploy `web` and check `/healthz`. Keep support for older tasks until even delayed and retried work has finished. The old version keeps running while `migrate` works, so each migration must leave the old version working. That is a rule for the people who write them. No test runs an old version against a newer database.
 
 **Roll back.** There are no "down" migrations: nothing in the repository undoes a database change. That means:
 

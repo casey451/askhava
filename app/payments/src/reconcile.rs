@@ -17,7 +17,7 @@
 // finished run started, less `CATCH_UP_MARGIN`, and at least
 // the last `LOOKBACK`. There is no limit on how far back that
 // goes, and a gap longer than `GAP_ALERT_AFTER` raises
-// `RECONCILE_GAP_ALERT`. Charges come `PAGE_SIZE` at a time,
+// `RECONCILE_GAP_ALERT`. Charges come up to `PAGE_SIZE` at a time,
 // each one handled in its own short transaction, and the
 // totals are compared once at the end.
 //
@@ -296,7 +296,7 @@ pub async fn reconcile(
     id_secret: &SecretString,
     now: Timestamp,
 ) -> Result<ReconcileReport, MoneyEventError> {
-    let mut report = listed(pool, stripe, id_secret, (now, now)).await?;
+    let mut report = listed(pool, stripe, id_secret, now).await?;
     loop {
         let rows = open_rows(pool, now).await?;
         if rows.is_empty() {
@@ -333,7 +333,11 @@ async fn complete(
 /// FEE-029: the time this run reads from: the earlier of `now` less [`LOOKBACK`] and the
 /// last finished run's start less [`CATCH_UP_MARGIN`], with no cap. A gap since that start of over
 /// [`GAP_ALERT_AFTER`] raises one High [`RECONCILE_GAP_ALERT`], as information only.
-async fn read_from(pool: &PgPool, now: Timestamp) -> Result<Timestamp, MoneyEventError> {
+async fn read_from(
+    pool: &PgPool,
+    now: Timestamp,
+    checked_at: Option<Timestamp>,
+) -> Result<Timestamp, MoneyEventError> {
     let last = db(
         sqlx::query_scalar!("SELECT run_started_at FROM payments.reconcile_checkpoint")
             .fetch_optional(pool)
@@ -343,7 +347,7 @@ async fn read_from(pool: &PgPool, now: Timestamp) -> Result<Timestamp, MoneyEven
     let Some(last) = last.map(|t| t.to_jiff()) else {
         return Ok(window);
     };
-    if now.duration_since(last) > GAP_ALERT_AFTER {
+    if checked_at.is_some_and(|at| at.duration_since(last) > GAP_ALERT_AFTER) {
         alert(&mut *db(pool.acquire().await)?, RECONCILE_GAP_ALERT, None).await?;
     }
     Ok(window.min(last - CATCH_UP_MARGIN))
@@ -372,18 +376,20 @@ async fn one_page(
     id_secret: &SecretString,
     (charges, now): (&[StripeCharge], Timestamp),
     report: &mut ReconcileReport,
-) -> Result<(), MoneyEventError> {
+) -> Result<Vec<(StripeCharge, Option<OpenWhy>)>, MoneyEventError> {
     let well: Vec<&StripeCharge> = charges.iter().filter(|c| c.is_well_formed()).collect();
     let carried = carried_over(pool, &well, now).await?;
     report.malformed += charges.len() - well.len();
     report.seen += charges.len() - carried.len();
+    let mut attempts = Vec::new();
     let mut known = Vec::new();
     for &charge in well.iter().filter(|c| !carried.contains(&c.id)) {
         let attempt = (charge, now, false);
         let open = settle(pool, stripe, id_secret, attempt, report, &mut known).await?;
-        record(&mut *db(pool.acquire().await)?, charge, open, now).await?;
+        attempts.push((charge.clone(), open));
     }
-    add_totals(pool, &known, report).await
+    add_totals(pool, &known, report).await?;
+    Ok(attempts)
 }
 
 /// The IDs among `charges` with an unsettled `payments.reconcile_open` row first seen
@@ -969,7 +975,7 @@ fn fold(code: &str, cents: i64) -> Option<(EntryKind, i64)> {
 /// The [`RECONCILE_KIND`] handler: queues the next night's task first, then runs, so a failed run
 /// (a Stripe outage) never ends the nightly chain (JOB-006: the dedupe key names the next
 /// run's day, so a rerun or a task retry queues it once). A continuation instead resumes the
-/// original run's open charges from its stored step, without scheduling another night.
+/// original listing or open charges from the stored step, without scheduling another night.
 /// Stale steps are harmless after the page and its successor commit.
 ///
 /// # Errors
@@ -1076,26 +1082,15 @@ async fn listed(
     pool: &PgPool,
     stripe: &impl ReconcileStripe,
     id_secret: &SecretString,
-    (now, checked_at): (Timestamp, Timestamp),
+    now: Timestamp,
 ) -> Result<ReconcileReport, MoneyEventError> {
-    // A failed list retry still sees the growing outage, without moving the original window.
-    let since = read_from(pool, checked_at).await?.min(now - LOOKBACK);
+    let since = read_from(pool, now, Some(now)).await?;
     let mut report = ReconcileReport::default();
     let mut cursors: Vec<String> = Vec::new();
     loop {
-        let page = stripe
-            .list_charges_page(since, cursors.last().map(String::as_str), PAGE_SIZE)
-            .await
-            .map_err(|_| MoneyEventError::Stripe)?;
-        // Any cursor seen before, not only the last, would read the same pages for ever.
-        if page
-            .next
-            .as_ref()
-            .is_some_and(|next| cursors.contains(next))
-        {
-            return Err(MoneyEventError::Stripe);
-        }
-        one_page(pool, stripe, id_secret, (&page.charges, now), &mut report).await?;
+        let page = read_page(stripe, since, &cursors, PAGE_SIZE).await?;
+        let attempts = one_page(pool, stripe, id_secret, (&page.charges, now), &mut report).await?;
+        progress::record_page(&mut *db(pool.acquire().await)?, &attempts, now).await?;
         match page.next {
             None => break,
             Some(next) => cursors.push(next),
@@ -1123,4 +1118,25 @@ pub fn next_reconcile_task(now: Timestamp) -> Result<NewTask, TaskError> {
     let mut task = NewTask::new(RECONCILE_KIND, json!({}), at);
     task.dedupe_key = Some(format!("{RECONCILE_KIND}.{day}"));
     Ok(task)
+}
+
+/// Reject any repeated cursor before settling the page, including across worker steps.
+async fn read_page(
+    stripe: &impl ReconcileStripe,
+    since: Timestamp,
+    cursors: &[String],
+    limit: usize,
+) -> Result<ChargePage, MoneyEventError> {
+    let page = stripe
+        .list_charges_page(since, cursors.last().map(String::as_str), limit)
+        .await
+        .map_err(|_| MoneyEventError::Stripe)?;
+    if page
+        .next
+        .as_ref()
+        .is_some_and(|next| cursors.contains(next))
+    {
+        return Err(MoneyEventError::Stripe);
+    }
+    Ok(page)
 }

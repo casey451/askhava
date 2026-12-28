@@ -67,6 +67,32 @@ test("TD-SEC-62 PICK-009 A11Y-033 SEC-012: the quote page's script loads with no
   expect(errors, "console errors").toEqual([]);
 });
 
+test("A11Y-033 PICK-053: announce edits and keep a choice only while its package matches", async ({ page }) => {
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
+  const { path, hash } = seedQuotePage();
+  const job = `WHERE job_id = (SELECT job_id FROM jobs.quote_token WHERE token_hash = decode('${hash}', 'hex'))`;
+  psql(`UPDATE quotes.quote SET format = 'tiers', amount_cents = NULL,
+    tier_names = ARRAY['Basic', 'Plus'], tier_cents = ARRAY[10000, 80000]::bigint[] ${job}`);
+  await page.goto(path);
+  const status = page.locator("#quote-status");
+  const plus = page.locator("#quote-1-tier-2");
+  await expect(page.locator("#quote-1 .reply")).toHaveText("or reply 1 YES to get a link. Use the link to choose a package.");
+  await plus.check();
+
+  psql(`UPDATE quotes.quote SET tier_cents[1] = 12000, edited_at = now() ${job}`);
+  await page.clock.runFor(30_000);
+  await expect(status).toHaveText("1 quote changed. Check the updated quote.");
+  await expect(plus).toBeChecked();
+
+  psql(`UPDATE quotes.quote SET tier_cents[2] = 85000, edited_at = now() ${job}`);
+  addQuote(hash, 2);
+  await page.clock.runFor(30_000);
+  await expect(status).toHaveText("1 new quote added below. 1 quote changed. Check the updated quote.");
+  await expect(plus).not.toBeChecked();
+  await expect(page.locator("#quote-2 .reply")).toHaveText("or reply 2 YES");
+});
+
 test("A11Y-033: closing before the first quote ends the wait and announces closure", async ({ page }) => {
   await page.clock.install();
   const { path, hash } = seedQuotePage("open");
