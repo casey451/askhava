@@ -6,7 +6,8 @@ into the working tree in place, the named tests run with one shared CARGO_TARGET
 (`cargo test -p <package> <target> -- <tests>`), and the file is restored whatever happens. A
 mutant whose crate no longer compiles is reported `broken`: it proves nothing and fails the run
 like a survivor, so an entry is fixed rather than left to pass by accident. Each distinct test
-command first runs once with no mutant applied and must pass, so a kill is the mutant's doing.
+command first runs once with no mutant applied and must pass. An unsuccessful run without a
+completed failure report for a selected test is also reported as broken.
 
 Usage:
   python3 scripts/run_named_mutants.py --all            # nightly-main: the full list
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -70,7 +72,7 @@ class Mutant:
         cmd = ["cargo", "test", "--locked", "-p", self.package, *self.target.split()]
         if no_run:
             return [*cmd, "--no-run"]
-        return [*cmd, "--", *self.tests]
+        return [*cmd, "--", "--color", "never", "--format", "pretty", *self.tests]
 
 
 def load(path: Path) -> list[Mutant]:
@@ -184,6 +186,18 @@ def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
+def verdict(m: Mutant, tests: subprocess.CompletedProcess[str]) -> str:
+    """Count a kill only when libtest finished and reported a failure matching a Cargo filter."""
+    if tests.returncode == 0:
+        return "survived"
+    if tests.returncode != 101 or not re.search(r"^test result: FAILED\.", tests.stdout, re.MULTILINE):
+        return "broken"
+    failures = re.findall(r"^test (.+?) \.\.\. FAILED$", tests.stdout, re.MULTILINE)
+    if any(pattern in name for name in failures for pattern in m.tests):
+        return "killed"
+    return "broken"
+
+
 def apply_and_test(m: Mutant) -> tuple[str, str]:
     """`killed`, `survived` or `broken` for one mutant, with the tail of the cargo output; the
     file is written back byte for byte before this returns or raises."""
@@ -195,7 +209,7 @@ def apply_and_test(m: Mutant) -> tuple[str, str]:
         if build.returncode != 0:
             return "broken", build.stdout[-3000:]
         tests = run(m.command(no_run=False))
-        return ("survived" if tests.returncode == 0 else "killed"), tests.stdout[-3000:]
+        return verdict(m, tests), tests.stdout[-3000:]
     finally:
         path.write_bytes(original)
 

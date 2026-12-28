@@ -310,3 +310,140 @@ async fn td_biz_39_auto_reply_only_when_due(pool: PgPool) {
     );
     assert_eq!(total(&pool, "privacy.contact").await, 0);
 }
+
+/// An approved phone and a money role. Start with no consent and the default email channel.
+async fn billing_line(pool: &PgPool, h: &Webhooks) -> (Uuid, Uuid, Uuid) {
+    use laftly_businesses::api::{Acting, Roles, add_member, add_owner, create};
+    let mut db = pool.acquire().await.expect("connection");
+    let now = Timestamp::now();
+    let b = create(&mut db, false, now).await.expect("business");
+    let owner = add_owner(&mut db, b, Uuid::new_v4(), now)
+        .await
+        .expect("owner");
+    let member = add_member(
+        &mut db,
+        Acting {
+            business: b,
+            member: owner,
+        },
+        Uuid::new_v4(),
+        Roles::new(true, true).expect("both"),
+        now,
+    )
+    .await
+    .expect("member");
+    let line = sqlx::query_scalar(
+        "INSERT INTO businesses.staff_phone (business_id, linked_by, linked_at, approved_at)
+         VALUES ($1,$2,now(),now()) RETURNING id",
+    )
+    .bind(b)
+    .bind(member)
+    .fetch_one(&mut *db)
+    .await
+    .expect("line");
+    sender_add(&mut db, &h.vault, (b, line), SHOP_STAFF)
+        .await
+        .expect("directory");
+    sqlx::query("INSERT INTO messaging.mode_state (audience, texting_on, line_state,
+               launch_channel, actor_id, changed_at) VALUES ('business', true, 'working', 'sms', $1, now())")
+        .bind(Uuid::new_v4()).execute(&mut *db).await.expect("switch");
+    (b, member, line)
+}
+
+async fn fee_paid(pool: &PgPool, business: Uuid) -> (Uuid, i64) {
+    let mut db = pool.acquire().await.expect("connection");
+    let job = laftly_jobs::api::create(
+        &mut db,
+        Timestamp::now(),
+        false,
+        laftly_ops::api::Actor::System,
+    )
+    .await
+    .expect("job");
+    let number = laftly_jobs::api::job_number(&mut db, job)
+        .await
+        .expect("number");
+    let (pick, press) = (Uuid::new_v4(), Uuid::new_v4());
+    sqlx::query(
+        "INSERT INTO payments.pick_intent VALUES ($1,$2,$3,2500,'pi_FakeBilling',false,now(),NULL)",
+    )
+    .bind(pick)
+    .bind(business)
+    .bind(job)
+    .execute(&mut *db)
+    .await
+    .expect("intent");
+    sqlx::query("INSERT INTO payments.charge_attempt VALUES ($1,1,$2,'succeeded',now(),now())")
+        .bind(pick)
+        .bind(press)
+        .execute(&mut *db)
+        .await
+        .expect("attempt");
+    sqlx::query(
+        "INSERT INTO payments.charge_evidence VALUES ($1,$2,$3,$4,1,$5,'cus_FakeBilling',
+         'pi_FakeBilling',NULL,2500,now(),now())",
+    )
+    .bind(pick)
+    .bind(business)
+    .bind(job)
+    .bind(press)
+    .bind(format!("pick-{pick}-try1"))
+    .execute(&mut *db)
+    .await
+    .expect("evidence");
+    (pick, number)
+}
+
+/// BIZ-032, BIZ-037: an unconsented phone, an email-only account and a member
+/// who lost billing cannot get the receipt. Replay never queues a second copy.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_charge_reply_needs_consent_channel_and_billing(pool: PgPool) {
+    use laftly_businesses::api::{
+        ConsentChannel, NoticeChannel, billing_phone, record_consent, set_notice_channel,
+    };
+    use laftly_messaging::api::{CHARGE_REPLY_TEMPLATE, WHY_CHARGED_PREFIX};
+    let h = hooks(&pool);
+    let (b, member, line) = billing_line(&pool, &h).await;
+    let (pick, number) = fee_paid(&pool, b).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let ask = |n| text(Arc::clone(&h), n, SHOP_STAFF, "Why was I charged?");
+    let bills = "SELECT count(*) FROM messaging.outbox WHERE template_id = $1";
+    let t = Timestamp::now();
+    assert_eq!(ask(1).await, StatusCode::OK);
+    set_notice_channel(&mut db, b, (NoticeChannel::Text, true), t)
+        .await
+        .expect("texts");
+    assert_eq!(ask(2).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 0);
+    record_consent(
+        &mut db,
+        (b, member, Some(line)),
+        &[ConsentChannel::Text],
+        true,
+        t,
+    )
+    .await
+    .expect("consent");
+    assert_eq!(ask(3).await, StatusCode::OK);
+    assert_eq!(ask(3).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 1);
+    let body: String = sqlx::query_scalar(
+        "SELECT body FROM messaging.outbox WHERE template_id=$1 AND recipient_id=$2",
+    )
+    .bind(CHARGE_REPLY_TEMPLATE)
+    .bind(line)
+    .fetch_one(&mut *db)
+    .await
+    .expect("billing answer");
+    assert!(body.contains(&format!("Job {number}: $25.00 (small job)")));
+    assert!(body.contains(&format!("Why was I charged? {WHY_CHARGED_PREFIX}{pick}")));
+    assert!(body.contains("usually replies within 2 days.") && body.contains("Text HELP"));
+    sqlx::query("UPDATE businesses.team_member SET confirm_and_billing=false WHERE id=$1")
+        .bind(member)
+        .execute(&mut *db)
+        .await
+        .expect("cards only");
+    assert!(!billing_phone(&mut db, b, line).await.expect("check again"));
+    assert_eq!(ask(4).await, StatusCode::OK);
+    assert_eq!(count(&pool, bills, CHARGE_REPLY_TEMPLATE).await, 1);
+}

@@ -346,8 +346,8 @@ mod tests {
         std::fs::read_to_string(file).unwrap_or_else(|e| panic!("read {file:?}: {e}"))
     }
 
-    /// The source without its `//` comments: docs may name the re-clear, code may not.
-    /// Literals and block comments are kept whole, so a `//` inside one hides nothing.
+    /// Comments and literals can name a helper. Replace each with a space to keep adjacent
+    /// identifiers separate. Keep unfinished tokens visible to the guard.
     fn code_of(text: &str) -> String {
         let (mut code, mut rest) = (String::new(), text);
         while let Some(next) = rest.chars().next() {
@@ -356,20 +356,37 @@ mod tests {
                 continue;
             }
             let in_word = code.ends_with(|c: char| c.is_alphanumeric() || c == '_');
-            let (kept, after) = rest.split_at(whole_len(rest, in_word).unwrap_or(next.len_utf8()));
-            code.push_str(kept);
-            rest = after;
+            match whole_len(rest, in_word) {
+                Some(Span::Closed(len)) => {
+                    code.push(' ');
+                    rest = &rest[len..];
+                }
+                Some(Span::Open) => {
+                    code.push_str(rest);
+                    break;
+                }
+                None => {
+                    code.push(next);
+                    rest = &rest[next.len_utf8()..];
+                }
+            }
         }
         code
     }
 
-    /// The length of the string, character or block comment `rest` starts with, all of `rest`
-    /// when it never closes; `None` for anything else, a lifetime too. `in_word`: `rest` goes on
+    /// A complete token covers a known number of bytes. An open one has no closing delimiter.
+    enum Span {
+        Closed(usize),
+        Open,
+    }
+
+    /// The string, character or block comment at the start of `rest`.
+    /// Returns `None` for anything else, including a lifetime. `in_word`: `rest` goes on
     /// from a name, so an `r` there starts no raw string.
-    fn whole_len(rest: &str, in_word: bool) -> Option<usize> {
+    fn whole_len(rest: &str, in_word: bool) -> Option<Span> {
         let to = |from: usize, close: &str| {
             let found = rest.get(from..).and_then(|r| r.find(close));
-            Some(found.map_or(rest.len(), |at| from + at + close.len()))
+            Some(found.map_or(Span::Open, |at| Span::Closed(from + at + close.len())))
         };
         if rest.starts_with("/*") {
             return Some(block_len(rest));
@@ -383,7 +400,7 @@ mod tests {
             return chars
                 .as_str()
                 .starts_with('\'')
-                .then_some(2 + first.len_utf8());
+                .then_some(Span::Closed(2 + first.len_utf8()));
         }
         if let Some(body) = rest.strip_prefix('"') {
             let mut escaped = false;
@@ -392,7 +409,7 @@ mod tests {
                 escaped = c == '\\' && !escaped;
                 closes
             });
-            return Some(end.map_or(rest.len(), |at| at + 2));
+            return Some(end.map_or(Span::Open, |at| Span::Closed(at + 2)));
         }
         let prefix = ["r", "br", "cr"].into_iter().find(|p| {
             let marks = rest.strip_prefix(p).unwrap_or_default();
@@ -405,7 +422,7 @@ mod tests {
     }
 
     /// The length of the block comment `rest` starts with, the ones nested in it included.
-    fn block_len(rest: &str) -> usize {
+    fn block_len(rest: &str) -> Span {
         let (mut at, mut depth) = (0, 0);
         while at < rest.len() {
             let mark = rest.as_bytes().get(at..at + 2).unwrap_or_default();
@@ -415,13 +432,32 @@ mod tests {
                 _ => at += 1,
             }
             if depth == 0 {
-                return at;
+                return Span::Closed(at);
             }
         }
-        rest.len()
+        Span::Open
     }
 
-    /// Only a comment is cut. A `//` in a string, a raw string, a character or a block
+    /// Count whole names, including qualified and raw identifiers.
+    fn names(code: &str, helper: &str) -> bool {
+        code.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .any(|word| word == helper)
+    }
+
+    /// Both helpers are legal in documentation and literals, including nested block comments.
+    #[test]
+    fn the_scan_recognizes_only_code_identifiers() {
+        for helper in ["reclear_release", "from_stored_success"] {
+            let notes = format!("/** {helper} */ /*! outer /* {helper} */ */");
+            let text = format!(r##""{helper}" r#"{helper}"# {helper}_extra"##);
+            assert!(!names(&code_of(&format!("{notes} {text}")), helper));
+            let call = format!("{notes} crate::/* detail */r#{helper}()");
+            assert!(names(&code_of(&call), helper));
+            assert!(!names(&code_of(&helper.replace('_', "/* gap */_")), helper));
+        }
+    }
+
+    /// A `//` in a string, a raw string, a character or a block
     /// comment ends nothing, so a call after it on the line is still read.
     #[test]
     fn the_scan_reads_code_after_a_literal_with_slashes() {
@@ -493,10 +529,10 @@ mod tests {
             let text = code_of(&source(&file));
             let name = file.strip_prefix(&root).unwrap_or(&file).to_string_lossy();
             let name = name.replace('\\', "/");
-            if text.contains("reclear_release") && !allowed.contains(&name.as_str()) {
+            if names(&text, "reclear_release") && !allowed.contains(&name.as_str()) {
                 wrong.push(name.clone());
             }
-            if text.contains("from_stored_success") && !name.starts_with("app/payments/src/") {
+            if names(&text, "from_stored_success") && !name.starts_with("app/payments/src/") {
                 wrong.push(name);
             }
         }

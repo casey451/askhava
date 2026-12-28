@@ -442,12 +442,13 @@ pub(crate) async fn queue_body_as(
     if !may_queue(db, request, TextKind::Request).await? {
         return Err(IntakeError::NoConsent);
     }
+    let body = crate::reply_disclosure::before_question(recipient, body);
     let text = NewText {
         template_id: template,
         subject,
         recipient,
         relation: Relation::OpenRequest,
-        body,
+        body: &body,
     };
     let queued = match exemption {
         Some(exemption) => enqueue_exempt(db, secret, &text, exemption).await,
@@ -828,10 +829,7 @@ pub(crate) async fn request_urgent(
 ) -> Result<bool, IntakeError> {
     let how_soon = models::latest_answer(db, conversation, "how_soon").await?;
     let choice = models::latest_answer(db, conversation, "emergency_choice").await?;
-    let keyword = models::events(db, conversation)
-        .await?
-        .iter()
-        .any(|e| e.matched != "beep_question");
+    let keyword = models::keyword_event(db, conversation).await?;
     Ok(counts_urgent(
         how_soon.as_deref(),
         keyword,

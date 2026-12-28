@@ -251,3 +251,60 @@ async fn open(
         Err(_) => Err(PicksError::Database),
     }
 }
+
+/// BIZ-035. One business attempt and, when due, the missed-call notice state.
+pub type ReleasedCall = (
+    laftly_payments::api::CallRecord,
+    Option<laftly_messaging::api::NoticeDelivery>,
+);
+
+/// BIZ-035, TXT-030. Read a released pick's business attempts in start order,
+/// including its one missed-call notice. Only the billing seat may read them.
+/// The line's number and the contact stay here.
+///
+/// # Errors
+/// [`PicksError::Database`] when the release, line or notice cannot be read.
+pub async fn released_calls(
+    db: &mut PgConnection,
+    proof: &BusinessSessionProof,
+    pick: Uuid,
+) -> Result<Vec<ReleasedCall>, PicksError> {
+    use crate::unreachable_refund::{MISSED_CALL_TEMPLATE, call_record, missed_call_at};
+    use laftly_calls::api::{call_log, job_line};
+    let who = (proof.person(), proof.business());
+    let Some(bound) = viewable(db, who, pick).await? else {
+        return Ok(Vec::new());
+    };
+    let row = sqlx::query!(
+        "SELECT job_id, released_at FROM picks.release WHERE pick_id = $1",
+        pick
+    )
+    .fetch_one(&mut *db)
+    .await
+    .map_err(database_failure(PicksError::Database))?;
+    let parties = (row.job_id, bound.business, bound.contact);
+    let Some((line, _)) = job_line(db, parties)
+        .await
+        .map_err(|_| PicksError::Database)?
+    else {
+        return Ok(Vec::new());
+    };
+    let log = call_log(db, line).await.map_err(|_| PicksError::Database)?;
+    let released = row.released_at.to_jiff();
+    let mut calls = log
+        .iter()
+        .map(call_record)
+        .filter(|c| c.caller == laftly_payments::api::Caller::Business && c.at >= released)
+        .collect::<Vec<_>>();
+    calls.sort_by_key(|c| c.at);
+    let mut notice = if missed_call_at(released, &calls).is_some() {
+        Some(
+            laftly_messaging::api::notice_delivery(db, bound.contact, pick, MISSED_CALL_TEMPLATE)
+                .await
+                .map_err(|_| PicksError::Database)?,
+        )
+    } else {
+        None
+    };
+    Ok(calls.into_iter().map(|c| (c, notice.take())).collect())
+}

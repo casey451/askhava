@@ -60,6 +60,14 @@ async fn first_finished(
     place: &Place,
     first: Uuid,
 ) -> Result<bool, IntakeError> {
+    // INT-032. Coverage can retire this job alone. It will never have a
+    // card to approve, so continue with the next live linked trade.
+    let row = laftly_jobs::api::current(tx, first)
+        .await
+        .map_err(|_| IntakeError::Job)?;
+    if row.status.declined_at_intake() {
+        return Ok(true);
+    }
     if !models::release_state(tx, conversation).await?.emergency {
         let state = models::latest_answer(tx, conversation, &card_question(first)).await?;
         return Ok(card_sent(state.as_deref()));
@@ -435,9 +443,9 @@ pub(super) async fn card_first(
 }
 
 /// LIC-017, LIC-018, INT-017: the refusal check again on all the kept words of the
-/// request's first job, before its card is built, shown or sent (her EDIT words arrive after
+/// active job, before its card is built, shown or sent (her EDIT words arrive after
 /// [`tell`]): a move leaving Arizona or a property-management request goes through
-/// `routing::apply` (the INT-017 reply, the request closed, no recruiting-demand row).
+/// `routing::apply_job` (the INT-017 reply, only this job refused, no recruiting-demand row).
 /// `Some` with the reply (none when the request was already closed) when refused, so the caller
 /// stores, shows and sends no card; `None` when the card may go on.
 pub(super) async fn refuse_card<S: Seam>(
@@ -472,11 +480,14 @@ pub(super) async fn refuse_card<S: Seam>(
         conversation,
         msg,
         language: request_language(tx, conversation).await?,
-        spanish_on: true,
+        spanish_on: laftly_messaging::api::spanish_switch(tx)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
         label: &label,
         job_type: None,
     };
-    let told = sink.apply(tx, (&req, outcome), &routing, None).await?;
+    let told = sink.apply(tx, (&req, outcome), &routing, Some(job)).await?;
     Ok(Some(told.into_iter().collect()))
 }
 
@@ -511,7 +522,7 @@ pub(super) async fn card_in(
         town: pool.town_name,
         place: Site::House,
         description: String::new(),
-        answers: Vec::new(),
+        answers: crate::job_answers::card_fields(tx, (conversation, job), trade).await?,
         timing: Some(timing),
         danger: danger(tx, conversation).await?,
         photos: confirmed_photos(tx, job).await?,

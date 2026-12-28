@@ -25,11 +25,11 @@ use laftly_core::api::{Clock, Environment, Registry, Settings, SystemClock};
 use laftly_portals::api::{
     BUSINESS_HOME_ROUTE, BUSINESS_STEP_UP_ROUTE, BusinessPrincipal, CardDetach, CookieJar,
     CsrfField, CsrfForm, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Need,
-    PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave,
-    leave_page, no_store, pause_reason, refuse_cross_site, run_card_detach, signed_out,
+    PAUSE_REASON_ROUTE, SESSION_COOKIE, WebSecurity, business_principal, csrf_token, leave_page,
+    leave_pooled, no_store, pause_reason, refuse_cross_site, run_card_detach, signed_out,
 };
 use secrecy::SecretString;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool, Postgres, pool::PoolConnection};
 
 use crate::release_sink::{STRIPE_BASE_URL, STRIPE_MODE, stripe_base, stripe_mode};
 
@@ -193,13 +193,17 @@ fn see_other(path: &str) -> Response {
     }
 }
 
-/// SEC-004: the signed-in business person, else the sign-in answer.
-async fn signed_in(served: &Served, jar: &CookieJar) -> Result<BusinessPrincipal, Box<Response>> {
+/// SEC-004. Keep the session checkout for the next database step.
+/// A sign-in refusal drops it here.
+async fn signed_in(
+    served: &Served,
+    jar: &CookieJar,
+) -> Result<(BusinessPrincipal, PoolConnection<Postgres>), Box<Response>> {
     let Ok(mut db) = served.pool.acquire().await else {
         return Err(Box::new(failed("connection")));
     };
     match business_principal(&mut db, jar, served.clock.now()).await {
-        Ok(Some(who)) => Ok(who),
+        Ok(Some(who)) => Ok((who, db)),
         Ok(None) => Err(Box::new(signed_out())),
         Err(_) => Err(Box::new(failed("business principal"))),
     }
@@ -219,17 +223,15 @@ fn render(screen: LeaveScreen, jar: &CookieJar) -> Response {
 /// `GET` [`LEAVE_ROUTE`] (BIZ-051, BIZ-054, SEC-026): the owner's leave screen, with the question
 /// while the business was never asked; anyone else a 303 to the home. Changes nothing.
 async fn leave_screen(State(served): State<Served>, jar: CookieJar) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
     if !who.is_owner() {
         return see_other(BUSINESS_HOME_ROUTE);
     }
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
-    };
     let asked = reason_asked(&mut db, who.business()).await;
+    drop(db);
     let Ok(asked) = asked else {
         return failed("reason asked");
     };
@@ -243,19 +245,16 @@ async fn leave_press(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<ReasonForm>,
 ) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
     if !who.is_owner() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
-    };
     let answer = form.answer();
     let pair = (answer.as_ref(), &served.detach);
-    match leave(&mut db, &who, pair, served.clock.now()).await {
+    match leave_pooled((&served.pool, db), &who, pair, served.clock.now()).await {
         Ok(_) => left_screen(),
         Err(LeaveError::NeedsCode) => {
             let back = LEAVE_ROUTE.replace('/', "%2F");
@@ -282,13 +281,16 @@ fn left_screen() -> Response {
 
 /// BIZ-054: whether `who` is shown the pause question now: the owner or a "Confirm and billing"
 /// member, while `pause_ask_due` holds.
-async fn pause_due(served: &Served, who: &BusinessPrincipal) -> Result<bool, &'static str> {
+async fn pause_due(
+    db: &mut PgConnection,
+    served: &Served,
+    who: &BusinessPrincipal,
+) -> Result<bool, &'static str> {
     if !who.may(who.business(), Need::ConfirmAndBilling) {
         return Ok(false);
     }
-    let mut db = served.pool.acquire().await.map_err(|_| "connection")?;
     let now = served.clock.now();
-    pause_ask_due(&mut db, who.business(), PAUSE_ASK_AFTER_DAYS, now)
+    pause_ask_due(db, who.business(), PAUSE_ASK_AFTER_DAYS, now)
         .await
         .map_err(|_| "pause due")
 }
@@ -296,11 +298,13 @@ async fn pause_due(served: &Served, who: &BusinessPrincipal) -> Result<bool, &'s
 /// `GET` [`PAUSE_REASON_ROUTE`] (BIZ-054, SEC-026): the question once it is due, else a 303 to
 /// the home. Changes nothing.
 async fn pause_screen(State(served): State<Served>, jar: CookieJar) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
     };
-    match pause_due(&served, &who).await {
+    let due = pause_due(&mut db, &served, &who).await;
+    drop(db);
+    match due {
         Ok(true) => render(LeaveScreen::PauseAsk, &jar),
         Ok(false) => see_other(BUSINESS_HOME_ROUTE),
         Err(what) => failed(what),
@@ -314,12 +318,9 @@ async fn pause_press(
     jar: CookieJar,
     CsrfForm(form): CsrfForm<ReasonForm>,
 ) -> Response {
-    let who = match signed_in(&served, &jar).await {
-        Ok(who) => who,
+    let (who, mut db) = match signed_in(&served, &jar).await {
+        Ok(signed) => signed,
         Err(answer) => return *answer,
-    };
-    let Ok(mut db) = served.pool.acquire().await else {
-        return failed("connection");
     };
     let answer = form.answer();
     match pause_reason(&mut db, &who, answer.as_ref(), served.clock.now()).await {

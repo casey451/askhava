@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH texts AS (\n             SELECT id, status, provider_sid FROM messaging.outbox\n             WHERE recipient_id = $1 AND $2 = ANY(subject_ids) AND template_id = $3\n           ), attempts AS (\n             SELECT CASE WHEN status IN ('blocked','failed','expired') OR EXISTS (\n               SELECT 1 FROM messaging.delivery_event d WHERE d.provider_sid = t.provider_sid\n               AND d.status IN ('failed', 'undelivered')) THEN 1\n               WHEN status = 'sent' THEN 3 ELSE 2 END AS rank FROM texts t\n             UNION ALL\n             SELECT CASE WHEN status = 'dropped' OR EXISTS (\n               SELECT 1 FROM messaging.email_event v WHERE v.provider_id = e.provider_id\n               AND v.kind IN ('email.bounced','email.failed','email.suppressed')) THEN 1\n               WHEN status = 'sent' THEN 3 ELSE 2 END FROM messaging.email_outbox e\n             WHERE recipient_id = $1 AND (\n               ($2 = ANY(subject_ids) AND template_id IN ($3, 'update.' || $3))\n               OR (template_id = $4 AND EXISTS (SELECT 1 FROM texts t WHERE t.id = ANY(e.subject_ids))))\n           ) SELECT max(rank) AS \"rank?\" FROM attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rank?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "39524999983d6cb5af229b58cbef07cdbc4adc0d0c9633fb02c4f423699e6526"
+}

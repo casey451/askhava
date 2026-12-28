@@ -281,8 +281,8 @@ pub async fn held_release(
 /// of another job. A pick with a PaymentIntent not yet ended has a fee to pay
 /// and is never cleared here; one whose intents have all ended with no live or succeeded
 /// attempt (`sent`, `processing`, `succeeded`, `needs_action` or `unreachable`, the set
-/// `end_intent_unless_charging` reads) is cleared, because the press that decided $0 ended the
-/// intent the page read had opened, so no pick is both charged and free (FEE-016).
+/// `end_intent_unless_charging` reads) also needs a waiver as the first ledger decision
+/// for its pair. A later waiver cannot override a charge (FEE-016).
 ///
 /// # Errors
 /// [`ReleaseError::NoFeeDecision`]; [`ReleaseError::Database`].
@@ -305,7 +305,12 @@ pub async fn no_fee_release(
                  ('sent', 'processing', 'succeeded', 'needs_action', 'unreachable'))))
              AND EXISTS (SELECT 1 FROM payments.ledger_entry WHERE business_id = $1
              AND job_id = $2 AND amount_cents = 0
-             AND kind IN ('free-first-win', 'repeat-customer', 'fee-free-job-type')) AS "found!""#,
+             AND kind IN ('free-first-win', 'repeat-customer', 'fee-free-job-type'))
+             AND (NOT EXISTS (SELECT 1 FROM payments.pick_intent WHERE pick_id = $3)
+               OR (SELECT kind <> 'charge' FROM payments.ledger_entry
+                   WHERE business_id = $1 AND job_id = $2
+                     AND kind IN ('charge', 'free-first-win', 'repeat-customer', 'fee-free-job-type')
+                   ORDER BY seq LIMIT 1)) AS "found!""#,
         stored.business.0,
         stored.job,
         pick

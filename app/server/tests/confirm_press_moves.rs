@@ -466,7 +466,7 @@ fn card(business: Uuid, handyman: bool) -> (CardJob, CardBusiness) {
 }
 
 /// A $325 firm quote, so the fee fixed at the pick is $25 (FEE-005).
-async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
+async fn quoted(pool: &PgPool, business: Uuid, handyman: bool, other: Option<Uuid>) -> Uuid {
     let (category, job_type, license) = trade(handyman);
     let mut db = pool.acquire().await.expect("db");
     let job = create(&mut db, now(), false, Actor::System)
@@ -489,7 +489,9 @@ async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
     assert_eq!(moved.await.expect("open"), Guarded::Applied(()));
     let (to_job, to) = card(business, handyman);
     let map = ClassMap::shipped().expect("map");
-    send_cards(&mut db, map, job, &to_job, &[to], now())
+    let mut recipients = vec![to];
+    recipients.extend(other.map(|id| card(id, handyman).1));
+    send_cards(&mut db, map, job, &to_job, &recipients, now())
         .await
         .expect("cards");
     let form = QuoteForm {
@@ -507,8 +509,10 @@ async fn quoted(pool: &PgPool, business: Uuid, handyman: bool) -> Uuid {
         certified: handyman,
     };
     let quote = parse_quote(form, &rules).expect("quote");
-    let saved = submit_quote(&mut db, (job, business), &quote, now()).await;
-    assert_eq!(saved.expect("saved"), Submitted::Saved);
+    for id in std::iter::once(business).chain(other) {
+        let saved = submit_quote(&mut db, (job, id), &quote, now()).await;
+        assert_eq!(saved.expect("saved"), Submitted::Saved);
+    }
     job
 }
 
@@ -599,6 +603,25 @@ async fn seeded(db: &mut PgConnection, business: Uuid, seed: Seed) {
 
 /// [`Picked`] as `seed` says, with the card authorization accepted.
 async fn picked(pool: &PgPool, seed: Seed) -> Picked {
+    picked_with(pool, seed, None).await
+}
+
+/// JOB-025: after the first quote fails beyond the window, a second offer keeps
+/// the job in Quotes ready so the homeowner can receive the PICK-046 notice.
+async fn picked_with_alternative(pool: &PgPool, seed: Seed) -> Picked {
+    let mailbox = Uuid::new_v4();
+    let other = new_business(pool, false, mailbox).await;
+    let mut db = pool.acquire().await.expect("db");
+    add_owner(&mut db, other, mailbox, now())
+        .await
+        .expect("owner");
+    // Make the other account Active without changing the press case's ROC list.
+    seeded(&mut db, other, Seed::NoCheck).await;
+    drop(db);
+    picked_with(pool, seed, Some(other)).await
+}
+
+async fn picked_with(pool: &PgPool, seed: Seed, other: Option<Uuid>) -> Picked {
     let (secret, mailbox) = (SecretString::from(ID_SECRET), Uuid::new_v4());
     let business = new_business(pool, seed == Seed::SignedUp, mailbox).await;
     let mut db = pool.acquire().await.expect("db");
@@ -606,7 +629,7 @@ async fn picked(pool: &PgPool, seed: Seed) -> Picked {
     owner.expect("owner");
     seeded(&mut db, business, seed).await;
     drop(db);
-    let job = quoted(pool, business, seed == Seed::Handyman).await;
+    let job = quoted(pool, business, seed == Seed::Handyman, other).await;
     her_request(pool, job).await;
     let mut tx = pool.begin().await.expect("tx");
     let made = page_pick(&mut tx, (job, false), 1, Actor::System, now()).await;
@@ -739,7 +762,7 @@ async fn td_job_19_an_ineligible_first_press_is_refused_before_any_charge(pool: 
         (Seed::Inactive, NONE, false),
     ];
     for (n, (seed, ahead, over)) in cases.into_iter().enumerate() {
-        let p = picked(&pool, seed).await;
+        let p = picked_with_alternative(&pool, seed).await;
         let ahead = if over {
             window_over(&pool, &p, 240).await
         } else {
@@ -798,7 +821,7 @@ async fn td_job_19_a_category_with_no_roc_class_needs_no_stored_check(pool: PgPo
 /// to Quotes ready with her text.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_job_19_a_press_with_a_card_moves_the_job_and_a_retry_is_never_expired(pool: PgPool) {
-    let p = picked(&pool, Seed::Eligible).await;
+    let p = picked_with_alternative(&pool, Seed::Eligible).await;
     let over = window_over(&pool, &p, 1).await;
     let before = counted(&pool, OLD, NONE);
     before.send(&p, None).await;

@@ -11,15 +11,37 @@
 //! Requirements: BIZ-049, CARD-001, CARD-002, CARD-003, CARD-004, CARD-016, CARD-024, INT-017,
 //! INT-032, LIC-035, LIC-043.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 use laftly_businesses::api::AccountStatus;
-use laftly_licensing::api::{ClassMap, Eligibility, Job, JobRequest, eligibility_for_request};
+use laftly_licensing::api::{
+    ClassMap, Eligibility, Job, JobRequest, eligibility, eligibility_for_request,
+};
 use sqlx::types::Uuid;
 
 use crate::models::{
     CardBusiness, CardDecision, CardJob, Coverage, OwnerPauses, Pool, Reach, Recipient, Skip,
 };
+
+/// One selection, including any holder and overflow checks. A split trade
+/// gets its own selection because its candidate list differs.
+struct Selection<'a> {
+    job: &'a CardJob,
+    candidates: OnceCell<Vec<String>>,
+    handyman: OnceCell<Eligibility>,
+}
+
+impl<'a> Selection<'a> {
+    /// Wait until a business reaches the license check before copying job types.
+    fn new(job: &'a CardJob) -> Self {
+        Self {
+            job,
+            candidates: OnceCell::new(),
+            handyman: OnceCell::new(),
+        }
+    }
+}
 
 /// CARD-001, CARD-002, LIC-035, LIC-043: whether `business` receives `job`'s card, and as a
 /// handyman when any candidate is a handyman card. Checks run in the order of [`Skip`].
@@ -37,7 +59,7 @@ pub fn card_for_in_reach(
     business: &CardBusiness,
     reach: &Reach,
 ) -> CardDecision {
-    gate(map, job, business, true, reach)
+    gate(map, &Selection::new(job), business, true, reach)
 }
 
 /// CARD-016, CARD-001, CARD-004: [`card_for`] under the owner pauses; with `overflow` the ticks
@@ -49,21 +71,27 @@ pub fn card_under(
     pauses: &OwnerPauses,
     (business, overflow): (&CardBusiness, bool),
 ) -> CardDecision {
-    under_in_reach(map, job, pauses, (business, overflow), &Reach::default())
+    under_in_reach(
+        map,
+        &Selection::new(job),
+        pauses,
+        (business, overflow),
+        &Reach::default(),
+    )
 }
 
 /// CARD-016, CARD-024: [`card_under`] with the radius side of the town test.
 fn under_in_reach(
     map: &ClassMap,
-    job: &CardJob,
+    selection: &Selection<'_>,
     pauses: &OwnerPauses,
     (business, overflow): (&CardBusiness, bool),
     reach: &Reach,
 ) -> CardDecision {
-    if owner_paused(pauses, job, business) {
+    if owner_paused(pauses, selection.job, business) {
         return CardDecision::Skip(Skip::OwnerPaused);
     }
-    gate(map, job, business, !overflow, reach)
+    gate(map, selection, business, !overflow, reach)
 }
 
 /// CARD-001, CARD-003, CARD-004, CARD-016: every business that receives the card: the checklist
@@ -116,6 +144,17 @@ pub(crate) fn match_job_covered(
     holders: &[CardBusiness],
     reach: &Reach,
 ) -> Vec<Recipient> {
+    match_selection(map, &Selection::new(job), pool, holders, reach)
+}
+
+/// Share the request analysis across the checklist, holders and overflow pass.
+fn match_selection(
+    map: &ClassMap,
+    selection: &Selection<'_>,
+    pool: &Pool<'_>,
+    holders: &[CardBusiness],
+    reach: &Reach,
+) -> Vec<Recipient> {
     let under = |overflow: bool| {
         pool.businesses
             .iter()
@@ -123,7 +162,7 @@ pub(crate) fn match_job_covered(
             .filter_map(move |p| {
                 chosen(
                     &p.card,
-                    under_in_reach(map, job, pool.pauses, (&p.card, overflow), reach),
+                    under_in_reach(map, selection, pool.pauses, (&p.card, overflow), reach),
                 )
             })
             .collect::<Vec<_>>()
@@ -131,7 +170,7 @@ pub(crate) fn match_job_covered(
     let checklist = under(false);
     let covered_by_holder = || {
         let mut holders = holders.iter();
-        holders.any(|card| checklist_covers(map, job, card, reach))
+        holders.any(|card| checklist_covers(map, selection, card, reach))
     };
     if checklist.is_empty() && !covered_by_holder() {
         under(true)
@@ -142,12 +181,17 @@ pub(crate) fn match_job_covered(
 
 /// CARD-004: the business's checklist covers the job whatever its status or the owner
 /// pauses: verified, serving an offer town, licensed and ticking a candidate.
-fn checklist_covers(map: &ClassMap, job: &CardJob, business: &CardBusiness, reach: &Reach) -> bool {
+fn checklist_covers(
+    map: &ClassMap,
+    selection: &Selection<'_>,
+    business: &CardBusiness,
+    reach: &Reach,
+) -> bool {
     let active = CardBusiness {
         status: AccountStatus::Active,
         ..business.clone()
     };
-    chosen(business, gate(map, job, &active, true, reach)).is_some()
+    chosen(business, gate(map, selection, &active, true, reach)).is_some()
 }
 
 /// INT-017, INT-032: how many businesses [`match_job`] reaches; when none, SPLIT only if
@@ -168,15 +212,15 @@ pub fn coverage_in_reach(
     pool: &Pool<'_>,
     reach: &Reach,
 ) -> Coverage {
-    let reached = |j: &CardJob| match_job_held_in_reach(map, j, pool, &[], reach);
-    let n = reached(job).len();
+    let selection = Selection::new(job);
+    let n = match_selection(map, &selection, pool, &[], reach).len();
     if n > 0 {
         return Coverage::Send(n);
     }
     let one_license_covers_all = pool
         .businesses
         .iter()
-        .any(|p| chosen(&p.card, gate(map, job, &p.card, false, reach)).is_some());
+        .any(|p| chosen(&p.card, gate(map, &selection, &p.card, false, reach)).is_some());
     if one_license_covers_all {
         return Coverage::NotCovered;
     }
@@ -191,7 +235,7 @@ pub fn coverage_in_reach(
                 .collect(),
             ..job.clone()
         };
-        !reached(&part).is_empty()
+        !match_job_covered(map, &part, pool, &[], reach).is_empty()
     };
     if trades.len() > 1 && trades.iter().any(part_reaches) {
         Coverage::Split
@@ -226,11 +270,12 @@ fn owner_paused(pauses: &OwnerPauses, job: &CardJob, business: &CardBusiness) ->
 /// The checks of CARD-001 in the order of [`Skip`]; `checklist` false leaves out the ticks.
 fn gate(
     map: &ClassMap,
-    job: &CardJob,
+    selection: &Selection<'_>,
     business: &CardBusiness,
     checklist: bool,
     reach: &Reach,
 ) -> CardDecision {
+    let job = selection.job;
     if !business.status.receives_cards() {
         return CardDecision::Skip(Skip::NotActive);
     }
@@ -246,15 +291,17 @@ fn gate(
     if checklist && !job.candidates.iter().any(|c| ticked(business, c)) {
         return CardDecision::Skip(Skip::NothingTicked);
     }
-    covered(map, job, business)
+    covered(map, selection, business)
 }
 
 /// CARD-001, CARD-003: every business that receives the card, in the order given; no cap.
 #[must_use]
 pub fn recipients(map: &ClassMap, job: &CardJob, businesses: &[CardBusiness]) -> Vec<Recipient> {
+    let selection = Selection::new(job);
+    let reach = Reach::default();
     businesses
         .iter()
-        .filter_map(|b| chosen(b, card_for(map, job, b)))
+        .filter_map(|b| chosen(b, gate(map, &selection, b, true, &reach)))
         .collect()
 }
 
@@ -298,20 +345,38 @@ fn ticked(business: &CardBusiness, job: &Job) -> bool {
         .contains(&(job.category.clone(), job.job_type.clone()))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Counts request analyses on the current matching test's thread.
+    pub(crate) static HANDYMAN_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// CARD-001, LIC-035, LIC-043: every candidate must be a card; one handyman card makes the whole
 /// card a handyman card, and the first uncovered candidate's reason is the skip.
-fn covered(map: &ClassMap, job: &CardJob, business: &CardBusiness) -> CardDecision {
-    let candidates: Vec<String> = job.candidates.iter().map(|c| c.job_type.clone()).collect();
+fn covered(map: &ClassMap, selection: &Selection<'_>, business: &CardBusiness) -> CardDecision {
+    let job = selection.job;
     let request = JobRequest {
         text: &job.text,
-        candidates: &candidates,
+        candidates: selection
+            .candidates
+            .get_or_init(|| job.candidates.iter().map(|c| c.job_type.clone()).collect()),
     };
     let classes: Vec<&str> = business.classes.iter().map(String::as_str).collect();
     let mut handyman = false;
     for candidate in &job.candidates {
         let mut holder = business.licenses.clone();
         holder.roc_covers = map.covers(&classes, &candidate.category, &candidate.job_type);
-        match eligibility_for_request(candidate, &holder, &request) {
+        // Check each holder and class first. Only a handyman card needs the
+        // request exclusions. Every candidate, including this one, is in the request.
+        let outcome = match eligibility(candidate, &holder) {
+            Eligibility::HandymanCard => *selection.handyman.get_or_init(|| {
+                #[cfg(test)]
+                HANDYMAN_CHECKS.set(HANDYMAN_CHECKS.get() + 1);
+                eligibility_for_request(candidate, &holder, &request)
+            }),
+            other => other,
+        };
+        match outcome {
             Eligibility::Card => {}
             Eligibility::HandymanCard => handyman = true,
             Eligibility::NoCard(reason) => return CardDecision::Skip(Skip::NotCovered(reason)),

@@ -372,6 +372,14 @@ async fn td_job_14_the_missed_call_text_at_its_send_time(pool: PgPool) {
     }
     assert_eq!(count(&pool, MISSED_TEXT, untextable.contact).await, 0);
     assert_eq!(count(&pool, MISSED_EMAIL, untextable.contact).await, 1);
+    use laftly_messaging::api::{NoticeDelivery, notice_delivery};
+    let mut db = pool.acquire().await.expect("read notices");
+    for case in [&regular, &untextable] {
+        let actual = notice_delivery(&mut db, case.contact, case.pick, "caller_missed").await;
+        assert_eq!(actual.expect("text or email"), NoticeDelivery::Pending);
+        let other = notice_delivery(&mut db, case.contact, Uuid::new_v4(), "caller_missed").await;
+        assert_eq!(other.expect("another pick"), NoticeDelivery::Absent);
+    }
 }
 
 /// TD-JOB-14 (FEE-035, JOB-013, JOB-027): at + 72 hours a call-contact job with no call returns

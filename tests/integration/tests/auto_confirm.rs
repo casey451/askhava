@@ -15,7 +15,8 @@ use std::sync::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{
-    AdapterError, Charge, IdempotencyKey, IntentMetadata, PaymentIntent, PaymentsAdapter,
+    AdapterError, Charge, IdempotencyKey, IntentMetadata, ListedIntent, PaymentIntent,
+    PaymentsAdapter,
 };
 use laftly_businesses::api::{
     Acting, Checks, Event, add_owner, apply, create, record_session_step_up,
@@ -56,6 +57,13 @@ fn secret() -> SecretString {
     SecretString::from("fake-id-secret-t209".to_owned())
 }
 
+/// Hold the create response while another caller sees the same intent on Stripe's list.
+struct DelayedIntent {
+    pick: Uuid,
+    created: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
 /// A fake Stripe: the off-session confirm answers `answer` and is recorded; the on-session
 /// confirm answers `press` and is recorded, and panics when no press is expected (FEE-014: only
 /// the business's press charges on-session).
@@ -63,6 +71,7 @@ struct FakeStripe {
     calls: Mutex<Vec<String>>,
     answer: fn() -> Answer,
     press: Option<fn() -> Answer>,
+    delayed: Option<DelayedIntent>,
 }
 
 impl FakeStripe {
@@ -71,6 +80,7 @@ impl FakeStripe {
             calls: Mutex::new(Vec::new()),
             answer,
             press: None,
+            delayed: None,
         }
     }
 
@@ -139,7 +149,31 @@ impl IntentStripe for FakeStripe {
             .lock()
             .expect("lock")
             .push(format!("create {cents}"));
+        if let Some(delay) = &self.delayed {
+            assert_eq!(
+                self.calls().len(),
+                1,
+                "only the first caller creates an intent"
+            );
+            delay.created.notify_one();
+            delay.release.notified().await;
+        }
         Ok("pi_FakeT209".to_owned())
+    }
+
+    async fn customer_intents(
+        &self,
+        _: &str,
+        _: Timestamp,
+    ) -> Result<Vec<ListedIntent>, AdapterError> {
+        let delay = self.delayed.as_ref().ok_or(AdapterError::NotSent)?;
+        Ok(vec![ListedIntent {
+            id: "pi_FakeT209".to_owned(),
+            status: "requires_payment_method".to_owned(),
+            amount: 7500,
+            currency: "usd".to_owned(),
+            pick_id: Some(delay.pick.to_string()),
+        }])
     }
 
     async fn confirm_intent(&self, key: &IdempotencyKey, intent: &str, pm: &str) -> Answer {
@@ -486,6 +520,60 @@ async fn td_fee_30_a_decline_falls_back_to_confirm(pool: PgPool) {
     assert_ne!(key(w.pick, 1), key(w.pick, 2));
 }
 
+const REPAIR_NOTICES: &str = "SELECT count(*) FROM core.task WHERE kind = 'payments.card_needs_fix'
+                             AND payload->>'pick' = $1::text";
+
+/// PICK-048, FEE-020: only the business's own declined press asks for a replacement card.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn repair_notice_only_for_a_manual_decline(pool: PgPool) {
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let mut stripe = FakeStripe::new(declined);
+    let result = w.run(&stripe, PickProof::PageCode).await;
+    assert_eq!(result, AutoConfirmed::Tried(OffSessionOutcome::FellBack));
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+    stripe.press = Some(declined);
+    let manual = confirm_and_pay(&w.pool, &stripe, &secret(), &w.press(), at(120)).await;
+    assert!(matches!(manual, Ok(ChargeOutcome::Declined(_))));
+    assert_eq!(w.count(REPAIR_NOTICES).await, 1);
+    let mut db = w.pool.acquire().await.expect("db");
+    let window = card_fix_window(&mut db, w.pick).await.expect("window");
+    assert!(matches!(window, CardFixWindow::Running(_)));
+}
+
+/// A delayed decline must leave the window closed at commit. No auto-confirm replay
+/// runs after the check to clean up a mistakenly opened window.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_delayed_off_session_decline_needs_no_repair_notice(pool: PgPool) {
+    use laftly_payments::api::{CHECK_AFTER, CHECK_KIND, run_charge_check};
+
+    let w = world(pool).await;
+    file_answer(&w.pool, true, at(4)).await;
+    w.tick(w.who.member, FEE, CARD).await;
+    let pending = FakeStripe::new(|| intent("processing"));
+    let done = w.run(&pending, PickProof::PageCode).await;
+    assert_eq!(done, AutoConfirmed::Tried(OffSessionOutcome::Undecided));
+    let payload = sqlx::query_scalar(
+        "SELECT payload FROM core.task WHERE kind = $1 AND payload->>'pick' = $2::text",
+    )
+    .bind(CHECK_KIND)
+    .bind(w.pick)
+    .fetch_one(&w.pool)
+    .await
+    .expect("scheduled check");
+    let answer = FakeStripe::new(|| intent("requires_payment_method"));
+    run_charge_check(&w.pool, &answer, &payload, at(60) + CHECK_AFTER)
+        .await
+        .expect("charge check");
+    let declined = w.count("SELECT count(*) FROM payments.charge_attempt WHERE pick_id = $1 AND status = 'declined'").await;
+    assert_eq!(declined, 1);
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
+    let mut db = w.pool.acquire().await.expect("db");
+    let window = card_fix_window(&mut db, w.pick).await.expect("window");
+    assert_eq!(window, CardFixWindow::Closed);
+}
+
 /// D-2784: a card-fix window left open by a failed stop (simulated by reopening it) is ended by
 /// the next run, which answers from the recorded attempt and never calls Stripe again.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
@@ -523,6 +611,7 @@ async fn td_fee_30_authentication_required_falls_back(pool: PgPool) {
     let stripe = FakeStripe::new(needs_approval);
     let done = w.run(&stripe, PickProof::PortalSession).await;
     assert_eq!(done, AutoConfirmed::Tried(OffSessionOutcome::FellBack));
+    assert_eq!(w.count(REPAIR_NOTICES).await, 0);
     let mut db = w.pool.acquire().await.expect("db");
     let window = card_fix_window(&mut db, w.pick).await.expect("window");
     assert_eq!(window, CardFixWindow::Closed);
@@ -977,3 +1066,6 @@ async fn td_fee_30_a_pause_closes_a_declined_auto_confirm(pool: PgPool) {
 async fn td_fee_30_another_pick_closes_a_declined_auto_confirm(pool: PgPool) {
     an_ended_pick_closes_its_payment(pool, NoPress::Replaced).await;
 }
+
+#[path = "auto_confirm/replay.rs"]
+mod replay;

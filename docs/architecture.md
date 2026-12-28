@@ -53,7 +53,7 @@ How a request flows:
 
 | Process | Runs | Notes |
 |---|---|---|
-| `web` | The `server` binary (Axum on Tokio): pages, portals, web chat, webhooks, `/healthz` | Stateless; any number of replicas; server-rendered Askama pages that work without JS (`BUILD_BRIEF.md:106`) |
+| `web` | The `server` binary (Axum on Tokio): pages, portals, web chat, webhooks, `/healthz` | Stateless replicas serve Askama pages. Stripe card entry requires JavaScript (`BUILD_BRIEF.md:106`) |
 | `worker` | The `worker` binary: the scheduler and the task runner, polling `core.task` with `SELECT … FOR UPDATE SKIP LOCKED` | Timers, outbox sends, retries, nightly jobs (`BUILD_BRIEF.md:108`; JOB-006). Same image, started with a different command |
 
 Both binaries are built from one Cargo workspace into one Docker image (`BUILD_BRIEF.md:119`), pinned by digest (SEC-021).
@@ -90,8 +90,8 @@ app/
     src/<feature>.rs one file per feature (most of `src/`); most HTTP routes live in `server`
     src/tests/       the crate's unit and property tests, which may see its private items; each file has a `mod` line
                      in `src/tests/mod.rs`
-    templates/       Askama templates, checked when the crate compiles. Customer-facing words live in templates and
-                     message files, never in `.rs` strings. A scan bans `|safe`, `escape = "none"` and a user's value
+    templates/       Askama templates, checked when the crate compiles. Check templates, message files and Rust
+                     strings for wording (e.g. intake/src/zip_step.rs). A scan bans `|safe`, `escape = "none"` and a user's value
                      in an href, src, style or script. The shared page layout is in `app/site/templates/` (D-481)
     static/          fonts, images and `.ts` sources. `npm run build` writes the `.js`, which is not committed.
                      `server` serves them at `/static/<crate>/` (`app/server/src/static_files.rs`)
@@ -261,7 +261,7 @@ Four environments: build, CI, test and live. Only live may use real data and liv
 
 ## 10. Off-database records and recovery
 
-An audit stream, a web request log and the AI's structured readings are written outside the database as they happen. After a restore, they and the vendors' own records are used to replay what the backup missed. Today all of this goes to a local folder; real object storage is not built yet (T134). The full page is [10-off-database-records.md](architecture/10-off-database-records.md).
+An audit stream, a web request log and the AI's structured readings are written outside the database as they happen. After a restore, replay reads Stripe charges and then Twilio’s sent texts. The streams are available for manual review only. The duplicate prevention described in section 3 does not cover email after a restore. Review outstanding email before either program starts ([runbook section 8](runbook.md)). Today all of this goes to a local folder; real object storage is not built yet (T134). The full page is [10-off-database-records.md](architecture/10-off-database-records.md).
 
 ## 11. Pinned stack versions
 

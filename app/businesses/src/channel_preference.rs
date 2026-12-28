@@ -169,3 +169,17 @@ pub async fn notice_recipients(
         })
         .collect())
 }
+
+/// BIZ-032, BIZ-037: on an open business text line, is this phone still among the
+/// approved money recipients? The caller must also check consent for this number.
+///
+/// # Errors
+/// [`ChannelError::Database`] if the channel, phones or roles could not be read.
+pub async fn billing_phone(
+    conn: &mut PgConnection,
+    business: Uuid,
+    phone: Uuid,
+) -> Result<bool, ChannelError> {
+    let people = notice_recipients(conn, business, NoticePurpose::Money, true).await?;
+    Ok(people.iter().any(|p| p.phones.contains(&phone)))
+}

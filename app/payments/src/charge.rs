@@ -76,6 +76,17 @@ pub trait IntentStripe: PaymentsAdapter {
         std::future::ready(Err(AdapterError::NotSent))
     }
 
+    /// Cancel an unconfirmed intent only after its pick ended (FEE-047).
+    /// Clients without cancellation support must leave the cleanup task pending.
+    fn cancel_intent(
+        &self,
+        key: &IdempotencyKey,
+        intent: &str,
+    ) -> impl Future<Output = Result<(), AdapterError>> + Send {
+        let _ = (key, intent);
+        std::future::ready(Err(AdapterError::NotSent))
+    }
+
     /// Confirms `intent` on-session with `payment_method` under one attempt's key.
     fn confirm_intent(
         &self,
@@ -157,7 +168,7 @@ pub async fn confirm_and_pay(
     if let Some(stop) = fee_matches(&mut conn, press).await? {
         return Ok(stop);
     }
-    let repeated = press_status(&mut conn, press).await?;
+    let repeated = press_status(&mut conn, press.pick, press.press).await?;
     drop(conn);
     if let Some(status) = repeated {
         return repeat_press(pool, stripe, press.pick, status, at).await;
@@ -212,7 +223,7 @@ async fn confirm_answer(
 
 /// A repeated press, reload or duplicate callback answers from its own attempt, asking Stripe
 /// first while it is undecided, and never sends again (FEE-016).
-async fn repeat_press(
+pub(crate) async fn repeat_press(
     pool: &PgPool,
     stripe: &impl PaymentsAdapter,
     pick: Uuid,
@@ -284,14 +295,15 @@ async fn report(
 }
 
 /// The status of this press's own attempt, if it made one (a repeated press, FEE-016).
-async fn press_status(
+pub(crate) async fn press_status(
     conn: &mut PgConnection,
-    press: &Press<'_>,
+    pick: Uuid,
+    press: Uuid,
 ) -> Result<Option<AttemptStatus>, ChargeError> {
     let code = db(sqlx::query_scalar!(
         "SELECT status FROM payments.charge_attempt WHERE pick_id = $1 AND press_id = $2",
-        press.pick,
-        press.press
+        pick,
+        press
     )
     .fetch_optional(conn)
     .await)?;
@@ -388,7 +400,7 @@ async fn end_over_limit(
     if let Some(stop) = pick_record(tx, press).await? {
         return Ok(stop);
     }
-    if !no_active_attempt(tx, press.pick).await? {
+    if !free_to_start(tx, press).await? {
         return Ok(ChargeOutcome::Pending);
     }
     end_pick(tx, press.pick, EndReason::FeeLimit, at).await?;
@@ -578,7 +590,7 @@ async fn begin_attempt(
     .fetch_one(&mut *tx)
     .await)?;
     // A lock wait can outlive the statement snapshot. Read attempts only after acquiring it.
-    let free = open && no_active_attempt(&mut tx, press.pick).await?;
+    let free = open && free_to_start(&mut tx, press).await?;
     let begun = if let Some(stop) = stop_before(&mut tx, press, free).await? {
         stop
     } else if over_limit(&mut tx, press, at, true).await? {
@@ -816,7 +828,13 @@ impl Begun {
 }
 
 /// Read after the intent lock. A success holds that lock through commit.
-async fn no_active_attempt(tx: &mut PgConnection, pick: Uuid) -> Result<bool, ChargeError> {
+/// PICK-048. An automatic press cannot follow even a completed manual decline.
+/// Check this before ending the pick over limit as well as before charging.
+async fn free_to_start(tx: &mut PgConnection, press: &Press<'_>) -> Result<bool, ChargeError> {
+    let pick = press.pick;
+    if press.press == pick {
+        return Ok(latest(tx, pick).await?.is_none());
+    }
     db(sqlx::query_scalar!(
         r#"SELECT NOT EXISTS (SELECT 1 FROM payments.charge_attempt WHERE pick_id = $1
            AND status IN ('sent', 'processing', 'succeeded')) AS "free!""#,

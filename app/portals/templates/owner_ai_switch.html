@@ -36,6 +36,7 @@
 <p>You can't edit a record once it's saved. To fix a mistake, record it again, and the newest one counts.</p>
 <form method="post" action="{{ routes[0] }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="submission" value="{{ submission }}">
 {% call text("url", "Link to the terms page", "The provider's commercial API terms, starting https://", shown.terms.url, "url") %}{% endcall %}
 {% call text("checked_on", "Date you read them", "Like 2026-11-23.", shown.terms.checked_on, "") %}{% endcall %}
 {% call tick("training", "The terms say API inputs aren't used for training", shown.terms.training == "yes") %}{% endcall %}

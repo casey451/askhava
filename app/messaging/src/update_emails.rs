@@ -37,12 +37,12 @@ pub const UPDATE_TEMPLATES: [&str; 4] = [
     "all_quotes_in",
 ];
 
-/// The update texts that stay texts whatever the homeowner chose (TXT-018, TXT-027): direct replies
-/// to their own texts, the who's-calling texts, texts that ask for a text answer and the
-/// request-out texts, whose words promise a text (TXT-032), and the closed-job texts, which name no
-/// quote page and so no way to stop update emails (SEC-028, CON-035), and the web-only cards-out
-/// replies shown on the chat page (TXT-034, which has its own email).
-pub const TEXT_ONLY_UPDATES: [&str; 25] = [
+/// Templates outside update email routing (TXT-018, TXT-027). Direct replies, including the
+/// no-quotes menu and details, stay by text, as do caller notices, questions needing a text
+/// answer, request-out notices promising texts (TXT-032) and closure notices without a link
+/// to stop updates (SEC-028, CON-035). Web approval and cards-out replies stay on the chat
+/// page. The cards-out email has its own delivery path (TXT-034).
+pub const TEXT_ONLY_UPDATES: [&str; 29] = [
     "quote_list",
     "quote_list_end",
     "text_pick_package",
@@ -57,6 +57,9 @@ pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "check_in_day3",
     "check_in_day14",
     "no_quotes_yet",
+    "details_ask",
+    "details_wait",
+    "details_added",
     "emailed_question",
     "request_out",
     "request_out_held",
@@ -66,6 +69,7 @@ pub const TEXT_ONLY_UPDATES: [&str; 25] = [
     "closed_no_pick",
     "closed_no_quote_left",
     "unreachable_closed",
+    "card_approved_web",
     "cards_out_web",
     "cards_out_web_page_email",
 ];
@@ -117,14 +121,10 @@ pub(crate) enum Routed {
     Both,
 }
 
-/// TXT-018, TXT-027, TXT-030: queues `text`'s update email in the caller's transaction
-/// when `homeowner` is true, its template is in [`UPDATE_TEMPLATES`], her channel is `Email` or
-/// `Both`, its words name her quote page (the stop control, SEC-028) and her update address is
-/// stored and not bounced; says whether the text still goes.
+/// TXT-018, TXT-027, TXT-030: queues email via [`emailed`] and says whether to store a text too.
 ///
 /// # Errors
-///
-/// [`OutboxError::Database`].
+/// [`OutboxError::Database`] on a failed read or insert.
 pub(crate) async fn route(
     db: &mut PgConnection,
     secret: &SecretString,

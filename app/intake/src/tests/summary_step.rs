@@ -105,3 +105,21 @@ fn td_ai_17_one_changed_character_is_another_card() {
     assert_ne!(shown, card_digest(&SHORT.replace("drips", "drops")));
     assert_ne!(shown, card_digest(&format!("{SHORT} ")));
 }
+
+/// L-1919, INT-041. Both phases must reject bad waits before running the task.
+#[test]
+fn timer_payload_needs_a_positive_representable_wait() {
+    let id = "00000000-0000-0000-0000-000000000001";
+    let mut payload = serde_json::json!({
+        "job": id, "conversation": id, "card": "sample", "outbox": id,
+        "show": 0, "due": 0, "watch": true, "wait": 1800,
+    });
+    assert!(crate::summary_step::parse(&payload).is_some());
+    for watch in [true, false] {
+        payload["watch"] = watch.into();
+        for seconds in [i64::MIN, -1, 0, i64::MAX] {
+            payload["wait"] = seconds.into();
+            assert!(crate::summary_step::parse(&payload).is_none());
+        }
+    }
+}

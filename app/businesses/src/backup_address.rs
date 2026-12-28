@@ -351,6 +351,39 @@ pub struct NoticeMailbox {
     pub member: Uuid,
 }
 
+/// BIZ-043, SEC-024. For notices without a mapped purpose, check the
+/// current team and verified backups in one snapshot. Every current member
+/// holds at least one of the cards or billing roles, so each can receive
+/// some non-account notice at a backup. For a known purpose always use
+/// [`notice_addresses`] to apply that purpose's narrower rules.
+///
+/// # Errors
+///
+/// [`TeamError::Database`] if the read fails.
+pub async fn member_or_backup(
+    conn: &mut PgConnection,
+    business: Uuid,
+    mailbox: Uuid,
+) -> Result<bool, TeamError> {
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+             SELECT 1 FROM businesses.team_member m
+             WHERE m.business_id = $1 AND m.removed_at IS NULL
+               AND (m.mailbox_id = $2 OR EXISTS (
+                 SELECT 1 FROM businesses.backup_address b
+                 WHERE b.business_id = m.business_id AND b.member_id = m.id
+                   AND b.mailbox_id = $2 AND b.verified_at IS NOT NULL
+                   AND b.removed_at IS NULL
+               ))
+           ) AS "eligible!""#,
+        business,
+        mailbox,
+    )
+    .fetch_one(conn)
+    .await
+    .map_err(database_failure(TeamError::Database))
+}
+
 /// BIZ-043, PICK-037: each mailbox a notice of `purpose` goes to, paired with its member:
 /// the owner plus every current member whose roles fit it, the owner first, each followed by that
 /// person's verified backup except for account notices. Each mailbox is listed once, where it
@@ -377,25 +410,12 @@ pub async fn notice_mailboxes(
         .fetch_all(conn)
         .await
         .map_err(database_failure(TeamError::Database))?;
-    let with_backup = purpose != NoticePurpose::Account;
-    let mut out: Vec<NoticeMailbox> = Vec::new();
-    for mailbox in main {
-        let Some(member) = people.iter().find(|m| m.mailbox == mailbox).map(|m| m.id) else {
-            continue;
-        };
-        let mine = backups
-            .iter()
-            .filter(|b| with_backup && b.member_id == member);
-        for id in std::iter::once(mailbox).chain(mine.map(|b| b.mailbox_id)) {
-            if !out.iter().any(|r| r.mailbox == id) {
-                out.push(NoticeMailbox {
-                    mailbox: id,
-                    member,
-                });
-            }
-        }
-    }
-    Ok(out)
+    Ok(pair_addresses(
+        main,
+        people.into_iter().map(|m| (m.mailbox, m.id)),
+        backups.into_iter().map(|b| (b.member_id, b.mailbox_id)),
+        purpose,
+    ))
 }
 
 /// The opaque email IDs a notice of `purpose` goes to: the mailboxes of
@@ -463,4 +483,54 @@ async fn checked_tx(
     log_notice_change(&mut tx, by.business, who, action).await?;
     db(tx.commit().await)?;
     Err(refused)
+}
+
+/// Keep delivery order in the main list. Each member has at most one verified live backup.
+fn pair_addresses(
+    main: Vec<Uuid>,
+    people: impl IntoIterator<Item = (Uuid, Uuid)>,
+    backups: impl IntoIterator<Item = (Uuid, Uuid)>,
+    purpose: NoticePurpose,
+) -> Vec<NoticeMailbox> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut owners = HashMap::new();
+    for (mailbox, member) in people {
+        owners.entry(mailbox).or_insert(member);
+    }
+    let verified: HashMap<_, _> = if purpose == NoticePurpose::Account {
+        HashMap::new()
+    } else {
+        backups.into_iter().collect()
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for address in main {
+        let Some(&member) = owners.get(&address) else {
+            continue;
+        };
+        for mailbox in std::iter::once(address).chain(verified.get(&member).copied()) {
+            if seen.insert(mailbox) {
+                out.push(NoticeMailbox { mailbox, member });
+            }
+        }
+    }
+    out
+}
+
+/// A backup that is also a later main keeps its first owner. The later backup still follows.
+#[test]
+fn shared_addresses_keep_the_first_pair_and_delivery_order() {
+    let [a, b, c, x, y, z, unknown] = [1, 2, 3, 4, 5, 6, 7].map(Uuid::from_u128);
+    let pairs = |purpose| {
+        pair_addresses(
+            vec![a, unknown, a, b],
+            [(a, x), (a, z), (b, y)],
+            [(y, c), (x, b)],
+            purpose,
+        )
+    };
+    let at = |mailbox, member| NoticeMailbox { mailbox, member };
+    assert_eq!(pairs(NoticePurpose::Cards), [at(a, x), at(b, x), at(c, y)]);
+    assert_eq!(pairs(NoticePurpose::Account), [at(a, x), at(b, y)]);
 }

@@ -12,15 +12,16 @@ use jiff::Timestamp;
 use laftly_adapters::api::StripePayments;
 use laftly_core::api::{Claimed, Clock, HandlerError, Registry, TaskError, enqueue};
 use laftly_payments::api::{
-    CHECK_KIND, LATE_KIND, RECONCILE_KIND, REFUND_CHECK_KIND, RETRY_KIND, SUBMIT_KIND, TIMER_KIND,
-    next_reconcile_task, run_charge_check, run_dispute_submit, run_late_refund, run_pay_timer,
-    run_reconcile, run_refund_check, run_refund_retry,
+    CANCEL_UNCONFIRMED_KIND, CHECK_KIND, LATE_KIND, RECONCILE_KIND, REFUND_CHECK_KIND, RETRY_KIND,
+    SUBMIT_KIND, TIMER_KIND, next_reconcile_task, run_charge_check, run_dispute_submit,
+    run_late_refund, run_pay_timer, run_reconcile, run_refund_check, run_refund_retry,
 };
 use secrecy::SecretString;
 use sqlx::{PgConnection, PgPool};
 
 /// The `payments` task kinds this module registers.
-pub const KINDS: [&str; 7] = [
+pub const KINDS: [&str; 8] = [
+    CANCEL_UNCONFIRMED_KIND,
     CHECK_KIND,
     TIMER_KIND,
     RETRY_KIND,
@@ -76,6 +77,9 @@ async fn run(parts: Arc<Parts>, pool: PgPool, task: Claimed) -> Result<(), Handl
     let (stripe, secret) = (&parts.stripe, &parts.secret);
     let (payload, now) = (&task.payload, parts.clock.now());
     match task.kind.as_str() {
+        CANCEL_UNCONFIRMED_KIND => {
+            laftly_picks::api::run_ended_open(&pool, stripe, secret, payload).await
+        }
         CHECK_KIND => run_charge_check(&pool, stripe, payload, now).await,
         TIMER_KIND => run_pay_timer(&pool, stripe, payload, now).await,
         RETRY_KIND => run_refund_retry(&pool, stripe, secret, payload, now).await,

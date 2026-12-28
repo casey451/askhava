@@ -138,7 +138,9 @@ async function spanishCard(j: Journey): Promise<void> {
   const link = new URL(token);
   expect(link.host, "her card link names the brand domain (replies.rs:831)").toBe(BRAND.domain);
   expect(link.pathname).toMatch(/^\/q\/[0-9A-Za-z_-]+$/);
-  expect((await j.page.request.get(keyedUrl() + link.pathname)).status(), "her card page opens on the served app").toBe(200);
+  const response = await j.page.request.get(keyedUrl() + link.pathname);
+  expect(response.status(), "her card page opens on the served app").toBe(200);
+  expect((await response.text()).includes("Aire central con unidad afuera")).toBe(true);
   for (const detail of [j.name, j.address, j.from]) expect((card.body ?? "").includes(detail)).toBe(false);
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await text(j, SPANISH.send);

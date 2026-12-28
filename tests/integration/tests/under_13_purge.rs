@@ -234,7 +234,7 @@ async fn td_int_20_a_failing_purge_keeps_nothing(mut db: Db) {
 
 /// TD-INT-20 (INT-038, D-4051, D-4142): a sender whose earlier request's job is past a paid pick
 /// says "I'm 11" in a new request: her contact's name and address are cleared too, and the earlier
-/// job keeps its status and its paid pick.
+/// job is cancelled with a refund check and its paid pick stays available for the check.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_20_an_earlier_paid_pick_does_not_spare_the_contact(mut db: Db) {
     let who = contact(&mut db, "(928) 555-0175").await;
@@ -274,7 +274,9 @@ async fn td_int_20_an_earlier_paid_pick_does_not_spare_the_contact(mut db: Db) {
     };
     assert_eq!(vault_row(&mut db, who).await, (false, false, true, 1, 0));
     let status = current(&mut db, job).await.expect("job").status.code();
-    assert_eq!(status, "connected");
+    assert_eq!(status, "cancelled");
+    let tasks = "SELECT count(*) FROM core.task WHERE kind = 'picks.cancel_refund' AND (payload->>'job')::uuid = $1";
+    assert_eq!(count(&mut db, tasks, job).await, 1);
     let sql = "SELECT count(*) FROM picks.pick WHERE job_id = $1 AND status = 'paid'";
     assert_eq!(count(&mut db, sql, job).await, 1);
 }

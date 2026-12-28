@@ -2719,6 +2719,7 @@ dependencies = [
  "jiff-sqlx",
  "laftly-adapters",
  "laftly-core",
+ "laftly-jobs",
  "laftly-messaging",
  "laftly-ops",
  "laftly-payments",

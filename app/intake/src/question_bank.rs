@@ -9,6 +9,7 @@
 use laftly_ai::api::{WriteSources, accept_question};
 use laftly_catalog::api::{Question, QuestionSet};
 use laftly_core::api::brand;
+use std::fmt::Write as _;
 
 use crate::reply_words;
 use crate::rules::fold;
@@ -87,10 +88,12 @@ impl Prompt {
         } else {
             names.short_name()
         };
-        let numbered = self.options.iter().enumerate();
-        numbered.fold(format!("{short}: {}", self.text), |s, (i, o)| {
-            format!("{s} {}) {o}", i + 1)
-        })
+        let mut text = format!("{short}: {}", self.text);
+        for (i, option) in self.options.iter().enumerate() {
+            // Writing to a String is infallible and reuses the question's buffer.
+            let _ = write!(text, " {}) {option}", i + 1);
+        }
+        text
     }
 }
 
@@ -191,15 +194,46 @@ fn appearance(said: &[&str], option: &[&str]) -> Appearance {
     found
 }
 
-/// INT-039: a numbered answer that names a smell without naming its kind ("Strange noise
-/// or smell"); "Fuel smell" names its kind and gets nothing extra (TD-INT-24).
+/// A kind immediately before a smell word makes the follow-up redundant (TD-INT-24).
+const SMELL_KINDS: &[&str] = &[
+    "gas",
+    "fuel",
+    "propane",
+    "burning",
+    "burnt",
+    "burned",
+    "smoke",
+    "smoky",
+    "electrical",
+    "sewer",
+    "sewage",
+    "rotten",
+    "egg",
+    "eggs",
+    "musty",
+    "mold",
+    "moldy",
+    "mildew",
+    "chemical",
+    "exhaust",
+];
+
+/// INT-039: check each mention in a numbered answer. "Fuel smell" names its kind,
+/// but a new modifier like "persistent" should still bring the safety question.
 #[must_use]
 pub fn asks_smell_kind(option_en: &str) -> bool {
     let folded = fold(option_en);
-    let words: Vec<&str> = folded.split(' ').collect();
-    words.iter().position(|w| *w == "smell").is_some_and(|at| {
-        at == 0 || matches!(words[at - 1], "or" | "a" | "strange" | "odd" | "weird")
-    })
+    let mut previous = "";
+    for word in folded.split_whitespace() {
+        if matches!(word, "smell" | "odor" | "odour")
+            && !matches!(previous, "no" | "without")
+            && !SMELL_KINDS.contains(&previous)
+        {
+            return true;
+        }
+        previous = word;
+    }
+    false
 }
 
 fn is_smell(q: &Question) -> bool {
@@ -436,8 +470,6 @@ impl<'a> BankRun<'a> {
         Heard::Stored(given)
     }
 
-    /// Not connected yet: only tests call this, and the live card is built with no answers on it
-    /// (`order_dispatch`'s `card_in`).
     /// CARD-007: the card-field answers as (question template, chosen option) in the
     /// conversation's language, skipped ones included; free text never.
     #[must_use]

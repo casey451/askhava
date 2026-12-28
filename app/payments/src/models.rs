@@ -629,8 +629,8 @@ pub struct DisputeView {
     pub dispute: String,
     /// The disputed amount in cents.
     pub amount_cents: i64,
-    /// Stripe's evidence due date.
-    pub due_at: Timestamp,
+    /// Stripe's evidence due date, if it provided a usable one.
+    pub due_at: Option<Timestamp>,
     /// Marked for auto-submit, because FEE-050's condition held.
     pub auto_submit: bool,
     /// When the evidence went in, if it has.

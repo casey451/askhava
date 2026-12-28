@@ -154,3 +154,20 @@ fn migrate_error(err: MigrateError) -> DbError {
 fn connect_options(url: &SecretString) -> Result<PgConnectOptions, DbError> {
     PgConnectOptions::from_str(expose(url)).map_err(|_| DbError::BadUrl)
 }
+
+/// PRIV-007. A complaint, dispute or hold takes this shared key before committing.
+/// A purge holds it exclusively from before its source reads through its last write.
+/// Writers lock the business or payment first, then take this key before inserts
+/// and audit work. Purges read source rows without locking them.
+///
+/// # Errors
+/// A database error if the transaction cannot take the lock.
+pub async fn lock_retention_source(db: &mut sqlx::PgConnection) -> sqlx::Result<()> {
+    sqlx::query_scalar!(
+        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock_shared(
+           hashtextextended('privacy.retention', 274))) AS lock"#
+    )
+    .fetch_one(db)
+    .await
+    .map(|_| ())
+}

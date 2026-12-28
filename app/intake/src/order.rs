@@ -548,7 +548,7 @@ pub(crate) enum BankTurn {
 /// INT-039: walks `run` AI-off over the `stored` answers, each found by its question ID
 /// (never by its place, so a stored AI follow-up the replay cannot ask shifts nothing), and
 /// returns the first question with no stored answer.
-fn replay(
+pub(crate) fn replay(
     run: &mut BankRun<'_>,
     stored: &[(String, String)],
     (words, sources): (&str, &WriteSources<'_>),
@@ -570,6 +570,23 @@ fn replay(
             return next;
         }
     }
+}
+
+/// Reconstruct the input to the question bank from the kept job description.
+pub(crate) async fn bank_words(
+    db: &mut PgConnection,
+    job: Uuid,
+) -> Result<(String, ScrubbedText), IntakeError> {
+    let kept = description(db, job).await;
+    let words = kept.map_err(|_| IntakeError::Quotes)?;
+    let words = words.map(|w| w.text()).unwrap_or_default();
+    let common = CommonWords::default();
+    let known = Known {
+        common: &common,
+        vault_name: None,
+    };
+    let scrubbed = scrub(&words, &known, &mut NameMemory::default());
+    Ok((words, scrubbed))
 }
 
 /// INT-039, INT-029, CARD-007: one turn of step 8 for `job` of `conversation` in
@@ -600,15 +617,7 @@ pub(crate) async fn bank_turn(
             .await
             .map_err(|_| IntakeError::Database)?;
     }
-    let kept = description(db, job).await;
-    let words = kept.map_err(|_| IntakeError::Quotes)?;
-    let words = words.map(|w| w.text()).unwrap_or_default();
-    let common = CommonWords::default();
-    let known = Known {
-        common: &common,
-        vault_name: None,
-    };
-    let scrubbed = scrub(&words, &known, &mut NameMemory::default());
+    let (words, scrubbed) = bank_words(db, job).await?;
     let sources = WriteSources {
         words: &scrubbed,
         answers: &[],

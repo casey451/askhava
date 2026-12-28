@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT job_id IS NULL AND NOT EXISTS (SELECT 1 FROM intake.request_job r\n         WHERE r.conversation_id = $1) AND NOT EXISTS (SELECT 1 FROM jobs.job) AS \"jobless!\"\n         FROM intake.conversation WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jobless!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "53e24354dd672a9656264c1ce77aca0e3af1d8b79ec4a8cf70be6acb085c8f57"
+}

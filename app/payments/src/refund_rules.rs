@@ -8,7 +8,7 @@
 //! Every refund of a pick carries the one [`refund_label`], so it is refunded at most once. Retries
 //! and the block on disputed charges are in `refunds.rs` and `disputes.rs`.
 //!
-//! Not connected yet: `decide_cancel`, the refund when a homeowner cancels (see `docs/status.md`).
+//! The cancellation worker gathers the facts for `decide_cancel`.
 //! Requirements: CALL-007, FEE-022 to FEE-025, FEE-026, FEE-035.
 
 use jiff::{SignedDuration, Timestamp};
@@ -229,7 +229,7 @@ pub struct CancelFacts<'a> {
     pub refunded_before: bool,
 }
 
-/// Not connected yet (see `docs/status.md`). The refund when a homeowner cancels: always for a
+/// The refund when a homeowner cancels: always for a
 /// charge taken after the cancel, and otherwise only if no call, in either direction, was answered
 /// by a person before the cancel (FEE-023, FEE-024, FEE-025, FEE-026).
 #[must_use]

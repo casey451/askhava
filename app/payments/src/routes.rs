@@ -35,9 +35,11 @@ use serde_json::{Value, json};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use crate::disputes::{DISPUTE_EARLY_ALERT, record_dispute};
+mod inquiry;
+
+use crate::disputes::{DISPUTE_EARLY_ALERT, record_opening};
 use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, dispute_key, ledger_append};
-use crate::models::{DisputeOpened, MoneyEventError};
+use crate::models::MoneyEventError;
 use crate::refund_stripe::{RefundState, RefundStripe};
 use crate::refunds::{FRAUD_WARNING_ALERT, refund_canceled, refund_failed, refund_succeeded};
 use crate::release_proof::{
@@ -69,7 +71,7 @@ const PICK_SUBJECT: &str = "payments.pick_intent";
 /// one per event ID, no subject (the event names no record `payments` holds).
 ///
 /// It is written in the same transaction as the event's own row, so it is raised once. Examples are
-/// a dispute with no due date, or a payment whose pick ID is missing. The owner handles it by hand,
+/// a dispute with no PaymentIntent, or a payment whose pick ID is missing. The owner handles it by hand,
 /// and the nightly reconcile still matches a charge by its PaymentIntent.
 pub const UNREADABLE_EVENT_ALERT: &str = "payments.stripe_event_unreadable";
 
@@ -84,11 +86,13 @@ pub const UNREADABLE_EVENT_ALERT: &str = "payments.stripe_event_unreadable";
 /// on a charge no pick made writes nothing.
 ///
 /// Any other type of event is acknowledged and ignored.
-const HANDLED: [&str; 6] = [
+const HANDLED: [&str; 8] = [
     "refund.failed",
     "refund.updated",
     "charge.refund.updated",
     "charge.dispute.created",
+    "charge.dispute.updated",
+    "charge.dispute.funds_withdrawn",
     "charge.dispute.closed",
     "radar.early_fraud_warning.created",
 ];
@@ -214,7 +218,8 @@ struct Event {
 enum Dispatch {
     Release(Uuid),
     Refund(String, RefundState),
-    Dispute(String, String, i64, Timestamp),
+    Dispute(String, String, i64, Option<Timestamp>),
+    Inquiry(String, bool),
     DisputeClosed(String, bool),
     FraudWarning(String),
     Unreadable,
@@ -293,14 +298,34 @@ fn read_object(kind: &str, object: &Value) -> Option<Dispatch> {
             let state = RefundState::parse(object.get("status")?.as_str()?)?;
             Some(Dispatch::Refund(id?, state))
         }
-        "charge.dispute.created" => {
+        "charge.dispute.created" | "charge.dispute.updated" | "charge.dispute.funds_withdrawn" => {
+            match object.get("status").and_then(Value::as_str) {
+                Some("warning_needs_response" | "warning_under_review") => {
+                    id?;
+                    return Some(Dispatch::Inquiry(text(object, "/payment_intent")?, false));
+                }
+                Some("warning_closed") => {
+                    id?;
+                    return Some(Dispatch::Inquiry(text(object, "/payment_intent")?, true));
+                }
+                Some("needs_response" | "under_review" | "won" | "lost") => {}
+                None if kind == "charge.dispute.created" && object.get("status").is_none() => {}
+                _ => return None,
+            }
             let amount = object.get("amount")?.as_i64()?;
-            let due = object.pointer("/evidence_details/due_by")?.as_i64()?;
-            let due = Timestamp::from_second(due).ok()?;
+            let due = object
+                .pointer("/evidence_details/due_by")
+                .and_then(Value::as_i64)
+                .filter(|n| *n > 0)
+                .and_then(|n| Timestamp::from_second(n).ok());
             let intent = text(object, "/payment_intent")?;
             Some(Dispatch::Dispute(id?, intent, amount, due))
         }
         "charge.dispute.closed" => {
+            if text(object, "/status").as_deref() == Some("warning_closed") {
+                id?;
+                return Some(Dispatch::Inquiry(text(object, "/payment_intent")?, true));
+            }
             let won = text(object, "/status").as_deref() == Some("won");
             Some(Dispatch::DisputeClosed(id?, won))
         }
@@ -332,18 +357,17 @@ where
         Dispatch::Release(pick) => release(h, hook, *pick, now).await,
         Dispatch::Refund(refund, state) => refund_event(h, refund, *state, now).await,
         Dispatch::Dispute(dispute, intent, amount_cents, due_at) => {
-            let opened = DisputeOpened {
-                dispute,
-                payment_intent: intent,
-                amount_cents: *amount_cents,
-                due_at: *due_at,
-            };
-            match record_dispute(&h.pool, &opened, now).await {
+            let fields = (dispute.as_str(), intent.as_str(), *amount_cents);
+            let due = due_at.filter(|due| *due > now);
+            match record_opening(&h.pool, fields, due, now).await {
                 Err(MoneyEventError::NoEvidence(pick)) => early_dispute(&h.pool, pick).await,
                 recorded => money(recorded),
             }
         }
-        Dispatch::DisputeClosed(..) | Dispatch::FraudWarning(_) | Dispatch::Unreadable => {
+        Dispatch::Inquiry(..)
+        | Dispatch::DisputeClosed(..)
+        | Dispatch::FraudWarning(_)
+        | Dispatch::Unreadable => {
             return in_event_tx(&h.pool, event, now)
                 .await
                 .unwrap_or(Acted::Retry);
@@ -505,6 +529,7 @@ async fn in_event_tx(pool: &PgPool, event: &Event, now: Timestamp) -> Result<Act
         return Ok(Acted::Recorded);
     }
     let found = match &event.dispatch {
+        Dispatch::Inquiry(intent, closed) => inquiry::record(&mut tx, intent, *closed).await?,
         Dispatch::DisputeClosed(dispute, won) => dispute_closed(&mut tx, dispute, *won).await?,
         Dispatch::FraudWarning(intent) => fraud_warning(&mut tx, intent, now).await?,
         Dispatch::Unreadable => unreadable(&mut tx, &event.kind).await?,

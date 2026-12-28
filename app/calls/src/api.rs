@@ -75,8 +75,8 @@ pub use crate::voice::{
 pub use crate::whos_calling::{
     CallRelease, JobLanguage, JobSms, LINE_WAIT_ATTEMPTS, WHOS_CALLING_EMAIL_TEMPLATE,
     WHOS_CALLING_KIND, WHOS_CALLING_TEMPLATE, WhosCalling, WhosCallingSent, generic_name,
-    her_language, her_sms, queue_whos_calling, run_whos_calling, run_whos_calling_consented,
-    run_whos_calling_in, send_whos_calling,
+    her_language, her_sms, page_call_notice, queue_whos_calling, run_whos_calling,
+    run_whos_calling_consented, run_whos_calling_in, send_whos_calling,
 };
 use laftly_core::api::database_failure;
 

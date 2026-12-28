@@ -912,3 +912,95 @@ async fn full_pool_alert_survives_release_and_retry(pool: PgPool) {
         assert_eq!(open_lines(&pool, c.job).await, 0);
     }
 }
+
+/// TXT-027: a paid pick alone is not a caller notice. The release must match,
+/// the line must have been assigned and the job must still be connected.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn web_caller_notice_tracks_the_current_release_and_line(pool: PgPool) {
+    use laftly_messaging::api::Language;
+    use laftly_picks::api::web_call_notice;
+
+    let c = case(&pool).await;
+    let mut db = pool.acquire().await.expect("db");
+    let language = (Language::En, false);
+    let parties = (c.job, c.contact);
+    for ids in [(Uuid::new_v4(), c.contact), parties] {
+        let notice = web_call_notice(&mut db, ids, language, stamp())
+            .await
+            .expect("lookup");
+        assert!(notice.is_none(), "no released pick");
+    }
+    released_without_line(&pool, &c).await;
+    let waiting = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("waiting");
+    assert!(waiting.is_none());
+    retry_line(pool.clone(), masked(), retry_task(), stamp())
+        .await
+        .expect("line");
+    let other = (c.job, Uuid::new_v4());
+    let absent = web_call_notice(&mut db, other, language, stamp())
+        .await
+        .expect("other contact");
+    assert!(absent.is_none());
+    let body = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("notice");
+    assert!(body.is_some(), "active release and line");
+    finish_job(&pool, c.job, JobStatus::Closed).await;
+    let ended = web_call_notice(&mut db, parties, language, stamp())
+        .await
+        .expect("closed");
+    assert!(ended.is_none());
+}
+
+/// BIZ-035, TXT-030: only the business's calls from this release count. A missed
+/// first attempt has one delivery status even when the next call reaches a person.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn released_attempts_start_at_release_and_report_the_first_miss_once(pool: PgPool) {
+    use laftly_messaging::api::NoticeDelivery;
+    use laftly_picks::api::released_calls;
+
+    let c = case(&pool).await;
+    let proof = session_minter().business(c.by.member, c.by.business);
+    let mut db = pool.acquire().await.expect("db");
+    let before = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("not released");
+    assert!(before.is_empty());
+    released_without_line(&pool, &c).await;
+    let waiting = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("no line");
+    assert!(waiting.is_empty());
+    retry_line(pool.clone(), masked(), retry_task(), stamp())
+        .await
+        .expect("line");
+    let empty = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("no attempts");
+    assert!(empty.is_empty());
+    sqlx::query(
+        "INSERT INTO calls.call_log
+         (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at)
+         SELECT n.id, 'CA' || md5(v.delta::text), v.caller, v.answer, 20, false,
+                to_timestamp($2::bigint + v.delta)
+         FROM calls.number_pool n CROSS JOIN (VALUES
+           (-60, 'business', 'person'), (0, 'business', 'nobody'),
+           (60, 'homeowner', 'person'), (120, 'business', 'person')
+         ) AS v(delta, caller, answer) WHERE n.job_id = $1",
+    )
+    .bind(c.job)
+    .bind(NOW)
+    .execute(&mut *db)
+    .await
+    .expect("call history");
+    let attempts = released_calls(&mut db, &proof, PICK)
+        .await
+        .expect("attempts");
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0].0.at, stamp());
+    assert_eq!(attempts[0].1, Some(NoticeDelivery::Absent));
+    assert_eq!(attempts[1].0.at.as_second(), NOW + 120);
+    assert_eq!(attempts[1].1, None);
+}

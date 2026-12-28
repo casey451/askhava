@@ -284,6 +284,18 @@ async fn td_ops_04_an_ambiguous_match_is_listed_for_casey_and_not_resent(pool: P
             subject: row.to_string(),
         };
         assert!(report.items.contains(&it));
+        let again = run(&pool, (&sms, &stripe)).await.expect("repeat replay");
+        assert!(again.items.contains(&it));
+        let mut conn = pool.acquire().await.expect("fresh sender");
+        let destination = laftly_messaging::api::To::Homeowner {
+            vault: &vault(),
+            relation: Relation::OpenRequest,
+        };
+        let result =
+            laftly_messaging::api::send(&mut conn, (&secret(), &sms), row, (destination, FROM))
+                .await
+                .expect("direct send");
+        assert!(result.is_none());
     }
 }
 
@@ -326,7 +338,8 @@ async fn td_ops_04_a_changed_or_unset_number_never_calls_a_text_unsent(pool: PgP
 /// cannot change; Stripe unreachable through every retry fails the run.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgPool) {
-    let sms = sms("http://127.0.0.1:1");
+    let server = stand_in();
+    let sms = sms(&server.1);
     let charges = vec![
         charge("ch_fakeunmatched", 0),
         charge("ch_fakerefunded", 7500),
@@ -368,7 +381,8 @@ async fn td_ops_04_stripe_is_retried_and_unmatched_charges_are_flagged(pool: PgP
 /// `rebuild_charge`, and the list starts `CHARGE_MARGIN` before the restored backup's time.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_ops_04_every_page_is_replayed_from_before_the_backup(pool: PgPool) {
-    let sms = sms("http://127.0.0.1:1");
+    let server = stand_in();
+    let sms = sms(&server.1);
     let pages = vec![
         vec![charge("ch_FakeT110One", 0)],
         vec![charge("ch_FakeT110Two", 7500)],
@@ -392,4 +406,41 @@ fn td_ops_04_booked_then_already_booked_are_counted_apart() {
     tally(&mut report, Rebuilt::AlreadyBooked);
     assert_eq!((report.charges_booked, report.charges_already), (1, 1));
     assert!(report.items.is_empty());
+}
+
+/// JOB-024. The backup need not contain any outbox row for jobs created after it.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn replay_reserves_texted_numbers_even_with_an_empty_outbox(pool: PgPool) {
+    let server = stand_in();
+    let sms = sms(&server.1);
+    let stripe = fake_stripe(0, Vec::new());
+    for (id, body) in [
+        ("one", "Laftly: Request 1234 is closed."),
+        (
+            "two",
+            "Laftly: Las solicitudes 1235, 1240 y 1492 están cerradas.",
+        ),
+        ("three", "Laftly: Your code is 987654."),
+    ] {
+        let key = IdempotencyKey::derive(&secret(), "sms.send", &[id]);
+        sms.send_text(&key, HER, FROM, body).await.expect("sent");
+    }
+    for _ in 0..2 {
+        run(&pool, (&sms, &stripe)).await.expect("replay");
+    }
+    let mut db = pool.acquire().await.expect("connection");
+    let id = laftly_jobs::api::create(
+        &mut db,
+        Timestamp::now(),
+        false,
+        laftly_ops::api::Actor::System,
+    )
+    .await
+    .expect("next job");
+    assert_eq!(
+        laftly_jobs::api::job_number(&mut db, id)
+            .await
+            .expect("job number"),
+        1493
+    );
 }

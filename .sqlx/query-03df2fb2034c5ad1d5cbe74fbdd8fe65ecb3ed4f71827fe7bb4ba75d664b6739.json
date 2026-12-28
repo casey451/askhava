@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.stripe_refund_id AS \"refund!\" FROM payments.refund r\n             JOIN payments.pick_intent p ON p.pick_id = r.pick_id\n            WHERE p.stripe_intent_id = $1 AND r.status = 'succeeded'\n              AND r.stripe_refund_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "refund!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payments.refund",
+            "name": "stripe_refund_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "03df2fb2034c5ad1d5cbe74fbdd8fe65ecb3ed4f71827fe7bb4ba75d664b6739"
+}

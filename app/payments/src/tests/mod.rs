@@ -4,6 +4,7 @@ mod authorization_floor;
 mod charge;
 mod coverage_margin;
 mod dispute_before_evidence;
+mod ended_open;
 mod fee_at_pick;
 mod fee_tiers;
 mod held_release;

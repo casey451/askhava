@@ -693,3 +693,47 @@ async fn phones(pool: &PgPool, jar: &CookieJar) -> (String, i64) {
     let page = get(&app, "/b/phones", jar).await;
     (page, executed(&one, "%").await)
 }
+
+/// CON-026, L-0109. Home and request links use the latest request, even if
+/// closed. A tie follows request ID order and another contact is never consulted.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn latest_request_language_reads_one_row_for_her_alone(pool: PgPool) {
+    use laftly_intake::api::latest_request_language;
+    let mut db = pool.acquire().await.expect("db");
+    let her = id(HOMEOWNER, 0);
+    assert_eq!(latest_request_language(&mut db, her).await, Ok(None));
+    her_history(&mut db, MANY).await;
+    let read = "INSERT INTO intake.conversation (id, homeowner_id, language, first_inbox_id, \
+        consent_template, consent_sent_at, opened_at, closed_at) SELECT $1, h.id, $3, \
+        gen_random_uuid(), 'fake_consent', $4, $4, $4 FROM intake.homeowner h WHERE h.contact_id = $2";
+    // A larger ID from an earlier day loses to both requests at the latest instant.
+    seed(
+        &mut db,
+        read,
+        (id(REQUEST, MANY + 2), her, "en", asked_at(1)),
+    )
+    .await;
+    let tie = asked_at(MANY - 1);
+    seed(&mut db, read, (id(REQUEST, MANY), her, "es", tie)).await;
+    let other = id(HOMEOWNER, 1);
+    sqlx::query("INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, now())")
+        .bind(other)
+        .execute(&mut *db)
+        .await
+        .expect("other contact");
+    seed(
+        &mut db,
+        read,
+        (id(REQUEST, MANY + 1), other, "en", asked_at(MANY)),
+    )
+    .await;
+    drop(db);
+    let one = one_connection(&pool).await;
+    let mut db = one.acquire().await.expect("db");
+    let language = latest_request_language(&mut db, her)
+        .await
+        .expect("language");
+    assert_eq!(language.as_deref(), Some("es"));
+    drop(db);
+    assert_eq!(executed(&one, "%FROM intake.conversation%").await, 1);
+}

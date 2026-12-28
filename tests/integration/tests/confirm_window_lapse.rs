@@ -114,9 +114,9 @@ async fn run_due(pool: &PgPool, registry: &Registry, clock: &ManualClock) {
     }
 }
 
-/// Three named businesses, each with a confirmed $190 quote on `job`, in arrival order.
-async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp) {
-    for (i, name) in NAMES.iter().enumerate() {
+/// Up to three named businesses, each with a confirmed $190 quote on `job`, in arrival order.
+async fn quoted(db: &mut PgConnection, job: Uuid, at: Timestamp, count: usize) {
+    for (i, name) in NAMES.iter().take(count).enumerate() {
         let id = business(i + 1);
         sqlx::query(
             "INSERT INTO businesses.business (id, status, created_at, status_changed_at) \
@@ -192,13 +192,8 @@ async fn her_job(db: &mut PgConnection, emergency: bool, at: Timestamp) -> Uuid 
     job
 }
 
-/// Her job walks to Quotes ready with three quotes, and quote 1 is picked on the page at `at` with
-/// quote 2 as her bound backup when `backup`; the queue is then emptied. Returns the job and pick.
-async fn picked(
-    db: &mut PgConnection,
-    (emergency, backup): (bool, bool),
-    at: Timestamp,
-) -> (Uuid, Uuid) {
+/// Her job walks to Quotes ready with `count` quotes.
+async fn ready_job(db: &mut PgConnection, emergency: bool, at: Timestamp, count: usize) -> Uuid {
     let job = her_job(db, emergency, at).await;
     let types = ["leak repair".to_owned()];
     record_job_facts(db, job, "plumbing_repair", &types)
@@ -211,7 +206,18 @@ async fn picked(
         let moved = move_to(db, job, step, at, Actor::System).await;
         assert!(moved.expect("move").applied().is_some(), "{step:?}");
     }
-    quoted(db, job, at).await;
+    quoted(db, job, at, count).await;
+    job
+}
+
+/// Quote 1 is picked on the page at `at` with quote 2 as her bound backup when `backup`.
+/// The queue is then emptied. Returns the job and pick.
+async fn picked(
+    db: &mut PgConnection,
+    (emergency, backup): (bool, bool),
+    at: Timestamp,
+) -> (Uuid, Uuid) {
+    let job = ready_job(db, emergency, at, NAMES.len()).await;
     let Ok(PagePick::Picked(pick)) = page_pick(db, (job, false), 1, Actor::System, at).await else {
         panic!("a page pick");
     };
@@ -360,6 +366,111 @@ async fn pick_046_the_window_end_with_no_backup_queues_pick_lapsed_once(pool: Pg
         events(&mut db, pick, "pick_lapsed").await,
         vec![i64::from(row.version)]
     );
+}
+
+/// JOB-025: run the last card's timer. It can fire while the job still awaits Confirm.
+async fn card_window_end(pool: &PgPool, job: Uuid, end: Timestamp) {
+    let task = claimed(serde_json::json!({"job": job, "at": end.to_string()}));
+    laftly_quotes::api::run_windows_end(pool.clone(), task)
+        .await
+        .expect("card window end");
+}
+
+/// JOB-025: pick the first quote at 10 a.m. and let its real Confirm timer lapse.
+/// Cards sent 22 hours earlier run out at noon, before the 2 p.m. Confirm deadline.
+async fn lapse_after_cards(pool: &PgPool, count: usize, sent: Timestamp) -> (Uuid, Timestamp) {
+    let mut db = pool.acquire().await.expect("db");
+    let job = ready_job(&mut db, false, sent, count).await;
+    sqlx::query(
+        "INSERT INTO quotes.job_card (job_id, business_id, handyman, sent_at) \
+         SELECT job_id, business_id, false, $2 FROM quotes.quote WHERE job_id = $1",
+    )
+    .bind(job)
+    .bind(sent.to_sqlx())
+    .execute(&mut *db)
+    .await
+    .expect("sent cards");
+    let at = ts(DAY);
+    let Ok(PagePick::Picked(pick)) = page_pick(&mut db, (job, false), 1, Actor::System, at).await
+    else {
+        panic!("first pick");
+    };
+    let deadline = notice_sent(&mut db, pick, at, ConfirmSettings::default()).await;
+    let (task, due) = window_ends(&mut db).await.pop().expect("confirm timer");
+    assert_eq!(deadline, Ok(Some(due)));
+    let end = sent + SignedDuration::from_hours(24);
+    if end < due {
+        card_window_end(pool, job, end).await;
+        assert_eq!(pick_status(&mut db, pick).await, "awaiting_confirm");
+    }
+    run_confirm_ends_at(pool.clone(), claimed(task), due)
+        .await
+        .expect("lapse");
+    assert_eq!(pick_status(&mut db, pick).await, "expired");
+    (job, due)
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_only_the_other_quote_can_be_picked_after_expiry(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(22);
+    let (job, due) = lapse_after_cards(&pool, 2, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "quotes_ready");
+    let retry = page_pick(&mut db, (job, false), 1, Actor::System, due).await;
+    assert_eq!(retry, Ok(PagePick::Taken));
+    assert!(waiting(&mut db, job).await.is_empty());
+    let other = page_pick(&mut db, (job, false), 2, Actor::System, due).await;
+    assert!(matches!(other, Ok(PagePick::Picked(_))));
+    assert_eq!(waiting(&mut db, job).await, vec![(business(2), due)]);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_last_quote_lapsing_after_windows_end_closes_at_lapse(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(22);
+    let (job, due) = lapse_after_cards(&pool, 1, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "closed");
+    assert_eq!(row.status_at, due);
+    let notes: Vec<Value> = sqlx::query_scalar(
+        "SELECT payload->'values' FROM core.task WHERE kind = $1 AND payload->>'job' = $2 \
+         AND payload->>'template' = 'closed_no_quote_left'",
+    )
+    .bind(TEXT_KIND)
+    .bind(job.to_string())
+    .fetch_all(&mut *db)
+    .await
+    .expect("closing notes");
+    let pick: Uuid = sqlx::query_scalar("SELECT id FROM picks.pick WHERE job_id = $1")
+        .bind(job)
+        .fetch_one(&mut *db)
+        .await
+        .expect("expired pick");
+    let number = laftly_jobs::api::job_number(&mut db, job)
+        .await
+        .expect("job number");
+    assert_eq!(
+        notes,
+        [serde_json::json!({"job": number, "pick": pick, "business": business(1)})]
+    );
+    assert!(events(&mut db, pick, "pick_lapsed").await.is_empty());
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn job_025_last_quote_lapsing_during_a_window_waits_for_its_end(pool: PgPool) {
+    let sent = ts(DAY) - SignedDuration::from_hours(1);
+    let (job, due) = lapse_after_cards(&pool, 1, sent).await;
+    let mut db = pool.acquire().await.expect("db");
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "quotes_ready");
+    let retry = page_pick(&mut db, (job, false), 1, Actor::System, due).await;
+    assert_eq!(retry, Ok(PagePick::Taken));
+    let end = sent + SignedDuration::from_hours(24);
+    card_window_end(&pool, job, end).await;
+    let row = current(&mut db, job).await.expect("job");
+    assert_eq!(row.status.code(), "closed");
+    assert_eq!(row.status_at, end);
 }
 
 /// PICK-044, PICK-046, PICK-047: an emergency pick's 60 minutes lapse it whichever of `jobs`' timer

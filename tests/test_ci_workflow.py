@@ -426,9 +426,15 @@ def test_allys_rule_is_e2es_and_e2e_and_npm_name_their_added_paths() -> None:
     e2e = _rules("ci.yml", "e2e")["run"]
     assert _rules("a11y.yml", "a11y")["run"] == e2e
     for path in ("tests/security/Cargo.toml", "tests/security/tests/perf_db_route.rs",
-                 "tests/security/tests/control_router_absent.rs"):
+                 "tests/security/tests/control_router_absent.rs", "scripts/e2e_late.sh"):
         assert re.match(e2e, path), path
     assert all(re.match(_rules("ci.yml", "checks")["npm"], p) for p in ("scripts/npm_audit.py", ".github/workflows/ci.yml"))
+
+
+@pytest.mark.parametrize("job", ["checks", "lint", "coverage"])
+def test_task_registry_data_alone_triggers_the_rust_jobs(job: str) -> None:
+    """The task registry reads its deferred list at runtime."""
+    assert re.match(_rules("ci.yml", job)["rust"], "tests/task_kinds_deferred.json")
 
 
 def test_twins_rule_names_every_input_its_steps_build_read_or_run() -> None:

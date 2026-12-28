@@ -42,6 +42,24 @@ pub enum JobStatus {
 }
 
 impl JobStatus {
+    /// INT-032. A refusal ends this job without a card approval.
+    #[must_use]
+    pub const fn declined_at_intake(self) -> bool {
+        matches!(self, Self::NotCovered | Self::ClosedEarly)
+    }
+
+    /// INT-041. Pending card revisions only belong on an intake page.
+    #[must_use]
+    pub const fn in_intake(self) -> bool {
+        matches!(self, Self::Intake)
+    }
+
+    /// JOB-010: only this state takes a reply to the no-quotes menu.
+    #[must_use]
+    pub const fn awaits_details(self) -> bool {
+        matches!(self, Self::NoQuotesYet)
+    }
+
     /// All twelve statuses (JOB-001).
     pub const ALL: [Self; 12] = [
         Self::Intake,

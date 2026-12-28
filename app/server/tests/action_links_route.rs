@@ -606,7 +606,17 @@ async fn td_sec_44_the_quote_form_acts_once_and_bounces_a_phone_number(pool: PgP
         .await
         .expect("facts");
     assert!(none.is_none(), "nothing stored before a good quote");
-    let sent = send(&w, (&Method::POST, &path, &firm()), Site::Own).await;
+    let timed = format!("{}&minutes=17", firm());
+    let sent = send(&w, (&Method::POST, &path, &timed), Site::Own).await;
+    let minutes = laftly_quotes::api::median_quote_minutes(
+        &mut db,
+        &[w.job],
+        Timestamp::UNIX_EPOCH,
+        Timestamp::MAX,
+    )
+    .await
+    .expect("scorecard");
+    assert_eq!(minutes, Some(SignedDuration::from_mins(17)));
     assert_eq!(sent.status, 200, "{}", sent.text);
     assert!(sent.no_store);
     assert!(sent.text.contains("Quotes so far: 1."), "{}", sent.text);

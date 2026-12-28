@@ -125,6 +125,15 @@ pub(super) fn register_unreachable(
         postal,
     });
     register_unreachable_step(registry, Arc::clone(&parts), Arc::clone(clock));
+    let (cancel_parts, cancel_clock) = (Arc::clone(&parts), Arc::clone(clock));
+    registry.register(laftly_picks::api::CANCEL_REFUND_KIND, move |pool, task| {
+        laftly_picks::api::run_cancel_refund(
+            pool,
+            Arc::clone(&cancel_parts),
+            task,
+            cancel_clock.now(),
+        )
+    });
     let (dispute_parts, dispute_clock) = (Arc::clone(&parts), Arc::clone(clock));
     registry.register(
         laftly_payments::api::DISPUTE_OPENED_KIND,

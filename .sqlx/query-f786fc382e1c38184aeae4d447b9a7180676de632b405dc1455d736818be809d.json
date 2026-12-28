@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM intake.property WHERE id = ANY($1) AND homeowner_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f786fc382e1c38184aeae4d447b9a7180676de632b405dc1455d736818be809d"
+}

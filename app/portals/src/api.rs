@@ -40,6 +40,7 @@ pub use crate::business_actions::{
     busy_until_line, charge_answer, charge_reply_line, does_line, fee_lines, fee_rule,
     largest_job_warning, open_quote_form, parse_facts, prefill, quote_form_page,
     quote_form_page_warned, quote_minutes, quote_top_cents, sample_pick_on_open,
+    scheduled_fee_lines,
 };
 pub use crate::business_actions::{
     AreaChangeError, AreaSettings, SERVICE_AREA_SETTINGS_ROUTE, change_service_area,
@@ -58,7 +59,7 @@ pub use crate::business_auth::{
 };
 pub use crate::business_left::{
     CardDetach, DETACH_KIND, LEAVE_ROUTE, LeaveError, LeaveScreen, Left, PAUSE_REASON_ROUTE, leave,
-    leave_page, pause_reason, run_card_detach,
+    leave_page, leave_pooled, pause_reason, run_card_detach,
 };
 pub use crate::business_portal::{
     BILLING_ROUTE, BUSINESS_HOME_ROUTE, BillingChangeError, COMPLAINT_REPLY_ROUTE,

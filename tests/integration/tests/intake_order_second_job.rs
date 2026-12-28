@@ -370,6 +370,10 @@ async fn second_card(db: &mut PgConnection, her: Uuid) {
 }
 /// Run the real cards-out handler for every persisted approval event.
 async fn release(pool: &PgPool) {
+    release_with(pool, vault).await;
+}
+
+async fn release_with(pool: &PgPool, keys: fn() -> Vault) {
     let rows: Vec<(i64, Value)> =
         sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1 ORDER BY id")
             .bind(CARDS_APPROVED_KIND)
@@ -385,7 +389,7 @@ async fn release(pool: &PgPool) {
         };
         run_cards_approved_at(
             pool.clone(),
-            Arc::new(CardsOutKeys::new(secret(), vault())),
+            Arc::new(CardsOutKeys::new(secret(), keys())),
             task,
             at(30),
         )
@@ -511,6 +515,63 @@ async fn td_int_55_not_covered_second_is_skipped(pool: PgPool) {
     assert!(holders(&mut db, second).await.is_empty());
     assert_eq!(texts(&mut db, her, PHOTO_ASK_TEMPLATE).await, 1);
 }
+/// INT-032: the second job takes over without waiting for an impossible first approval.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn uncovered_first_continues_second(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    setup(&mut db, &[TOILET]).await;
+    let (her, req, first, second, zip) = open(&mut db, false).await;
+    assert!(zip.contains(&NOT_COVERED_TEMPLATE));
+    assert!(zip.contains(&HOW_SOON_TEMPLATE));
+    assert!(sent(&mut db, her, "2", 3).await.contains(&Q));
+    assert!(sent(&mut db, her, "2", 4).await.contains(&Q));
+    let key = format!("bank.{}.fixture", second.simple());
+    assert_eq!(bank(&mut db, req, &key).await, 1);
+    assert_eq!(bank(&mut db, req, "bank.what").await, 0);
+    assert!(holders(&mut db, first).await.is_empty());
+}
+/// INT-032: a category switched off between ALSO and ZIP must not absorb a live job.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn disabled_first_continues_second(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    setup(&mut db, &[DOOR, TOILET]).await;
+    let her = contact(&mut db, 171).await;
+    sent(&mut db, her, TWO, 0).await;
+    let req = request(&mut db, her).await;
+    sent(&mut db, her, "ALSO", 1).await;
+    let second = linked(&mut db, req, "job.plumbing_repair.none").await;
+    sqlx::query("RESET ROLE")
+        .execute(&mut *db)
+        .await
+        .expect("owner role");
+    let owner = Actor::Owner(Uuid::from_u128(0x0e1));
+    laftly_catalog::api::set_category_enabled(&mut db, "handyman", false, owner)
+        .await
+        .expect("off");
+    set_app_role(&mut db).await.expect("app role");
+    let zip = sent(&mut db, her, "86403", 2).await;
+    assert!(zip.contains(&NOT_COVERED_TEMPLATE));
+    assert!(zip.contains(&HOW_SOON_TEMPLATE));
+    assert!(sent(&mut db, her, "2", 3).await.contains(&Q));
+    second_card_after_refusal(&mut db, her).await;
+    assert_eq!(texts(&mut db, her, NAME_ADDRESS_TEMPLATE).await, 1);
+    let card = laftly_intake::api::pending_card(&mut db, second)
+        .await
+        .expect("second job")
+        .expect("shown");
+    assert!(card.contains("Toilet") && !card.contains("Door repair"));
+    sent(&mut db, her, "SEND", 20).await;
+    release(&pool).await;
+    assert_eq!(holders(&mut db, second).await.len(), 1);
+}
+
+async fn second_card_after_refusal(db: &mut PgConnection, her: Uuid) {
+    let steps = ["2", "5", "1", "1", "the tank keeps filling", "no", ADDRESS];
+    for (minute, words) in (4..).zip(steps) {
+        sent(db, her, words, minute).await;
+    }
+}
+
 /// START re-asks the open question without recording a bank answer for the second job.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_55_start_reasks_the_second_job(pool: PgPool) {
@@ -866,4 +927,51 @@ async fn td_int_55_second_job_picture_binds_to_the_second_job(pool: PgPool) {
         .expect("photos");
     assert_eq!(jobs, [second], "stored on job two");
     assert_ne!(first, second);
+}
+
+#[path = "intake_order_second_job/no_quotes.rs"]
+mod no_quotes;
+
+/// TD-CON-11: the raw SMS reply repeats the question once, with the disclosure
+/// in front. It leaves the ZIP open and the next answer does not repeat the line.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn who_is_this_precedes_the_open_question(pool: PgPool) {
+    use laftly_intake::api::{ZIP_QUESTION_TEMPLATE, disclosure};
+    use laftly_messaging::api::Language;
+    let mut db = pool.acquire().await.expect("connection");
+    setup(&mut db, &[DOOR, DOOR]).await;
+    let her = contact(&mut db, 178).await;
+    let first = sent(&mut db, her, "my front door is sticking badly", 0).await;
+    assert!(first.contains(&ZIP_QUESTION_TEMPLATE));
+    let line = disclosure(Language::En, false).expect("disclosure");
+    let again = sent(&mut db, her, "Who is this?", 1).await;
+    assert_eq!(again, [ZIP_QUESTION_TEMPLATE]);
+    let texts: Vec<String> = sqlx::query_scalar(
+        "SELECT body FROM messaging.outbox WHERE recipient_id=$1 AND template_id=$2",
+    )
+    .bind(her)
+    .bind(ZIP_QUESTION_TEMPLATE)
+    .fetch_all(&mut *db)
+    .await
+    .expect("ZIP texts");
+    assert_eq!(texts.len(), 2);
+    let zip = texts
+        .iter()
+        .find(|s| !s.starts_with(&line))
+        .expect("original question");
+    assert!(texts.contains(&format!("{line}\n{zip}")));
+    assert!(
+        sent(&mut db, her, "86403", 2)
+            .await
+            .contains(&HOW_SOON_TEMPLATE)
+    );
+    assert_eq!(
+        count(
+            &mut db,
+            "SELECT count(*) FROM messaging.outbox WHERE recipient_id=$1 AND template_id='consent'",
+            her
+        )
+        .await,
+        1
+    );
 }

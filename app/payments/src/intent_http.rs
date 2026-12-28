@@ -36,6 +36,10 @@ impl IntentStripe for StripePayments {
             .await
     }
 
+    async fn cancel_intent(&self, key: &IdempotencyKey, intent: &str) -> Result<(), AdapterError> {
+        self.cancel_unconfirmed(key, intent).await
+    }
+
     async fn confirm_intent(
         &self,
         idempotency: &IdempotencyKey,
@@ -173,6 +177,21 @@ mod tests {
             .await
             .expect("intent");
         (stripe, intent)
+    }
+
+    #[tokio::test]
+    async fn unconfirmed_cancel_replays_without_a_charge() {
+        let server = stand_in();
+        let (stripe, id) = opened(&server, "pick-fake-cancel").await;
+        for _ in 0..2 {
+            stripe
+                .cancel_intent(&key("cancel"), &id)
+                .await
+                .expect("canceled");
+        }
+        let found = stripe.fetch_payment_intent(&id).await.expect("read");
+        assert_eq!(found.status, "canceled");
+        assert!(found.latest_charge.is_none());
     }
 
     /// TD-FEE-44 (FEE-036, FEE-047): the intent is made unconfirmed with a client secret and

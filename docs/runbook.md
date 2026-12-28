@@ -141,8 +141,9 @@ What the owner does with it:
 **Not built yet: real file storage (T134).** Today an export goes to a
 folder on the worker's own disk, so there is no off-site backup to restore
 from, and the live worker refuses to start. The steps below are for when
-that is built. Steps 4 to 7 were run once by hand on one computer, December
-26, 2026, with fake vendors and no customers in the data.
+that is built. On December 26, 2026, the operator ran steps 4 through the
+replay command in step 7 on one computer with fake vendors and no customers.
+The manual SQL checks below were added later.
 
 **A missing restore setting at worker startup.** In test and live, check
 that `LAFTLY_RESTORE_ADMIN_URL` is set on the worker. It points to the
@@ -197,8 +198,10 @@ nothing makes a second copy of them yet.
    answers, then stop web and worker in the host dashboard and keep web
    stopped during the restore. Note the stop time. While web is stopped no
    opt-out, pick or press lands in the old database after the backup.
-2. Create the new database: a point-in-time restore to a new service, or
-   an empty PostgreSQL 16 service for an export.
+2. Create an empty PostgreSQL 16 database on a new service. Do not run
+   migrations first. The replay command always loads an export. It cannot
+   replay against a populated point-in-time restore. If you only have a
+   host snapshot, stop here and ask the developer to plan recovery.
 3. On the owner's computer, fetch the export object with the storage read key
    the host never holds (PRIV-029). Kept 30 days (OPS-013).
 4. Decrypt it with `age -d` and the escrowed private export key (PRIV-024):
@@ -227,22 +230,78 @@ nothing makes a second copy of them yet.
    The image runs as its own user, so that user must be able to read the
    dump file. The command runs
    `pg_restore --single-transaction` into the fresh database and then
-   replays the lost window in time order from Twilio's sent log and Stripe's
-   charges, sending nothing twice (OPS-015 to OPS-018). It ends with one
-   line, "Drill recorded", and its counts. Confirm the
-   ownership check (OPS-051): no object owned by a role other than the
-   migration role, no `UPDATE` or `DELETE` for the app role on an
-   append-only table. The replay does not check this for you: run the two
-   queries in `check_restored` (`app/recovery/src/restore.rs`) with `psql`.
+   checks Stripe charges first, then Twilio's sent texts. It sends nothing.
+   The timeline in OPS-015 to OPS-018 is incomplete. Website actions, calls,
+   emails and intervening deadlines are missing. The command ends with one
+   line, "Drill recorded", and its counts.
+
+   Check ownership and append-only tables (OPS-051) in `psql` on the
+   restored database. These checks follow `check_restored` in
+   `app/recovery/src/restore.rs`. Replay skips them. Both counts must be
+   zero. On any error or nonzero result, keep both programs stopped and
+   ask the developer to investigate.
+
+   ```sql
+   SELECT count(*) AS wrong_owner FROM (
+     SELECT c.relowner AS owner, n.nspname FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+     UNION ALL SELECT p.proowner, n.nspname FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+     UNION ALL SELECT t.typowner, n.nspname FROM pg_type t
+       JOIN pg_namespace n ON n.oid = t.typnamespace
+     UNION ALL SELECT nspowner, nspname FROM pg_namespace
+       WHERE nspname <> 'public'
+   ) o
+   WHERE o.nspname !~ '^(pg_|information_schema$)'
+     AND o.owner <> 'laftly_migrator'::regrole;
+
+   SELECT count(*) AS missing_or_mutable FROM (VALUES
+     ('ops.audit_log'), ('intake.consent_record'),
+     ('messaging.optout_event'), ('quotes.job_card'),
+     ('recovery.backup_check')
+   ) t(name)
+   WHERE to_regclass(t.name) IS NULL
+      OR has_table_privilege('laftly_app', to_regclass(t.name), 'UPDATE')
+      OR has_table_privilege('laftly_app', to_regclass(t.name), 'DELETE');
+   ```
 8. Delete the plain dump file, the key file and the settings file from the
    computer.
-9. Switch web and worker to the restored database (OPS-014). Start web
-   only, turn on the charging and texting pauses in the owner portal (the
-   restored database holds the switches as they were at the backup), pass
-   `/healthz`, then start the worker.
+9. **Check outgoing email before starting either program.** Charging and
+   texting pauses leave email running. An email queued at backup time may
+   have gone out before the outage. For example, a restored row can still
+   be eligible after 25 hours. The sender assumes the provider remembers
+   duplicate keys for 24 hours and allows up to 72 hours for queued mail
+   with no recorded uncertain attempt (`app/messaging/src/email_due.rs`).
+
+   In `psql` on the restored database, list outstanding rows without bodies
+   or addresses.
+
+   ```sql
+   SELECT id, template_id, status, queued_at, not_before, claimed_at
+   FROM messaging.email_outbox
+   WHERE status IN ('queued', 'sending')
+   ORDER BY queued_at, id;
+   ```
+
+   Compare these rows with the provider's sending records through the
+   stop time. Include any attempt still in progress at backup time. Only
+   proceed if every outstanding email is confirmed unsent. A missing or
+   incomplete log cannot establish that. If any row was sent or is unclear,
+   keep both programs stopped and have an engineer reconcile it with the
+   owner. There is no automatic email review, hold or release command.
+   This check covers existing rows only. Review outstanding tasks that
+   could recreate mail sent since the backup too.
+
+   Switch web and worker to the restored database (OPS-014). Start web
+   only. Check that `/healthz` reports `database` as `up` and the worker
+   state is known. A backlog over 10 minutes old can give a 503 with
+   `worker` marked `down`. Check the owner portal and turn on both charging
+   and texting pauses again. The backup restored their earlier values.
+   Once both pauses are confirmed, start the worker. Wait for the queue
+   to catch up and `/healthz` to return 200 before continuing.
 10. Opt-out check before ending the pause: `server replay` rebuilds only from
     Twilio's sent log and Stripe's charges
-    (`app/server/src/registry_recovery.rs:55`), never opt-outs (OPS-015,
+    (`app/server/src/registry_recovery.rs:91`), never opt-outs (OPS-015,
     `docs/spec/ops-recovery.md:19`; CON-035). Read Twilio's inbound log from
     the backup time to now for opt-out words (CON-008 to CON-011), and the
     email and web opt-outs received in the same window (the email provider's
@@ -251,7 +310,17 @@ nothing makes a second copy of them yet.
     texting resumes.
 11. If step 6 put v1 back: redo the rotation (section 9, steps 2 to 5),
     then drop v1.
-12. Read the replay's list for the owner (OPS-019), then end the pauses.
+12. Review the run's entries in `recovery.replay_item` with the owner (OPS-019).
+    Match the run ID to the recovery alert. Compare each text marked
+    `text_ambiguous` or `text_refused` with the carrier's sent log. The
+    subject is the outbox row ID. Recovery cannot match business recipients,
+    so those texts also need review. A hold survives a restart and the end of
+    the pause. There is no owner screen or command to release it yet. Leave
+    uncertain deliveries on hold and do not send replacements.
+    Before reopening intake, check for gaps or redactions in the log that
+    could hide request numbers. A number mentioned in the message can also
+    move the next number higher than necessary. You can end the pauses after
+    accounting for gaps and reviewing the list.
     Record the drill or restore in the proof log of `docs/deploy.md`:
     snapshot time, restore time, data-loss window and the no-double-send
     and no-double-charge result.

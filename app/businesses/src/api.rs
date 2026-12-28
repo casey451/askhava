@@ -29,8 +29,8 @@ pub use crate::away_busy::{
     BUSY_END_KIND, away_until, busy_until, run_busy_end, set_away, set_busy,
 };
 pub use crate::backup_address::{
-    BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, notice_addresses,
-    notice_mailboxes, remove_backup, request_backup,
+    BACKUP_CHANGED_KIND, NoticeMailbox, backup_changed_words, confirm_backup, member_or_backup,
+    notice_addresses, notice_mailboxes, remove_backup, request_backup,
 };
 pub use crate::call_back_lines::call_back_lines;
 pub use crate::capability::{
@@ -40,11 +40,12 @@ pub use crate::capability::{
     reapply_license, save_capability, save_job_types, stored_enabled, whole_dollars,
 };
 pub use crate::channel_preference::{
-    ChannelError, NoticeChannel, NoticeRecipient, notice_channel, notice_recipients,
+    ChannelError, NoticeChannel, NoticeRecipient, billing_phone, notice_channel, notice_recipients,
     set_notice_channel,
 };
 pub use crate::complaint_holds::{
-    COMPLAINT_HOLD_KIND, queue_complaint_holds, run_complaint_holds, run_complaint_holds_at,
+    COMPLAINT_HOLD_KIND, queue_complaint_holds, retention_sources, run_complaint_holds,
+    run_complaint_holds_at,
 };
 pub use crate::complaints::{
     BOX_CLOSED_KIND, Complaint, ComplaintError, DIGEST_ALERT, NewComplaint, OwnerView, PAUSE_COUNT,

@@ -142,3 +142,101 @@ fn render(facts: &WhyCharged, basis: Option<String>) -> Result<String, askama::E
     }
     .render()
 }
+
+/// BIZ-032, BIZ-047. Only the billing seat gets charge facts. A job number
+/// that does not identify this business's charge keeps the general help answer.
+pub(crate) async fn help_answer(
+    db: &mut sqlx::PgConnection,
+    who: &crate::business_auth::BusinessPrincipal,
+    topic: crate::help::Topic,
+    number: Option<u32>,
+) -> Result<Vec<String>, crate::help::HelpError> {
+    use crate::business_auth::Need;
+    use crate::help::{HelpError, Topic, get_help_answer};
+    let mut answer = get_help_answer(topic)?;
+    let business = who.business();
+    if topic != Topic::Charge || !who.may(business, Need::ConfirmAndBilling) {
+        return Ok(answer);
+    }
+    let job = if let Some(number) = number {
+        let found = laftly_jobs::api::job_by_number(db, i64::from(number))
+            .await
+            .map_err(|_| HelpError::Answer)?;
+        if found.is_none() {
+            return Ok(answer);
+        }
+        found
+    } else {
+        None
+    };
+    let receipt = laftly_payments::api::latest_receipt(db, business, job)
+        .await
+        .map_err(|_| HelpError::Answer)?;
+    if let Some(receipt) = receipt {
+        let job = laftly_jobs::api::job_number(db, receipt.job)
+            .await
+            .map_err(|_| HelpError::Answer)?;
+        let got_it = answer.pop().ok_or(HelpError::Answer)?;
+        answer = receipt_lines(receipt, job);
+        answer.push(got_it);
+    }
+    Ok(answer)
+}
+
+/// Use the amount actually stored, even if it no longer matches a current tier.
+fn receipt_lines(receipt: ChargeReceipt, job: i64) -> Vec<String> {
+    let fee = money(receipt.fee_cents);
+    let tier = receipt
+        .tier
+        .map_or_else(String::new, |tier| format!(" for a {}", tier_words(tier).0));
+    let link = format!(
+        "{}{}",
+        laftly_messaging::api::WHY_CHARGED_PREFIX,
+        receipt.pick
+    );
+    vec![
+        format!("The introduction fee for job {job} was {fee}{tier}."),
+        format!("Why was I charged? {link}"),
+        crate::business_actions::charge_reply_line(),
+    ]
+}
+
+/// Only a link to a receipt on the configured domain can become a link on the help page.
+pub(crate) fn receipt_link(line: &str) -> Option<&str> {
+    let url = line.strip_prefix("Why was I charged? ")?;
+    let pick = url.strip_prefix(&laftly_messaging::api::WHY_CHARGED_PREFIX.to_string())?;
+    sqlx::types::Uuid::try_parse(pick).ok().map(|_| url)
+}
+
+/// BIZ-032. A charge answer and its email use the stored amount, and the page
+/// links to the pick even when the historical charge has no current tier.
+#[test]
+fn charge_answer_keeps_the_amount_and_links_to_the_pick() {
+    use crate::help::{GetHelpScreen, get_help_page};
+    use sqlx::types::Uuid;
+    let mut charge = ChargeReceipt {
+        pick: Uuid::from_u128(123),
+        business: Uuid::from_u128(321),
+        job: Uuid::from_u128(456),
+        fee_cents: 7500,
+        tier: Some(Tier::Medium),
+        charged_at: jiff::Timestamp::UNIX_EPOCH,
+    };
+    let mut lines = receipt_lines(charge, 1042);
+    assert!(lines[0].contains("1042 was $75.00 for a medium job"));
+    let url = format!(
+        "{}{}",
+        laftly_messaging::api::WHY_CHARGED_PREFIX,
+        charge.pick
+    );
+    assert_eq!(lines[1], format!("Why was I charged? {url}"));
+    lines.push("Got it.".to_owned());
+    let page = get_help_page("fake", GetHelpScreen::Sent(&lines)).expect("page");
+    assert!(page.contains(&format!("<a href=\"{url}\">Why was I charged?</a>")));
+    charge.fee_cents = 3050;
+    charge.tier = None;
+    assert_eq!(
+        receipt_lines(charge, 1042)[0],
+        "The introduction fee for job 1042 was $30.50."
+    );
+}

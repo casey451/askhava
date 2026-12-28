@@ -215,6 +215,7 @@ pub async fn record_complaint(
     crate::models::lock_business(&mut tx, c.business)
         .await
         .map_err(|_| ComplaintError::Database)?;
+    db(laftly_core::api::lock_retention_source(&mut tx).await)?;
     let id = db(sqlx::query_scalar!(
         "INSERT INTO businesses.complaint (business_id, job_id, kind, safety, received_at) \
          VALUES ($1, $2, $3, $4, $5) RETURNING id",

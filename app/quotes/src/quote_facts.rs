@@ -16,6 +16,7 @@ use laftly_jobs::api::job_facts;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgConnection};
 
+use crate::formats::{VisitSchedule, store_schedule};
 use crate::intake::{DayPart, Quote, Submitted, submit_quote};
 use crate::models::QuotesError;
 use crate::quote_card::{Parts, Permit, QuoteFacts, Spanish, TripFee};
@@ -37,6 +38,21 @@ pub async fn submit_quote_with_facts(
     facts: &QuoteFacts,
     now: Timestamp,
 ) -> Result<Submitted, QuotesError> {
+    submit_scheduled_quote_with_facts(db, (job, business), quote, facts, None, now).await
+}
+
+/// PICK-040, REC-010. Save the visit schedule used to show the fee in the same transaction.
+///
+/// # Errors
+/// The errors of [`submit_quote_with_facts`] or a database error saving the schedule.
+pub async fn submit_scheduled_quote_with_facts(
+    db: &mut PgConnection,
+    (job, business): (Uuid, Uuid),
+    quote: &Quote,
+    facts: &QuoteFacts,
+    schedule: Option<VisitSchedule>,
+    now: Timestamp,
+) -> Result<Submitted, QuotesError> {
     let mut tx = db
         .begin()
         .await
@@ -44,6 +60,9 @@ pub async fn submit_quote_with_facts(
     let submitted = submit_quote(&mut tx, (job, business), quote, now).await?;
     if submitted != Submitted::Saved {
         return Ok(submitted);
+    }
+    if schedule.is_some() {
+        store_schedule(&mut tx, (job, business), schedule).await?;
     }
     let job_type = job_facts(&mut tx, job)
         .await
@@ -106,7 +125,7 @@ pub async fn stored_facts_of(
 ) -> Result<HashMap<Uuid, QuoteFacts>, QuotesError> {
     let rows = sqlx::query!(
         "SELECT f.business_id, f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
-         q.earliest_visit::text AS visit, q.visit_part \
+         q.earliest_visit AS \"visit?: jiff_sqlx::Date\", q.visit_part \
          FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
          WHERE f.job_id = $1 AND f.business_id = ANY($2)",
         job,
@@ -118,7 +137,11 @@ pub async fn stored_facts_of(
     let mut stored = HashMap::with_capacity(rows.len());
     for r in rows {
         let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
-        if let Some(facts) = facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())? {
+        if let Some(facts) = facts_of(
+            &answers,
+            r.visit.map(jiff_sqlx::Date::to_jiff),
+            r.visit_part.as_deref(),
+        )? {
             stored.insert(r.business_id, facts);
         }
     }
@@ -140,7 +163,7 @@ pub async fn last_facts(
 ) -> Result<Option<QuoteFacts>, QuotesError> {
     let row = sqlx::query!(
         "SELECT f.trip_fee, f.parts, f.permit, f.may_change, f.spanish, \
-         q.earliest_visit::text AS visit, q.visit_part \
+         q.earliest_visit AS \"visit?: jiff_sqlx::Date\", q.visit_part \
          FROM quotes.quote_facts f JOIN quotes.quote q USING (job_id, business_id) \
          WHERE f.business_id = $1 AND f.job_type = $2 \
          AND q.earliest_visit IS NOT NULL AND q.visit_part IS NOT NULL \
@@ -153,7 +176,11 @@ pub async fn last_facts(
     .map_err(database_failure(QuotesError::Database))?;
     let Some(r) = row else { return Ok(None) };
     let answers = (r.trip_fee, r.parts, r.permit, r.may_change, r.spanish);
-    facts_of(&answers, r.visit.as_deref(), r.visit_part.as_deref())
+    facts_of(
+        &answers,
+        r.visit.map(jiff_sqlx::Date::to_jiff),
+        r.visit_part.as_deref(),
+    )
 }
 
 /// The stored codes, in column order: trip fee, parts, permit, may change, Spanish.
@@ -163,10 +190,9 @@ type Answers = (String, String, String, bool, String);
 /// migration's checks would refuse is a [`QuotesError::Database`].
 fn facts_of(
     answers: &Answers,
-    visit: Option<&str>,
+    date: Option<Date>,
     part: Option<&str>,
 ) -> Result<Option<QuoteFacts>, QuotesError> {
-    let date = visit.and_then(|d| d.parse::<Date>().ok());
     let Some(earliest_visit) = date.zip(part.and_then(DayPart::from_code)) else {
         return Ok(None);
     };

@@ -43,6 +43,24 @@ fn fresh_dir(case: &str) -> PathBuf {
     dir
 }
 
+/// A failed fill leaves only the creation and cleanup steps for the observer.
+#[test]
+fn failed_fill_skips_publication_and_cleans_up() {
+    let dir = fresh_dir("failed-fill");
+    let path = dir.join("object.bin");
+    let mut steps = Vec::new();
+    let result = crate::storage::write_with_fill(
+        &path,
+        b"data",
+        true,
+        &mut |step, _| steps.push(step),
+        |_, _| Err(std::io::Error::other("write failed")),
+    );
+    assert_eq!(result, Err(AdapterError::NotSent));
+    assert_eq!(steps, [Step::Created, Step::Removed]);
+    std::fs::remove_dir(dir).expect("no temporary or published file left");
+}
+
 /// Reads `path` continuously until `stop`; returns each distinct content seen,
 /// in order. Once an object was seen it must never vanish.
 fn watch(path: PathBuf, stop: Arc<AtomicBool>) -> JoinHandle<Vec<Vec<u8>>> {
@@ -283,6 +301,15 @@ async fn delete_and_list_objects_by_prefix() {
         .await
         .unwrap();
     assert!(store.read_object("photos/job-1/a.bin").await.is_err());
+    assert_eq!(store.read_object("stream/c.bin").await.unwrap(), b"fake");
+    // L-2550. An existing object cannot hold a child, even on a retry.
+    let child = key("storage.delete", "absent-child");
+    for _ in 0..2 {
+        assert_eq!(
+            store.delete_object(&child, "stream/c.bin/d.bin").await,
+            Ok(())
+        );
+    }
     assert_eq!(store.read_object("stream/c.bin").await.unwrap(), b"fake");
     let bad = store.delete_object(&delete, "../escape.bin").await;
     assert_eq!(bad, Err(AdapterError::InvalidId));
@@ -585,5 +612,43 @@ fn a_retry_compares_in_chunks_and_stops_at_the_first_difference() {
     for other in [&last[..], &bytes[1..]] {
         assert_eq!(write(other), Err(AdapterError::ObjectExists));
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// PRIV-009. Count visits before any caller can filter the resulting names.
+#[test]
+fn partial_prefix_visits_only_matching_branches() {
+    let dir = fresh_dir("partial-prefix");
+    for name in [
+        "job-1/nested/a",
+        "job-10/b",
+        "job-2/c",
+        "job-1.bin",
+        "other",
+    ] {
+        let path = dir.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"fake").unwrap();
+    }
+    let visited = |partial: &str| {
+        let mut seen = Vec::new();
+        let mut record = |name| {
+            seen.push(name);
+            Ok(())
+        };
+        crate::storage::list_under(&dir, "photos/", partial, &mut record, None).unwrap();
+        seen.sort();
+        seen
+    };
+    assert_eq!(
+        visited("job-1"),
+        [
+            "photos/job-1.bin",
+            "photos/job-1/nested/a",
+            "photos/job-10/b"
+        ]
+    );
+    assert!(visited("absent").is_empty());
+    assert_eq!(visited("").len(), 5);
     std::fs::remove_dir_all(dir).unwrap();
 }

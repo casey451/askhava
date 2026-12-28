@@ -161,6 +161,15 @@ struct GasFile {
 /// Each gas phrase as words; `None` when the file does not parse, which blocks every handyman job.
 static GAS_PHRASES: LazyLock<Option<Vec<Vec<String>>>> = LazyLock::new(|| parse_gas(GAS_FILE));
 
+/// AI-012, LIC-022: fold fixed lists once, keeping the exclusion order and
+/// the distinction between exact job types and phrases in a request.
+static EXCLUSIONS: LazyLock<[(Vec<String>, NeverHandyman); NEVER_AT_ANY_PRICE.len()]> =
+    LazyLock::new(|| NEVER_AT_ANY_PRICE.map(|(phrase, reason)| (words(phrase), reason)));
+static PERMIT_JOBS: LazyLock<[Vec<String>; PERMIT_TYPE.len()]> =
+    LazyLock::new(|| PERMIT_TYPE.map(words));
+static PERMIT_WORDS: LazyLock<[Vec<String>; PERMIT_PHRASES.len()]> =
+    LazyLock::new(|| PERMIT_PHRASES.map(words));
+
 /// Reads a gas keyword file into phrases of words; `None` when it is malformed or empty (AI-012).
 pub(crate) fn parse_gas(text: &str) -> Option<Vec<Vec<String>>> {
     let file: GasFile = serde_saphyr::from_str(text).ok()?;
@@ -217,22 +226,21 @@ pub fn never_handyman(request: &JobRequest<'_>) -> Option<NeverHandyman> {
     {
         return Some(NeverHandyman::Gas);
     }
-    let at_any_price = NEVER_AT_ANY_PRICE.iter().find(|(phrase, _)| {
-        let phrase = words(phrase);
-        texts.iter().any(|text| contains(text, &phrase))
-    });
+    let at_any_price = EXCLUSIONS
+        .iter()
+        .find(|(phrase, _)| texts.iter().any(|text| contains(text, phrase)));
     if let Some((_, reason)) = at_any_price {
         return Some(*reason);
     }
     let in_text = texts[..request_len].iter().any(|text| {
-        PERMIT_PHRASES.iter().any(|p| contains(text, &words(p)))
+        PERMIT_WORDS.iter().any(|p| contains(text, p))
             || wall_removal(text)
             || water_heater_replacement(text)
     });
     let permit = in_text
         || texts[request_len..]
             .iter()
-            .any(|candidate| PERMIT_TYPE.iter().any(|p| words(p) == *candidate));
+            .any(|candidate| PERMIT_JOBS.contains(candidate));
     if !permit && is_garage_door(&texts[..request_len], &texts[request_len..]) {
         return Some(NeverHandyman::GarageDoor);
     }

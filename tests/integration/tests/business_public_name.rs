@@ -64,6 +64,9 @@ async fn td_biz_43_trade_name_else_business_name(pool: sqlx::PgPool) {
         (traded, "Sample Odd Jobs".to_owned()),
     ];
     assert_eq!(got, want);
+    // L-0116. The same businesses on many jobs keep first appearance order.
+    let repeated = asked.repeat(100);
+    assert_eq!(public_names(&mut conn, &repeated).await, Ok(want));
     assert_eq!(alerts(&pool).await, vec![alert_for(unnamed)]);
     assert_eq!(public_names(&mut conn, &[]).await, Ok(Vec::new()));
 }

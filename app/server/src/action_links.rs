@@ -41,10 +41,10 @@ use laftly_portals::api::{
     ChargeAsked, CookieJar, CsrfField, CsrfForm, FactsForm, LargestWarning, NotAFitChoice,
     PriceForm, QuoteFormFacts, SIGNIN_ROUTE, UseBy, WHY_CHARGED_ROUTE, WebSecurity, action_page,
     admit_quote, ask_about_charge, away_hours, away_page, business_principal, busy_days,
-    busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session, fee_lines,
-    fee_rule, job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link,
-    parse_facts, prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
-    security_event_client, session_may, use_action_link,
+    busy_until_line, charge_answer, charge_reply_line, csrf_token, ensure_pre_session, fee_rule,
+    job_details_page_choice, largest_job_warning, not_a_fit_action, open_action_link, parse_facts,
+    prefill, quote_form_page_with_answers, quote_link_target, refuse_cross_site,
+    scheduled_fee_lines, security_event_client, session_may, use_action_link,
 };
 use laftly_portals::api::{
     CodeAddress, CodeCheck, CodeFuture, CodeSent, CodeStep, CodeTo, ConfirmCodeProof, ConfirmCodes,
@@ -56,8 +56,9 @@ use laftly_portals::api::{action_done_page, used_action_link};
 use laftly_privacy::api::{BusinessPurpose, Vault, read_business_mailbox, read_staff_phone};
 use laftly_quotes::api::{
     Bounce, NoteProblem, PageParts, Price, PriceFields, PriceProblem, QuoteForm, QuoteRules,
-    Submitted, check_note, job_page, last_facts, parse_price, parse_quote, quote_rules,
-    record_note_returned, sent_card, submit_quote_with_facts,
+    Submitted, VisitSchedule, check_note, job_page, last_facts, parse_price, parse_quote,
+    quote_rules, record_note_returned, record_quote_minutes, sent_card,
+    submit_scheduled_quote_with_facts,
 };
 use secrecy::SecretString;
 use sqlx::types::Uuid;
@@ -314,7 +315,9 @@ async fn read_form(
     let parts = PageParts {
         card: card.card,
         answers: crate::job_answers::pairs(tx, job).await.map_err(failed)?,
-        later: Vec::new(),
+        later: laftly_intake::api::later_details(tx, job)
+            .await
+            .map_err(failed)?,
     };
     let shown = job_page(tx, (job, business), &parts)
         .await
@@ -364,7 +367,11 @@ async fn fee_facts(
 /// The introduction fee by job size lines for a parsed `price` on a job with settled fee facts;
 /// none when the facts are unsettled or the price can't carry a fee yet. A diagnostic visit (or
 /// hourly with no hours) is priced as one; a monthly price has a period (PICK-039, FEE-043).
-fn fee_lines_for(fees: Option<JobFeeFacts>, price: &Price) -> Vec<String> {
+fn fee_lines_for(
+    fees: Option<JobFeeFacts>,
+    price: &Price,
+    schedule: Option<VisitSchedule>,
+) -> Vec<String> {
     let Some(fees) = fees else {
         return Vec::new();
     };
@@ -373,7 +380,12 @@ fn fee_lines_for(fees: Option<JobFeeFacts>, price: &Price) -> Vec<String> {
         Price::VisitFee(_) | Price::Hourly { hours: None, .. }
     );
     let has_period = matches!(price, Price::Monthly { .. });
-    fee_lines(price, fees.period_job(diagnostic_visit, has_period)).unwrap_or_default()
+    scheduled_fee_lines(
+        price,
+        fees.period_job(diagnostic_visit, has_period),
+        schedule,
+    )
+    .unwrap_or_default()
 }
 
 /// The price part for `rules`' format with the posted `fields` and `note`.
@@ -434,6 +446,7 @@ struct Posted {
     tier3_name: String,
     tier3_price: String,
     notes: String,
+    reviewed_fee: String,
     over_largest: String,
     certified: String,
     hours: String,
@@ -1418,11 +1431,8 @@ async fn send_quote(
             note_returned(links, link, &problems).await?;
             Ok(Sent::Page(again(&form, csrf, posted, &problems)))
         }
-        Checked::Ready(quote, facts) => {
-            let stored = submit_quote_with_facts(&mut tx, (job, business), &quote, &facts, now);
-            if stored.await.map_err(failed)? != Submitted::Saved {
-                return Err(Stop::NotFound);
-            }
+        Checked::Ready(ready) => {
+            save_quote(&mut tx, link, &ready, now).await?;
             let action = not_a_fit_action(job, token);
             let choice = NotAFitChoice {
                 action: &action,
@@ -1457,9 +1467,40 @@ struct Problems {
     warning: Option<LargestWarning>,
 }
 
+/// The quote and optional pilot timing from the same checked form (PICK-040).
+struct ReadyQuote {
+    quote: laftly_quotes::api::Quote,
+    facts: laftly_quotes::api::QuoteFacts,
+    minutes: Option<i32>,
+    schedule: Option<VisitSchedule>,
+}
+
+/// PICK-040: keep the timing in the link transaction, only for a saved quote.
+async fn save_quote(
+    tx: &mut PgConnection,
+    link: JobLink,
+    ready: &ReadyQuote,
+    now: Timestamp,
+) -> Result<(), Stop> {
+    let ids = (link.job, link.business);
+    let stored =
+        submit_scheduled_quote_with_facts(tx, ids, &ready.quote, &ready.facts, ready.schedule, now);
+    if stored.await.map_err(failed)? != Submitted::Saved {
+        return Err(Stop::NotFound);
+    }
+    if let Some(minutes) = ready.minutes
+        && !record_quote_minutes(tx, ids, minutes)
+            .await
+            .map_err(failed)?
+    {
+        return Err(Stop::Failed);
+    }
+    Ok(())
+}
+
 /// A checked post: ready to store, or the form again.
 enum Checked {
-    Ready(laftly_quotes::api::Quote, laftly_quotes::api::QuoteFacts),
+    Ready(ReadyQuote),
     Again(Problems),
 }
 
@@ -1474,7 +1515,7 @@ async fn checked(
     let price = parse_price(form.rules.format, &posted.price());
     let facts = parse_facts(&posted.facts());
     let note = check_note(&posted.notes);
-    let (Ok((price, _schedule)), Ok((facts, _minutes)), Ok(())) = (&price, &facts, &note) else {
+    let (Ok((price, schedule)), Ok((facts, minutes)), Ok(())) = (&price, &facts, &note) else {
         return Ok(Checked::Again(Problems {
             facts: facts.err().unwrap_or_default(),
             price: price.err(),
@@ -1497,7 +1538,23 @@ async fn checked(
         earliest_visit: Some(facts.earliest_visit),
     };
     Ok(match parse_quote(quote, &form.rules) {
-        Ok(quote) => Checked::Ready(quote, *facts),
+        Ok(quote) => {
+            // PICK-039. Fixed and free fees were already shown on the first page.
+            // Compare only the displayed lines. The server always computes the actual fee.
+            let lines = fee_lines_for(form.fees, price, *schedule);
+            if !lines.is_empty()
+                && lines.first() != form.fee_rule.as_ref()
+                && posted.reviewed_fee != laftly_core::api::sha256_hex(&lines.join("\n"))
+            {
+                return Ok(Checked::Again(Problems::default()));
+            }
+            Checked::Ready(ReadyQuote {
+                quote,
+                facts: *facts,
+                minutes: *minutes,
+                schedule: *schedule,
+            })
+        }
         Err(bounce) => Checked::Again(bounced(bounce)),
     })
 }
@@ -1535,7 +1592,7 @@ fn bounced(bounce: Bounce) -> Problems {
 fn again(form: &ReadForm, csrf: &str, posted: &Posted, problems: &Problems) -> Option<String> {
     let fields = posted.price();
     let parsed = parse_price(form.rules.format, &fields).ok();
-    let fee_lines = parsed.map(|(p, _)| fee_lines_for(form.fees, &p));
+    let fee_lines = parsed.map(|(p, schedule)| fee_lines_for(form.fees, &p, schedule));
     let facts = QuoteFormFacts {
         fee_lines: fee_lines.unwrap_or_default(),
         values: posted.facts(),

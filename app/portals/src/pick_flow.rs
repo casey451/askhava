@@ -23,7 +23,8 @@ use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::post;
-use axum_extra::extract::cookie::{Cookie, CookieJar};
+mod package;
+use axum_extra::extract::cookie::CookieJar;
 use jiff::Timestamp;
 use laftly_adapters::api::{CodeChannel, VerifyAdapter};
 use laftly_businesses::api::{homeowner_texting_number, public_names};
@@ -35,7 +36,7 @@ use laftly_intake::api::{
 };
 use laftly_jobs::api::quote_token::resolve;
 use laftly_jobs::api::{JobStatus, JobsError, current, job_number, lock_for_quote_change};
-use laftly_messaging::api::{Language, SendWindow, SendingNumber, optout_records, send_window};
+use laftly_messaging::api::{Language, SendWindow, SendingNumber, contact_unlisted, send_window};
 use laftly_ops::api::Actor;
 use laftly_picks::api::rules::{CodeVia, SendAsk, SendRefused, Stage, parse_code, stage};
 use laftly_picks::api::{
@@ -46,8 +47,10 @@ use laftly_picks::api::{
     store_backup, tick_share, waiting_quote,
 };
 use laftly_privacy::api::{Vault, replaces_shared_email, store_shared_email};
+pub(crate) use package::tier_value;
+use package::{Package, posted_tier, read_tier, tier_cookie};
 use secrecy::SecretString;
-use sha2::{Digest, Sha256};
+
 use sqlx::pool::PoolConnection;
 use sqlx::types::Uuid;
 use sqlx::{Connection, PgPool, Postgres};
@@ -169,6 +172,7 @@ pub(crate) struct ReviewView {
     texted: bool,
     /// The type and amount of the quote she is picking (PICK-002, PICK-017); none leaves both out.
     price: Option<[String; 2]>,
+    package: Option<Package>,
     /// The picked business's name for the share box; `None` names it by its quote number.
     business: Option<String>,
     /// The business quote `quote` was shown for, carried by the final form (PICK-008).
@@ -194,6 +198,7 @@ impl ReviewView {
             language: PageLanguage::En,
             texted: true,
             price: None,
+            package: None,
             business: None,
             bound: String::new(),
         }
@@ -493,18 +498,17 @@ async fn final_pick<V>(
 where
     V: VerifyAdapter + Send + Sync,
 {
-    let (csrf, given) = pressed_with(&jar, &raw, form.quote);
+    let csrf = csrf_token(&jar).unwrap_or_default();
+    let given = posted_tier(&jar, &raw, form.quote, &form.tier);
     let found = pickable(&flow, &raw, &form).await;
-    if let (
-        Ok(Pickable::Open {
+    if form.share != "yes"
+        && let Ok(Pickable::Open {
             job,
             request,
             bound,
             backups,
             ..
-        }),
-        false,
-    ) = (&found, form.share == "yes")
+        }) = &found
     {
         let place = (*job, *request, bound);
         let view = review_view(&flow, place, (form.quote, given), (raw, csrf)).await;
@@ -529,8 +533,8 @@ where
         Err(status) => return status.into_response(),
     };
     let choices = (job, bound, backup_place(&form.backup, &backups));
-    let tiered = match prepare(&flow, (&csrf, ip), choices, (given, &quotes)).await {
-        Ok(tier) => tier.is_some(),
+    let tier = match prepare(&flow, (&csrf, ip), choices, (given, &quotes)).await {
+        Ok(tier) => tier,
         Err(NoTier::Capped) => {
             let link = (code_language(&flow, job).await, raw);
             return render(CodeView::line_only(request, form.quote, link, TOO_MANY));
@@ -539,14 +543,9 @@ where
     };
     let mut view = CodeView::arrival(request, form.quote, raw, csrf);
     view.bound = bound.business.to_string();
+    view.package = tier.as_ref().map(Package::from);
     view.language = code_language(&flow, job).await;
-    started(&flow, (&keys, ip), (job, bound, tiered), view).await
-}
-
-/// The browser's CSRF token and the package it last chose for quote `quote` behind link `raw`.
-fn pressed_with(jar: &CookieJar, raw: &str, quote: usize) -> (String, Option<ChosenTier>) {
-    let csrf = csrf_token(jar).unwrap_or_default();
-    (csrf, cookie_tier(jar, raw, quote))
+    started(&flow, (&keys, ip), (job, bound, tier.is_some()), view).await
 }
 
 /// The final Pick of quote `quote` without Verify keys: the review again, in the request's
@@ -591,61 +590,6 @@ async fn prepare<V>(
         true => Ok(tier),
         false => Err(NoTier::Capped),
     }
-}
-
-// --- The chosen package -------------------------------------------------------------------------
-// A quote with packages needs one chosen. The choice is checked against the quote's packages as
-// they are now and kept in a cookie tied to this link and quote. No choice, or one that has changed
-// since, sends the card back with its choices.
-
-/// The cookie that keeps the package she chose on the card for the final Pick and the code step:
-/// `__Host-` attributes, an hour long, its value bound to this link (a SHA256 prefix of `raw`)
-/// and to quote `quote` (PICK-053, SEC-009). It holds no contact detail.
-fn tier_cookie(raw: &str, quote: usize, tier: &ChosenTier) -> Cookie<'static> {
-    let value = tier_value(tier.index, &tier.name, tier.cents);
-    let tag = link_tag(raw);
-    Cookie::parse(format!(
-        "{TIER_COOKIE}={tag}.{quote}.{value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600"
-    ))
-    .unwrap_or_else(|_| unreachable!("hex, digits and dots always make a valid cookie"))
-}
-
-/// The package cookie's name.
-const TIER_COOKIE: &str = "__Host-laftly-tier";
-
-/// The first 8 bytes of the SHA256 of link `raw`, in hex: the cookie names the link without
-/// holding it.
-fn link_tag(raw: &str) -> String {
-    Sha256::digest(raw.as_bytes())[..8]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
-/// The package the cookie holds for quote `quote` behind link `raw`, if any (PICK-053).
-fn cookie_tier(jar: &CookieJar, raw: &str, quote: usize) -> Option<ChosenTier> {
-    let value = jar.get(TIER_COOKIE)?.value();
-    read_tier(value.strip_prefix(&format!("{}.{quote}.", link_tag(raw)))?)
-}
-
-/// A package as the card's radio posts it: `<place>.<cents>.<hex of the name>` (PICK-053).
-pub(crate) fn tier_value(index: usize, name: &str, cents: u64) -> String {
-    let hex: String = name.bytes().map(|b| format!("{b:02x}")).collect();
-    format!("{index}.{cents}.{hex}")
-}
-
-/// The package [`tier_value`] wrote, or `None` for anything else (an empty or forged value).
-fn read_tier(value: &str) -> Option<ChosenTier> {
-    let mut parts = value.splitn(3, '.');
-    let index = parts.next()?.parse().ok()?;
-    let cents = parts.next()?.parse().ok()?;
-    let hex = parts.next()?;
-    let bytes = (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
-        .collect::<Option<Vec<u8>>>()?;
-    let name = String::from_utf8(bytes).ok()?;
-    Some(ChosenTier { index, name, cents })
 }
 
 /// PICK-053: the package `given` for quote `quote` of `job` when the quote has packages
@@ -712,6 +656,7 @@ async fn review_view<V>(
 ) -> ReviewView {
     let mut view = ReviewView::review(request, quote, link.0, link.1);
     view.bound = bound.business.to_string();
+    view.package = tier.as_ref().map(Package::from);
     let read = review_reads(flow, job, bound.business, tier).await;
     let Some(((language, name), price, texted)) = read else {
         return view;
@@ -831,7 +776,7 @@ where
     )
     .await
     {
-        Ok(Start::Same) => done(view.request, bound.number, view.token),
+        Ok(Start::Same) => done(flow, job, (view.request, bound.number), view.token).await,
         Ok(Start::Delivery(line, form, channel)) => {
             view.line = Some(line);
             view.form = form;
@@ -937,18 +882,17 @@ async fn texting_on<V>(
 }
 
 /// PICK-029: whether the review step may say that `job`'s homeowner gets a text: texting is on and
-/// she has not opted out. It reads her opt-out records and never opens her phone number.
+/// she has not opted out. Check current suppression without opening her phone number.
 async fn will_text<V>(
     flow: &PickFlow<V>,
     db: &mut PoolConnection<Postgres>,
     job: Uuid,
 ) -> Option<bool> {
     let (Some(keys), Some(owner)) = (&flow.keys, job_homeowner(db, job).await.ok()?) else {
-        return Some(true);
+        return Some(false);
     };
-    let records = optout_records(db, owner.contact).await.ok()?;
-    let opted_out = records.last().is_some_and(|last| !last.start);
-    Some(!opted_out && texting_on(keys, db, flow.clock.now()).await.ok()?)
+    let clear = contact_unlisted(db, owner.contact).await.ok()?;
+    Some(clear && texting_on(keys, db, flow.clock.now()).await.ok()?)
 }
 
 /// PICK-029, TXT-034, CON-013: use the same Gate C and sender predicate as the home page. `db` is
@@ -1100,11 +1044,24 @@ fn failed(step: &'static str) -> StatusCode {
 }
 
 /// The result page for quote `quote` of request `request` (PICK-045).
-fn done(request: i64, quote: usize, token: String) -> Response {
-    match result_page(request, quote, token, None) {
-        Ok(html) => page(html),
-        Err(_) => failed("result").into_response(),
-    }
+async fn done<V>(
+    flow: &PickFlow<V>,
+    job: Uuid,
+    (request, quote): (i64, usize),
+    token: String,
+) -> Response {
+    // PICK-045. The pick already committed. If the channel cannot be confirmed,
+    // point to the page without promising a text or reporting a failed pick.
+    let mut view = ReviewView::review(request, quote, token, String::new());
+    view.done = true;
+    view.texted = match flow.pool.acquire().await {
+        Ok(mut db) => {
+            laftly_intake::api::job_sms_consented(&mut db, job).await == Ok(true)
+                && will_text(flow, &mut db, job).await == Some(true)
+        }
+        Err(_) => false,
+    };
+    render(view)
 }
 
 /// `view` as a `noindex` page, or a bare 500 (logged once) when the template fails.
@@ -1196,12 +1153,11 @@ async fn pickable<V>(
     let request = job_number(&mut db, job)
         .await
         .map_err(|_| failed("number"))?;
-    let backups = quotes
-        .iter()
-        .filter(|q| q.number != quote)
-        .filter_map(|q| bound_at(&quotes, &arrival, (q.number, "")).filter(|b| b.open))
-        .map(|b| (b.number, b.place))
-        .collect();
+    let backups = if form.chooses_backup() && quotes.len() > 1 {
+        automatic_backups(&mut db, job, quote, &quotes, &arrival).await?
+    } else {
+        Vec::new()
+    };
     Ok(Pickable::Open {
         job,
         request,
@@ -1209,6 +1165,26 @@ async fn pickable<V>(
         backups,
         quotes,
     })
+}
+
+/// PICK-053: a backup names a quote, never a package. Use the same choices
+/// for the review and the final press, including posts from older pages.
+async fn automatic_backups(
+    db: &mut sqlx::PgConnection,
+    job: Uuid,
+    quote: usize,
+    quotes: &[Numbered],
+    arrival: &[Uuid],
+) -> Result<Vec<(usize, usize)>, StatusCode> {
+    let packages = quote_packages(db, job, quotes)
+        .await
+        .map_err(|_| failed("backup packages"))?;
+    Ok(quotes
+        .iter()
+        .filter(|q| q.number != quote && !packages.iter().any(|(n, _)| *n == q.number))
+        .filter_map(|q| bound_at(quotes, arrival, (q.number, "")).filter(|b| b.open))
+        .map(|b| (b.number, b.place))
+        .collect())
 }
 
 /// The businesses of `quotes` in arrival order, whose places `picks`' page calls resolve.
@@ -1267,15 +1243,26 @@ struct Bound {
 trait Posted {
     /// `(quote, business)` as posted.
     fn posted(&self) -> (usize, &str);
+
+    /// Only review and final Pick forms need the available backup quotes.
+    fn chooses_backup(&self) -> bool;
 }
 
 impl Posted for PickForm {
+    fn chooses_backup(&self) -> bool {
+        true
+    }
+
     fn posted(&self) -> (usize, &str) {
         (self.quote, &self.business)
     }
 }
 
 impl Posted for CodeForm {
+    fn chooses_backup(&self) -> bool {
+        false
+    }
+
     fn posted(&self) -> (usize, &str) {
         (self.quote, &self.business)
     }
@@ -1316,6 +1303,9 @@ fn page(html: String) -> Response {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CodeForm {
+    // Only the review form takes the card’s raw tier field (TD-SEC-14).
+    #[serde(default)]
+    reviewed_package: Option<String>,
     #[serde(default)]
     csrf: String,
     quote: usize,
@@ -1351,6 +1341,7 @@ impl CsrfField for CodeForm {
 #[derive(Template)]
 #[template(path = "pick_code.html")]
 struct CodeView {
+    package: Option<Package>,
     /// The request (job) number.
     request: i64,
     /// The quote's number on the page.
@@ -1458,6 +1449,7 @@ impl CodeView {
     /// The step on arrival from the final Pick: no check, no line yet.
     fn arrival(request: i64, quote: usize, token: String, csrf: String) -> Self {
         let form = CodeForm {
+            reviewed_package: None,
             csrf: String::new(),
             quote,
             code: String::new(),
@@ -1491,6 +1483,7 @@ impl CodeView {
         let mut view = Self {
             request,
             quote: form.quote,
+            package: None,
             token,
             csrf,
             code: form.code,
@@ -1605,6 +1598,32 @@ fn empty_code_line(view: &mut CodeView) {
     view.code_error_spanish = view.spanish();
 }
 
+/// Resolve the current quote before checking its package or sending a code.
+async fn code_target<V>(
+    flow: &PickFlow<V>,
+    raw: &str,
+    form: &CodeForm,
+) -> Result<(Uuid, i64, Bound, Vec<Numbered>), Box<Response>> {
+    let quote = form.quote;
+    match pickable(flow, raw, form).await {
+        Ok(Pickable::Open {
+            job,
+            request,
+            bound,
+            quotes,
+            ..
+        }) => Ok((job, request, bound, quotes)),
+        Ok(Pickable::Confirmed { job, request }) if flow.keys.is_some() => {
+            let link = (code_language(flow, job).await, raw.to_owned());
+            Err(Box::new(render(CodeView::line_only(
+                request, quote, link, CONFIRMED,
+            ))))
+        }
+        Ok(_) => Err(Box::new(back(raw, quote))),
+        Err(status) => Err(Box::new(status.into_response())),
+    }
+}
+
 /// `POST /q/{token}/code`: the code-and-contact step for a quote that can still be picked
 /// (PICK-013, PICK-018); a bad link is a bare 404, a quote that can't be picked goes back to its
 /// card. Without keys it sends and stores nothing and says so; with them "Send a new
@@ -1621,28 +1640,26 @@ where
 {
     let csrf = csrf_token(&jar).unwrap_or_default();
     let quote = form.quote;
-    let found = pickable(&flow, &raw, &form).await;
-    let (job, request, bound, quotes) = match (found, flow.keys.is_some()) {
-        (
-            Ok(Pickable::Open {
-                job,
-                request,
-                bound,
-                quotes,
-                ..
-            }),
-            _,
-        ) => (job, request, bound, quotes),
-        (Ok(Pickable::Confirmed { job, request }), true) => {
-            let link = (code_language(&flow, job).await, raw);
-            return render(CodeView::line_only(request, quote, link, CONFIRMED));
-        }
-        (Ok(_), _) => return back(&raw, quote),
-        (Err(status), _) => return status.into_response(),
+    let (job, request, bound, quotes) = match code_target(&flow, &raw, &form).await {
+        Ok(target) => target,
+        Err(response) => return *response,
     };
-    let send = form.send.clone();
-    let given = cookie_tier(&jar, &raw, quote);
+    let (send, reviewed) = (form.send.clone(), form.reviewed_package.clone());
     let mut view = CodeView::checked(request, raw, csrf, form);
+    let finishing = send == "pick" && !view.failed && flow.keys.is_some();
+    let given = match package::code_package(
+        &flow,
+        (job, quote, &quotes),
+        (&jar, &view.token),
+        reviewed.as_deref(),
+        finishing,
+    )
+    .await
+    {
+        Ok(tier) => tier,
+        Err(no) => return no.answer(&view.token, quote),
+    };
+    view.package = given.as_ref().map(Package::from);
     view.bound = bound.business.to_string();
     view.language = code_language(&flow, job).await;
     let Some(keys) = flow.keys.clone() else {
@@ -1660,10 +1677,7 @@ where
     let tiered = given.is_some();
     match send.as_str() {
         "new" | "call" => started(&flow, (&keys, ip), (job, bound, tiered), view).await,
-        "pick" if !view.failed => match tier_or_again(&flow, (job, quote, &quotes), given).await {
-            Ok(tier) => finish(&flow, (&keys, ip), (job, bound, tier), view).await,
-            Err(no) => no.answer(&view.token, quote),
-        },
+        "pick" if !view.failed => finish(&flow, (&keys, ip), (job, bound, given), view).await,
         _ => render(view),
     }
 }
@@ -1760,7 +1774,7 @@ where
         email: (view.reach == "email").then(|| SecretString::from(view.email.trim().to_owned())),
     };
     match store(flow, keys, (job, bound, tier.as_ref()), (owner, &asked)).await {
-        Ok(Stored::Done) => done(request, quote, view.token),
+        Ok(Stored::Done) => done(flow, job, (request, quote), view.token).await,
         Ok(Stored::Taken) => {
             let link = (language, view.token);
             render(CodeView::line_only(request, quote, link, TAKEN))
@@ -1998,6 +2012,7 @@ mod code_tests {
     /// A Finish with `code` and `email` by email (fake values).
     fn finish(code: &str, email: &str) -> String {
         let form = CodeForm {
+            reviewed_package: None,
             csrf: String::new(),
             quote: 2,
             code: code.to_owned(),

@@ -106,3 +106,28 @@ pub async fn receipt_for(
         charged_at: row.charged_at.to_jiff(),
     }))
 }
+
+/// BIZ-032. The newest receipt for this business, optionally limited to
+/// the job named in the question. A different job never substitutes for it.
+///
+/// # Errors
+/// [`MoneyEventError::Database`] on read failure or an error of [`receipt_for`].
+pub async fn latest_receipt(
+    db: &mut PgConnection,
+    business: Uuid,
+    job: Option<Uuid>,
+) -> Result<Option<ChargeReceipt>, MoneyEventError> {
+    let pick = sqlx::query_scalar!(
+        "SELECT pick_id FROM payments.charge_evidence WHERE business_id = $1
+         AND ($2::uuid IS NULL OR job_id = $2) ORDER BY charged_at DESC, pick_id DESC LIMIT 1",
+        business,
+        job
+    )
+    .fetch_optional(&mut *db)
+    .await
+    .map_err(database_failure(MoneyEventError::Database))?;
+    match pick {
+        Some(id) => receipt_for(db, id, business).await,
+        None => Ok(None),
+    }
+}

@@ -4,6 +4,7 @@
 Sends and receives every text, and sends every email. Layer 3 (`docs/architecture.md` section 3). Incoming email and the provider's delivery events are not connected yet (`docs/status.md`).
 
 ## Never break
+- A recovery hold keeps a doubtful text out of the sender queue and blocks direct claims until the owner confirms it was not sent. See `held_messages_do_not_consume_sender_slots`.
 - Every text begins `<short_name>:` from the brand file in both languages: `tests::template_registry::every_kind_has_both_languages_and_begins_laftly`. More: `(never 1)` in NOTES.md.
 - Spanish never reaches a person while the setting is off, except `spanish_stays_on` texts: `tests::template_registry::spanish_only_*`. More: `(never 2)` in NOTES.md.
 - Both consent texts stay GSM-7 and 2 segments: `tests::template_registry::recorded_segments_hold_and_the_consent_texts_are_gsm7`.

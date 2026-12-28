@@ -394,3 +394,30 @@ async fn td_pick_71_web_chat_never_picks(pool: PgPool) {
     assert!(!matches!(reply.expect("reply"), Reply::Picked(_)));
     assert!(picks(&pool, jobs[0]).await.is_empty());
 }
+
+/// L-0150. Both jobs have the same two businesses and neither has a
+/// public name. A withdrawn business still belongs in the name lookup.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn list_names_for_linked_jobs_include_each_confirmed_business_once(pool: PgPool) {
+    use laftly_quotes::api::{Withdrawal, confirmed_businesses, withdraw_quote};
+
+    let (her, _, jobs) = ready(&pool, HER, &["plumbing", "electrical"]).await;
+    let mut db = pool.acquire().await.expect("db");
+    let first = Uuid::from_u128(0xb001);
+    for &job in &jobs {
+        let removed = withdraw_quote(&mut db, (job, first), now()).await;
+        assert_eq!(removed.expect("withdraw"), Withdrawal::Withdrawn);
+    }
+    let ids = confirmed_businesses(&mut db, &jobs).await.expect("names");
+    assert_eq!(ids, [first, Uuid::from_u128(0xb002)]);
+    assert!(
+        confirmed_businesses(&mut db, &[Uuid::new_v4()])
+            .await
+            .expect("unrelated job")
+            .is_empty()
+    );
+    drop(db);
+    let before = sent(&pool, her).await.len();
+    text(&pool, (HER, 1), "LIST").await;
+    assert_eq!(sent(&pool, her).await[before..], ["quote_list_which"]);
+}

@@ -6,6 +6,10 @@ December 26, 2026. For someone deciding whether to take over Laftly, and the eng
 
 Laftly passes a homeowner's repair request to local businesses in Lake Havasu City, Arizona, and charges the chosen business a fixed fee. What exists is the software, its tests and its written rules. There are no customers, no income, no running service, no vendor accounts and no company yet. The product is unfinished: [status.md](status.md) says exactly what works and what doesn't.
 
+## What a buyer can verify today
+
+Run the [demo](../README.md#see-it-running) to inspect sample jobs and quotes. Compare those examples with the [browser tests](test-evidence.md) and the [list of disconnected features](status.md#built-and-tested-but-not-connected-yet). Before relying on the operating costs or recovery plan, ask for a hosted trial, a restore on a second machine and results from the actual providers. None of those trials has happened yet.
+
 ## Where to look
 
 | Question | Answer |
@@ -19,7 +23,7 @@ Laftly passes a homeowner's repair request to local businesses in Lake Havasu Ci
 | How does someone report a security problem? | [SECURITY.md](../SECURITY.md). A private channel on GitHub is not done yet |
 | How well is it tested? | [Test evidence](test-evidence.md): results, coverage, weak spots and what the tests don't prove. [tests/README.md](../tests/README.md) says where each kind of test is |
 | How do I deploy it? | [Deploy guide](deploy.md): written, never tried on a host. A live start is blocked until file storage is built |
-| How do I restore it? | [Runbook section 8](runbook.md). Proven by an automated test, and its command run once by hand on one computer. No rehearsal on a real host yet |
+| How do I restore it? | [Runbook section 8](runbook.md). Tested locally. The command ran once by hand. Uncertain text deliveries stay on hold, with no owner control to release them yet. No rehearsal on a real host yet |
 | How is it run day to day? | [Owner guide](owner-guide.md) and [runbook](runbook.md), both written for a live service that does not exist yet |
 | What would I watch, and what happens if the owner is ill? | [Deploy guide section 7](deploy.md) and [runbook section 12](runbook.md). No outside monitor and no second person yet |
 | Have a lawyer and a Spanish speaker checked the words? | Not done yet. The [legal drafts](legal/README.md) say so on their first line, and the [account checklist](account-checklist.md) lists what each must read |
@@ -42,7 +46,7 @@ None of these has been used for real. Every price is on record in this repositor
 | Railway, or Render | Hosting and database | `Dockerfile` only | About $20 to $35 a month, test and live together |
 | Backblaze B2 | Backups, photos, audit copy | Not built | Not recorded |
 | Twilio | Texts, masked calls, sign-in codes | Built, tested with a fake | $0.0083 a text plus about $0.004 carrier fee; $1.15 a month per number; calls $0.0085 in and $0.014 out a minute; $0.05 a code; texting registration $19.50 once and $1.50 a month |
-| SendGrid | Codes by email, through Twilio | Set up at Twilio, no code here | Not recorded |
+| SendGrid | Codes by email, through Twilio | Pending [account and setup in Twilio Verify](account-checklist.md#sendgrid-for-twilio-verify-email-test) | Not recorded |
 | Stripe | The introduction fee | Built, tested with a fake | 2.9% + 30¢ a charge, $15 a dispute |
 | Resend | Outgoing email. Incoming is not built | Built, tested with a fake | Free to 3,000 emails a month (100 a day), then $20 a month |
 | Anthropic (Claude) | Reads job text with contact details removed | Built, tested with a fake | $0.10 in and $0.50 out per million tokens (Haiku 5.5) |

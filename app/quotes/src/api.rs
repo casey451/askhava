@@ -43,7 +43,9 @@ pub use crate::formats::{
     VisitSchedule, format_for, parse_price, visit_schedule_of,
 };
 pub use crate::gate::final_gate;
-pub use crate::handlers::{WINDOWS_KIND, WindowsCheck, run_windows_end, windows_ended};
+pub use crate::handlers::{
+    WINDOWS_KIND, WindowsCheck, close_after_failed_pick, run_windows_end, windows_ended,
+};
 pub use crate::health_figures::{CardFigures, SpotCard, card_figures, spot_check_cards};
 pub use crate::home_numbers::{HomeNumbers, home_numbers, median_wait};
 pub use crate::intake::{
@@ -55,8 +57,8 @@ pub use crate::intake_report::{IntakeReportIds, MoreInfoQuote, intake_report_ids
 pub use crate::job_page::{JobPage, PageParts, job_page, job_trade};
 pub use crate::job_text::{
     CardFacts, JobDescription, KeptCard, MAX_DESCRIPTION_TEXTS, StoredCard, card_digest,
-    description, forget_requests, keep_card, keep_description, mark_card_sent, purge_job_text,
-    run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
+    description, forget_requests, keep_card, keep_description, later_description, mark_card_sent,
+    purge_job_text, run_text_purge, sent_card, stored_card, unsent_cards, whole_descriptions,
 };
 pub use crate::late_cards::{late_cards, run_became_eligible};
 pub use crate::models::shown_numbers;
@@ -85,7 +87,8 @@ pub use crate::quote_card::{
     review_lines, shown_card, shown_cards, switch_on,
 };
 pub use crate::quote_facts::{
-    last_facts, stored_facts, stored_facts_of, submit_quote_with_facts, trip_code,
+    last_facts, stored_facts, stored_facts_of, submit_quote_with_facts,
+    submit_scheduled_quote_with_facts, trip_code,
 };
 pub use crate::quote_rules::quote_rules;
 pub use crate::scorecard_inputs::{
@@ -289,7 +292,6 @@ pub async fn quoted_prices(
         .collect())
 }
 
-/// Not connected yet: the quote form asks for this number and checks it, but nothing saves it.
 /// Stores the optional "minutes this quote took" on `business`'s quote for `job`, for the pilot
 /// scorecard only, never on a quote card. `false` when there is no such quote. Call it in the
 /// submitting transaction (PICK-040, OPS-047).
@@ -354,7 +356,8 @@ pub async fn earliest_visit(
     (job, business): (Uuid, Uuid),
 ) -> Result<Option<jiff::Timestamp>, QuotesError> {
     let visit = sqlx::query_scalar!(
-        "SELECT earliest_visit::text FROM quotes.quote WHERE job_id = $1 AND business_id = $2",
+        r#"SELECT earliest_visit AS "visit?: jiff_sqlx::Date"
+           FROM quotes.quote WHERE job_id = $1 AND business_id = $2"#,
         job,
         business
     )
@@ -362,8 +365,15 @@ pub async fn earliest_visit(
     .await
     .map_err(database_failure(QuotesError::Database))?
     .flatten();
-    let day = visit.and_then(|d| d.parse::<jiff::civil::Date>().ok());
-    Ok(day.and_then(|d| d.in_tz("America/Phoenix").ok().map(|z| z.timestamp())))
+    // Only a missing visit falls back to the release date (JOB-015).
+    visit
+        .map(|d| {
+            d.to_jiff()
+                .in_tz("America/Phoenix")
+                .map(|z| z.timestamp())
+                .map_err(|_| QuotesError::Database)
+        })
+        .transpose()
 }
 
 /// PICK-042: the quote a homeowner accepted, as her email and quote page show it.
@@ -427,7 +437,7 @@ pub async fn accepted_quote(
     (job, business): (Uuid, Uuid),
 ) -> Result<Option<AcceptedQuote>, QuotesError> {
     let row = sqlx::query!(
-        r#"SELECT shown_number AS "number!", original, earliest_visit::text AS "visit?",
+        r#"SELECT shown_number AS "number!", original, earliest_visit AS "visit?: jiff_sqlx::Date",
                   format, amount_cents, low_cents, high_cents, tier_names, tier_cents,
                   period, setup_cents, hourly_rate_cents, hours_low, hours_high, confirm_on_site
            FROM quotes.quote
@@ -462,7 +472,7 @@ pub async fn accepted_quote(
     Ok(stored.price().map(|price| AcceptedQuote {
         number,
         price,
-        earliest_visit: row.visit.and_then(|day| day.parse().ok()),
+        earliest_visit: row.visit.map(jiff_sqlx::Date::to_jiff),
         original: row.original,
     }))
 }
@@ -496,4 +506,25 @@ async fn retain_quotable(
         }
     }
     Ok(kept)
+}
+
+/// The sorted, distinct business IDs from confirmed quotes on these jobs.
+/// LIST needs names for the same set as [`quoted_prices`], including
+/// withdrawals. The reply builder still decides which quotes to display.
+///
+/// # Errors
+///
+/// [`QuotesError::Database`] when the read fails.
+pub async fn confirmed_businesses(
+    db: &mut sqlx::PgConnection,
+    jobs: &[Uuid],
+) -> Result<Vec<Uuid>, QuotesError> {
+    sqlx::query_scalar!(
+        "SELECT DISTINCT business_id FROM quotes.quote \
+         WHERE job_id = ANY($1) AND confirmed ORDER BY business_id",
+        jobs
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(QuotesError::Database))
 }

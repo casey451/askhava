@@ -36,6 +36,39 @@ pub async fn unfinished(
     .map_err(|_| TaskError::Db)
 }
 
+/// A complaint event still due, running or dead can protect any of this person's jobs.
+/// Ignore only a complete event for a different job. Compare IDs as canonical text so a
+/// malformed UUID keeps the hold without failing the query. A missing key or field gives
+/// SQL NULL, which must also block the purge.
+///
+/// # Errors
+/// [`TaskError::Db`] when the read fails.
+pub async fn unfinished_complaint_hold(
+    db: &mut PgConnection,
+    kind: &str,
+    jobs: &[sqlx::types::Uuid],
+) -> Result<bool, TaskError> {
+    let ids: Vec<String> = jobs.iter().map(ToString::to_string).collect();
+    sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+           SELECT 1 FROM core.task WHERE kind = $1 AND done_at IS NULL AND (
+             payload->>'job' <> ALL($2::text[])
+             AND payload->>'job' ~ $3 AND payload->>'complaint' ~ $3
+             AND jsonb_typeof(payload->'open') = 'boolean'
+             AND payload = jsonb_build_object('job', payload->>'job',
+               'complaint', payload->>'complaint', 'open', payload->'open')
+             AND dedupe_key = kind || ':' || (payload->>'complaint') || ':' ||
+               CASE WHEN payload->>'open' = 'true' THEN 'open' ELSE 'closed' END
+           ) IS NOT TRUE) AS "unfinished!""#,
+        kind,
+        &ids,
+        "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|_| TaskError::Db)
+}
+
 /// PRIV-027: those of `ids` with no `core.task` under the dedupe key `<kind>:<id>`, in one
 /// statement. A done or dead-lettered task counts, since its key is never queued again.
 ///

@@ -180,3 +180,37 @@ async fn td_fee_57_a_failed_read_clears_nothing(pool: PgPool) {
     let cleared = clear(&mut conn, PICK_A, (BUSINESS, JOB_A)).await;
     assert_eq!(cleared, Ok((PICK_A, ReleaseBasis::NoFeeDue)));
 }
+
+/// An ended intent can follow a waiver, but a later waiver cannot erase an earlier charge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn ended_intent_obeys_the_first_decision_for_its_pair(pool: PgPool) {
+    let mut conn = pool.acquire().await.expect("connection");
+    for (pick, job) in [(PICK_A, JOB_A), (PICK_B, JOB_B)] {
+        fix(&mut conn, pick, (BUSINESS, job), false).await;
+        sqlx::query(
+            "INSERT INTO payments.pick_intent (pick_id, business_id, job_id, amount_cents,
+               stripe_intent_id, emergency, created_at, ended_at)
+             VALUES ($1, $2, $3, 7500, $4, false, to_timestamp($5), to_timestamp($5))",
+        )
+        .bind(pick)
+        .bind(BUSINESS.0)
+        .bind(job)
+        .bind(format!("pi_{}", pick.simple()))
+        .bind(NOW)
+        .execute(&mut *conn)
+        .await
+        .expect("ended intent");
+    }
+    let pair = (BUSINESS, JOB_A);
+    entry(&mut conn, EntryKind::Charge, pair).await;
+    entry(&mut conn, EntryKind::RepeatCustomer, pair).await;
+    entry(&mut conn, EntryKind::RepeatCustomer, (BUSINESS, JOB_B)).await;
+    assert_eq!(
+        clear(&mut conn, PICK_A, pair).await,
+        Err(ReleaseError::NoFeeDecision)
+    );
+    assert_eq!(
+        clear(&mut conn, PICK_B, (BUSINESS, JOB_B)).await,
+        Ok((PICK_B, ReleaseBasis::NoFeeDue))
+    );
+}

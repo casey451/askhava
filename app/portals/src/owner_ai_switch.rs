@@ -11,7 +11,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use laftly_ai::api::{
     ChecklistError, Missing, PolicyVersion, ProviderTerms, SwitchError, missing_records,
-    record_policy_version, record_provider_terms, set_ai_switch, zero_retention_in_force,
+    record_policy_version, record_terms_submission, set_ai_switch, zero_retention_in_force,
 };
 use serde::Deserialize;
 use sqlx::PgConnection;
@@ -32,6 +32,8 @@ pub const OWNER_AI_SWITCH_ROUTE: &str = "/owner/ai/switch";
 /// The provider-terms form as typed; `training` is `yes` when ticked. Money is in dollars.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TermsForm {
+    /// Stable across a browser retry, fresh for an independent review.
+    pub submission: Option<sqlx::types::Uuid>,
     /// The terms page's link.
     pub url: String,
     /// The day they were read, `YYYY-MM-DD`.
@@ -289,14 +291,17 @@ async fn terms(conn: &mut PgConnection, form: &TermsForm, owner: sqlx::types::Uu
         Ok(terms) => terms,
         Err(errors) => return Ok(Err(errors)),
     };
-    match record_provider_terms(conn, &terms, owner).await {
+    let submission = form.submission.unwrap_or_else(sqlx::types::Uuid::new_v4);
+    match record_terms_submission(conn, &terms, owner, submission).await {
         Ok(()) => Ok(Ok("The provider's terms are recorded.")),
         Err(ChecklistError::InvalidUrl) => Ok(Err(vec![("url", URL_ERROR.to_owned())])),
         Err(ChecklistError::FutureCheckedOn) => Ok(Err(vec![(
             "checked_on",
             "Enter today's date or an earlier date.".to_owned(),
         )])),
-        Err(ChecklistError::Database | ChecklistError::Duplicate) => Err(OwnerToolError::Database),
+        Err(
+            ChecklistError::CommitUnknown | ChecklistError::Database | ChecklistError::Duplicate,
+        ) => Err(OwnerToolError::Database),
     }
 }
 
@@ -312,7 +317,10 @@ async fn policy(conn: &mut PgConnection, form: &PolicyForm, owner: sqlx::types::
             Ok(Err(vec![("version", why.to_owned())]))
         }
         Err(
-            ChecklistError::Database | ChecklistError::FutureCheckedOn | ChecklistError::InvalidUrl,
+            ChecklistError::CommitUnknown
+            | ChecklistError::Database
+            | ChecklistError::FutureCheckedOn
+            | ChecklistError::InvalidUrl,
         ) => Err(OwnerToolError::Database),
     }
 }
@@ -343,6 +351,7 @@ async fn switch(conn: &mut PgConnection, on: bool, owner: sqlx::types::Uuid) -> 
 #[derive(Template)]
 #[template(path = "owner_ai_switch.html")]
 struct AiView<'a> {
+    submission: sqlx::types::Uuid,
     csrf: &'a str,
     routes: [&'static str; 4],
     missing: Vec<(&'static str, &'static str)>,
@@ -378,6 +387,7 @@ pub async fn owner_ai_page(
         .await
         .map_err(|_| OwnerToolError::Database)?;
     AiView {
+        submission: sqlx::types::Uuid::new_v4(),
         csrf,
         routes: [
             OWNER_AI_TERMS_ROUTE,

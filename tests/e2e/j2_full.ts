@@ -164,7 +164,11 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
     await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
   }
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
-  await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  await drive.press(p.getByRole("button", { name: /^(?:Review fee|Send quote) for job \d+$/ }));
+  if (await p.locator("#fee-review").isVisible()) {
+    await expect(p.locator("#fee-lines")).toContainText("fee is $75 (price $");
+    await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  }
 }
 /** Required share, Go back, bad and good Verify code, one real pick. */
 export async function pickQuote(j: Journey, n: number, drive: Driver = MOUSE): Promise<void> {
@@ -409,7 +413,7 @@ export async function faucet(j: Journey, _drive: Driver = MOUSE): Promise<void> 
   await say(j, "Nothing else", ["photo_ask"]);
   await say(j, "No photo", ["name_address"]);
   await text(j, `${j.name} ${j.address}`);
-  await notice(j, "card_shown");
+  await notice(j, "card_link");
   await text(j, "SEND");
   const ours = j.businesses.map((c) => c.id);
   const cards = () => psql(`SELECT business_id FROM quotes.job_card WHERE job_id='${j.job}'`).split("\n").filter(Boolean);
@@ -666,7 +670,7 @@ export async function closingNoCharge(j: Journey, _drive: Driver = MOUSE): Promi
 /** TD-PRIV-02 (T970): the sentinel run's inventory and fixture; absent, every step runs exactly as before. */
 const sentinels = new WeakMap<Journey, { inventory: Inventory; fixture: number }>();
 /** Her faucet request's texts up to the Confirm review page (`faucet`'s replies, `firmQuote`, her page pick). */
-const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out", "first_quote"];
+const J2_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out", "first_quote"];
 /** One business email `template` naming `subjects` (D-6967). */
 function mailTo(template: string, subjects: readonly string[]): Declared {
   return { surface: "email", template, subjects };

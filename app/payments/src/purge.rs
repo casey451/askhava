@@ -2,7 +2,7 @@
 //!
 //! At the contact purge, each dispute on the job's charged picks becomes a hold through
 //! `privacy::api`. This step doesn't look at how a dispute ended: it counts as open until
-//! [`DISPUTE_OPEN_AFTER_DUE`] after its evidence due date, and then the hold is released.
+//! [`DISPUTE_OPEN_AFTER_DUE`] after its evidence due date, or its opening if the date is missing.
 //! Nothing is deleted here: ledger rows hold IDs only and are kept 7 years.
 //!
 //! Requirements: PRIV-007, PRIV-010.
@@ -28,7 +28,7 @@ pub async fn place_dispute_holds(
 ) -> Result<usize, HandlerError> {
     let failed = HandlerError("dispute hold database call failed");
     let rows = sqlx::query!(
-        r#"SELECT d.id, d.due_at AS "due_at: jiff_sqlx::Timestamp" FROM payments.dispute d
+        r#"SELECT d.id, COALESCE(d.due_at, d.opened_at) AS "due_at!: jiff_sqlx::Timestamp" FROM payments.dispute d
            JOIN payments.charge_evidence e ON e.pick_id = d.pick_id WHERE e.job_id = $1"#,
         job,
     )

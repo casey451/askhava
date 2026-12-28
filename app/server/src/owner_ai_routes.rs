@@ -42,6 +42,8 @@ impl FromRef<Ai> for WebSecurity {
 #[serde(deny_unknown_fields)]
 struct TermsBody {
     #[serde(default)]
+    submission: Option<sqlx::types::Uuid>,
+    #[serde(default)]
     csrf: String,
     #[serde(default)]
     url: String,
@@ -187,6 +189,7 @@ async fn terms(
     CsrfForm(body): CsrfForm<TermsBody>,
 ) -> Response {
     let form = TermsForm {
+        submission: body.submission,
         url: body.url,
         checked_on: body.checked_on,
         training: body.training,

@@ -362,3 +362,39 @@ fn vault() -> laftly_privacy::api::Vault {
     let url = secrecy::SecretString::from("postgres://laftly_app@db.invalid/laftly".to_owned());
     laftly_privacy::api::Vault::new(&key(0x39), &key(0x93), &url).expect("vault")
 }
+
+/// AI-008, SEC-006. Lose the response after commit, then replay the form.
+/// A separately opened review of the same terms still gets its own audit.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn terms_replay_records_each_submission_once(pool: PgPool) {
+    let w = world(&pool).await;
+    let jar = owner_at(&w, Timestamp::now()).await;
+    let form = || send(&w, ("GET", "/owner/ai"), &jar, String::new());
+    let submission = |html: &str| {
+        html.split_once("name=\"submission\" value=\"")
+            .expect("submission field")
+            .1
+            .split('"')
+            .next()
+            .expect("value")
+            .to_owned()
+    };
+    let first = submission(&form().await.1);
+    let fields = format!("{}&submission={first}", good_terms());
+    drop(post(&w, TERMS, &jar, &fields).await);
+    assert_eq!(post(&w, TERMS, &jar, &fields).await.0, 200);
+    let changed = fields.replace("retention_days=30", "retention_days=35");
+    assert_ne!(post(&w, TERMS, &jar, &changed).await.0, 200);
+    let next = submission(&form().await.1);
+    assert_ne!(first, next);
+    let review = format!("{}&submission={next}", good_terms());
+    assert_eq!(post(&w, TERMS, &jar, &review).await.0, 200);
+    let counts: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM ai.provider_terms), \
+         (SELECT count(*) FROM ops.audit_log WHERE action = 'ai.provider_terms_recorded')",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("counts");
+    assert_eq!(counts, (2, 2));
+}

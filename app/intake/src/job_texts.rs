@@ -6,9 +6,12 @@
 //! instead. No phone number, link or token goes in a payload or a log.
 //! Requirements: CON-021, CON-028, CON-035, JOB-009, JOB-010, JOB-011, JOB-012, JOB-015, JOB-016,
 //! JOB-017, JOB-025, JOB-027, PICK-016, PICK-035, PICK-045, PICK-046, PICK-047, PRIV-004, QH-001,
-//! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-029, TXT-031, TXT-034, TXT-040,
-//! TXT-042.
+//! QH-003, QH-004, QH-006, QH-007, SEC-037, TXT-016, TXT-018, TXT-021, TXT-022, TXT-029, TXT-031,
+//! TXT-034, TXT-040, TXT-042.
 
+mod check_ins;
+
+use check_ins::{check_in_by_email, homeowner_line_paused};
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -105,7 +108,7 @@ const FAILED: &str = "the jobs homeowner-text step failed";
 
 /// What the sender needs and never logs: the `ID_SECRET` as the link-token key and as the outbox
 /// and email key, the vault `messaging` reads her number and email from (SEC-037, SEC-018,
-/// PRIV-004), and the footer postal line PICK-046's email needs (SEC-028; `None` sends no email).
+/// PRIV-004), and the email footer postal line (SEC-028; `None` sends no email).
 pub struct JobTextKeys {
     link: IdSecret,
     pub(crate) outbox: SecretString,
@@ -126,7 +129,7 @@ impl JobTextKeys {
         }
     }
 
-    /// The same keys with the footer's checked postal line, so PICK-046's email can go when she
+    /// The same keys with the footer's checked postal line, for PICK-046 and TXT-034 when she
     /// can't be texted (SEC-028).
     #[must_use]
     pub fn with_postal(self, postal: PostalAddress) -> Self {
@@ -146,7 +149,9 @@ pub struct JobText {
     pub version: i32,
     /// One of [`JOB_TEXT_TEMPLATES`].
     pub template: &'static str,
-    /// The numbers the template needs: `job`, and for TXT-042 `quoted` and `count`.
+    /// Template values include the request number and TXT-042's quote counts.
+    /// An immediate JOB-025 close also carries `pick` and `business` UUIDs for the
+    /// PICK-046 email fallback only. Neither ID belongs in the closure text.
     pub values: Value,
 }
 
@@ -172,6 +177,8 @@ pub enum JobTextSkip {
     NoRequest,
     /// The job's request has no `sms` consent record of its own (CON-021).
     NoConsent,
+    /// The homeowner line was switched off or suspended (TXT-021, TXT-022).
+    TextingPaused,
     /// Her number is on the suppression list (CON-028).
     OptedOut,
     /// Her number is not one quiet hours can place (QH-003).
@@ -190,12 +197,11 @@ pub enum JobTextStep {
     Queued(Queued),
     /// Quiet hours or a prior linked text: the event was queued again for this instant.
     Held(Timestamp),
-    /// Nothing was sent.
+    /// No text was queued. Some notices can still go by email.
     Skipped(JobTextSkip),
 }
 
-/// [`run_job_text_at`] at the system clock's now, for tests: `server` registers
-/// [`run_job_text_at`] itself.
+/// Runs [`run_job_text_at`] with the system clock for tests.
 ///
 /// # Errors
 ///
@@ -208,9 +214,8 @@ pub async fn run_job_text(
     run_job_text_at(pool, keys, task, SystemClock.now()).await
 }
 
-/// The `jobs.homeowner_text` handler `server` registers: [`job_text_step`] on the
-/// task's payload at `now`, the worker clock's time, so a manual clock drives quiet hours in the
-/// registry tests.
+/// The worker runs [`job_text_step`] on the `jobs.homeowner_text` payload at `now`.
+/// Its clock also drives quiet hours in registry tests.
 ///
 /// # Errors
 ///
@@ -256,7 +261,9 @@ pub async fn job_text_step(
         Err(skip) => {
             if text.template == "page_pick_done" {
                 done_by_email(db, keys, text, (contact, &language), now).await?;
-            } else {
+            } else if matches!(text.template, CHECK_IN_DAY3 | CHECK_IN_DAY14) {
+                check_in_by_email(db, keys, text, (contact, &language), now).await?;
+            } else if text.template == PICK_LAPSED_TEMPLATE || closed_by_lapse(text) {
                 lapsed_by_email(db, keys, text, (contact, &language), now).await?;
             }
             return Ok(JobTextStep::Skipped(skip));
@@ -283,14 +290,11 @@ pub(crate) enum Way {
     EmailOnly,
 }
 
-/// How `template` goes to homeowner `contact` of request `conversation` at `now`: by text, by
-/// email, or not at all (the `Err` names the gate that failed).
+/// A paused homeowner line sends check-ins to their email fallback (TXT-021, TXT-022).
 ///
-/// The consent gate reads this request's own `sms` record, never one from another request of the
-/// same person. Only a template in `UPDATE_TEMPLATES` follows the homeowner's update channel.
-/// `Email` goes by email now, whatever the text gates or quiet hours say. `Both` goes as a text
-/// (with its email), held whole in quiet hours, or by email alone when a text gate fails, since
-/// STOP stops texts only. Call it outside a transaction: it reads the vault
+/// Only quote updates follow the update channel. Email goes now. With both channels
+/// selected, quiet hours hold both, but email goes alone when this request lacks
+/// SMS consent or the number cannot be texted. Call outside a transaction for the vault read
 /// (TXT-018, TXT-034, CON-021, CON-028, CON-035, QH-001, QH-003).
 pub(crate) async fn way(
     db: &mut PgConnection,
@@ -298,6 +302,9 @@ pub(crate) async fn way(
     ((conversation, contact), template): ((Uuid, Uuid), &str),
     now: Timestamp,
 ) -> Result<Result<Way, JobTextSkip>, IntakeError> {
+    if matches!(template, CHECK_IN_DAY3 | CHECK_IN_DAY14) && homeowner_line_paused(db).await? {
+        return Ok(Err(JobTextSkip::TextingPaused));
+    }
     let channel = if UPDATE_TEMPLATES.contains(&template) {
         update_channel(db, contact)
             .await
@@ -435,10 +442,18 @@ pub(crate) async fn first_quote_now(
     }
 }
 
+/// JOB-025, PICK-046: only an immediate close after a failed pick carries both IDs.
+/// Ordinary closures stay text-only. The lapse notice goes to the contact email.
+fn closed_by_lapse(text: &JobText) -> bool {
+    text.template == "closed_no_quote_left"
+        && id_value(&text.values, "pick").is_some()
+        && id_value(&text.values, "business").is_some()
+}
+
 /// PICK-046, CON-028, CON-021, PRIV-004: PICK-046's text could not go, so with
 /// the postal line set and an email on file (read before the transaction: the vault refuses one)
 /// one [`PICK_LAPSED_EMAIL`] keyed on the job and the pick, in one transaction with its link
-/// token; an email already stored rolls any new token back. Any other template sends nothing.
+/// token; an email already stored rolls any new token back.
 async fn lapsed_by_email(
     db: &mut PgConnection,
     keys: &JobTextKeys,
@@ -458,12 +473,7 @@ async fn lapsed_by_email(
         return Ok(());
     }
     let language = language_from_code(language);
-    let (name, lines) = lapsed_parts(&mut tx, text, language, now).await?;
-    let link = if lines.is_empty() {
-        None
-    } else {
-        Some(quote_link(&mut tx, keys, text.job, now).await?)
-    };
+    let (name, link) = lapse_email_parts(&mut tx, keys, text, language, now).await?;
     let manage = MANAGE.to_string();
     let to = Recipient {
         id: contact,
@@ -474,6 +484,7 @@ async fn lapsed_by_email(
     let notice = Notice::PickLapsed {
         business: &name,
         quotes_link: link.as_deref(),
+        closed: closed_by_lapse(text),
     };
     let subject = [text.job, pick];
     let email = NewEmail {
@@ -493,20 +504,37 @@ async fn lapsed_by_email(
     Ok(())
 }
 
-/// The footer postal line when PICK-046's email may go: the event is `pick_lapsed`, the line is
-/// set (else a warn log naming only the job) and she has an email on file (PRIV-004; the vault
-/// read, outside any transaction).
+/// JOB-025, PICK-046: a closed request needs only the business name. Issue a
+/// quote-page link only when the homeowner still has a choice.
+async fn lapse_email_parts(
+    tx: &mut PgConnection,
+    keys: &JobTextKeys,
+    text: &JobText,
+    language: Language,
+    now: Timestamp,
+) -> Result<(String, Option<String>), IntakeError> {
+    if closed_by_lapse(text) {
+        return Ok((event_business_name(tx, text, language).await?, None));
+    }
+    let (name, lines) = lapsed_parts(tx, text, language, now).await?;
+    let link = if lines.is_empty() {
+        None
+    } else {
+        Some(quote_link(tx, keys, text.job, now).await?)
+    };
+    Ok((name, link))
+}
+
+/// PICK-046, TXT-034: require a checked footer and a contact email on file
+/// (PRIV-004, vault read outside the transaction).
 async fn email_postal<'k>(
     db: &mut PgConnection,
     keys: &'k JobTextKeys,
     text: &JobText,
     contact: Uuid,
 ) -> Result<Option<&'k PostalAddress>, IntakeError> {
-    if text.template != PICK_LAPSED_TEMPLATE {
-        return Ok(None);
-    }
     let Some(postal) = keys.postal.as_ref() else {
-        tracing::warn!(job = %text.job, "intake: PICK-046's email not sent, no footer postal line set");
+        tracing::warn!(job = %text.job, "intake: job email not sent, no footer postal line set");
         return Ok(None);
     };
     let has = homeowner_has_email(db, &keys.vault, contact)
@@ -532,7 +560,9 @@ pub(crate) async fn quote_link(
 /// QH-004: PICK-046's and PICK-047's texts of a job the homeowner chose as an
 /// emergency may go outside the window; the choice is read from the job now, never from the event.
 async fn exempt(db: &mut PgConnection, text: &JobText) -> Result<bool, IntakeError> {
-    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE) {
+    if !matches!(text.template, PICK_LAPSED_TEMPLATE | PICK_MOVED_TEMPLATE)
+        && !closed_by_lapse(text)
+    {
         return Ok(false);
     }
     let row = current(db, text.job).await.map_err(|_| IntakeError::Job)?;
@@ -959,6 +989,7 @@ pub fn job_text_body(
         .chain(
             text.values["business"]
                 .as_str()
+                .filter(|_| text.template != "closed_no_quote_left")
                 .map(|b| ("business", b.to_owned())),
         )
         .chain(link.map(|l| ("link", l.to_owned())))
@@ -969,6 +1000,19 @@ pub fn job_text_body(
         .map_err(|_| IntakeError::Template)
 }
 
+/// PICK-045, PICK-046: use the public name or a generic description, never the event's UUID.
+async fn event_business_name(
+    tx: &mut PgConnection,
+    text: &JobText,
+    language: Language,
+) -> Result<String, IntakeError> {
+    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
+    let names = public_names(tx, &[business])
+        .await
+        .map_err(|_| IntakeError::Database)?;
+    Ok(name_or(&names, business, picked_name(language)).to_owned())
+}
+
 /// PICK-045: render the selected business's public name, never the event's UUID as text.
 async fn done_body(
     tx: &mut PgConnection,
@@ -976,16 +1020,12 @@ async fn done_body(
     language: Language,
     template: &str,
 ) -> Result<String, IntakeError> {
-    let business = id_value(&text.values, "business").ok_or(IntakeError::Template)?;
-    let names = public_names(tx, &[business])
-        .await
-        .map_err(|_| IntakeError::Database)?;
-    let name = name_or(&names, business, picked_name(language));
+    let name = event_business_name(tx, text, language).await?;
     render(
         template,
         language,
         language == Language::Es,
-        &[("business", name)],
+        &[("business", &name)],
     )
     .map(|t| t.body)
     .map_err(|_| IntakeError::Template)
@@ -1038,7 +1078,10 @@ async fn pending_lapse_link(
     keys: &JobTextKeys,
     text: &JobText,
 ) -> Result<Option<String>, IntakeError> {
-    if text.template != PICK_LAPSED_TEMPLATE {
+    if !matches!(
+        text.template,
+        PICK_LAPSED_TEMPLATE | CHECK_IN_DAY3 | CHECK_IN_DAY14
+    ) {
         return Ok(None);
     }
     let pending =

@@ -390,3 +390,16 @@ async fn td_pick_16_each_reminder_and_extension_once(pool: PgPool) {
         .await;
     assert!(gone.is_err(), "extensions are append-only");
 }
+
+/// PICK-037. A capped schedule has no later reminder. Only the final one says last.
+#[test]
+fn capped_schedule_labels_only_the_final_send() {
+    let rules = WindowRules {
+        reminder_minutes: 1,
+        ..WindowRules::default()
+    };
+    let list = reminders(az(9, 10, 0), az(9, 14, 0), false, rules);
+    assert_eq!(list.len(), 64);
+    assert_eq!(list.iter().filter(|r| r.last).count(), 1);
+    assert!(list.last().expect("scheduled reminder").last);
+}

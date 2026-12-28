@@ -14,7 +14,7 @@ pub use crate::clock::{
     TEXTING_CLOSE_HOUR, TEXTING_OPEN_HOUR, add_business_minutes, arizona, arizona_time,
     is_business_hours, local_time, zone,
 };
-pub use crate::db::{DbError, Guarded, MIGRATOR, app_pool, migrate};
+pub use crate::db::{DbError, Guarded, MIGRATOR, app_pool, lock_retention_source, migrate};
 pub use crate::db_metrics::{
     DbMetrics, DbSnapshot, MetricsLayer, PoolSnapshot, WAIT_BUCKETS_US, WaitBucket,
     global as db_metrics,
@@ -48,7 +48,7 @@ pub use crate::settings::{
 pub use crate::spoken_numbers::{number_tokens, spoken_digits};
 pub use crate::task_queries::{
     dead_health_slot, enqueue_all, has_live_task, missing_task_hour, task_dedupe_key, task_has_key,
-    task_names, unfinished, without_task,
+    task_names, unfinished, unfinished_complaint_hold, without_task,
 };
 pub use crate::tasks::{
     ClaimTick, Claimed, DEFAULT_MAX_ATTEMPTS, HandlerError, HandlerFuture, LEASE_EXPIRED, Lease,

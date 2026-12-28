@@ -169,17 +169,78 @@ mod tests {
         twilio_clients(&config).expect("clients").0
     }
 
-    /// A fake Twilio answering each request's path with `page(path)`; the paths it was asked
-    /// for are kept. Its base URL is returned.
-    fn fake(page: fn(&str) -> String, asked: Arc<Mutex<Vec<String>>>) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-        let port = listener.local_addr().expect("addr").port();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                answer(stream.expect("stream"), page, &asked);
+    /// Owns the test listener until the last page has been read.
+    struct Fake {
+        base: String,
+        stop: std::sync::mpsc::Sender<()>,
+        worker: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl Drop for Fake {
+        fn drop(&mut self) {
+            let _ = self.stop.send(());
+            if let Some(worker) = self.worker.take()
+                && let Err(error) = worker.join()
+                && !std::thread::panicking()
+            {
+                std::panic::resume_unwind(error);
             }
-        });
-        format!("http://127.0.0.1:{port}/twilio")
+        }
+    }
+
+    /// The idle worker waits on the stop signal between connection attempts.
+    fn fake(page: fn(&str) -> String, asked: Arc<Mutex<Vec<String>>>) -> Fake {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        listener.set_nonblocking(true).expect("nonblocking");
+        let port = listener.local_addr().expect("addr").port();
+        let (stop, signal) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || serve(listener, signal, page, asked));
+
+        Fake {
+            base: format!("http://127.0.0.1:{port}/twilio"),
+            stop,
+            worker: Some(worker),
+        }
+    }
+
+    /// Even with no requests, the worker must release its recording
+    /// before the test ends. A port number could already belong to another test.
+    #[test]
+    fn dropping_an_idle_fake_releases_its_worker() {
+        let asked = Arc::default();
+        let server = fake(two_pages, Arc::clone(&asked));
+        drop(server);
+        assert_eq!(Arc::strong_count(&asked), 1);
+    }
+
+    fn serve(
+        listener: TcpListener,
+        signal: std::sync::mpsc::Receiver<()>,
+        page: fn(&str) -> String,
+        asked: Arc<Mutex<Vec<String>>>,
+    ) {
+        use std::sync::mpsc::RecvTimeoutError;
+        use std::time::Duration;
+
+        loop {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let timeout = Some(Duration::from_secs(3));
+                    stream.set_read_timeout(timeout).expect("read timeout");
+                    stream.set_write_timeout(timeout).expect("write timeout");
+                    answer(stream, page, &asked);
+                }
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        && signal.recv_timeout(Duration::from_millis(2))
+                            == Err(RecvTimeoutError::Timeout) =>
+                {
+                    continue;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(e) => panic!("accept failed: {e}"),
+            }
+        }
     }
 
     /// Reads one request's head and answers it with `page(path)`, closing the connection.
@@ -280,7 +341,8 @@ mod tests {
     #[tokio::test]
     async fn every_page_of_the_sent_log_is_listed() {
         let asked = Arc::default();
-        let sms = sms(&fake(two_pages, Arc::clone(&asked)));
+        let server = fake(two_pages, Arc::clone(&asked));
+        let sms = sms(&server.base);
         let listed = sms.list_sent(Some(FROM), window()).await.expect("listed");
         let sids: Vec<&str> = listed.iter().map(|m| m.sid.as_str()).collect();
         assert_eq!(sids, [format!("SM{:032}", 1), format!("SM{:032}", 2)]);
@@ -309,7 +371,8 @@ mod tests {
             page_of(1, None).replace(&format!("\"{FROM}\""), "null")
         }
         let asked = Arc::default();
-        let sms = sms(&fake(page, Arc::clone(&asked)));
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
         let listed = sms.list_sent(None, window()).await.expect("listed");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0].from, "");
@@ -330,7 +393,8 @@ mod tests {
             )
         }
         let asked = Arc::default();
-        let sms = sms(&fake(page, Arc::clone(&asked)));
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
         let listed = sms.list_sent(Some(FROM), window()).await;
         assert_eq!(listed.err(), Some(AdapterError::Decode));
         assert_eq!(asked.lock().expect("asked").len(), 1);
@@ -346,7 +410,8 @@ mod tests {
             )
         }
         let asked = Arc::default();
-        let sms = sms(&fake(page, Arc::clone(&asked)));
+        let server = fake(page, Arc::clone(&asked));
+        let sms = sms(&server.base);
         let listed = sms.list_sent(Some(FROM), window()).await;
         assert_eq!(listed.err(), Some(AdapterError::Decode));
         let fetched = asked.lock().expect("asked").len();

@@ -12,6 +12,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/media_fetch.rs`: Takes a homeowner's photo from an upload or a picture text, checks it and stores it.
 - `src/message_body.rs`: Keeps the scrubbed words of the few messages the owner must read, and deletes them later.
 - `src/models.rs`: The names of the vault's fields, readers and purposes, and the list of allowed reads.
+- `src/photo_generation.rs`: Reject photos that were fetched or cleaned before a deletion committed.
 - `src/photos.rs`: Checks a homeowner's photo, makes a clean copy, seals it and serves it by a short-lived link.
 - `src/purge.rs`: Deletes homeowners' data: the timed clean-up, holds, and "Delete my data".
 - `src/readback_reader.rs`: Gives `calls` a homeowner's first name and street, and nothing more, for the read-back.

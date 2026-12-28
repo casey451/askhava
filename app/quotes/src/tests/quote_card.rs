@@ -39,6 +39,7 @@ fn card(format: Format, trip_fee: TripFee, after_hours: bool) -> QuoteCard {
         }],
         after_hours,
         format,
+        confirm_on_site: false,
         facts: facts(trip_fee),
         original: ORIGINAL.to_owned(),
         summary: None,
@@ -90,8 +91,7 @@ fn td_pick_18_facts_in_fixed_order_in_both_languages() {
     assert_eq!(es[11], format!("Palabras del negocio: {ORIGINAL}"));
 }
 
-/// TD-PICK-18: each format has its own definition; no trip fee adds "Free estimate" (never on a
-/// visit-fee quote); a "tonight" visit names its night; no card
+/// TD-PICK-18: each format has its own definition; only a free on-site estimate gets that label; a "tonight" visit names its night; no card
 /// shows a phone, an address, stars, counts or the "minutes this quote took" field.
 #[test]
 fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
@@ -110,20 +110,7 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
         assert!(d.contains(": "), "{d}");
         assert!(defs.iter().skip(i + 1).all(|o| o != d));
     }
-    let free = texts(
-        &card(Format::Firm, TripFee::None, false),
-        CardLanguage::English,
-    );
-    assert_eq!(free[4], "Trip fee counts toward the repair: No trip fee");
-    assert_eq!(
-        free[11],
-        "Free estimate: the business comes out and prices the job on site."
-    );
-    let visit = texts(
-        &card(Format::DiagnosticVisit, TripFee::None, false),
-        CardLanguage::English,
-    );
-    assert!(!visit.iter().any(|l| l.starts_with("Free estimate")));
+    check_estimate_labels(&formats);
     let mut tonight = card(Format::Firm, TripFee::Counts, false);
     tonight.facts.earliest_visit.1 = DayPart::Tonight;
     let night = texts(&tonight, CardLanguage::English);
@@ -136,6 +123,36 @@ fn td_pick_18_definitions_free_estimate_and_nothing_extra() {
             assert!(!all.contains(banned), "{banned}");
         }
     }
+}
+
+/// Check the label in both languages, including the absence of a trip fee on firm prices.
+fn check_estimate_labels(formats: &[Format]) {
+    let free = texts(
+        &card(Format::Firm, TripFee::None, false),
+        CardLanguage::English,
+    );
+    assert_eq!(free[4], "Trip fee counts toward the repair: No trip fee");
+    for (language, label) in [
+        (CardLanguage::English, "Free estimate:"),
+        (CardLanguage::Spanish, "Cotización gratis:"),
+    ] {
+        for &format in formats {
+            let mut offer = card(format, TripFee::None, false);
+            assert!(!texts(&offer, language).iter().any(|l| l.starts_with(label)));
+            offer.confirm_on_site = true;
+            assert_eq!(
+                texts(&offer, language).iter().any(|l| l.starts_with(label)),
+                format == Format::Range
+            );
+            offer.facts.trip_fee = TripFee::Counts;
+            assert!(!texts(&offer, language).iter().any(|l| l.starts_with(label)));
+        }
+    }
+    let visit = texts(
+        &card(Format::DiagnosticVisit, TripFee::None, false),
+        CardLanguage::English,
+    );
+    assert!(!visit.iter().any(|l| l.starts_with("Free estimate")));
 }
 
 /// TD-PICK-29: with the setting off no summary is made; once on, a summary that adds a price,

@@ -587,6 +587,7 @@ async fn run_out(
     pool: &PgPool,
     last: Option<JobStatus>,
     other: bool,
+    tier: AgeStop,
 ) -> (Uuid, Uuid, Uuid) {
     let who = contact(db, 44).await;
     let first = request(db, who, 0).await;
@@ -609,11 +610,27 @@ async fn run_out(
         Some(status) => Some(last_move(pool, j, status).await),
         None => None,
     };
-    stop(db, who, req, "I'm 11", 10, AgeStop::Under13).await;
+    let words = match tier {
+        AgeStop::Under13 => "I'm 11",
+        AgeStop::Under18 => "I'm 15",
+    };
+    stop(db, who, req, words, 10, tier).await;
     if let Some(peer) = peer {
         finish(peer).await;
     }
-    settled(db, req, who).await;
+    match tier {
+        AgeStop::Under13 => settled(db, req, who).await,
+        AgeStop::Under18 => {
+            assert!(closed(db, req).await);
+            assert_eq!(age_replies(db, who).await, 1);
+            let kept = count(
+                db,
+                "SELECT count(*) FROM intake.intake_answer WHERE conversation_id = $1 AND question_id = 'how_soon'",
+                req,
+            ).await;
+            assert_eq!(kept, 1, "ages 13 to 17 keep the intake answer");
+        }
+    }
     let retries = JobStatus::ALL.len() as i64;
     assert_eq!(attempts(db).await - 1, retries);
     (who, req, j)
@@ -623,7 +640,7 @@ async fn run_out(
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
-    let (_, _, j) = run_out(&mut db, &pool, None, false).await;
+    let (_, _, j) = run_out(&mut db, &pool, None, false, AgeStop::Under13).await;
     assert_eq!(
         current(&mut db, j).await.expect("job").status.code(),
         "open"
@@ -635,7 +652,7 @@ async fn td_int_65_retries_run_out_the_stop_commits_with_one_alert(pool: PgPool)
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_the_same_inbound_again_raises_no_second_alert(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
-    let (who, req, j) = run_out(&mut db, &pool, None, false).await;
+    let (who, req, j) = run_out(&mut db, &pool, None, false, AgeStop::Under13).await;
     assert_eq!(alerts(&mut db, j).await, 1);
     stop(&mut db, who, req, "I'm 11", 10, AgeStop::Under13).await;
     assert_eq!(alerts(&mut db, j).await, 1);
@@ -646,7 +663,14 @@ async fn td_int_65_the_same_inbound_again_raises_no_second_alert(pool: PgPool) {
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_final_at_the_last_retry_raises_none(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
-    let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::Closed), false).await;
+    let (_, _, j) = run_out(
+        &mut db,
+        &pool,
+        Some(JobStatus::Closed),
+        false,
+        AgeStop::Under13,
+    )
+    .await;
     assert_eq!(
         current(&mut db, j).await.expect("job").status.code(),
         "closed"
@@ -654,18 +678,47 @@ async fn td_int_65_a_job_final_at_the_last_retry_raises_none(pool: PgPool) {
     assert_eq!(alerts(&mut db, j).await, 0);
 }
 
-/// F23 last retry changes eligibility.
+/// INT-038, F23: ages 13 to 17 leave a potentially paid job on another request alone.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_a_job_payment_pending_on_another_request_at_the_last_retry_raises_none(
     pool: PgPool,
 ) {
     let mut db = pool.acquire().await.expect("test db");
-    let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::PaymentPending), true).await;
+    let (_, _, j) = run_out(
+        &mut db,
+        &pool,
+        Some(JobStatus::PaymentPending),
+        true,
+        AgeStop::Under18,
+    )
+    .await;
     assert_eq!(
         current(&mut db, j).await.expect("job").status.code(),
         "payment_pending"
     );
     assert_eq!(alerts(&mut db, j).await, 0);
+}
+
+/// INT-038, F23: under 13 the same job still requires cancellation. If the final
+/// attempt loses the race, the purge commits and the open job needs one alert.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_int_65_under_13_payment_pending_on_another_request_at_the_last_retry_alerts(
+    pool: PgPool,
+) {
+    let mut db = pool.acquire().await.expect("test db");
+    let (_, _, j) = run_out(
+        &mut db,
+        &pool,
+        Some(JobStatus::PaymentPending),
+        true,
+        AgeStop::Under13,
+    )
+    .await;
+    assert_eq!(
+        current(&mut db, j).await.expect("job").status.code(),
+        "payment_pending"
+    );
+    assert_eq!(alerts(&mut db, j).await, 1);
 }
 
 /// F23 last retry changes eligibility.
@@ -674,7 +727,14 @@ async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retr
     pool: PgPool,
 ) {
     let mut db = pool.acquire().await.expect("test db");
-    let (_, _, j) = run_out(&mut db, &pool, Some(JobStatus::PaymentPending), false).await;
+    let (_, _, j) = run_out(
+        &mut db,
+        &pool,
+        Some(JobStatus::PaymentPending),
+        false,
+        AgeStop::Under13,
+    )
+    .await;
     assert_eq!(
         current(&mut db, j).await.expect("job").status.code(),
         "payment_pending"
@@ -686,7 +746,7 @@ async fn td_int_65_a_job_payment_pending_on_the_stopped_request_at_the_last_retr
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_65_the_alert_pushes_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("test db");
-    let (_, _, j) = run_out(&mut db, &pool, None, false).await;
+    let (_, _, j) = run_out(&mut db, &pool, None, false, AgeStop::Under13).await;
     let pushed = alerts_to_push(&mut db, at(20)).await.expect("push read");
     let matching: Vec<_> = pushed
         .iter()

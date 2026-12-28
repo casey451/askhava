@@ -60,6 +60,7 @@ pub struct JobPage {
     card: JobCard,
     answers: Vec<(String, String)>,
     later: Vec<String>,
+    later_photos: Vec<Uuid>,
     sent: u32,
     quoted: u32,
     project_file: Option<String>,
@@ -112,8 +113,15 @@ impl JobPage {
     #[must_use]
     pub fn photos(&self) -> Vec<Uuid> {
         let concept = self.concept;
-        let photos = self.card.photos().iter().copied();
+        let photos = self.card.photos().iter().chain(&self.later_photos).copied();
         photos.filter(|id| Some(*id) != concept).collect()
+    }
+
+    /// JOB-010: attach separately confirmed additions without changing the approved card.
+    #[must_use]
+    pub fn with_later_photos(mut self, photos: Vec<Uuid>) -> Self {
+        self.later_photos = photos;
+        self
     }
 
     /// The project file of a design category, through the final gate (INT-045).
@@ -166,6 +174,7 @@ pub async fn job_page(
     Ok(Some(JobPage {
         card: parts.card.clone(),
         answers,
+        later_photos: Vec::new(),
         later: parts.later.iter().map(|d| final_gate(d)).collect(),
         sent: counts.sent,
         quoted: counts.quoted,

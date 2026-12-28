@@ -365,11 +365,9 @@ async fn distinct_coverage_subjects(
     }
 }
 
-/// T760/D-6464: when the first job's check closes the request through `routing::apply_with`
-/// (handyman switched off between ALSO and the ZIP, LIC-003, so its route is `TradeNotOpen`),
-/// the linked ALSO job gets no coverage line: one refusal, every linked job out of intake.
+/// INT-032: a switched-off first category and an uncovered second trade both get a refusal.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
+async fn first_job_refusal_still_checks_linked_jobs(mut db: Db) {
     let contact = 0x0555_0763;
     let id = before_zip(&mut db, contact).await;
     let mut jobs = Vec::new();
@@ -386,14 +384,18 @@ async fn first_job_close_tells_linked_jobs_nothing(mut db: Db) {
         .expect("switched off");
     set_app_role(&mut db).await.expect("SET ROLE laftly_app");
     let zip = sent(&mut db, contact, HOME_ZIP, 2).await;
-    assert_eq!(zip, [NOT_COVERED_TEMPLATE]);
-    assert_eq!(coverage_count(&mut db, contact).await, 1);
+    assert_eq!(zip, [NOT_COVERED_TEMPLATE, NOT_COVERED_TEMPLATE]);
+    assert_eq!(coverage_count(&mut db, contact).await, 2);
+    assert_eq!(
+        recruiting_demand(&mut db, id).await.expect("demand").len(),
+        2
+    );
     for job in jobs {
         let status = laftly_jobs::api::current(&mut db, job).await.expect("job");
         assert!(status.status.is_final(), "every linked job left intake");
     }
     sent(&mut db, contact, "2", 3).await;
-    assert_eq!(coverage_count(&mut db, contact).await, 1);
+    assert_eq!(coverage_count(&mut db, contact).await, 2);
 }
 
 /// T760: an already checked live job never gets another line on a later answer.

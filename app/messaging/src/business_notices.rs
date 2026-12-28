@@ -11,37 +11,14 @@
 //! CARD-021, PICK-024, PICK-037, PICK-044, PICK-050, PRIV-027, QH-004, QH-005, TXT-014, TXT-035 to
 //! TXT-037, TXT-045, WORD-002, TD-TXT-22.
 
-// Details for whoever changes this file.
-//
-// What a notice holds. The template for the email, and another for the text when
-// the words differ. The business, and the pick or job it is about. The
-// recipients as opaque IDs: `to` for emails, `texts` for a mailbox with its
-// phone when the business chose text. The values to fill in. A job card adds the
-// card's text, the statement under it and the page to open, never an image and
-// never a homeowner detail.
-//
-// Night. A notice due between 8 p.m. and 8 a.m. Arizona time queues itself again
-// for 8 a.m., email and text together. An emergency card goes when it is due,
-// because `quotes` already chose who gets it at night. An emergency pick at
-// night goes by email only, to the people in `night_to` and nobody else. One
-// made by day whose notice runs just after 8 p.m. still goes to everyone, until
-// its `at_once_until`.
-//
-// Times. `{time}` is worked out at the send, never when the notice was queued: a
-// card's window counts from now, and a pick's "Accept by" comes from
-// `SendChecks::accept_by`. With no time, the template's `_untimed` version is
-// used.
-//
-// Links. A pick notice's email opens with the fee line and carries that person's
-// own Confirm link, from `SendChecks::pick_email`. `server` makes it, because
-// `messaging` can't call `portals`. A text keeps its template and its own link
-// (`sign_in_link`). A notice that needs a link and has no job number fails.
-//
-// Counting. `card_notices_accepted` is what `quotes` reads to tell a homeowner
-// how many businesses got the request, so a notice that was never sent must not
-// count.
-//
-// `run_business_notice` is the worker's way in.
+// Notice payloads hold recipient IDs, template names and values. A job card
+// adds its text, statement and page link, never an image or homeowner detail.
+// A notice after 8 p.m. waits until 8 a.m. except an emergency card or pick.
+// An emergency pick at night goes only to night_to by email. A daytime pick
+// running just after 8 p.m. still goes to everyone until at_once_until.
+// Times start at send, using _untimed when unknown. Each pick email has its
+// own Confirm link from server. A text uses sign_in_link instead.
+// Only accepted notices count toward the homeowner's card count.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -134,6 +111,21 @@ pub trait SendChecks: Send + Sync {
         business: Uuid,
         phone: Uuid,
     ) -> impl Future<Output = Result<bool, EmailError>> + Send;
+
+    /// BIZ-032, BIZ-037: check a queued text at delivery. Without a current
+    /// billing-role check the receipt reply cannot be sent.
+    ///
+    /// # Errors
+    /// [`EmailError::Database`] holds the row for a later check.
+    fn queued_role(
+        &self,
+        _conn: &mut PgConnection,
+        _business: Uuid,
+        _phone: Uuid,
+        template: &str,
+    ) -> impl Future<Output = Result<bool, EmailError>> + Send {
+        std::future::ready(Ok(template != crate::receipt_email::CHARGE_REPLY_TEMPLATE))
+    }
 
     /// PICK-019, PICK-044: the "Accept by" of pick `pick` when its notice is sent
     /// at `now`: `picks::api::notice_sent` (which starts the Confirm window there), or `now` plus
@@ -273,7 +265,7 @@ struct Parsed {
     deadline: Option<Timestamp>,
     subject: Vec<Uuid>,
     job: Option<i64>,
-    quote_hours: Option<i64>,
+    quote_window: Option<SignedDuration>,
     to: Vec<Uuid>,
     texts: Vec<(Uuid, Uuid)>,
     values: Vec<(String, String)>,
@@ -364,6 +356,20 @@ fn at_once_until(template: &str, v: &Value) -> Option<Option<i64>> {
     Some((template == EMERGENCY_PICK_TEMPLATE).then_some(until))
 }
 
+/// CARD-020. Only a card supplies a quote window. If present, it must
+/// represent a positive duration before the worker can schedule anything.
+fn quote_window(values: &Value) -> Result<Option<SignedDuration>, EmailError> {
+    let Some(value) = values.get("quote_hours") else {
+        return Ok(None);
+    };
+    let window = value
+        .as_i64()
+        .filter(|hours| *hours > 0)
+        .and_then(SignedDuration::try_from_hours)
+        .ok_or(EmailError::Template)?;
+    Ok(Some(window))
+}
+
 fn parse(p: &Value) -> Option<Parsed> {
     let template = p["template"].as_str()?.to_owned();
     let business = uuid(&p["business"])?;
@@ -406,7 +412,7 @@ fn parse(p: &Value) -> Option<Parsed> {
             .as_i64()
             .and_then(|t| Timestamp::from_second(t).ok()),
         job: p["values"]["job"].as_i64(),
-        quote_hours: p["values"]["quote_hours"].as_i64(),
+        quote_window: quote_window(&p["values"]).ok()?,
         to: ids(&p["to"])?,
         texts,
         values: values(&p["values"]),
@@ -692,8 +698,9 @@ async fn set_time(
     if n.values.iter().any(|(k, _)| k == "time") {
         return Ok(true);
     }
-    let due = if let Some(hours) = n.quote_hours {
-        Some(now + SignedDuration::from_hours(hours))
+    let due = if let Some(window) = n.quote_window {
+        // A valid duration can still put the deadline beyond the clock's range.
+        Some(now.checked_add(window).map_err(|_| EmailError::Template)?)
     } else if PICK_TEMPLATES.contains(&n.template.as_str()) {
         let pick = n.pick.ok_or(EmailError::Template)?;
         match checks.accept_by(db, pick, now).await? {
@@ -858,7 +865,7 @@ mod token_tests {
             deadline: None,
             subject: Vec::new(),
             job: Some(1042),
-            quote_hours: None,
+            quote_window: None,
             to: Vec::new(),
             texts: Vec::new(),
             values: vec![("job".to_owned(), "1042".to_owned())],

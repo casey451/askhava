@@ -253,9 +253,12 @@ def send_quote(plumber: Visitor, job: str, price: str, note: str) -> None:
     wait_for(job_page, f"job {job}")
     visit = datetime.now(timezone(timedelta(hours=-7))).date() + timedelta(days=2)
     plumber.send(f"Quote job {job}", f"/b/jobs/{job}/quote")
-    plumber.send("Quotes so far", amount=price, trip_fee="none", parts="included", permit="not_needed",
-                 may_change="no", visit_date=visit.isoformat(), visit_part="morning", spanish="no",
-                 notes=note)
+    fields = dict(amount=price, trip_fee="none", parts="included", permit="not_needed",
+                  may_change="no", visit_date=visit.isoformat(), visit_part="morning", spanish="no",
+                  notes=note)
+    # The first press shows the fee. The second carries that page's hidden reviewed_fee field.
+    plumber.send("Check the fee below", **fields)
+    plumber.send("Quotes so far", **fields)
 
 
 def pick(name: str, number: str, database: str) -> str:
@@ -300,7 +303,7 @@ def owner_sign_in(login: str) -> Visitor:
 def fill(env: dict[str, str], login: str) -> list[Link]:
     """Plays everyone through the pages and returns the pages to show."""
     database, secret = env["LAFTLY_DATABASE_URL"], env["LAFTLY_STRIPE_WEBHOOK_SECRET"]
-    print("\nFilling in the demo. This takes a minute or two, mostly waiting for emails.", flush=True)
+    print("\nFilling in the demo. Allow about three minutes for the fake emails to arrive.", flush=True)
     imported = "SELECT 1 FROM licensing.list_import WHERE source = 'roc'"
     wait_for(lambda: local.psql(local.RUN_DATABASE, database, "-c", imported), "the license list")
     plumbers = [sign_up(*plumber) for plumber in PLUMBERS]

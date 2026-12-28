@@ -281,9 +281,9 @@ def test_stripe_every_event_and_intent_says_test_mode(base: str) -> None:
     held = stripe_post(base, f"payment_intents/{held_id}/confirm", method, "attempt-1")[1]
     step = f"/stripe/v1/payment_intents/{held['id']}/stand_in_authenticate"
     passed = call(base, "POST", step, {"result": "pass"}, authorization="Bearer sk_test_fake")[1]
+    assert stripe_post(base, "refunds", {"payment_intent": paid["id"]})[0] == 200
     dispute = call(base, "POST", "/_stand_in/stripe/disputes", body={"payment_intent": paid["id"]})[1]
     assert stripe_post(base, f"disputes/{dispute['id']}", {"evidence[product_description]": "fake"}, "dp-1")[0] == 200
-    assert stripe_post(base, "refunds", {"payment_intent": paid["id"]})[0] == 200
     fetched = [
         call(base, "GET", f"/stripe/v1/payment_intents/{pi['id']}", authorization="Bearer sk_test_fake")[1]
         for pi in (paid, held, unconfirmed)

@@ -347,7 +347,7 @@ fn vendor_client() -> Result<reqwest::Client, AdapterError> {
 }
 
 /// Sends `request` and reads the whole answer (SEC-018 error sorting).
-async fn exchange(
+pub(crate) async fn exchange(
     request: reqwest::RequestBuilder,
 ) -> Result<(reqwest::StatusCode, Vec<u8>), AdapterError> {
     let response = request.send().await.map_err(|error| send_error(&error))?;

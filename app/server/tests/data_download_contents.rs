@@ -492,6 +492,15 @@ async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgP
     }
     let active = pending_range(&mut db, job, 150_000, "Fix the leak").await;
     let withdrawn = pending_range(&mut db, job, 160_000, "Replace the valve").await;
+    // L-0116. Only the active quote has a public name. The other stays unnamed.
+    laftly_businesses::api::save_business_name(
+        &mut db,
+        active,
+        ("Sample Valley Plumbing", None),
+        None,
+    )
+    .await
+    .expect("save public name");
     pending_range(&mut db, job, 170_000, "Pending estimate").await;
     let unrelated = pending_range(&mut db, other, 180_000, "Other estimate").await;
     for (id, business) in [(job, active), (job, withdrawn), (other, unrelated)] {
@@ -506,6 +515,8 @@ async fn download_keeps_confirmed_price_ranges_without_unmasking_words(pool: PgP
     let file = download(&app(&pool), &pool, her).await;
     let quotes = words(&file, "quotes");
     assert_eq!(quotes.len(), 2);
+    assert!(quotes[0].starts_with("Quote from Sample Valley Plumbing:"));
+    assert!(quotes[1].starts_with("Withdrawn: Quote from No business name given:"));
     assert!(quotes[0].contains("Price range: $1,500.00 to $2,000.50."));
     assert!(quotes[1].starts_with("Withdrawn: Quote from "));
     assert!(quotes[1].contains("Price range: $1,600.00 to $2,000.50."));

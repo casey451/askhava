@@ -195,20 +195,40 @@ async fn td_int_47_the_card_is_shown_edited_and_shown_again(mut db: Db) {
     let (her, template, body) = to_card(&mut db, 181, DOOR).await;
     assert_eq!(template, CARD_SHOWN_TEMPLATE);
     assert!(body.contains("door is sticking badly"), "{body}");
+    let job = timer(&mut db).await.job;
+    let card = laftly_intake::api::pending_card(&mut db, job)
+        .await
+        .expect("preview")
+        .expect("pending");
+    assert!(body.contains(&card));
+    assert!(card.contains("Door repair") && card.contains("Not sure"));
+    assert!(!card.contains("it sticks at the top"));
     let tail = "It goes out in 30 minutes. Reply EDIT to change it, or SEND to send it now.";
     assert!(body.ends_with(tail), "{body}");
     assert!(!CONTACT.iter().any(|c| body.contains(c)), "{body}");
     assert!(sent(&mut db, her, "what is this", 9).await.is_empty());
     for (minute, word) in [(10, "edit"), (12, "CAMBIAR")] {
         assert_eq!(one(&mut db, her, word, minute).await.0, CARD_EDIT_TEMPLATE);
-        let (again, new) = one(&mut db, her, "the top hinge is loose too", minute + 1).await;
-        assert_eq!(again, CARD_SHOWN_TEMPLATE, "{word}");
+        assert!(
+            laftly_intake::api::pending_card(&mut db, job)
+                .await
+                .expect("retired revision")
+                .is_none()
+        );
+        let (again, link) = one(&mut db, her, "the top hinge is loose too", minute + 1).await;
+        assert_eq!(again, CARD_LINK_TEMPLATE, "{word}");
+        assert_eq!(cut_quote_tokens(&link).1, 1);
+        let new = laftly_intake::api::pending_card(&mut db, job)
+            .await
+            .expect("preview")
+            .expect("edited");
+        assert!(new.contains("Door repair"));
         assert!(new.contains("door is sticking badly") && new.contains("top hinge is loose"));
         assert!(!CONTACT.iter().any(|c| new.contains(c)), "{new}");
     }
     let alarm = one(&mut db, her, "now I smell gas in the kitchen", 14).await;
     assert_eq!(alarm.0, SAFETY_TEMPLATE);
-    assert_eq!(one(&mut db, her, "SAFE", 15).await.0, CARD_SHOWN_TEMPLATE);
+    assert_eq!(one(&mut db, her, "SAFE", 15).await.0, CARD_LINK_TEMPLATE);
     assert_eq!(tasks(&mut db, CARDS_APPROVED_KIND).await, 0, "not sent yet");
 }
 
@@ -248,6 +268,15 @@ async fn td_int_47_no_reply_sends_the_card_after_30_minutes(mut db: Db) {
     .execute(&mut *db)
     .await
     .expect("sent");
+    // L-1919. A malformed wait cannot approve the card or leave another timer.
+    let before = tasks(&mut db, CARD_TIMER_KIND).await;
+    for seconds in [i64::MAX, -1, 0] {
+        let mut invalid = watch.clone();
+        invalid.wait = SignedDuration::from_secs(seconds);
+        assert!(card_timer_step(&mut db, &invalid, watch.due).await.is_err());
+    }
+    assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, before);
+    assert_eq!(tasks(&mut db, CARDS_APPROVED_KIND).await, 0);
     assert_eq!(card_timer_step(&mut db, &watch, watch.due).await, Ok(false));
     let wait = timer(&mut db).await;
     assert_eq!(wait.due, watch.due + AUTO_SEND_AFTER);
@@ -324,7 +353,9 @@ async fn td_int_47_safe_shows_a_card_held_by_a_911_text(mut db: Db) {
     assert_eq!(one(&mut db, her, ANSWER, 9).await.0, SAFE_AGAIN_TEMPLATE);
     assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, 0, "no card yet");
     let (template, body) = one(&mut db, her, "SAFE", 10).await;
-    assert_eq!(template, CARD_SHOWN_TEMPLATE);
+    assert_eq!(template, CARD_LINK_TEMPLATE);
+    let (body, links) = cut_quote_tokens(&body);
+    assert_eq!(links, 1);
     assert!(!CONTACT.iter().any(|c| body.contains(c)), "{body}");
     assert_eq!(tasks(&mut db, CARD_TIMER_KIND).await, 1, "its wait runs");
     assert!(sent(&mut db, her, "SEND", 11).await.is_empty());

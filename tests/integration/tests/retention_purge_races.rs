@@ -99,6 +99,12 @@ async fn request(pool: &PgPool, job: Option<Uuid>, opened: i32, closed: i32) -> 
 /// record and an intake answer, and her other job [`JOB_B`] closed 200 days ago; returns the
 /// contact and a jobless request that ended 200 days ago (the request path's target).
 async fn seeded(pool: &PgPool) -> (Uuid, Uuid) {
+    // The final contact check reads the actual jobs as well as the request links.
+    for id in [JOB, JOB_B] {
+        sqlx::query("INSERT INTO jobs.job (id, status, created_at, status_at, timer_from)
+            SELECT $1, 'closed', ended, ended, ended FROM (SELECT now() - interval '181 days' AS ended) t")
+            .bind(id).execute(pool).await.expect("aged final job");
+    }
     let new = NewContact {
         name: Some(SecretString::from("Wren Halloway".to_owned())),
         phone: Some(SecretString::from(PHONE.to_owned())),
@@ -585,4 +591,80 @@ async fn address_waiting_across_retention_cutoff_cannot_refill_contact(pool: PgP
     .await
     .expect("address marker");
     assert!(!wrote);
+}
+
+/// One queued complaint event with the producer's original replay key.
+fn complaint_event(complaint: Uuid, job: Uuid, open: bool) -> NewTask {
+    let kind = "businesses.complaint_hold";
+    let payload = json!({ "complaint": complaint, "job": job, "open": open });
+    let mut event = NewTask::new(kind, payload, Timestamp::now());
+    let state = if open { "open" } else { "closed" };
+    event.dedupe_key = Some(format!("{kind}:{complaint}:{state}"));
+    event
+}
+
+/// A failed complaint event for another homeowner must not keep this contact forever.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unrelated_dead_complaint_does_not_block_the_contact_stage(pool: PgPool) {
+    let (contact, _) = seeded(&pool).await;
+    let event = complaint_event(Uuid::new_v4(), Uuid::new_v4(), true);
+    enqueue(&mut app(&pool).await, &event).await.expect("hold");
+    mark_tasks(&pool, "dead_at").await;
+    assert_eq!(purge(&pool, Path::Job).await, Ok(()));
+    assert_eq!(cleared(&pool, contact).await, (true, true));
+}
+
+/// The jobless path uses all the homeowner's jobs too. A pending release elsewhere
+/// cannot prevent an otherwise due purge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unrelated_pending_release_does_not_block_the_request_purge(pool: PgPool) {
+    let (contact, jobless) = seeded(&pool).await;
+    let event = complaint_event(Uuid::new_v4(), Uuid::new_v4(), false);
+    enqueue(&mut app(&pool).await, &event)
+        .await
+        .expect("release");
+    assert_eq!(purge(&pool, Path::Request(jobless)).await, Ok(()));
+    assert_eq!(cleared(&pool, contact).await, (true, true));
+}
+
+/// Her own job, another of her jobs and any event whose target is uncertain
+/// must keep the details on both paths, even after the final failed attempt.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn related_and_ambiguous_events_keep_the_contact(pool: PgPool) {
+    let (contact, jobless) = seeded(&pool).await;
+    let unrelated = || complaint_event(Uuid::new_v4(), Uuid::new_v4(), true);
+    let mut unknown = unrelated();
+    unknown.payload["job"] = json!("unknown");
+    let mut keyless = unrelated();
+    keyless.dedupe_key = None;
+    let mut contradictory = unrelated();
+    contradictory.payload["open"] = json!(false);
+    let mut ambiguous = unrelated();
+    ambiguous.payload["other_job"] = json!(JOB);
+    let mut incomplete = unrelated();
+    incomplete.payload = json!({"job": Uuid::new_v4()});
+    let events = [
+        complaint_event(Uuid::new_v4(), JOB, true),
+        complaint_event(Uuid::new_v4(), JOB_B, false),
+        unknown,
+        keyless,
+        contradictory,
+        ambiguous,
+        incomplete,
+    ];
+    for event in events {
+        enqueue(&mut app(&pool).await, &event).await.expect("hold");
+        for failed in [false, true] {
+            if failed {
+                mark_tasks(&pool, "dead_at").await;
+            }
+            for path in [Path::Job, Path::Request(jobless)] {
+                assert_eq!(purge(&pool, path).await, Ok(()));
+                assert_eq!(cleared(&pool, contact).await, (false, true), "{path:?}");
+            }
+        }
+        mark_tasks(&pool, "done_at").await;
+    }
+    assert_eq!(purge(&pool, Path::Job).await, Ok(()));
+    assert_eq!(cleared(&pool, contact).await, (true, true));
 }

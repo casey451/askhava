@@ -4,6 +4,7 @@
 The pages a homeowner, a business and the owner see after the public site, and the web security all pages share (`docs/architecture.md` section 3). `MAP.md` lists the files; `server` serves the routes.
 
 ## Never break
+- FEE-047: After opening an intent on Confirm GET, recheck whether the pick ended and leave its cleanup queued before any cancellation. Never confirm or return a client secret on GET. See `confirm_press_code.rs`.
 Each rule names the test that guards it. The numbers in brackets are for searching: `grep -n '(never 25)' app/portals/NOTES.md` prints the full rule.
 
 Every page:

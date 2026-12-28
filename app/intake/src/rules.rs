@@ -9,6 +9,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 use laftly_messaging::api::Language;
+use std::collections::HashSet;
 
 use crate::reply_words;
 use crate::safety_text::safety_language;
@@ -28,7 +29,7 @@ pub fn is_safety_template(template: &str) -> bool {
     matches!(template, SAFETY_TEMPLATE | HURT_TEMPLATE)
 }
 /// The CON-027 line for "who is this?" or "is this a real person?", to go before the next
-/// question. Not connected yet: no reply sends it ([`Then::DiscloseThenAsk`]).
+/// question ([`Then::DiscloseThenAsk`]).
 pub const DISCLOSURE_TEMPLATE: &str = "who_is_this";
 
 /// What `messaging` and the reader found in one inbound text (flags and scrubbed words only).
@@ -82,8 +83,7 @@ pub enum Then {
     FirstQuestion,
     /// A reply in the conversation: an intake answer, or the question asked again.
     IntakeReply,
-    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027). Not
-    /// connected yet: the callers treat this like [`Then::IntakeReply`], and the line never goes.
+    /// The [`DISCLOSURE_TEMPLATE`] line, then the next question, in one text (CON-027).
     DiscloseThenAsk,
 }
 
@@ -409,16 +409,15 @@ const COMMON_WORDS: &[&str] = &[
 /// does not; a message of only common words never joins.
 #[must_use]
 pub fn shares_words(message: &str, description: &str, share_percent: u8) -> bool {
+    // Borrow both sets from their folded strings so each distinct word is counted once.
     let folded_description = fold(description);
-    let known: Vec<&str> = folded_description.split(' ').collect();
+    let known: HashSet<_> = folded_description.split_whitespace().collect();
     let folded = fold(message);
-    let mut words: Vec<&str> = folded
-        .split(' ')
-        .filter(|w| !w.is_empty() && !COMMON_WORDS.contains(w))
+    let words: HashSet<_> = folded
+        .split_whitespace()
+        .filter(|w| !COMMON_WORDS.contains(w))
         .collect();
-    words.sort_unstable();
-    words.dedup();
-    let found = words.iter().filter(|w| known.contains(w)).count();
+    let found = words.intersection(&known).count();
     !words.is_empty() && found * 100 >= words.len() * usize::from(share_percent)
 }
 
@@ -931,26 +930,26 @@ fn shows_intent(words: &str) -> bool {
 /// was a polite one.
 fn trimmed(words: &str) -> (String, bool) {
     let folded = fold_intent(words);
-    let mut t: Vec<&str> = folded.split(' ').filter(|w| !w.is_empty()).collect();
-    let mut polite = false;
-    while let Some(first) = t.first().copied()
-        && LEAD_FILLER.contains(&first)
+    let tokens: Vec<_> = folded.split_whitespace().collect();
+    let (mut t, mut polite) = (tokens.as_slice(), false);
+    while let [first, rest @ ..] = t
+        && LEAD_FILLER.contains(first)
     {
-        polite |= POLITE.contains(&first);
-        t.remove(0);
+        polite |= POLITE.contains(first);
+        t = rest;
     }
     // JOB-019: keep polite commands ("please cancel all") as intent. A quantity
     // after a need phrase may instead narrow the work still requested.
     let command = t
         .first()
         .is_some_and(|word| CANCEL_ALONE.contains(word) || matches!(*word, "close" | "cerrar"));
-    while let Some(last) = t.last().copied() {
+    while let [rest @ .., last] = t {
         // Only the pair "after all" is ordinary filler.
-        if t.ends_with(&["after", "all"]) {
-            t.truncate(t.len() - 2);
-        } else if TAIL_FILLER.contains(&last) || (command && last == "all") {
-            polite |= POLITE.contains(&last);
-            t.pop();
+        if let Some(core) = t.strip_suffix(&["after", "all"]) {
+            t = core;
+        } else if TAIL_FILLER.contains(last) || (command && *last == "all") {
+            polite |= POLITE.contains(last);
+            t = rest;
         } else {
             break;
         }

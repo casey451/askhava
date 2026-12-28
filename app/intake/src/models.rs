@@ -16,6 +16,9 @@ use sqlx::types::Uuid;
 /// can be logged.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum IntakeError {
+    /// The card approval timer needs a positive wait that fits on the clock.
+    #[error("invalid card approval wait")]
+    InvalidCardWait,
     /// A database call failed.
     #[error("intake database call failed")]
     Database,
@@ -241,6 +244,10 @@ pub(crate) async fn homeowner_for(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<Uuid, IntakeError> {
+    // Keep the turn lock without rewriting the row. The upsert still covers two first contacts.
+    if let Some(id) = crate::web_chat::lock_homeowner_of(db, contact).await? {
+        return Ok(id);
+    }
     sqlx::query_scalar!(
         "INSERT INTO intake.homeowner (contact_id, created_at) VALUES ($1, $2) \
          ON CONFLICT (contact_id) DO UPDATE SET contact_id = EXCLUDED.contact_id RETURNING id",
@@ -543,6 +550,19 @@ pub(crate) async fn insert_event(
     .execute(db)
     .await
     .map(|_| ())
+    .map_err(database_failure(IntakeError::Database))
+}
+
+/// INT-023, INT-037. A beep question alone does not count as an emergency
+/// keyword. The call-back deadline needs only the first qualifying match.
+pub(crate) async fn keyword_event(db: &mut PgConnection, id: Uuid) -> Result<bool, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM intake.emergency_event WHERE conversation_id = $1 \
+         AND matched <> 'beep_question') AS \"matched!\"",
+        id
+    )
+    .fetch_one(db)
+    .await
     .map_err(database_failure(IntakeError::Database))
 }
 

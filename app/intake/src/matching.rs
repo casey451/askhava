@@ -517,6 +517,8 @@ fn take_phrase(working: &mut String, original: &str, phrase: &str, near: &[&str]
         if near.is_empty() || stands_near(original, at, near) {
             working.replace_range(at + 1..=at + phrase.len(), &blank);
             first = first.or(Some(at));
+            // Keep the shared separator so adjacent copies both match.
+            from = at + 1 + phrase.len();
         } else {
             from = at + 1;
         }
@@ -527,11 +529,19 @@ fn take_phrase(working: &mut String, original: &str, phrase: &str, near: &[&str]
 /// Whether one of `near` stands as whole words in `original` within [`NEAR_WORDS`] words of the
 /// space at byte `at`.
 fn stands_near(original: &str, at: usize, near: &[&str]) -> bool {
-    near.iter().any(|word| {
-        let needle = format!(" {word} ");
-        original.match_indices(' ').any(|(b, _)| {
-            original[b..].starts_with(&needle)
-                && original[at.min(b)..at.max(b)].matches(' ').count() <= NEAR_WORDS
+    let before = original[..at]
+        .rmatch_indices(' ')
+        .take(NEAR_WORDS)
+        .map(|(i, _)| i);
+    let after = original[at..]
+        .match_indices(' ')
+        .take(NEAR_WORDS + 1)
+        .map(|(i, _)| at + i);
+    before.chain(after).any(|b| {
+        near.iter().any(|word| {
+            original[b + 1..]
+                .strip_prefix(word)
+                .is_some_and(|rest| rest.starts_with(' '))
         })
     })
 }

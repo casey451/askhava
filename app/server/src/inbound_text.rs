@@ -11,6 +11,9 @@
 //! OPS-036, PRIV-001, PRIV-016, SEC-014, SEC-015, SEC-016, SEC-039, SEC-041, TXT-012, TXT-021 to
 //! TXT-024, TXT-031, TXT-039, TXT-043, WEB-007, TD-CALL-25.
 
+#[path = "billing_text.rs"]
+mod billing_text;
+
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -21,8 +24,7 @@ use axum::{Extension, Router};
 use jiff::{SignedDuration, Timestamp};
 use laftly_adapters::api::{Delivery, VerifiedWebhook, WebhookVendor, refuse, verify_webhook};
 use laftly_businesses::api::{
-    AUTO_REPLY_TEMPLATE, BusinessesError, ConsentError, auto_reply_due, phone_standing,
-    phone_stopped, public_names,
+    BusinessesError, ConsentError, auto_reply_due, phone_standing, phone_stopped, public_names,
 };
 use laftly_calls::api::{CallsError, link_pin, link_reply, safety_switch};
 use laftly_core::api::database_failure;
@@ -45,7 +47,7 @@ use laftly_messaging::api::{
     Language, ModeStateError, NewText, OutboxError, Outcome, PROVIDER_OPT_OUT_WORDS,
     ProviderKeyword, RESUBSCRIBE_WORDS, Relation, SendingNumber, detect_opt_out, emergency_plan,
     enqueue, keyword, listed_by, load_lines, on_received_read, queue_optout_followup,
-    queue_paused_safety, raise_emergency, receive_inbound, receive_status, render, reply_to_help,
+    queue_paused_safety, raise_emergency, receive_inbound, receive_status, reply_to_help,
     sender_line, spanish_switch,
 };
 use laftly_ops::api::{
@@ -57,7 +59,7 @@ use laftly_privacy::api::{
     CommonWords, Inbound as Read, InboundWords, Known, NameMemory, NewContact, REMOVED,
     ScrubbedText, Vault, VaultError, find_by_phone, read_inbound, read_inbound_for, store_contact,
 };
-use laftly_quotes::api::{QuotesError, quoted_prices};
+use laftly_quotes::api::{QuotesError, confirmed_businesses};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -993,13 +995,13 @@ async fn admitted(db: &mut PgConnection, contact: Uuid, now: Timestamp) -> Step<
 /// quoted one of `jobs`, for the LIST reply; a business with no usable name is left out, so
 /// `receive_raw_reply` keeps its own wording for one it can't name (TXT-031, PICK-041).
 async fn list_names(db: &mut PgConnection, jobs: &[Uuid]) -> Step<Vec<(Uuid, String)>> {
-    let mut quoted: Vec<Uuid> = Vec::new();
-    for &job in jobs {
-        let prices = quoted_prices(db, job).await.map_err(quotes_halt)?;
-        quoted.extend(prices.iter().map(|p| p.business));
+    if jobs.is_empty() {
+        return Ok(Vec::new());
     }
-    quoted.sort_unstable();
-    quoted.dedup();
+    // LIST needs the names across the request, without reloading the
+    // full price breakdown for each job. The quotes reader keeps the
+    // same ordered set of businesses even when a quote was withdrawn.
+    let quoted = confirmed_businesses(db, jobs).await.map_err(quotes_halt)?;
     public_names(db, &quoted).await.map_err(businesses_halt)
 }
 
@@ -1261,16 +1263,15 @@ async fn auto_reply(
     business_help(db, (msg.inbox_id, msg.contact), words, now)
         .await
         .map_err(intake_halt)?;
-    let body = render(AUTO_REPLY_TEMPLATE, Language::En, false, &[])
-        .map_err(|e| Halt::Failed("auto_reply", variant(&e)))?;
     let line = sender_line(db, h.vault, msg.phone)
         .await
         .map_err(outbox_halt)?;
-    let Some((_, line)) = line else {
+    let Some((business, line)) = line.filter(|(id, _)| *id == msg.contact) else {
         return Err(Halt::Ends("business"));
     };
+    let body = billing_text::answer(db, business, line, msg.text).await?;
     let text = NewText {
-        template_id: AUTO_REPLY_TEMPLATE,
+        template_id: &body.id,
         subject: &[msg.inbox_id],
         recipient: line,
         relation: Relation::Business,

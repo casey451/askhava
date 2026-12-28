@@ -27,6 +27,12 @@ pub enum DeliveryStatus {
 }
 
 impl DeliveryStatus {
+    /// The carrier has accepted this prompt and has not reported a failure.
+    #[must_use]
+    pub const fn can_answer(self) -> bool {
+        matches!(self, Self::Sent | Self::Delivered)
+    }
+
     /// Folds a Twilio `MessageStatus` to a status; `None` for one that is not an outbound text's
     /// (such as `received`), which is ignored (TXT-013).
     #[must_use]
