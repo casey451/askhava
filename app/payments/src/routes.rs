@@ -41,7 +41,7 @@ use crate::disputes::{DISPUTE_EARLY_ALERT, record_opening};
 use crate::ledger::{EntryKind, LedgerEntry, LedgerError, NewEntry, dispute_key, ledger_append};
 use crate::models::MoneyEventError;
 use crate::refund_stripe::{RefundState, RefundStripe};
-use crate::refunds::{FRAUD_WARNING_ALERT, refund_canceled, refund_failed, refund_succeeded};
+use crate::refunds::{FRAUD_WARNING_ALERT, apply_refund_read, refund_canceled, refund_failed};
 use crate::release_proof::{
     Releasable, ReleaseError, SUCCEEDED_EVENT, StripeAccount, VerifiedStripeEvent,
     names_own_intent, paid_release,
@@ -474,22 +474,22 @@ async fn refund_event<S, R>(
 where
     S: PaymentsAdapter + Send + Sync + 'static,
 {
-    let state = if state == RefundState::Succeeded {
-        match h.stripe.fetch_refund(refund).await {
-            Ok(read) if read.state == RefundState::Succeeded => {
-                return money(refund_succeeded(&h.pool, &read, now).await);
-            }
-            Ok(read) => read.state,
+    if state == RefundState::Succeeded {
+        return match h.stripe.fetch_refund(refund).await {
+            // Keep the PaymentIntent even if Stripe has since failed or canceled
+            // the refund. A reversal needs the same check as a success.
+            Ok(read) => money(apply_refund_read(&h.pool, &read, now).await),
             Err(
                 AdapterError::Vendor { status: 404, .. }
                 | AdapterError::InvalidId
                 | AdapterError::Decode,
-            ) => return Acted::Unknown,
-            Err(_) => return Acted::Retry,
-        }
-    } else {
-        state
-    };
+            ) => Acted::Unknown,
+            Err(_) => Acted::Retry,
+        };
+    }
+
+    // A failed or canceled event already names the refund to end.
+    // These events do not need a second call to Stripe.
     let pool = &h.pool;
     money(match state {
         RefundState::Failed => refund_failed(pool, refund, now).await,

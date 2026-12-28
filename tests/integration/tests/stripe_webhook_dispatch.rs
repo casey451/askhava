@@ -45,7 +45,7 @@ const STAND_IN: [u8; 4] = [127, 0, 0, 1];
 
 /// Refunds Stripe reports now, by `re_…`; an absent one is Stripe's 404, `re_FakeDown` unreachable.
 /// PaymentIntent `pi_Fake<n>` has succeeded for pick `n`; `pi_Fake9` cannot be read.
-struct FakeStripe(Mutex<HashMap<String, &'static str>>);
+struct FakeStripe(HashMap<String, (&'static str, &'static str)>);
 
 impl PaymentsAdapter for FakeStripe {
     async fn create_customer(&self, _: &IdempotencyKey, _: &str) -> Result<String, AdapterError> {
@@ -81,8 +81,7 @@ impl PaymentsAdapter for FakeStripe {
         if id == "re_FakeDown" {
             return Err(AdapterError::OutcomeUnknown);
         }
-        let status = self.0.lock().expect("lock").get(id).copied();
-        let status = status.ok_or(AdapterError::Vendor {
+        let &(status, intent) = self.0.get(id).ok_or(AdapterError::Vendor {
             status: 404,
             code: None,
         })?;
@@ -91,7 +90,7 @@ impl PaymentsAdapter for FakeStripe {
             status: status.to_owned(),
             amount: Some(7500),
             currency: Some("usd".to_owned()),
-            payment_intent: Some("pi_Fake1".to_owned()),
+            payment_intent: Some(intent.to_owned()),
         })
     }
 }
@@ -114,15 +113,15 @@ fn pick_of(n: u128) -> Uuid {
     Uuid::from_u128(0x259_0000 + n)
 }
 
-fn hooks(pool: PgPool, refunds: &[(&str, &'static str)], sink: Sink) -> Hooks {
+fn hooks(pool: PgPool, refunds: &[(&str, &'static str, &'static str)], sink: Sink) -> Hooks {
     let reads = refunds
         .iter()
-        .map(|(id, s)| ((*id).to_owned(), *s))
+        .map(|&(id, status, intent)| (id.to_owned(), (status, intent)))
         .collect();
     let none: [(String, String); 0] = [];
     Arc::new(StripeWebhook {
         pool,
-        stripe: FakeStripe(Mutex::new(reads)),
+        stripe: FakeStripe(reads),
         secret: SecretString::from(SECRET),
         account: StripeAccount {
             live: false,
@@ -287,7 +286,8 @@ async fn td_fee_43_each_event_reaches_its_handler_once(pool: PgPool) {
         charged(&pool, n, None).await;
     }
     let sink = Sink::default();
-    let hooks = hooks(pool.clone(), &[("re_FakeS", "succeeded")], sink.clone());
+    let reads = [("re_FakeS", "succeeded", "pi_Fake1")];
+    let hooks = hooks(pool.clone(), &reads, sink.clone());
     let mut first = Vec::new();
     for round in 0..100 {
         for (id, kind, object) in events() {
@@ -340,9 +340,9 @@ async fn td_fee_43_out_of_order_leaves_the_state_stripe_reports(pool: PgPool) {
     charged(&pool, 2, Some("re_FakeB")).await;
     charged(&pool, 3, Some("re_FakeC")).await;
     let reads = [
-        ("re_FakeA", "failed"),
-        ("re_FakeB", "failed"),
-        ("re_FakeC", "canceled"),
+        ("re_FakeA", "failed", "pi_Fake1"),
+        ("re_FakeB", "failed", "pi_Fake2"),
+        ("re_FakeC", "canceled", "pi_Fake3"),
     ];
     let hooks = hooks(pool.clone(), &reads, Sink::default());
     let ok = json!({"id": "re_FakeA", "status": "succeeded"});
@@ -489,7 +489,8 @@ async fn td_fee_25_a_success_whose_pick_store_is_down_is_resent_not_released(poo
 async fn td_fee_43_an_unknown_object_changes_nothing(pool: PgPool) {
     charged(&pool, 1, None).await;
     let before = snapshot(&pool).await;
-    let hooks = hooks(pool.clone(), &[("re_FakeU", "succeeded")], Sink::default());
+    let reads = [("re_FakeU", "succeeded", "pi_Fake1")];
+    let hooks = hooks(pool.clone(), &reads, Sink::default());
     let unknown = [
         (
             "evt_FakeU1",
@@ -927,4 +928,35 @@ async fn a_later_event_adds_the_first_deadline_once(pool: PgPool) {
         Some(Timestamp::from_second(due).expect("date"))
     );
     assert_eq!(mark_auto_submit(&mut db, "dp_Dated", now).await, Ok(true));
+}
+
+/// FEE-026, FEE-028: a re-read with the requested refund ID but another pick's intent
+/// cannot settle, reverse or retry a refund, even if the amount matches.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_refund_reread_must_name_the_charged_intent(pool: PgPool) {
+    let id = "re_FakeOwn";
+    charged(&pool, 1, Some(id)).await;
+    let event = json!({"id": id, "status": "succeeded"});
+    for (index, status) in ["succeeded", "failed", "canceled"].into_iter().enumerate() {
+        let reads = [(id, status, "pi_FakeOther")];
+        let handler = hooks(pool.clone(), &reads, Sink::default());
+        let key = format!("evt_FakeOther{index}");
+        let response = send(&handler, &key, "refund.updated", event.clone()).await;
+        assert_eq!(response, StatusCode::OK);
+        let rows = snapshot(&pool).await;
+        assert!(has(&rows, "refund re_FakeOwn pending"), "{rows:?}");
+        assert!(!rows.iter().any(|row| row.starts_with("ledger refund")));
+        assert!(
+            !rows
+                .iter()
+                .any(|row| row.starts_with("task payments.refund_retry"))
+        );
+    }
+    let reads = [(id, "succeeded", "pi_Fake1")];
+    let handler = hooks(pool.clone(), &reads, Sink::default());
+    let response = send(&handler, "evt_FakeOwn", "refund.updated", event).await;
+    assert_eq!(response, StatusCode::OK);
+    let rows = snapshot(&pool).await;
+    assert!(has(&rows, "refund re_FakeOwn succeeded"), "{rows:?}");
+    assert!(has(&rows, "ledger refund 1"), "{rows:?}");
 }

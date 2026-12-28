@@ -71,14 +71,14 @@ impl Refund {
     ///
     /// # Errors
     /// [`AdapterError::InvalidId`] for an ID that is not `re_…`; [`AdapterError::Decode`] for an
-    /// unknown status, a missing PaymentIntent or one other than `asked`.
+    /// unknown status, a missing PaymentIntent, one that is not `pi_…`, or one other than `asked`.
     pub fn checked(raw: StripeRefund, asked: Option<&str>) -> Result<Self, AdapterError> {
-        if !raw.id.starts_with("re_") || raw.id.len() <= 3 {
+        if !has_id_prefix(&raw.id, "re_") {
             return Err(AdapterError::InvalidId);
         }
         let state = RefundState::parse(&raw.status).ok_or(AdapterError::Decode)?;
         let payment_intent = raw.payment_intent.ok_or(AdapterError::Decode)?;
-        if asked.is_some_and(|a| a != payment_intent) {
+        if !has_id_prefix(&payment_intent, "pi_") || asked.is_some_and(|a| a != payment_intent) {
             return Err(AdapterError::Decode);
         }
         Ok(Self {
@@ -180,4 +180,9 @@ impl<T: PaymentsAdapter> RefundStripe for T {
             }
         }
     }
+}
+
+/// A refund and its PaymentIntent must each name an object after the prefix (FEE-026).
+fn has_id_prefix(id: &str, prefix: &str) -> bool {
+    id.strip_prefix(prefix).is_some_and(|tail| !tail.is_empty())
 }

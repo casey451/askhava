@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.stripe_refund_id AS \"refund!\", e.amount_cents AS charged\n             FROM payments.refund r JOIN payments.charge_evidence e ON e.pick_id = r.pick_id\n            WHERE r.pick_id = $1 AND r.status = $2 AND r.stripe_refund_id IS NOT NULL",
+  "query": "SELECT r.stripe_refund_id AS \"refund!\", e.amount_cents AS charged, e.stripe_intent_id\n             FROM payments.refund r JOIN payments.charge_evidence e ON e.pick_id = r.pick_id\n            WHERE r.pick_id = $1 AND r.status = $2 AND r.stripe_refund_id IS NOT NULL",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "amount_cents"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "stripe_intent_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payments.charge_evidence",
+            "name": "stripe_intent_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -34,8 +45,9 @@
     },
     "nullable": [
       true,
+      false,
       false
     ]
   },
-  "hash": "c3756db24791e7cceb6518d0d1e52433c1e7224c5d9de5bc4539ffa55e270a68"
+  "hash": "660b56df0f55c0a09d9b336e7ff301ff26cef7c2477730e85bb5c965d09019de"
 }
