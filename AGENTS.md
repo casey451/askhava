@@ -18,7 +18,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 | `docs/spec/` | The requirements, one ID per line (`FEE-001` and so on). This is what to build. `docs/spec/index.md` explains the prefixes. |
 | `docs/catalog/` | Data the app loads: categories, job types, license map, markets, question bank. |
 | `docs/architecture.md`, `docs/architecture/` | The design: modules, layers, job states, routes. In the folder: `pictures.md` (start here), `03-tables.md` (every table), and one page per later section and per module. |
-| `docs/decisions-current.md` | Decisions through D-4081, one line each. Search it, don't read it whole. For later decisions and full entries, grep `docs/decisions.md` (6.7 MB) by `D-####` (grep the highest D-number to see where the log ends); never read it whole. |
+| `docs/decisions-current.md` | Decision digest; check its `Through D-####` header for the coverage boundary. Search it, don't read it whole. For later decisions and full entries, grep `docs/decisions.md` by `D-####`; never read the whole log. |
 | `docs/test-design.md` | What each test layer proves, by `TD-` ID. Grep it. |
 | `docs/voice.md`, `docs/copy/` | How customer words must sound, and the page and mail copy. |
 | `docs/brand/` | The slogan, how to write new copy (`BRAND.md`), the approved website copy waiting to go on the site (`WEBSITE_COPY.md`), and the logo files (`logo/`). |
@@ -52,7 +52,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 3. The crate's `MAP.md` names the file; its `CLAUDE.md` says what must not break.
 4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`; some questions, such as the ZIP one, are in `intake`) or adding a setting or migration (`core`).
 
-Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts and `docs/archive/` from `rg`; add `--no-ignore` to search them.
+Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts, `docs/handoff/`, and `docs/archive/` from `rg`; add `--no-ignore` when deliberately searching history.
 
 ## Patterns worth knowing
 
@@ -80,6 +80,6 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 - **Vault**: `privacy`'s sealed store of homeowner contact details. **Scrubbed text** (`ScrubbedText`): homeowner text with contact details removed; the only text the AI sees.
 - **Requirement ID** (`FEE-039`): a line in `docs/spec/`. **D-####**: a decision in `docs/decisions.md`. **T###**: a build task in `kit/tasks.json`. **TD-...**: an entry in `docs/test-design.md`.
 - **Adapters**: one interface per vendor, with real, sandbox and stand-in versions chosen by settings.
-- **Ci, Twin, Ally**: the three required checks (code, simulation, accessibility). **Smoke**: `scripts/smoke.sh`, the local copy of most of `Ci`.
+- **Ci, Twin, Ally, Governance**: the four required checks (code, simulation, accessibility, change rules). **Smoke**: `scripts/smoke.sh`, the local copy of most of `Ci`.
 - **Runner, lane, lease, keeper**: the build machinery that claims and runs tasks. **Harness task**: a task allowed to change protected paths.
 - **Gate B**: Casey's own click-through and screen-reader check after the build. **Gate C**: going live.

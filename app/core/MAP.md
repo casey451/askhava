@@ -1,6 +1,6 @@
 # `laftly-core` file map
 
-One line per source file: the first sentence of its header. If a file is missing here, `src/` is the truth.
+One line per source file: the first sentence of its header. If a file is missing here, the crate itself is the truth.
 
 - `src/api.rs`: The public face of `laftly-core`: everything other crates may call.
 - `src/brand.rs`: The brand name, phone, email and web address as data, so no other code spells them out.
@@ -24,5 +24,6 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/text_fold.rs`: One normalization for every text screen, so a screen reads what a reader sees.
 - `src/web_host.rs`: Reads the host of a web address exactly as the HTTP client will.
 - `src/webhooks.rs`: Makes sure a vendor's repeated webhook changes nothing the second time.
+- `build.rs`: Rebuilds `laftly-core` when a file in `migrations/` changes, so `MIGRATOR` embeds it.
 - `src/tests/`: unit tests (9 files).
 - `data/`: 1 file.
