@@ -1,6 +1,6 @@
 # Where Laftly stands
 
-December 27, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
+Runtime notes dated December 27, 2026. Counts, town-pause wiring and the gaps marked "none yet" checked December 28. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
 **In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (`make demo` shows it with fake people in it; see "See it running" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
@@ -13,57 +13,57 @@ Each line is covered by automated tests on a real PostgreSQL database. The six a
 - **Picking and paying †.** The homeowner picks with a code. The business confirms and pays $25, $75 or $199 by card, or nothing where a rule makes the job free. Only then does it get the homeowner's first name and job address.
 - **After the pick.** Masked calls, reminders, a backup pick when a business does not answer, a check-in, private feedback, disputes, and automatic refunds when a homeowner can't be reached or cancels before talking to the business. When texting is unavailable, the check-in can go by email if the homeowner provided a contact email and Laftly has a checked mailing address.
 - **Business sign-up and portal †.** License check against the state list, identity code, terms, job types, billing and statements. The team page can change or remove a member, but nothing can add one, so today a team is the business's owner alone.
-- **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
+- **Owner portal †.** Two-step sign-in, passkeys, alerts, all/trade pause switches (town pause not wired), refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
 - **When things break †.** Laftly can retry a failed text by email. It checks for an earlier charge before trying a payment again. Safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
 - **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert, and the person gets the message by email when one is on file; otherwise they go on the owner's call list. A 911 text sent more than 5 minutes late also alerts the owner.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
-## Built and tested, but not connected yet
+## Built, with gaps in how the parts are reached or used
 
-Nothing in the running product calls these. The last column is the queued build task in `kit/tasks.json`. "None yet" means no queued task covers it.
+The parts below are built, but a step, connection or way to reach them is still missing. The last column names relevant build tasks in `kit/tasks.json`. "None yet" means no queued task was found for the remaining gap.
 
 **Licenses, picks and payment**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | T689, T731, T1027 to T1029 |
+| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | T689, T731; planned prerequisites T1027 to T1029 |
 | Live license lookup at the moment of a pick | `check_at_pick` in `app/picks/src/confirm.rs` | T943, T575, T576 |
 | Refusing a quote above what a license class allows | `check_project_limit` in `app/licensing/src/class_map.rs` | T687 |
-| Storing a septic, alarm or home inspector license checked with the agency | `record_agency_license` in `app/licensing/src/holder.rs` | none yet |
+| Storing a septic, alarm or home inspector license already checked with the agency (no agency lookup is connected) | `record_agency_license` in `app/licensing/src/holder.rs` | none yet (T374 and T653 done) |
 
 **Businesses**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Adding a team member, proving their email by sign-in link, and telling the owner which member confirmed | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet |
+| Adding a team member, verifying their email on first sign-in, and notifying the owner when a member confirms (these steps are not connected) | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet (T220, T196 and T197 done) |
 | A business answering by text: "YES 1042" or "CONFIRM 1042" with a link sent back, "HOLD 1042", "AWAY 3", or a question about its pick | `read_business_word`, `read_time_word` in `app/picks/src/confirm.rs`, `mint_text_confirm_link` in `app/portals/src/action_links.rs`, `live_pick_reply` in `app/picks/src/aftermath.rs` | T683, for YES and CONFIRM only |
 | Hold, Away, Busy and Pause links in emails (the pages exist, no email carries the links) | `app/server/src/action_links.rs` | T577 |
-| "Link this phone" and "Ask about a charge" links in emails (the pages exist too) | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet |
+| "Link this phone" and "Ask about a charge" pages can act from valid links, but the blocked-phone email and receipt do not carry them | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet (T455 and T458 done; planned T1064 stops opening masked lines) |
 | The log of notices sent, and when each was opened and acted on (its page is always empty) | `record_notice`, `record_acted` in `app/messaging/src/email_timing.rs` | T678, for job card emails sent and opened only |
 | Marking a business email address that bounces, and an extra hour to confirm when every pick email bounced | `receive_email_event` in `app/messaging/src/email/webhooks.rs`, `mark_returned` in `app/businesses/src/email_verification.rs`, `bounce_grace` in `app/picks/src/confirm.rs` | T659, not the extra hour |
 | Stopping after-hours emergency cards to a business that ignores them, and its sign-up link to turn them on | `suspend_after_hours` in `app/businesses/src/emergency_switch.rs`, `held_back_link` in `app/portals/src/emergency_switch_page.rs` | T678, not the link |
 | A business's own quiet times | `set_own_hours` in `app/businesses/src/service.rs` | T735 |
-| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet |
-| Telling a business that its sign-up is still under review | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet |
+| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet (T375 done) |
+| Sending a business a notice that its sign-up is still under review (tracking due and sent notices is built) | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet (T081 done) |
 | Codes that show which flyer or partner sent someone (every link counts as "web") | `register_source_code` in `app/businesses/src/source_codes.rs` | T981, T569 |
-| Mailed letters with an identity code | `LobLetters` in `app/adapters/src/letters.rs` | T133, the vendor link only |
+| Mailed letters with an identity code (sign-up records the letter step, but no letter is sent) | `LobLetters` in `app/adapters/src/letters.rs` | T133, vendor adapter and test mode only |
 
 **Homeowners**
 
 | Feature | Where it is | Task |
 |---|---|---|
 | AI wording of questions and job cards (AI reading of the request is connected), and a written summary of a design job | `write_scoped` in `app/ai/src/writing.rs`, `with_design` in `app/quotes/src/job_page.rs` | T1004 |
-| An AI example picture for a design job, AI checks of photos and of a quote's note, and telling a homeowner a photo was left off | `make_concept` in `app/privacy/src/media_fetch.rs`, `concept_step` in `app/intake/src/design.rs`, `card_photo` in `app/quotes/src/photos.rs`, `screen_note` in `app/quotes/src/notes.rs`, `left_off_note` in `app/intake/src/photos/wording.rs` | none yet |
-| A phone call that reads out the homeowner's code | `may_code_call`, `code_call_twiml` in `app/calls/src/voice.rs` | none yet |
+| An AI example picture for a design job, AI checks of photos and of a quote's note, and telling a homeowner a photo was left off (ordinary photo intake and local note checks work; concept images are deferred until after launch) | `make_concept` in `app/privacy/src/media_fetch.rs`, `concept_step` in `app/intake/src/design.rs`, `card_photo` in `app/quotes/src/photos.rs`, `screen_note` in `app/quotes/src/notes.rs`, `left_off_note` in `app/intake/src/photos/wording.rs` | none yet |
+| A custom phone call that reads out the homeowner's code (after the texting launch gate, the pick page already offers a tap-triggered Verify call when texting is unavailable, no conversation email exists, and the homeowner has not opted out) | `may_code_call`, `code_call_twiml` in `app/calls/src/voice.rs` | none yet (T863 done for the Verify call) |
 | Text to the homeowner after their complaint is counted | `ReplyFacts` in `app/businesses/src/complaints.rs` | T713 |
 
 **Running the service**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Two owner tools: marking a push item done (a help request clears when it is closed), and refusing a town outside Arizona (no page edits the towns) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
+| Two owner tools: manually marking a push item done (closing a help request already clears it), and checking for Arizona towns in an owner editor (there is no editor for the service-wide towns list) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
 
 ## Not built yet
 
@@ -133,11 +133,11 @@ The words below are on draft pages. Each must be made true, or changed, before a
 
 ## What it takes to finish
 
-Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
+Latest recorded [runner status](https://github.com/casey451/askhava/blob/b809a9cc736ff5658d17c304f317d092d78eb5b9/STATUS.md) and task-state snapshot, December 28, 2026; task IDs checked against main `07664745`. The runner was idle in this snapshot. The owner-directed pause remains in force (D-7631); only the owner restarts the build.
 
-- **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. The timing calculation and the full overload exercise then became separate tasks (T297 and T1071, D-7709). Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
-- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 11 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
-- **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
+- **901 of 1,051 build tasks are DONE; 150 are not.** Of those 150, 100 are queued, T511 is blocked on stage 6 proof, and 49 are in the plan but not yet in runner state. Owner gates are not counted. Task throughput is not product readiness.
+- **The runner's recorded count is 430 of 763 requirements verified (56.4%), 302 partial and 31 unstarted.** It requires merged green tasks, merged ownership of every covering test entry and a later green nightly on main. Privacy (8 of 38), fees (18 of 54) and security (19 of 63) are furthest behind. This count is not proof that every feature is wired: see the runtime gaps below. Nothing has been tested against a real outside service, and the nightly-main workflow is manually disabled.
+- **20 of the 24 plan tasks whose goal contains "Gate C blocker" are unfinished**, including T943 and T946. That text count includes the owner launch gate T145.
 - **Test site.** The owner opens test accounts (T127). Connect vendors in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1070), and test the main journeys and a restore on the hosted site (T135 to T139).
 - **Simulated failures.** After the readiness review (T242), the owner decides whether to proceed (T243). Build the simulation tools and test payments (T234 and T235), then run three rounds of simulated failures (T237 to T239).
 - **Launch.** Finish the final review (T140 to T142) and the owner's walk-through (T144), then go live (T145) and take the first real payment (T146).
@@ -145,7 +145,7 @@ Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, Dec
 
 The cost of finishing is not recorded anywhere here.
 
-These 11 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: many "none yet" rows above belong to other requirements, and nobody has matched them to the count.
+These 12 requirements have known runtime gaps and every task naming them in the current graph is DONE. The December 25 version of this page listed eleven; CARD-016 was added here after checking its wiring on December 28. They are not an exhaustive list, nor a claim that all 12 are currently counted verified. Many "none yet" rows above still need the same check.
 
 | Requirement | What is missing |
 |---|---|
@@ -160,3 +160,4 @@ These 11 requirements count as complete, but part of each is missing from the ru
 | BIZ-048 | Sending the advertising email to businesses that asked, and the link that stops it (`recruiting_email`, `stop_recruiting`). |
 | CALL-012 | A way for a business to unlink one phone (`unlink_phone`). Removing a team member does unlink theirs. |
 | WEB-022 | The full "Who runs Laftly" section in English and Spanish on the help page. The page has a shorter note in English. |
+| CARD-016 | The owner town pause: the matching rules support it, but the production pool reads all/trade switches only and supplies no towns (`app/quotes/src/card_pool.rs`, `owner_pauses`). T184 and T716 are DONE; no unfinished task names CARD-016. |
