@@ -1083,9 +1083,14 @@ async fn a_question_about_a_charge_reaches_the_owner_in_the_business_own_words(p
 async fn the_get_help_address_fills_in_nothing_but_a_topic_and_a_number(pool: PgPool) {
     let x = owner(&pool, "owner@x.example").await;
     let app = app(&pool);
-    let odd = get(&app, "/b/help?topic=%3Cb%3E&job=10a", &x.jar).await;
+    // A non-hex letter keeps the invalid job distinct from the page's random CSRF token.
+    let odd = get(&app, "/b/help?topic=%3Cb%3E&job=10z", &x.jar).await;
     assert_eq!(odd.status, 200);
-    assert!(!odd.text.contains(" checked") && !odd.text.contains("10a"));
+    assert!(
+        odd.text
+            .contains(r#"name="job" inputmode="numeric" maxlength="12" value="""#)
+    );
+    assert!(!odd.text.contains(" checked") && !odd.text.contains("10z"));
     assert!(!odd.text.contains("&#60;b"), "{}", odd.text);
     let extra = get(&app, "/b/help?message=hello", &x.jar).await;
     assert_eq!(extra.status, 400);
