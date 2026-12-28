@@ -1931,12 +1931,12 @@ const START_NAMES: &[&str] = &[
     "consent",
 ];
 
-/// SEC-010: [`CODE_SEND_ROUTE`]'s button posts `csrf` and `lang`; `code` is posted by
-/// `tests/business_signup_route.rs:783` and `roc_number` by `tests/business_signup_route.rs:850`.
+/// The [`CODE_SEND_ROUTE`] button posts `csrf` and `lang` (SEC-010). In `tests/business_signup_route.rs`,
+/// `td_sec_45_identity_steps_refuse_a_bad_binding` posts `code` and `td_biz_49_the_identity_code_goes_to_the_bound_record_phone` posts `roc_number`.
 const CODE_SEND_NAMES: &[&str] = &["csrf", "lang", "code", "roc_number"];
 
-/// SEC-010: [`NUMBER_OLD_ROUTE`]'s and [`LETTER_ROUTE`]'s buttons post `csrf` and `lang`; `code`
-/// is posted by `tests/business_signup_route.rs:783`.
+/// The [`NUMBER_OLD_ROUTE`] and [`LETTER_ROUTE`] buttons post `csrf` and `lang` (SEC-010).
+/// `tests/business_signup_route.rs::td_sec_45_identity_steps_refuse_a_bad_binding` posts `code`.
 const BUTTON_CODE_NAMES: &[&str] = &["csrf", "lang", "code"];
 
 /// SEC-010: the code form on [`IDENTITY_CHECK_ROUTE`] posts `csrf`, `lang` and `code`.
@@ -1944,7 +1944,7 @@ const IDENTITY_CHECK_NAMES: &[&str] = &["csrf", "lang", "code"];
 
 /// SEC-010: the service-area form posts `csrf`, `lang`, `base_zip`, `radius` and the carried
 /// capability answers (`CapabilityValues::carried`); `code` is posted by
-/// `tests/business_signup_route.rs:1040`.
+/// `tests/business_signup_route.rs::td_sec_45_email_code_activates_and_sends_the_sign_in_link`.
 const SERVICE_AREA_NAMES: &[&str] = &[
     "csrf",
     "lang",
@@ -1960,11 +1960,11 @@ const SERVICE_AREA_NAMES: &[&str] = &[
 ];
 
 /// SEC-010: the code form on [`EMAIL_CHECK_ROUTE`] posts `csrf`, `lang` and `code`; `base_zip` and
-/// `radius` are posted by `tests/business_signup_route.rs:1040`.
+/// `radius` are posted by `tests/business_signup_route.rs::td_sec_45_email_code_activates_and_sends_the_sign_in_link`.
 const EMAIL_CHECK_NAMES: &[&str] = &["csrf", "lang", "code", "base_zip", "radius"];
 
 /// SEC-010: [`EMAIL_RESEND_ROUTE`]'s button posts `csrf` and `lang`; `base_zip`, `radius` and
-/// `code` are posted by `tests/business_signup_route.rs:1040`.
+/// `code` are posted by `tests/business_signup_route.rs::td_sec_45_email_code_activates_and_sends_the_sign_in_link`.
 const EMAIL_RESEND_NAMES: &[&str] = &["csrf", "lang", "base_zip", "radius", "code"];
 
 /// SEC-010: whether every name in `fields` is in `names` and no name outside [`MULTI_VALUE`]
