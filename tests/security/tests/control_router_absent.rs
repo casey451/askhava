@@ -318,8 +318,10 @@ async fn a_clock_advance_waits_for_a_running_task(pool: sqlx::PgPool) {
     assert!(early.is_err(), "the advance waits for the running task");
     let held = control.clock().now().duration_since(start).as_secs();
     assert!(held < 60, "the clock moved {held} s under a running task");
-    assert!(finish(&pool, owner, &task, start).await.expect("finish"));
-    let (status, _) = advance.await;
+    // The timeout can pause the quiet check while it holds the task table lock.
+    // Keep polling it so it can roll back and let finish update the task.
+    let (finished, (status, _)) = tokio::join!(finish(&pool, owner, &task, start), advance);
+    assert!(finished.expect("finish"));
     assert_eq!(status, StatusCode::OK);
     let moved = control.clock().now().duration_since(start).as_secs();
     assert!(moved >= 3_600, "the clock moved {moved} s");
