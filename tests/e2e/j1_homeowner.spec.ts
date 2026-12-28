@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { test, expect, type Control } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { keyedUrl } from "./keyed";
+import { daytime } from "./j1_full";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -249,6 +250,9 @@ async function verifyStarts(phone: string): Promise<string[]> {
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
+  // PICK-055: the voice code in step 6 needs daytime. An immediate quote link
+  // can arrive without the first-quote wait ever advancing the shared clock.
+  await daytime(control);
   seedHvacBusinesses(await arizonaDay(control), await control.now());
   state.since = now();
   const sid = `SM${randomBytes(16).toString("hex")}`;
