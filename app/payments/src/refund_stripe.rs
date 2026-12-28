@@ -68,13 +68,16 @@ impl Refund {
     ///
     /// # Errors
     /// [`AdapterError::InvalidId`] for an ID that is not `re_…`; [`AdapterError::Decode`] for an
-    /// unknown status, a missing PaymentIntent or one other than `asked`.
+    /// unknown status, a missing PaymentIntent, one that is not `pi_…`, or one other than `asked`.
     pub fn checked(raw: StripeRefund, asked: Option<&str>) -> Result<Self, AdapterError> {
         if !raw.id.starts_with("re_") || raw.id.len() <= 3 {
             return Err(AdapterError::InvalidId);
         }
         let state = RefundState::parse(&raw.status).ok_or(AdapterError::Decode)?;
         let payment_intent = raw.payment_intent.ok_or(AdapterError::Decode)?;
+        if !payment_intent.starts_with("pi_") || payment_intent.len() <= 3 {
+            return Err(AdapterError::Decode);
+        }
         if asked.is_some_and(|a| a != payment_intent) {
             return Err(AdapterError::Decode);
         }
