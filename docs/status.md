@@ -1,6 +1,6 @@
 # Where Laftly stands
 
-Runtime notes dated December 27, 2026. Counts and town-pause wiring checked December 28. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
+Runtime notes dated December 27, 2026. Counts, town-pause wiring and the gaps marked "none yet" checked December 28. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
 **In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (`make demo` shows it with fake people in it; see "See it running" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
@@ -20,50 +20,50 @@ Each line is covered by automated tests on a real PostgreSQL database. The six a
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
 - **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
 
-## Built and tested, but not connected yet
+## Built, with gaps in how the parts are reached or used
 
-Nothing in the running product calls these. The last column is the queued build task in `kit/tasks.json`. "None yet" means no queued task covers it.
+The parts below are built, but a step, connection or way to reach them is still missing. The last column names relevant build tasks in `kit/tasks.json`. "None yet" means no queued task was found for the remaining gap.
 
 **Licenses, picks and payment**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | T689, T731, T1027 to T1029 |
+| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | T689, T731; planned prerequisites T1027 to T1029 |
 | Live license lookup at the moment of a pick | `check_at_pick` in `app/picks/src/confirm.rs` | T943, T575, T576 |
 | Refusing a quote above what a license class allows | `check_project_limit` in `app/licensing/src/class_map.rs` | T687 |
-| Storing a septic, alarm or home inspector license checked with the agency | `record_agency_license` in `app/licensing/src/holder.rs` | none yet |
+| Storing a septic, alarm or home inspector license already checked with the agency (no agency lookup is connected) | `record_agency_license` in `app/licensing/src/holder.rs` | none yet (T374 and T653 done) |
 
 **Businesses**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Adding a team member, proving their email by sign-in link, and telling the owner which member confirmed | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet |
+| Adding a team member, verifying their email on first sign-in, and notifying the owner when a member confirms (these steps are not connected) | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet (T220, T196 and T197 done) |
 | A business answering by text: "YES 1042" or "CONFIRM 1042" with a link sent back, "HOLD 1042", "AWAY 3", or a question about its pick | `read_business_word`, `read_time_word` in `app/picks/src/confirm.rs`, `mint_text_confirm_link` in `app/portals/src/action_links.rs`, `live_pick_reply` in `app/picks/src/aftermath.rs` | T683, for YES and CONFIRM only |
 | Hold, Away, Busy and Pause links in emails (the pages exist, no email carries the links) | `app/server/src/action_links.rs` | T577 |
-| "Link this phone" and "Ask about a charge" links in emails (the pages exist too) | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet |
+| "Link this phone" and "Ask about a charge" pages can act from valid links, but the blocked-phone email and receipt do not carry them | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet (T455 and T458 done; planned T1064 stops opening masked lines) |
 | The log of notices sent, and when each was opened and acted on (its page is always empty) | `record_notice`, `record_acted` in `app/messaging/src/email_timing.rs` | T678, for job card emails sent and opened only |
 | Marking a business email address that bounces, and an extra hour to confirm when every pick email bounced | `receive_email_event` in `app/messaging/src/email/webhooks.rs`, `mark_returned` in `app/businesses/src/email_verification.rs`, `bounce_grace` in `app/picks/src/confirm.rs` | T659, not the extra hour |
 | Stopping after-hours emergency cards to a business that ignores them, and its sign-up link to turn them on | `suspend_after_hours` in `app/businesses/src/emergency_switch.rs`, `held_back_link` in `app/portals/src/emergency_switch_page.rs` | T678, not the link |
 | A business's own quiet times | `set_own_hours` in `app/businesses/src/service.rs` | T735 |
-| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet |
-| Telling a business that its sign-up is still under review | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet |
+| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet (T375 done) |
+| Sending a business a notice that its sign-up is still under review (tracking due and sent notices is built) | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet (T081 done) |
 | Codes that show which flyer or partner sent someone (every link counts as "web") | `register_source_code` in `app/businesses/src/source_codes.rs` | T981, T569 |
-| Mailed letters with an identity code | `LobLetters` in `app/adapters/src/letters.rs` | T133, the vendor link only |
+| Mailed letters with an identity code (sign-up records the letter step, but no letter is sent) | `LobLetters` in `app/adapters/src/letters.rs` | T133, vendor adapter and test mode only |
 
 **Homeowners**
 
 | Feature | Where it is | Task |
 |---|---|---|
 | AI wording of questions and job cards (AI reading of the request is connected), and a written summary of a design job | `write_scoped` in `app/ai/src/writing.rs`, `with_design` in `app/quotes/src/job_page.rs` | T1004 |
-| An AI example picture for a design job, AI checks of photos and of a quote's note, and telling a homeowner a photo was left off | `make_concept` in `app/privacy/src/media_fetch.rs`, `concept_step` in `app/intake/src/design.rs`, `card_photo` in `app/quotes/src/photos.rs`, `screen_note` in `app/quotes/src/notes.rs`, `left_off_note` in `app/intake/src/photos/wording.rs` | none yet |
-| A phone call that reads out the homeowner's code | `may_code_call`, `code_call_twiml` in `app/calls/src/voice.rs` | none yet |
+| An AI example picture for a design job, AI checks of photos and of a quote's note, and telling a homeowner a photo was left off (ordinary photo intake and local note checks work; concept images are deferred until after launch) | `make_concept` in `app/privacy/src/media_fetch.rs`, `concept_step` in `app/intake/src/design.rs`, `card_photo` in `app/quotes/src/photos.rs`, `screen_note` in `app/quotes/src/notes.rs`, `left_off_note` in `app/intake/src/photos/wording.rs` | none yet |
+| A custom phone call that reads out the homeowner's code (after the texting launch gate, the pick page already offers a tap-triggered Verify call when texting is unavailable, no conversation email exists, and the homeowner has not opted out) | `may_code_call`, `code_call_twiml` in `app/calls/src/voice.rs` | none yet (T863 done for the Verify call) |
 | Text to the homeowner after their complaint is counted | `ReplyFacts` in `app/businesses/src/complaints.rs` | T713 |
 
 **Running the service**
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Two owner tools: marking a push item done (a help request clears when it is closed), and refusing a town outside Arizona (no page edits the towns) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
+| Two owner tools: manually marking a push item done (closing a help request already clears it), and checking for Arizona towns in an owner editor (there is no editor for the service-wide towns list) | `mark_push_item_done` in `app/ops/src/alerts.rs`, `check_towns` in `app/intake/src/routing.rs` | none yet |
 
 ## Not built yet
 
