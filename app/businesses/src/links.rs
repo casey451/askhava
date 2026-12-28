@@ -380,10 +380,43 @@ pub fn on_site(site: ReviewSite, url: &str) -> bool {
     let clean = !host.contains(['@', ':', '\\']) && !url.chars().any(char::is_whitespace);
     let read = WebLink::read(url).filter(|r| r.is_plain_https() && r.host() == host);
     let resolved = read.is_some_and(|r| shaped(site, r.host(), r.rest()));
-    let inner = unify_text(&decoded(rest)).to_ascii_lowercase();
-    let nested = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
-    let fits = !nested && !holds_phone(&inner) && url.chars().count() <= LINK_MAX;
+    let inner = fully_decoded(rest).map(|d| unify_text(&d).to_ascii_lowercase());
+    let screened = inner.is_some_and(|i| !nested_link(&i) && !holds_phone(&i));
+    let fits = screened && url.chars().count() <= LINK_MAX;
     clean && shaped(site, &host, rest) && resolved && fits
+}
+
+/// How many times [`fully_decoded`] decodes: text still changing on the last pass (four or more
+/// layers of `%` escapes, which no Google or Yelp link carries) is refused (BIZ-052).
+const DECODE_PASSES: usize = 4;
+
+/// BIZ-052: `text` percent-decoded until it no longer changes, so a double-encoded link or phone
+/// number reads as itself; `None` when it still changes after [`DECODE_PASSES`] passes.
+fn fully_decoded(text: &str) -> Option<String> {
+    let mut current = text.to_owned();
+    for _ in 0..DECODE_PASSES {
+        let next = decoded(&current);
+        if next == current {
+            return Some(current);
+        }
+        current = next;
+    }
+    None
+}
+
+/// BIZ-052: whether decoded, lower-cased `inner` holds a link: a scheme, a protocol-relative
+/// `//` before a host (extra slashes skipped), or `www.` at the start of a word.
+fn nested_link(inner: &str) -> bool {
+    let schemed = inner.contains("://") || inner.contains("http:") || inner.contains("https:");
+    let relative = inner.match_indices("//").any(|(i, _)| {
+        inner[i..]
+            .trim_start_matches('/')
+            .starts_with(|c: char| c.is_ascii_alphanumeric())
+    });
+    let www = inner
+        .match_indices("www.")
+        .any(|(i, _)| !inner[..i].ends_with(char::is_alphanumeric));
+    schemed || relative || www
 }
 
 /// `text` with `%XX` escapes decoded and `+` read as a space, as a browser reads a query.
