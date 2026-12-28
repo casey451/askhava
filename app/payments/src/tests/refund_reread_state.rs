@@ -14,7 +14,9 @@ use secrecy::SecretString;
 use sqlx::PgPool;
 use sqlx::types::Uuid;
 
-use crate::api::{RefundOutcome, RefundTrigger, StripeRefund, refund_in_full, request_refund};
+use crate::api::{
+    MoneyEventError, RefundOutcome, RefundTrigger, StripeRefund, refund_in_full, request_refund,
+};
 
 const BUSINESS: Uuid = Uuid::from_u128(0xb741_0001);
 const PICK: Uuid = Uuid::from_u128(0x741_0042);
@@ -227,6 +229,14 @@ async fn refund_in_full_reads_the_state_before_the_amount(pool: PgPool) {
         let in_full = refund_in_full(&pool, &stripe, PICK).await;
         assert_eq!(in_full, Ok(want), "{status}");
     }
+    let mut other = refund("succeeded", Some(7500));
+    other.payment_intent = Some("pi_FakeOther".to_owned());
+    let stripe = fake(&[], &[other]);
+    assert_eq!(
+        refund_in_full(&pool, &stripe, PICK).await,
+        Err(MoneyEventError::Stripe),
+        "the refund ID and amount match but the charged intent does not"
+    );
     let unread = fake(&[], &[]);
     assert_eq!(
         refund_in_full(&pool, &unread, PICK).await,

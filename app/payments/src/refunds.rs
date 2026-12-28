@@ -716,26 +716,27 @@ pub async fn refund_succeeded(
 /// (the provided `read_refund`): a missing amount's notice goes.
 ///
 /// # Errors
-/// [`MoneyEventError::Stripe`] for any other read error (a foreign refund must never be announced
-/// on a guess), or `Database`.
+/// [`MoneyEventError::Stripe`] for another PaymentIntent or any other read error.
+/// [`MoneyEventError::Database`] if the stored refund cannot be read.
 pub async fn refund_in_full(
     pool: &PgPool,
     stripe: &impl RefundStripe,
     pick: Uuid,
 ) -> Result<bool, MoneyEventError> {
     let mut conn = db(pool.acquire().await)?;
-    let Some((refund, charged)) = succeeded_refund(&mut conn, pick).await? else {
+    let Some(stored) = succeeded_refund(&mut conn, pick).await? else {
         return Ok(true);
     };
     let (refunds, reversals) = held(&mut conn, pick).await?;
     let booked = last_refund(&mut conn, pick).await?;
     drop(conn);
-    if refunds > reversals && booked.is_some_and(|a| a != charged) {
+    if refunds > reversals && booked.is_some_and(|a| a != stored.charged) {
         return Ok(false);
     }
-    match stripe.fetch_refund(&refund).await {
+    match stripe.fetch_refund(&stored.refund).await {
+        Ok(read) if read.payment_intent != stored.stripe_intent_id => Err(MoneyEventError::Stripe),
         Ok(read) => Ok(matches!(
-            read.succeeded_against(charged),
+            read.succeeded_against(stored.charged),
             Some(RefundAmount::Full | RefundAmount::Missing)
         )),
         Err(AdapterError::NotSent) => Ok(true),
@@ -743,21 +744,27 @@ pub async fn refund_in_full(
     }
 }
 
-/// The `re_…` of `pick`'s `succeeded` refund and the charged amount, from its FEE-042 record.
+/// The succeeded refund ID and the charge's amount and PaymentIntent from FEE-042 evidence.
+struct SucceededRefund {
+    refund: String,
+    charged: i64,
+    stripe_intent_id: String,
+}
+
 async fn succeeded_refund(
     conn: &mut PgConnection,
     pick: Uuid,
-) -> Result<Option<(String, i64)>, MoneyEventError> {
-    let row = db(sqlx::query!(
-        r#"SELECT r.stripe_refund_id AS "refund!", e.amount_cents AS charged
+) -> Result<Option<SucceededRefund>, MoneyEventError> {
+    db(sqlx::query_as!(
+        SucceededRefund,
+        r#"SELECT r.stripe_refund_id AS "refund!", e.amount_cents AS charged, e.stripe_intent_id
              FROM payments.refund r JOIN payments.charge_evidence e ON e.pick_id = r.pick_id
             WHERE r.pick_id = $1 AND r.status = $2 AND r.stripe_refund_id IS NOT NULL"#,
         pick,
         RefundStatus::Succeeded.code(),
     )
     .fetch_optional(conn)
-    .await)?;
-    Ok(row.map(|r| (r.refund, r.charged)))
+    .await)
 }
 
 /// FEE-026, P13: Stripe's `refund.failed` for `re_…`, after it took the refund or while it was
@@ -772,7 +779,7 @@ pub async fn refund_failed(
     refund: &str,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
-    refund_ended(pool, refund, RefundStatus::Failed, now).await
+    refund_ended(pool, refund, None, RefundStatus::Failed, now).await
 }
 
 /// FEE-026: Stripe canceled the refund `re_…`; as [`refund_failed`], stored `canceled`.
@@ -784,12 +791,29 @@ pub async fn refund_canceled(
     refund: &str,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
-    refund_ended(pool, refund, RefundStatus::Canceled, now).await
+    refund_ended(pool, refund, None, RefundStatus::Canceled, now).await
+}
+
+/// FEE-026: apply a re-read only to its own charge, including when Stripe now says
+/// the refund failed or was canceled. Check the intent under the same lock as the write.
+pub(crate) async fn apply_refund_read(
+    pool: &PgPool,
+    read: &Refund,
+    now: Timestamp,
+) -> Result<bool, MoneyEventError> {
+    let to = match read.state {
+        RefundState::Succeeded => return refund_succeeded(pool, read, now).await,
+        RefundState::Failed => RefundStatus::Failed,
+        RefundState::Canceled => RefundStatus::Canceled,
+        RefundState::Pending | RefundState::RequiresAction => return Ok(false),
+    };
+    refund_ended(pool, &read.id, Some(&read.payment_intent), to, now).await
 }
 
 async fn refund_ended(
     pool: &PgPool,
     refund: &str,
+    intent: Option<&str>,
     to: RefundStatus,
     now: Timestamp,
 ) -> Result<bool, MoneyEventError> {
@@ -798,6 +822,9 @@ async fn refund_ended(
     let Some((pick, from, charged)) = row else {
         return Ok(false);
     };
+    if intent.is_some_and(|id| id != charged.intent) {
+        return Ok(false);
+    }
     let (refunds, reversals) = held(&mut tx, pick).await?;
     if refunds > reversals {
         let key = format!("refund-reversal.{pick}.{refund}");
@@ -822,8 +849,7 @@ async fn refund_ended(
 /// The [`REFUND_CHECK_KIND`] handler (FEE-026, JOB-006): asks Stripe about a refund still
 /// `pending` and moves it on by Stripe's answer; while Stripe still holds it pending, or cannot be
 /// read, the next check is queued [`REFUND_CHECK_EVERY`] on. A refund no longer pending is left alone.
-/// No pooled connection is held across the
-/// Stripe read or while a step takes its own.
+/// No pooled connection is held across the Stripe read or while a step takes its own.
 ///
 /// # Errors
 /// A fixed sentence when the payload is malformed or the database fails.
@@ -843,12 +869,10 @@ pub async fn run_refund_check(
     let Some((_, _, charged)) = row.map_err(|_| failed)? else {
         return Ok(());
     };
-    let answer = stripe.fetch_refund(refund).await;
-    let answer = answer.ok().filter(|r| r.payment_intent == charged.intent);
-    let moved = match answer.as_ref().map(|r| (r, r.state)) {
-        Some((read, RefundState::Succeeded)) => refund_succeeded(pool, read, now).await,
-        Some((_, RefundState::Failed)) => refund_failed(pool, refund, now).await,
-        Some((_, RefundState::Canceled)) => refund_canceled(pool, refund, now).await,
+    let moved = match stripe.fetch_refund(refund).await {
+        Ok(read) if read.payment_intent == charged.intent => {
+            apply_refund_read(pool, &read, now).await
+        }
         _ => Ok(false),
     };
     if !moved.map_err(|_| failed)? {
