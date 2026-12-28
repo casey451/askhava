@@ -4,7 +4,7 @@ Laftly includes work by other people. This page names it, with the license each 
 
 Made by `scripts/third_party_notices.py` from `Cargo.lock`. Do not edit it by hand. The checks on GitHub fail when it no longer matches.
 
-- **Rust packages:** the 336 below are compiled into `laftly-server` and `worker` for Linux. Packages used only to build or test are not listed. Where a license says "OR", its author offers a choice. This page repeats every text offered, except a GPL one: `deny.toml` allows no GPL license, and only `self_cell` offers one, beside Apache-2.0.
+- **Rust packages:** the 346 below are compiled into `laftly-server` and `worker` for Linux. Packages used only to build or test are not listed. Where a license says "OR", its author offers a choice. This page repeats every text offered, except a GPL one: `deny.toml` allows no GPL license, and only `self_cell` offers one, beside Apache-2.0.
 - **The Rust standard library** is compiled in too: MIT OR Apache-2.0, <https://github.com/rust-lang/rust>.
 - **Fonts:** Gelasio and DM Sans, under the SIL Open Font License 1.1. The license texts are beside the font files, in `app/site/static/fonts/`.
 - **JavaScript packages:** none ship. Those in `package-lock.json` only build and test.
@@ -20,95 +20,97 @@ The last column gives the numbers of the license texts further down. "None in pa
 |---|---|---|---|---|
 | addr2line | 0.27.1 | Apache-2.0 OR MIT | <https://github.com/gimli-rs/addr2line> | 1, 2 |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | <https://github.com/oyvindln/adler2> | 3, 4, 5 |
-| aead | 0.5.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 6 |
-| aead | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 7 |
-| aes | 0.9.3 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/block-ciphers> | 1, 8 |
-| aes-gcm | 0.11.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/AEADs> | 1, 9 |
-| age | 0.11.5 | MIT OR Apache-2.0 | <https://github.com/str4d/rage> | None in package |
-| age-core | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/str4d/rage> | None in package |
-| alloc-no-stdlib | 3.0.0 | BSD-3-Clause | <https://github.com/dropbox/rust-alloc-no-stdlib> | 10 |
+| aead | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 6 |
+| aes | 0.9.3 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/block-ciphers> | 1, 7 |
+| aes-gcm | 0.11.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/AEADs> | 1, 8 |
+| age | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/str4d/rage> | None in package |
+| age-core | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/str4d/rage> | None in package |
+| alloc-no-stdlib | 3.0.0 | BSD-3-Clause | <https://github.com/dropbox/rust-alloc-no-stdlib> | 9 |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause | <https://github.com/dropbox/rust-alloc-no-stdlib> | None in package |
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 | <https://github.com/zakarumych/allocator-api2> | 1, 5 |
-| annotate-snippets | 0.12.17 | MIT OR Apache-2.0 | <https://github.com/rust-lang/annotate-snippets-rs> | 11, 12 |
-| anstyle | 1.0.14 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | 1, 12 |
-| arc-swap | 1.9.5 | MIT OR Apache-2.0 | <https://github.com/vorner/arc-swap> | 1, 13 |
-| argon2 | 0.6.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes> | 1, 14 |
-| arraydeque | 0.5.1 | MIT/Apache-2.0 | <https://github.com/andylokandy/arraydeque> | 15 |
-| askama | 0.16.1 | MIT OR Apache-2.0 | <https://github.com/askama-rs/askama> | 16, 17 |
-| asn1-rs | 0.6.2 | MIT OR Apache-2.0 | <https://github.com/rusticata/asn1-rs.git> | 1, 18 |
-| async-compression | 0.4.52 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 19 |
-| atoi | 2.0.0 | MIT | <https://github.com/pacman82/atoi-rs> | 20 |
-| atomic-waker | 1.1.2 | Apache-2.0 OR MIT | <https://github.com/smol-rs/atomic-waker> | 1, 5, 21 |
-| aws-lc-rs | 1.19.0 | ISC AND (Apache-2.0 OR ISC) | <https://github.com/aws/aws-lc-rs> | 22 |
-| aws-lc-sys | 0.47.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | <https://github.com/aws/aws-lc-rs> | 23, 24 |
-| axum | 0.8.9 | MIT | <https://github.com/tokio-rs/axum> | 25 |
-| axum-core | 0.5.6 | MIT | <https://github.com/tokio-rs/axum> | 26 |
-| axum-extra | 0.12.6 | MIT | <https://github.com/tokio-rs/axum> | 27 |
-| backtrace | 0.3.77 | MIT OR Apache-2.0 | <https://github.com/rust-lang/backtrace-rs> | 1, 28 |
+| annotate-snippets | 0.12.17 | MIT OR Apache-2.0 | <https://github.com/rust-lang/annotate-snippets-rs> | 10, 11 |
+| anstyle | 1.0.14 | MIT OR Apache-2.0 | <https://github.com/rust-cli/anstyle.git> | 1, 11 |
+| arc-swap | 1.9.5 | MIT OR Apache-2.0 | <https://github.com/vorner/arc-swap> | 1, 12 |
+| argon2 | 0.6.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes> | 1, 13 |
+| arraydeque | 0.5.1 | MIT/Apache-2.0 | <https://github.com/andylokandy/arraydeque> | 14 |
+| askama | 0.16.1 | MIT OR Apache-2.0 | <https://github.com/askama-rs/askama> | 15, 16 |
+| asn1-rs | 0.6.2 | MIT OR Apache-2.0 | <https://github.com/rusticata/asn1-rs.git> | 1, 17 |
+| async-compression | 0.4.52 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 18 |
+| atoi | 2.0.0 | MIT | <https://github.com/pacman82/atoi-rs> | 19 |
+| atomic-waker | 1.1.2 | Apache-2.0 OR MIT | <https://github.com/smol-rs/atomic-waker> | 1, 5, 20 |
+| aws-lc-rs | 1.19.0 | ISC AND (Apache-2.0 OR ISC) | <https://github.com/aws/aws-lc-rs> | 21 |
+| aws-lc-sys | 0.47.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | <https://github.com/aws/aws-lc-rs> | 22, 23 |
+| axum | 0.8.9 | MIT | <https://github.com/tokio-rs/axum> | 24 |
+| axum-core | 0.5.6 | MIT | <https://github.com/tokio-rs/axum> | 25 |
+| axum-extra | 0.12.6 | MIT | <https://github.com/tokio-rs/axum> | 26 |
+| backtrace | 0.3.77 | MIT OR Apache-2.0 | <https://github.com/rust-lang/backtrace-rs> | 1, 27 |
+| base16ct | 1.0.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 28 |
 | base32 | 0.5.1 | MIT OR Apache-2.0 | <https://github.com/andreasots/base32> | 1, 29 |
 | base64 | 0.21.7 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | 1, 30 |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | 1, 30 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | <https://github.com/marshallpierce/rust-base64> | 1, 31 |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 32 |
 | base64urlsafedata | 0.5.5 | MPL-2.0 | <https://github.com/kanidm/webauthn-rs> | None in package |
-| bech32 | 0.9.1 | MIT | <https://github.com/rust-bitcoin/rust-bech32> | None in package |
-| bitflags | 2.13.2 | MIT OR Apache-2.0 | <https://github.com/bitflags/bitflags> | 1, 33 |
-| blake2 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 34 |
-| block-buffer | 0.10.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 35 |
-| block-buffer | 0.12.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 36 |
-| brotli | 9.1.3 | BSD-3-Clause AND MIT | <https://github.com/dropbox/rust-brotli> | 10, 37 |
-| brotli-decompressor | 6.3.2 | BSD-3-Clause/MIT | <https://github.com/dropbox/rust-brotli-decompressor> | 10 |
-| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/bytemuck> | 1, 38, 39 |
-| byteorder | 1.5.0 | Unlicense OR MIT | <https://github.com/BurntSushi/byteorder> | 40, 41, 42 |
-| byteorder-lite | 0.1.0 | Unlicense OR MIT | <https://github.com/image-rs/byteorder-lite> | 41, 42 |
-| bytes | 1.12.1 | MIT | <https://github.com/tokio-rs/bytes> | 43 |
-| cfg-if | 1.0.5 | MIT OR Apache-2.0 | <https://github.com/rust-lang/cfg-if> | 1, 28 |
-| chacha20 | 0.10.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/stream-ciphers> | 1, 9 |
-| chacha20 | 0.9.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/stream-ciphers> | 1, 44 |
-| chacha20poly1305 | 0.10.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/AEADs/tree/master/chacha20poly1305> | 1, 45 |
-| cipher | 0.4.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 46 |
-| cipher | 0.5.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 47 |
-| cmov | 0.5.4 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 48 |
-| compression-codecs | 0.4.48 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 19 |
-| compression-core | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 19 |
-| const-oid | 0.10.2 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 49 |
-| constant_time_eq | 0.4.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | <https://github.com/cesarb/constant_time_eq> | 1, 50, 51 |
-| cookie | 0.18.3 | MIT OR Apache-2.0 | <https://github.com/SergioBenitez/cookie-rs> | 52, 53 |
+| bech32 | 0.12.0 | MIT | <https://github.com/rust-bitcoin/rust-bech32> | 33 |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 | <https://github.com/bitflags/bitflags> | 1, 34 |
+| blake2 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 35 |
+| block-buffer | 0.10.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 36 |
+| block-buffer | 0.12.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 37 |
+| brotli | 9.1.3 | BSD-3-Clause AND MIT | <https://github.com/dropbox/rust-brotli> | 9, 38 |
+| brotli-decompressor | 6.3.2 | BSD-3-Clause/MIT | <https://github.com/dropbox/rust-brotli-decompressor> | 9 |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/bytemuck> | 1, 39, 40 |
+| byteorder | 1.5.0 | Unlicense OR MIT | <https://github.com/BurntSushi/byteorder> | 41, 42, 43 |
+| byteorder-lite | 0.1.0 | Unlicense OR MIT | <https://github.com/image-rs/byteorder-lite> | 42, 43 |
+| bytes | 1.12.1 | MIT | <https://github.com/tokio-rs/bytes> | 44 |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 | <https://github.com/rust-lang/cfg-if> | 1, 27 |
+| chacha20 | 0.10.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/stream-ciphers> | 1, 8 |
+| chacha20poly1305 | 0.11.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/AEADs> | 1, 8 |
+| cipher | 0.5.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 45 |
+| cmov | 0.5.4 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 46 |
+| compression-codecs | 0.4.48 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 18 |
+| compression-core | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/Nullus157/async-compression> | 1, 18 |
+| const-oid | 0.10.2 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 47 |
+| constant_time_eq | 0.4.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | <https://github.com/cesarb/constant_time_eq> | 1, 48, 49 |
+| cookie | 0.18.3 | MIT OR Apache-2.0 | <https://github.com/SergioBenitez/cookie-rs> | 50, 51 |
 | cookie-factory | 0.3.3 | MIT | <https://github.com/rust-bakery/cookie-factory> | None in package |
-| core_detect | 1.0.0 | MIT/Apache-2.0 | <https://github.com/thomcc/core_detect> | 1, 54 |
-| cpubits | 0.1.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 55 |
-| cpufeatures | 0.2.17 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 56 |
-| cpufeatures | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 49 |
-| crc | 3.4.0 | MIT OR Apache-2.0 | <https://github.com/mrhooray/crc-rs.git> | 57, 58 |
+| core_detect | 1.0.0 | MIT/Apache-2.0 | <https://github.com/thomcc/core_detect> | 1, 52 |
+| cpubits | 0.1.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 53 |
+| cpufeatures | 0.2.17 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 54 |
+| cpufeatures | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 47 |
+| crc | 3.4.0 | MIT OR Apache-2.0 | <https://github.com/mrhooray/crc-rs.git> | 55, 56 |
 | crc-catalog | 2.5.0 | MIT OR Apache-2.0 | <https://github.com/akhilles/crc-catalog.git> | None in package |
-| crc32fast | 1.5.4 | MIT OR Apache-2.0 | <https://github.com/srijs/rust-crc32fast> | 1, 59 |
-| crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | 1, 60 |
-| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | 1, 60 |
-| crypto-common | 0.1.6 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 61 |
-| crypto-common | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 62 |
-| ctr | 0.10.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/block-modes> | 1, 63 |
-| ctutils | 0.4.7 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 64 |
-| curve25519-dalek | 4.1.3 | BSD-3-Clause | <https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek> | 65 |
-| data-encoding | 2.11.1 | MIT | <https://github.com/ia0/data-encoding> | 66 |
+| crc32fast | 1.5.4 | MIT OR Apache-2.0 | <https://github.com/srijs/rust-crc32fast> | 1, 57 |
+| crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | 1, 58 |
+| crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | <https://github.com/crossbeam-rs/crossbeam> | 1, 58 |
+| crypto-bigint | 0.7.12 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/crypto-bigint> | 1, 13 |
+| crypto-common | 0.1.6 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 59 |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 60 |
+| ctr | 0.10.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/block-modes> | 1, 61 |
+| ctutils | 0.4.9 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 62 |
+| curve25519-dalek | 5.1.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek> | 63 |
+| data-encoding | 2.11.1 | MIT | <https://github.com/ia0/data-encoding> | 64 |
 | debugid | 0.8.0 | Apache-2.0 | <https://github.com/getsentry/rust-debugid> | 1 |
-| der-parser | 9.0.0 | MIT/Apache-2.0 | <https://github.com/rusticata/der-parser.git> | 1, 18 |
-| deranged | 0.5.9 | MIT OR Apache-2.0 | <https://github.com/jhpratt/deranged> | 67, 68 |
-| digest | 0.10.7 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 69 |
-| digest | 0.11.3 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 70 |
-| dotenvy | 0.15.7 | MIT | <https://github.com/allan2/dotenvy> | 71 |
-| either | 1.19.0 | MIT OR Apache-2.0 | <https://github.com/rayon-rs/either> | 1, 72 |
-| encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause | <https://github.com/hsivonen/encoding_rs> | 73, 1, 74, 75 |
-| encoding_rs_io | 0.1.8 | MIT OR Apache-2.0 | <https://github.com/BurntSushi/encoding_rs_io> | 76, 1, 41 |
-| equivalent | 1.0.3 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/equivalent> | 1, 77 |
-| errno | 0.3.14 | MIT OR Apache-2.0 | <https://github.com/lambda-fairy/rust-errno> | 1, 78 |
+| der | 0.8.3 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 47 |
+| der-parser | 9.0.0 | MIT/Apache-2.0 | <https://github.com/rusticata/der-parser.git> | 1, 17 |
+| deranged | 0.5.9 | MIT OR Apache-2.0 | <https://github.com/jhpratt/deranged> | 65, 66 |
+| digest | 0.10.7 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 67 |
+| digest | 0.11.3 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 68 |
+| dotenvy | 0.15.7 | MIT | <https://github.com/allan2/dotenvy> | 69 |
+| either | 1.19.0 | MIT OR Apache-2.0 | <https://github.com/rayon-rs/either> | 1, 70 |
+| elliptic-curve | 0.14.3 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/traits> | 1, 71 |
+| encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause | <https://github.com/hsivonen/encoding_rs> | 72, 1, 73, 74 |
+| encoding_rs_io | 0.1.8 | MIT OR Apache-2.0 | <https://github.com/BurntSushi/encoding_rs_io> | 75, 1, 42 |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/equivalent> | 1, 76 |
+| errno | 0.3.14 | MIT OR Apache-2.0 | <https://github.com/lambda-fairy/rust-errno> | 1, 77 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT | <https://github.com/smol-rs/event-listener> | 1, 5 |
-| fdeflate | 0.3.7 | MIT OR Apache-2.0 | <https://github.com/image-rs/fdeflate> | 1, 79 |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | <https://github.com/image-rs/fdeflate> | 1, 78 |
+| ff | 0.14.0 | MIT/Apache-2.0 | <https://github.com/zkcrypto/ff> | 1, 79 |
 | findshlibs | 0.10.2 | MIT OR Apache-2.0 | <https://github.com/gimli-rs/findshlibs> | 1, 80 |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | <https://github.com/rust-lang/flate2-rs> | 1, 81 |
-| fluent | 0.16.1 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
-| fluent-bundle | 0.15.3 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
+| fluent | 0.17.0 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
+| fluent-bundle | 0.16.0 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
 | fluent-langneg | 0.13.1 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-langneg-rs> | None in package |
-| fluent-syntax | 0.11.1 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
+| fluent-syntax | 0.12.0 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
 | foldhash | 0.2.0 | Zlib | <https://github.com/orlp/foldhash> | 84 |
 | foreign-types | 0.3.2 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | 1, 85 |
 | foreign-types-shared | 0.1.1 | MIT/Apache-2.0 | <https://github.com/sfackler/foreign-types> | 1, 85 |
@@ -123,243 +125,251 @@ The last column gives the numbers of the license texts further down. "None in pa
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/futures-rs> | 87, 88 |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/futures-rs> | 87, 88 |
 | generic-array | 0.14.9 | MIT | <https://github.com/fizyk20/generic-array.git> | 91 |
-| getopts | 0.2.24 | MIT OR Apache-2.0 | <https://github.com/rust-lang/getopts> | 1, 33 |
-| getrandom | 0.2.17 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> | 92, 93 |
-| getrandom | 0.3.4 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> | 92, 94 |
-| getrandom | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> | 92, 95 |
-| ghash | 0.6.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 9 |
+| getopts | 0.2.24 | MIT OR Apache-2.0 | <https://github.com/rust-lang/getopts> | 1, 34 |
+| getrandom | 0.3.4 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> | 92, 93 |
+| getrandom | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/rust-random/getrandom> | 92, 94 |
+| ghash | 0.6.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 8 |
 | gimli | 0.34.0 | MIT OR Apache-2.0 | <https://github.com/gimli-rs/gimli> | 1, 80 |
-| granit-parser | 2.0.0 | MIT OR Apache-2.0 | <https://github.com/bourumir-wyngs/granit-parser> | 96 |
-| half | 2.7.1 | MIT OR Apache-2.0 | <https://github.com/VoidStarKat/half-rs> | 1, 79 |
+| granit-parser | 2.0.0 | MIT OR Apache-2.0 | <https://github.com/bourumir-wyngs/granit-parser> | 95 |
+| group | 0.14.0 | MIT/Apache-2.0 | <https://github.com/zkcrypto/group> | 96, 1, 5 |
+| half | 2.7.1 | MIT OR Apache-2.0 | <https://github.com/VoidStarKat/half-rs> | 1, 78 |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/hashbrown> | 1, 97 |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/hashbrown> | 1, 97 |
 | hashlink | 0.11.1 | MIT OR Apache-2.0 | <https://github.com/djc/hashlink> | 1, 98 |
 | hex | 0.4.3 | MIT OR Apache-2.0 | <https://github.com/KokaKiwi/rust-hex> | 1, 99 |
-| hkdf | 0.12.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/KDFs/> | 1, 100 |
 | hkdf | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/KDFs/> | 1, 100 |
-| hmac | 0.12.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/MACs> | 1, 69 |
-| hmac | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/MACs> | 1, 69 |
+| hmac | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/MACs> | 1, 67 |
 | hostname | 0.4.2 | MIT | <https://github.com/djc/hostname> | 101 |
-| http | 1.5.0 | MIT OR Apache-2.0 | <https://github.com/hyperium/http> | 102, 103 |
-| http-body | 1.1.0 | MIT | <https://github.com/hyperium/http-body> | 104 |
-| http-body-util | 0.1.5 | MIT | <https://github.com/hyperium/http-body> | 104 |
-| http-range-header | 0.4.2 | MIT | <https://github.com/MarcusGrass/parse-range-headers> | 105 |
-| httparse | 1.10.1 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/httparse> | 1, 106 |
-| httpdate | 1.0.3 | MIT OR Apache-2.0 | <https://github.com/pyfisch/httpdate> | 1, 107 |
-| hybrid-array | 0.4.15 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hybrid-array> | 1, 48 |
-| hyper | 1.12.0 | MIT | <https://github.com/hyperium/hyper> | 108 |
-| hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/hyper-rustls> | 1, 109, 110 |
-| hyper-util | 0.1.21 | MIT | <https://github.com/hyperium/hyper-util> | 111 |
-| i18n-embed | 0.15.4 | MIT | <https://github.com/kellpossible/cargo-i18n/tree/master/i18n-embed> | 112 |
-| icu_collections | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_locale_core | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_normalizer | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_normalizer_data | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_properties | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_properties_data | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| icu_provider | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| idna | 1.1.0 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | 1, 114 |
-| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | <https://github.com/hsivonen/idna_adapter> | 1, 115 |
-| image | 0.25.10 | MIT OR Apache-2.0 | <https://github.com/image-rs/image> | 1, 79 |
-| image-webp | 0.2.4 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-webp> | 1, 79 |
-| indexmap | 2.14.2 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/indexmap> | 1, 116 |
-| inout | 0.1.4 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 117 |
-| inout | 0.2.5 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 118 |
+| hpke | 0.15.3 | MIT/Apache-2.0 | <https://github.com/rozbb/rust-hpke> | 102, 103 |
+| http | 1.5.0 | MIT OR Apache-2.0 | <https://github.com/hyperium/http> | 104, 105 |
+| http-body | 1.1.0 | MIT | <https://github.com/hyperium/http-body> | 106 |
+| http-body-util | 0.1.5 | MIT | <https://github.com/hyperium/http-body> | 106 |
+| http-range-header | 0.4.2 | MIT | <https://github.com/MarcusGrass/parse-range-headers> | 107 |
+| httparse | 1.10.1 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/httparse> | 1, 108 |
+| httpdate | 1.0.3 | MIT OR Apache-2.0 | <https://github.com/pyfisch/httpdate> | 1, 109 |
+| hybrid-array | 0.4.15 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hybrid-array> | 1, 46 |
+| hyper | 1.12.0 | MIT | <https://github.com/hyperium/hyper> | 110 |
+| hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/hyper-rustls> | 1, 111, 112 |
+| hyper-util | 0.1.21 | MIT | <https://github.com/hyperium/hyper-util> | 113 |
+| i18n-embed | 0.16.0 | MIT | <https://github.com/kellpossible/cargo-i18n/tree/master/i18n-embed> | 114 |
+| icu_collections | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_locale_core | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_normalizer | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_normalizer_data | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_properties | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_properties_data | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| icu_provider | 2.4.0 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| idna | 1.1.0 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | 1, 116 |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | <https://github.com/hsivonen/idna_adapter> | 1, 117 |
+| image | 0.25.10 | MIT OR Apache-2.0 | <https://github.com/image-rs/image> | 1, 78 |
+| image-webp | 0.2.4 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-webp> | 1, 78 |
+| indexmap | 2.14.2 | Apache-2.0 OR MIT | <https://github.com/indexmap-rs/indexmap> | 1, 118 |
+| inout | 0.2.5 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 119 |
 | intl-memoizer | 0.5.3 | Apache-2.0 OR MIT | <https://github.com/projectfluent/fluent-rs> | 82, 83 |
 | intl_pluralrules | 7.0.2 | Apache-2.0/MIT | <https://github.com/zbraniecki/pluralrules> | None in package |
 | io_tee | 0.1.1 | MIT OR Apache-2.0 | <https://github.com/TheOnlyMrCat/io_tee> | None in package |
-| ipnet | 2.12.2 | MIT OR Apache-2.0 | <https://github.com/krisprice/ipnet> | 119, 120 |
+| ipnet | 2.12.2 | MIT OR Apache-2.0 | <https://github.com/krisprice/ipnet> | 120, 121 |
 | itoa | 1.0.18 | MIT OR Apache-2.0 | <https://github.com/dtolnay/itoa> | 1, 5 |
-| jiff | 0.2.38 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 40, 41, 42 |
-| jiff-core | 0.1.1 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 40, 41, 42 |
-| jiff-sqlx | 0.2.0 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 40, 41, 42 |
-| jiff-tzdb | 0.1.9 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 40, 41, 42 |
+| jiff | 0.2.38 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 41, 42, 43 |
+| jiff-core | 0.1.1 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 41, 42, 43 |
+| jiff-sqlx | 0.2.0 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 41, 42, 43 |
+| jiff-tzdb | 0.1.9 | Unlicense OR MIT | <https://github.com/BurntSushi/jiff> | 41, 42, 43 |
+| keccak | 0.2.2 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/sponges> | 1, 122 |
+| kem | 0.3.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/traits> | 123, 60 |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang-nursery/lazy-static.rs> | 1, 5 |
-| libc | 0.2.191 | MIT OR Apache-2.0 | <https://github.com/rust-lang/libc> | 1, 121 |
-| litemap | 0.8.3 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| lock_api | 0.4.14 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 122 |
-| log | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/log> | 1, 33 |
-| matchers | 0.2.0 | MIT | <https://github.com/hawkw/matchers> | 123 |
-| matchit | 0.8.4 | MIT AND BSD-3-Clause | <https://github.com/ibraheemdev/matchit> | 124, 125 |
-| md-5 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 126 |
-| memchr | 2.8.3 | Unlicense OR MIT | <https://github.com/BurntSushi/memchr> | 40, 41, 42 |
-| mime | 0.3.17 | MIT OR Apache-2.0 | <https://github.com/hyperium/mime> | 1, 127 |
-| mime_guess | 2.0.5 | MIT | <https://github.com/abonander/mime_guess> | 128 |
-| minimal-lexical | 0.2.1 | MIT/Apache-2.0 | <https://github.com/Alexhuszagh/minimal-lexical> | 1, 5, 129 |
-| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | 130, 1, 131 |
-| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | 130, 1, 131 |
-| mio | 1.2.4 | MIT | <https://github.com/tokio-rs/mio> | 132 |
-| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/moxcms.git> | 133, 134 |
-| multer | 3.1.0 | MIT | <https://github.com/rwf2/multer> | 135 |
-| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | <https://github.com/paritytech/nohash-hasher> | 1, 136 |
-| nom | 7.1.3 | MIT | <https://github.com/Geal/nom> | 137 |
-| nu-ansi-term | 0.50.3 | MIT | <https://github.com/nushell/nu-ansi-term> | 138 |
-| num-bigint | 0.4.8 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-bigint> | 1, 33 |
-| num-conv | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/jhpratt/num-conv> | 1, 139 |
-| num-integer | 0.1.47 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-integer> | 1, 33 |
-| num-traits | 0.2.19 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-traits> | 1, 33 |
-| object | 0.40.0 | Apache-2.0 OR MIT | <https://github.com/gimli-rs/object> | 1, 140 |
-| oid-registry | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rusticata/oid-registry.git> | 1, 18 |
+| libc | 0.2.191 | MIT OR Apache-2.0 | <https://github.com/rust-lang/libc> | 1, 124 |
+| litemap | 0.8.3 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| lock_api | 0.4.14 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 125 |
+| log | 0.4.34 | MIT OR Apache-2.0 | <https://github.com/rust-lang/log> | 1, 34 |
+| matchers | 0.2.0 | MIT | <https://github.com/hawkw/matchers> | 126 |
+| matchit | 0.8.4 | MIT AND BSD-3-Clause | <https://github.com/ibraheemdev/matchit> | 127, 128 |
+| md-5 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 129 |
+| memchr | 2.8.3 | Unlicense OR MIT | <https://github.com/BurntSushi/memchr> | 41, 42, 43 |
+| mime | 0.3.17 | MIT OR Apache-2.0 | <https://github.com/hyperium/mime> | 1, 130 |
+| mime_guess | 2.0.5 | MIT | <https://github.com/abonander/mime_guess> | 131 |
+| minimal-lexical | 0.2.1 | MIT/Apache-2.0 | <https://github.com/Alexhuszagh/minimal-lexical> | 1, 5, 132 |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | 133, 1, 134 |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | <https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide> | 133, 1, 134 |
+| mio | 1.2.4 | MIT | <https://github.com/tokio-rs/mio> | 135 |
+| ml-kem | 0.3.7 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/KEMs> | 1, 136 |
+| module-lattice | 0.2.7 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/KEMs> | 1, 136 |
+| moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/moxcms.git> | 137, 138 |
+| multer | 3.1.0 | MIT | <https://github.com/rwf2/multer> | 139 |
+| nohash-hasher | 0.2.0 | Apache-2.0 OR MIT | <https://github.com/paritytech/nohash-hasher> | 1, 140 |
+| nom | 7.1.3 | MIT | <https://github.com/Geal/nom> | 141 |
+| nom | 8.0.0 | MIT | <https://github.com/rust-bakery/nom> | 141 |
+| nu-ansi-term | 0.50.3 | MIT | <https://github.com/nushell/nu-ansi-term> | 142 |
+| num-bigint | 0.4.8 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-bigint> | 1, 34 |
+| num-conv | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/jhpratt/num-conv> | 1, 143 |
+| num-integer | 0.1.47 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-integer> | 1, 34 |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 | <https://github.com/rust-num/num-traits> | 1, 34 |
+| object | 0.40.0 | Apache-2.0 OR MIT | <https://github.com/gimli-rs/object> | 1, 144 |
+| oid-registry | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rusticata/oid-registry.git> | 1, 17 |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | <https://github.com/matklad/once_cell> | 1, 5 |
-| opaque-debug | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 141 |
-| openssl | 0.10.81 | Apache-2.0 | <https://github.com/rust-openssl/rust-openssl> | 142, 1 |
-| openssl-probe | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/rustls/openssl-probe> | 1, 28 |
-| openssl-sys | 0.9.117 | MIT | <https://github.com/rust-openssl/rust-openssl> | 28 |
-| parking | 2.2.1 | Apache-2.0 OR MIT | <https://github.com/smol-rs/parking> | 1, 5, 143 |
-| parking_lot | 0.12.5 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 122 |
-| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 122 |
-| password-hash | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 144 |
-| pbkdf2 | 0.12.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes/tree/master/pbkdf2> | 1, 145 |
-| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | 1, 114 |
-| phc | 0.6.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 14 |
+| openssl | 0.10.81 | Apache-2.0 | <https://github.com/rust-openssl/rust-openssl> | 145, 1 |
+| openssl-probe | 0.2.2 | MIT OR Apache-2.0 | <https://github.com/rustls/openssl-probe> | 1, 27 |
+| openssl-sys | 0.9.117 | MIT | <https://github.com/rust-openssl/rust-openssl> | 27 |
+| p256 | 0.14.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 71 |
+| p384 | 0.14.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 146 |
+| p521 | 0.14.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 71 |
+| parking | 2.2.1 | Apache-2.0 OR MIT | <https://github.com/smol-rs/parking> | 1, 5, 147 |
+| parking_lot | 0.12.5 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 125 |
+| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | <https://github.com/Amanieu/parking_lot> | 1, 125 |
+| password-hash | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 71 |
+| pbkdf2 | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes> | 1, 148 |
+| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url/> | 1, 116 |
+| phc | 0.6.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 13 |
 | pin-project | 1.2.0 | Apache-2.0 OR MIT | <https://github.com/taiki-e/pin-project> | 1, 5 |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | <https://github.com/taiki-e/pin-project-lite> | 1, 5 |
-| png | 0.18.1 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-png> | 1, 146 |
-| poly1305 | 0.8.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 147 |
-| polyval | 0.7.3 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 9 |
-| potential_utf | 0.1.6 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| powerfmt | 0.2.1 | MIT OR Apache-2.0 | <https://github.com/jhpratt/powerfmt> | 148, 149 |
-| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | <https://github.com/cryptocorrosion/cryptocorrosion> | 150, 151 |
-| pulldown-cmark | 0.13.6 | MIT | <https://github.com/raphlinus/pulldown-cmark> | 152 |
-| pulldown-cmark-escape | 0.11.0 | MIT | <https://github.com/raphlinus/pulldown-cmark> | 152 |
-| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/pxfm> | 133, 134 |
-| quick-error | 2.0.1 | MIT/Apache-2.0 | <http://github.com/tailhook/quick-error> | 1, 153 |
-| rand | 0.10.3 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand | 0.8.8 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand | 0.9.5 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand_chacha | 0.3.1 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand_core | 0.10.1 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand_core> | 156, 92, 157 |
-| rand_core | 0.6.4 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| rand_core | 0.9.5 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 154, 92, 155 |
-| regex | 1.13.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 33 |
-| regex-automata | 0.4.18 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 33 |
-| regex-syntax | 0.8.11 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 33, 158 |
-| reqwest | 0.13.5 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/reqwest> | 159, 160 |
-| rust-embed | 8.14.0 | MIT | <https://pyrossh.dev/repos/rust-embed> | 161 |
-| rust-embed-utils | 8.14.0 | MIT | <https://pyrossh.dev/repos/rust-embed> | 161 |
-| rustc-demangle | 0.1.28 | MIT/Apache-2.0 | <https://github.com/rust-lang/rustc-demangle> | 1, 28 |
-| rustc-hash | 1.1.0 | Apache-2.0/MIT | <https://github.com/rust-lang-nursery/rustc-hash> | 1, 5 |
+| png | 0.18.1 | MIT OR Apache-2.0 | <https://github.com/image-rs/image-png> | 1, 149 |
+| poly1305 | 0.9.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 150 |
+| polyval | 0.7.3 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/universal-hashes> | 1, 8 |
+| potential_utf | 0.1.6 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| powerfmt | 0.2.1 | MIT OR Apache-2.0 | <https://github.com/jhpratt/powerfmt> | 151, 152 |
+| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | <https://github.com/cryptocorrosion/cryptocorrosion> | 153, 154 |
+| primefield | 0.14.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 136 |
+| primeorder | 0.14.0 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 155 |
+| pulldown-cmark | 0.13.6 | MIT | <https://github.com/raphlinus/pulldown-cmark> | 156 |
+| pulldown-cmark-escape | 0.11.0 | MIT | <https://github.com/raphlinus/pulldown-cmark> | 156 |
+| pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | <https://github.com/awxkee/pxfm> | 137, 138 |
+| quick-error | 2.0.1 | MIT/Apache-2.0 | <http://github.com/tailhook/quick-error> | 1, 157 |
+| rand | 0.10.3 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 158, 92, 159 |
+| rand | 0.9.5 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 158, 92, 159 |
+| rand_chacha | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 158, 92, 159 |
+| rand_core | 0.10.1 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand_core> | 160, 92, 161 |
+| rand_core | 0.9.5 | MIT OR Apache-2.0 | <https://github.com/rust-random/rand> | 158, 92, 159 |
+| regex | 1.13.1 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 34 |
+| regex-automata | 0.4.18 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 34 |
+| regex-syntax | 0.8.11 | MIT OR Apache-2.0 | <https://github.com/rust-lang/regex> | 1, 34, 162 |
+| reqwest | 0.13.5 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/reqwest> | 163, 164 |
+| rust-embed | 8.14.0 | MIT | <https://pyrossh.dev/repos/rust-embed> | 165 |
+| rust-embed-utils | 8.14.0 | MIT | <https://pyrossh.dev/repos/rust-embed> | 165 |
+| rustc-demangle | 0.1.28 | MIT/Apache-2.0 | <https://github.com/rust-lang/rustc-demangle> | 1, 27 |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | <https://github.com/rust-lang/rustc-hash> | 1, 5 |
-| rusticata-macros | 4.1.0 | MIT/Apache-2.0 | <https://github.com/rusticata/rusticata-macros.git> | 1, 18 |
-| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls> | 1, 109, 110 |
-| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls-native-certs> | 162, 1, 109, 110 |
-| rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | <https://github.com/rustls/pki-types> | 163, 164 |
-| rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rustls/rustls-platform-verifier> | 1, 165 |
-| rustls-webpki | 0.103.16 | ISC | <https://github.com/rustls/webpki> | 166 |
-| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | <https://github.com/dtolnay/ryu> | 1, 167 |
-| salsa20 | 0.10.2 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/stream-ciphers> | 1, 168 |
-| same-file | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> | 40, 169, 42 |
-| scopeguard | 1.2.0 | MIT OR Apache-2.0 | <https://github.com/bluss/scopeguard> | 1, 170 |
-| scrypt | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes/tree/master/scrypt> | 1, 171 |
-| secrecy | 0.10.3 | Apache-2.0 OR MIT | <https://github.com/iqlusioninc/crates/tree/main/secrecy> | 1, 172 |
-| self_cell | 0.10.3 | Apache-2.0 | <https://github.com/Voultapher/self_cell> | 1 |
+| rusticata-macros | 4.1.0 | MIT/Apache-2.0 | <https://github.com/rusticata/rusticata-macros.git> | 1, 17 |
+| rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls> | 1, 111, 112 |
+| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | <https://github.com/rustls/rustls-native-certs> | 166, 1, 111, 112 |
+| rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | <https://github.com/rustls/pki-types> | 167, 168 |
+| rustls-platform-verifier | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/rustls/rustls-platform-verifier> | 1, 169 |
+| rustls-webpki | 0.103.16 | ISC | <https://github.com/rustls/webpki> | 170 |
+| ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 | <https://github.com/dtolnay/ryu> | 1, 171 |
+| salsa20 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/stream-ciphers> | 1, 172 |
+| same-file | 1.0.6 | Unlicense/MIT | <https://github.com/BurntSushi/same-file> | 41, 173, 43 |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 | <https://github.com/bluss/scopeguard> | 1, 174 |
+| scrypt | 0.12.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/password-hashes> | 1, 13 |
+| sec1 | 0.8.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/formats> | 1, 13 |
+| secrecy | 0.10.3 | Apache-2.0 OR MIT | <https://github.com/iqlusioninc/crates/tree/main/secrecy> | 1, 175 |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | <https://github.com/Voultapher/self_cell> | 1 |
-| sentry | 0.49.3 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-backtrace | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-contexts | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-core | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-debug-images | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-panic | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-tracing | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
-| sentry-types | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 173 |
+| sentry | 0.49.3 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-backtrace | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-contexts | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-core | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-debug-images | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-panic | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-tracing | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
+| sentry-types | 0.49.5 | MIT | <https://github.com/getsentry/sentry-rust> | 176 |
 | serde | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | 1, 5 |
 | serde-saphyr | 2.0.0 | MIT OR Apache-2.0 | <https://github.com/bourumir-wyngs/serde-saphyr> | 1, 5 |
-| serde_cbor_2 | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/kanidm/cbor> | 1, 174 |
+| serde_cbor_2 | 0.13.0 | MIT OR Apache-2.0 | <https://github.com/kanidm/cbor> | 1, 177 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 | <https://github.com/serde-rs/serde> | 1, 5 |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | <https://github.com/serde-rs/json> | 1, 5 |
 | serde_path_to_error | 0.1.20 | MIT OR Apache-2.0 | <https://github.com/dtolnay/path-to-error> | 1, 5 |
-| serde_spanned | 0.6.9 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 12 |
-| serde_urlencoded | 0.7.1 | MIT/Apache-2.0 | <https://github.com/nox/serde_urlencoded> | 1, 175 |
-| sha1 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 126 |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 176 |
-| sha2 | 0.11.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 126 |
-| sharded-slab | 0.1.7 | MIT | <https://github.com/hawkw/sharded-slab> | 123 |
-| signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | <https://github.com/vorner/signal-hook> | 1, 177 |
-| simd-adler32 | 0.3.10 | MIT | <https://github.com/mcountryman/simd-adler32> | 178 |
-| simdutf8 | 0.1.5 | MIT OR Apache-2.0 | <https://github.com/rusticstuff/simdutf8> | 1, 79 |
-| slab | 0.4.12 | MIT | <https://github.com/tokio-rs/slab> | 179 |
-| smallvec | 1.16.4 | MIT OR Apache-2.0 | <https://github.com/servo/rust-smallvec> | 1, 180 |
-| socket2 | 0.6.5 | MIT OR Apache-2.0 | <https://github.com/rust-lang/socket2> | 1, 28 |
-| spin | 0.9.9 | MIT | <https://github.com/mvdnes/spin-rs.git> | 181 |
-| sqlx | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 182, 183 |
-| sqlx-core | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 184, 185 |
-| sqlx-postgres | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 184, 185 |
-| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | <https://github.com/storyyeller/stable_deref_trait> | 1, 186 |
-| stringprep | 0.1.5 | MIT/Apache-2.0 | <https://github.com/sfackler/rust-stringprep> | 1, 187 |
-| subtle | 2.6.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/subtle> | 188 |
+| serde_spanned | 0.6.9 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 11 |
+| serde_urlencoded | 0.7.1 | MIT/Apache-2.0 | <https://github.com/nox/serde_urlencoded> | 1, 178 |
+| sha1 | 0.11.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 129 |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 179 |
+| sha2 | 0.11.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 129 |
+| sha3 | 0.12.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/hashes> | 1, 180 |
+| shake | 0.1.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/XOFs> | 1, 181 |
+| sharded-slab | 0.1.7 | MIT | <https://github.com/hawkw/sharded-slab> | 126 |
+| signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | <https://github.com/vorner/signal-hook> | 1, 182 |
+| simd-adler32 | 0.3.10 | MIT | <https://github.com/mcountryman/simd-adler32> | 183 |
+| simdutf8 | 0.1.5 | MIT OR Apache-2.0 | <https://github.com/rusticstuff/simdutf8> | 1, 78 |
+| slab | 0.4.12 | MIT | <https://github.com/tokio-rs/slab> | 184 |
+| smallvec | 1.16.4 | MIT OR Apache-2.0 | <https://github.com/servo/rust-smallvec> | 1, 185 |
+| socket2 | 0.6.5 | MIT OR Apache-2.0 | <https://github.com/rust-lang/socket2> | 1, 27 |
+| spin | 0.9.9 | MIT | <https://github.com/mvdnes/spin-rs.git> | 186 |
+| sponge-cursor | 0.1.0 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/utils> | 1, 181 |
+| sqlx | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 187, 188 |
+| sqlx-core | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 189, 190 |
+| sqlx-postgres | 0.9.0 | MIT OR Apache-2.0 | <https://github.com/launchbadge/sqlx> | 189, 190 |
+| stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | <https://github.com/storyyeller/stable_deref_trait> | 1, 191 |
+| stringprep | 0.1.5 | MIT/Apache-2.0 | <https://github.com/sfackler/rust-stringprep> | 1, 192 |
+| subtle | 2.6.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/subtle> | 193 |
 | sync_wrapper | 1.0.2 | Apache-2.0 | <https://github.com/Actyx/sync_wrapper> | 1 |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> | 1, 5 |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | <https://github.com/dtolnay/thiserror> | 1, 5 |
-| thread_local | 1.1.10 | MIT OR Apache-2.0 | <https://github.com/Amanieu/thread_local-rs> | 1, 122 |
-| time | 0.3.55 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | 1, 189 |
-| time-core | 0.1.9 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | 1, 189 |
-| tinystr | 0.8.5 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/tinyvec> | 1, 5, 39 |
-| tokio | 1.53.3 | MIT | <https://github.com/tokio-rs/tokio> | 190 |
-| tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | <https://github.com/rustls/tokio-rustls> | 191, 192 |
-| tokio-stream | 0.1.19 | MIT | <https://github.com/tokio-rs/tokio> | 190 |
-| tokio-util | 0.7.20 | MIT | <https://github.com/tokio-rs/tokio> | 190 |
-| toml | 0.8.23 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 12 |
-| toml_datetime | 0.6.11 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 12 |
-| toml_edit | 0.22.27 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 12 |
-| toml_write | 0.1.2 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 12 |
-| totp-rs | 6.0.0 | MIT | <https://github.com/constantoine/totp-rs> | 193 |
-| tower | 0.5.3 | MIT | <https://github.com/tower-rs/tower> | 194 |
-| tower-http | 0.6.11 | MIT | <https://github.com/tower-rs/tower-http> | 195 |
-| tower-http | 0.7.1 | MIT | <https://github.com/tower-rs/tower-http> | 195 |
-| tower-layer | 0.3.3 | MIT | <https://github.com/tower-rs/tower> | 194 |
-| tower-service | 0.3.3 | MIT | <https://github.com/tower-rs/tower> | 194 |
-| tracing | 0.1.44 | MIT | <https://github.com/tokio-rs/tracing> | 196 |
-| tracing-core | 0.1.36 | MIT | <https://github.com/tokio-rs/tracing> | 196, 181 |
-| tracing-log | 0.2.0 | MIT | <https://github.com/tokio-rs/tracing> | 196 |
-| tracing-serde | 0.2.0 | MIT | <https://github.com/tokio-rs/tracing> | 196 |
-| tracing-subscriber | 0.3.23 | MIT | <https://github.com/tokio-rs/tracing> | 196 |
-| try-lock | 0.2.5 | MIT | <https://github.com/seanmonstar/try-lock> | 197 |
-| type-map | 0.5.1 | MIT/Apache-2.0 | <https://github.com/kardeiz/type-map> | 198, 199 |
-| typenum | 1.20.1 | MIT OR Apache-2.0 | <https://github.com/paholg/typenum> | 200, 201, 202 |
-| uname | 0.1.1 | MIT/Apache-2.0 | <https://github.com/icorderi/rust-uname> | 203, 204 |
+| thread_local | 1.1.10 | MIT OR Apache-2.0 | <https://github.com/Amanieu/thread_local-rs> | 1, 125 |
+| time | 0.3.55 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | 1, 194 |
+| time-core | 0.1.9 | MIT OR Apache-2.0 | <https://github.com/time-rs/time> | 1, 194 |
+| tinystr | 0.8.5 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | <https://github.com/Lokathor/tinyvec> | 1, 5, 40 |
+| tokio | 1.53.3 | MIT | <https://github.com/tokio-rs/tokio> | 195 |
+| tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | <https://github.com/rustls/tokio-rustls> | 196, 197 |
+| tokio-stream | 0.1.19 | MIT | <https://github.com/tokio-rs/tokio> | 195 |
+| tokio-util | 0.7.20 | MIT | <https://github.com/tokio-rs/tokio> | 195 |
+| toml | 0.8.23 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 11 |
+| toml_datetime | 0.6.11 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 11 |
+| toml_edit | 0.22.27 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 11 |
+| toml_write | 0.1.2 | MIT OR Apache-2.0 | <https://github.com/toml-rs/toml> | 1, 11 |
+| totp-rs | 6.0.0 | MIT | <https://github.com/constantoine/totp-rs> | 198 |
+| tower | 0.5.3 | MIT | <https://github.com/tower-rs/tower> | 199 |
+| tower-http | 0.6.11 | MIT | <https://github.com/tower-rs/tower-http> | 200 |
+| tower-http | 0.7.1 | MIT | <https://github.com/tower-rs/tower-http> | 200 |
+| tower-layer | 0.3.3 | MIT | <https://github.com/tower-rs/tower> | 199 |
+| tower-service | 0.3.3 | MIT | <https://github.com/tower-rs/tower> | 199 |
+| tracing | 0.1.44 | MIT | <https://github.com/tokio-rs/tracing> | 201 |
+| tracing-core | 0.1.36 | MIT | <https://github.com/tokio-rs/tracing> | 201, 186 |
+| tracing-log | 0.2.0 | MIT | <https://github.com/tokio-rs/tracing> | 201 |
+| tracing-serde | 0.2.0 | MIT | <https://github.com/tokio-rs/tracing> | 201 |
+| tracing-subscriber | 0.3.23 | MIT | <https://github.com/tokio-rs/tracing> | 201 |
+| try-lock | 0.2.5 | MIT | <https://github.com/seanmonstar/try-lock> | 202 |
+| turboshake | 0.7.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/XOFs> | 1, 181 |
+| type-map | 0.5.1 | MIT/Apache-2.0 | <https://github.com/kardeiz/type-map> | 203, 204 |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | <https://github.com/paholg/typenum> | 205, 206, 207 |
+| uname | 0.1.1 | MIT/Apache-2.0 | <https://github.com/icorderi/rust-uname> | 208, 209 |
 | unic-langid | 0.9.6 | MIT OR Apache-2.0 | <https://github.com/zbraniecki/unic-locale> | 1, 5 |
 | unic-langid-impl | 0.9.6 | MIT OR Apache-2.0 | <https://github.com/zbraniecki/unic-locale> | 1, 5 |
-| unicase | 2.10.0 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/unicase> | 1, 108 |
-| unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | <https://github.com/servo/unicode-bidi> | 205, 1, 80 |
-| unicode-normalization | 0.1.24 | MIT/Apache-2.0 | <https://github.com/unicode-rs/unicode-normalization> | 206, 1, 80 |
-| unicode-properties | 0.1.4 | MIT/Apache-2.0 | <https://github.com/unicode-rs/unicode-properties> | 206, 1, 80 |
-| unicode-width | 0.2.3 | MIT OR Apache-2.0 | <https://github.com/unicode-rs/unicode-width> | 206, 1, 80 |
-| universal-hash | 0.5.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 207 |
-| universal-hash | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 208 |
-| untrusted | 0.9.0 | ISC | <https://github.com/briansmith/untrusted> | 209 |
-| url | 2.5.9 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | 1, 114 |
-| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf8_iter> | 210, 1, 74 |
-| utf_types | 1.0.0 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf_types> | 211, 1, 74 |
-| uuid | 1.28.0 | Apache-2.0 OR MIT | <https://github.com/uuid-rs/uuid> | 1, 212 |
-| walkdir | 2.5.0 | Unlicense/MIT | <https://github.com/BurntSushi/walkdir> | 40, 41, 42 |
-| want | 0.3.2 | MIT | <https://github.com/seanmonstar/want> | 213 |
+| unicase | 2.10.0 | MIT OR Apache-2.0 | <https://github.com/seanmonstar/unicase> | 1, 110 |
+| unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | <https://github.com/servo/unicode-bidi> | 210, 1, 80 |
+| unicode-normalization | 0.1.24 | MIT/Apache-2.0 | <https://github.com/unicode-rs/unicode-normalization> | 211, 1, 80 |
+| unicode-properties | 0.1.4 | MIT/Apache-2.0 | <https://github.com/unicode-rs/unicode-properties> | 211, 1, 80 |
+| unicode-width | 0.2.3 | MIT OR Apache-2.0 | <https://github.com/unicode-rs/unicode-width> | 211, 1, 80 |
+| universal-hash | 0.6.1 | MIT OR Apache-2.0 | <https://github.com/RustCrypto/traits> | 1, 212 |
+| untrusted | 0.9.0 | ISC | <https://github.com/briansmith/untrusted> | 213 |
+| url | 2.5.9 | MIT OR Apache-2.0 | <https://github.com/servo/rust-url> | 1, 116 |
+| utf8_iter | 1.1.0 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf8_iter> | 214, 1, 73 |
+| utf_types | 1.0.0 | Apache-2.0 OR MIT | <https://github.com/hsivonen/utf_types> | 215, 1, 73 |
+| uuid | 1.28.0 | Apache-2.0 OR MIT | <https://github.com/uuid-rs/uuid> | 1, 216 |
+| walkdir | 2.5.0 | Unlicense/MIT | <https://github.com/BurntSushi/walkdir> | 41, 42, 43 |
+| want | 0.3.2 | MIT | <https://github.com/seanmonstar/want> | 217 |
 | webauthn-attestation-ca | 0.5.5 | MPL-2.0 | <https://github.com/kanidm/webauthn-rs> | None in package |
 | webauthn-rs | 0.5.5 | MPL-2.0 | <https://github.com/kanidm/webauthn-rs> | None in package |
 | webauthn-rs-core | 0.5.5 | MPL-2.0 | <https://github.com/kanidm/webauthn-rs> | None in package |
 | webauthn-rs-proto | 0.5.5 | MPL-2.0 | <https://github.com/kanidm/webauthn-rs> | None in package |
-| webpki-roots | 1.0.11 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> | 214 |
-| whoami | 2.1.3 | Apache-2.0 OR BSL-1.0 OR MIT | <https://github.com/ardaku/whoami> | 1, 167, 79 |
+| webpki-roots | 1.0.11 | CDLA-Permissive-2.0 | <https://github.com/rustls/webpki-roots> | 218 |
+| whoami | 2.1.3 | Apache-2.0 OR BSL-1.0 OR MIT | <https://github.com/ardaku/whoami> | 1, 171, 78 |
 | winnow | 0.7.15 | MIT | <https://github.com/winnow-rs/winnow> | 5 |
-| writeable | 0.6.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| x25519-dalek | 2.0.1 | BSD-3-Clause | <https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek> | 215 |
-| x509-parser | 0.16.0 | MIT OR Apache-2.0 | <https://github.com/rusticata/x509-parser.git> | 1, 18 |
-| yoke | 0.8.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | <https://github.com/google/zerocopy> | 216, 217, 218 |
-| zerofrom | 0.1.8 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| zeroize | 1.9.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 219 |
-| zerotrie | 0.2.5 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
-| zerovec | 0.11.9 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 113 |
+| wnaf | 0.14.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/elliptic-curves> | 1, 219 |
+| writeable | 0.6.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| x-wing | 0.1.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/KEMs/tree/master/x-wing> | 1, 136 |
+| x25519-dalek | 3.0.0 | BSD-3-Clause | <https://github.com/dalek-cryptography/curve25519-dalek/tree/main/x25519-dalek> | 220 |
+| x509-parser | 0.16.0 | MIT OR Apache-2.0 | <https://github.com/rusticata/x509-parser.git> | 1, 17 |
+| yoke | 0.8.4 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| zerocopy | 0.8.63 | BSD-2-Clause OR Apache-2.0 OR MIT | <https://github.com/google/zerocopy> | 221, 222, 223 |
+| zerofrom | 0.1.8 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| zeroize | 1.9.1 | Apache-2.0 OR MIT | <https://github.com/RustCrypto/utils> | 1, 122 |
+| zerotrie | 0.2.5 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
+| zerovec | 0.11.9 | Unicode-3.0 | <https://github.com/unicode-org/icu4x> | 115 |
 | zmij | 1.0.23 | MIT | <https://github.com/dtolnay/zmij> | 5 |
-| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image> | 1, 220, 221 |
-| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg> | 1, 220, 221 |
+| zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image> | 1, 224, 225 |
+| zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | <https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg> | 1, 224, 225 |
 
 ## License texts
 
 ### Text 1
 
-From: addr2line 0.27.1, aead 0.5.2, aead 0.6.1, aes 0.9.3, aes-gcm 0.11.1, allocator-api2 0.2.21, anstyle 1.0.14, arc-swap 1.9.5, argon2 0.6.0, asn1-rs 0.6.2, async-compression 0.4.52, atomic-waker 1.1.2, backtrace 0.3.77, base32 0.5.1, base64 0.21.7, base64 0.22.1, base64 0.23.1, base64ct 1.8.3, bitflags 2.13.2, blake2 0.11.0, block-buffer 0.10.4, block-buffer 0.12.1, bytemuck 1.25.2, cfg-if 1.0.5, chacha20 0.10.2, chacha20 0.9.1, chacha20poly1305 0.10.1, cipher 0.4.4, cipher 0.5.2, cmov 0.5.4, compression-codecs 0.4.48, compression-core 0.4.34, const-oid 0.10.2, constant_time_eq 0.4.2, core_detect 1.0.0, cpubits 0.1.1, cpufeatures 0.2.17, cpufeatures 0.3.1, crc32fast 1.5.4, crossbeam-queue 0.3.14, crossbeam-utils 0.8.23, crypto-common 0.1.6, crypto-common 0.2.2, ctr 0.10.1, ctutils 0.4.7, debugid 0.8.0, der-parser 9.0.0, digest 0.10.7, digest 0.11.3, either 1.19.0, encoding_rs 0.8.42, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.14, event-listener 5.4.2, fdeflate 0.3.7, findshlibs 0.10.2, flate2 1.1.11, foreign-types 0.3.2, foreign-types-shared 0.1.1, form_urlencoded 1.2.3, getopts 0.2.24, ghash 0.6.0, gimli 0.34.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.1, hashlink 0.11.1, hex 0.4.3, hkdf 0.12.4, hkdf 0.13.0, hmac 0.12.1, hmac 0.13.0, httparse 1.10.1, httpdate 1.0.3, hybrid-array 0.4.15, hyper-rustls 0.27.10, idna 1.1.0, idna_adapter 1.2.2, image 0.25.10, image-webp 0.2.4, indexmap 2.14.2, inout 0.1.4, inout 0.2.5, itoa 1.0.18, lazy_static 1.5.1, libc 0.2.191, lock_api 0.4.14, log 0.4.34, md-5 0.11.0, mime 0.3.17, minimal-lexical 0.2.1, miniz_oxide 0.8.9, miniz_oxide 0.9.1, nohash-hasher 0.2.0, num-bigint 0.4.8, num-conv 0.2.2, num-integer 0.1.47, num-traits 0.2.19, object 0.40.0, oid-registry 0.7.1, once_cell 1.21.4, opaque-debug 0.3.1, openssl 0.10.81, openssl-probe 0.2.2, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, password-hash 0.6.1, pbkdf2 0.12.2, percent-encoding 2.3.2, phc 0.6.1, pin-project 1.2.0, pin-project-lite 0.2.19, png 0.18.1, poly1305 0.8.0, polyval 0.7.3, quick-error 2.0.1, regex 1.13.1, regex-automata 0.4.18, regex-syntax 0.8.11, rustc-demangle 0.1.28, rustc-hash 1.1.0, rustc-hash 2.1.3, rusticata-macros 4.1.0, rustls 0.23.46, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, ryu 1.0.23, salsa20 0.10.2, scopeguard 1.2.0, scrypt 0.11.0, secrecy 0.10.3, self_cell 0.10.3, self_cell 1.3.0, serde 1.0.230, serde-saphyr 2.0.0, serde_cbor_2 0.13.0, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_spanned 0.6.9, serde_urlencoded 0.7.1, sha1 0.11.0, sha2 0.10.9, sha2 0.11.1, signal-hook-registry 1.4.8, simdutf8 0.1.5, smallvec 1.16.4, socket2 0.6.5, stable_deref_trait 1.2.1, stringprep 0.1.5, sync_wrapper 1.0.2, thiserror 1.0.69, thiserror 2.0.21, thread_local 1.1.10, time 0.3.55, time-core 0.1.9, tinyvec 1.13.3, toml 0.8.23, toml_datetime 0.6.11, toml_edit 0.22.27, toml_write 0.1.2, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicase 2.10.0, unicode-bidi 0.3.18, unicode-normalization 0.1.24, unicode-properties 0.1.4, unicode-width 0.2.3, universal-hash 0.5.1, universal-hash 0.6.1, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.28.0, whoami 2.1.3, x509-parser 0.16.0, zeroize 1.9.1, zune-core 0.5.3, zune-jpeg 0.5.15
+From: addr2line 0.27.1, aead 0.6.1, aes 0.9.3, aes-gcm 0.11.1, allocator-api2 0.2.21, anstyle 1.0.14, arc-swap 1.9.5, argon2 0.6.0, asn1-rs 0.6.2, async-compression 0.4.52, atomic-waker 1.1.2, backtrace 0.3.77, base16ct 1.0.0, base32 0.5.1, base64 0.21.7, base64 0.22.1, base64 0.23.1, base64ct 1.8.3, bitflags 2.13.2, blake2 0.11.0, block-buffer 0.10.4, block-buffer 0.12.1, bytemuck 1.25.2, cfg-if 1.0.5, chacha20 0.10.2, chacha20poly1305 0.11.0, cipher 0.5.2, cmov 0.5.4, compression-codecs 0.4.48, compression-core 0.4.34, const-oid 0.10.2, constant_time_eq 0.4.2, core_detect 1.0.0, cpubits 0.1.1, cpufeatures 0.2.17, cpufeatures 0.3.1, crc32fast 1.5.4, crossbeam-queue 0.3.14, crossbeam-utils 0.8.23, crypto-bigint 0.7.12, crypto-common 0.1.6, crypto-common 0.2.2, ctr 0.10.1, ctutils 0.4.9, debugid 0.8.0, der 0.8.3, der-parser 9.0.0, digest 0.10.7, digest 0.11.3, either 1.19.0, elliptic-curve 0.14.3, encoding_rs 0.8.42, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.14, event-listener 5.4.2, fdeflate 0.3.7, ff 0.14.0, findshlibs 0.10.2, flate2 1.1.11, foreign-types 0.3.2, foreign-types-shared 0.1.1, form_urlencoded 1.2.3, getopts 0.2.24, ghash 0.6.0, gimli 0.34.0, group 0.14.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.1, hashlink 0.11.1, hex 0.4.3, hkdf 0.13.0, hmac 0.13.0, httparse 1.10.1, httpdate 1.0.3, hybrid-array 0.4.15, hyper-rustls 0.27.10, idna 1.1.0, idna_adapter 1.2.2, image 0.25.10, image-webp 0.2.4, indexmap 2.14.2, inout 0.2.5, itoa 1.0.18, keccak 0.2.2, lazy_static 1.5.1, libc 0.2.191, lock_api 0.4.14, log 0.4.34, md-5 0.11.0, mime 0.3.17, minimal-lexical 0.2.1, miniz_oxide 0.8.9, miniz_oxide 0.9.1, ml-kem 0.3.7, module-lattice 0.2.7, nohash-hasher 0.2.0, num-bigint 0.4.8, num-conv 0.2.2, num-integer 0.1.47, num-traits 0.2.19, object 0.40.0, oid-registry 0.7.1, once_cell 1.21.4, openssl 0.10.81, openssl-probe 0.2.2, p256 0.14.0, p384 0.14.0, p521 0.14.1, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, password-hash 0.6.1, pbkdf2 0.13.0, percent-encoding 2.3.2, phc 0.6.1, pin-project 1.2.0, pin-project-lite 0.2.19, png 0.18.1, poly1305 0.9.1, polyval 0.7.3, primefield 0.14.0, primeorder 0.14.0, quick-error 2.0.1, regex 1.13.1, regex-automata 0.4.18, regex-syntax 0.8.11, rustc-demangle 0.1.28, rustc-hash 2.1.3, rusticata-macros 4.1.0, rustls 0.23.46, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, ryu 1.0.23, salsa20 0.11.0, scopeguard 1.2.0, scrypt 0.12.0, sec1 0.8.1, secrecy 0.10.3, self_cell 1.3.0, serde 1.0.230, serde-saphyr 2.0.0, serde_cbor_2 0.13.0, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_spanned 0.6.9, serde_urlencoded 0.7.1, sha1 0.11.0, sha2 0.10.9, sha2 0.11.1, sha3 0.12.0, shake 0.1.0, signal-hook-registry 1.4.8, simdutf8 0.1.5, smallvec 1.16.4, socket2 0.6.5, sponge-cursor 0.1.0, stable_deref_trait 1.2.1, stringprep 0.1.5, sync_wrapper 1.0.2, thiserror 1.0.69, thiserror 2.0.21, thread_local 1.1.10, time 0.3.55, time-core 0.1.9, tinyvec 1.13.3, toml 0.8.23, toml_datetime 0.6.11, toml_edit 0.22.27, toml_write 0.1.2, turboshake 0.7.1, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicase 2.10.0, unicode-bidi 0.3.18, unicode-normalization 0.1.24, unicode-properties 0.1.4, unicode-width 0.2.3, universal-hash 0.6.1, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.28.0, whoami 2.1.3, wnaf 0.14.1, x-wing 0.1.1, x509-parser 0.16.0, zeroize 1.9.1, zune-core 0.5.3, zune-jpeg 0.5.15
 
 ~~~~text
                               Apache License
@@ -826,7 +836,7 @@ limitations under the License.
 
 ### Text 5
 
-From: adler2 2.0.1, allocator-api2 0.2.21, atomic-waker 1.1.2, event-listener 5.4.2, itoa 1.0.18, lazy_static 1.5.1, minimal-lexical 0.2.1, once_cell 1.21.4, parking 2.2.1, pin-project 1.2.0, pin-project-lite 0.2.19, rustc-hash 1.1.0, rustc-hash 2.1.3, serde 1.0.230, serde-saphyr 2.0.0, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, thiserror 1.0.69, thiserror 2.0.21, tinyvec 1.13.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, winnow 0.7.15, zmij 1.0.23
+From: adler2 2.0.1, allocator-api2 0.2.21, atomic-waker 1.1.2, event-listener 5.4.2, group 0.14.0, itoa 1.0.18, lazy_static 1.5.1, minimal-lexical 0.2.1, once_cell 1.21.4, parking 2.2.1, pin-project 1.2.0, pin-project-lite 0.2.19, rustc-hash 2.1.3, serde 1.0.230, serde-saphyr 2.0.0, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, thiserror 1.0.69, thiserror 2.0.21, tinyvec 1.13.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, winnow 0.7.15, zmij 1.0.23
 
 ~~~~text
 Permission is hereby granted, free of charge, to any
@@ -855,39 +865,6 @@ DEALINGS IN THE SOFTWARE.
 ~~~~
 
 ### Text 6
-
-From: aead 0.5.2
-
-~~~~text
-Copyright (c) 2019 The RustCrypto Project Developers
-Copyright (c) 2019 MobileCoin, LLC
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 7
 
 From: aead 0.6.1
 
@@ -920,7 +897,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 8
+### Text 7
 
 From: aes 0.9.3
 
@@ -953,9 +930,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 9
+### Text 8
 
-From: aes-gcm 0.11.1, chacha20 0.10.2, ghash 0.6.0, polyval 0.7.3
+From: aes-gcm 0.11.1, chacha20 0.10.2, chacha20poly1305 0.11.0, ghash 0.6.0, polyval 0.7.3
 
 ~~~~text
 Copyright (c) 2019-2026 The RustCrypto Project Developers
@@ -985,7 +962,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 10
+### Text 9
 
 From: alloc-no-stdlib 3.0.0, brotli 9.1.3, brotli-decompressor 6.3.2
 
@@ -1004,7 +981,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 11
+### Text 10
 
 From: annotate-snippets 0.12.17
 
@@ -1212,7 +1189,7 @@ From: annotate-snippets 0.12.17
    limitations under the License.
 ~~~~
 
-### Text 12
+### Text 11
 
 From: annotate-snippets 0.12.17, anstyle 1.0.14, serde_spanned 0.6.9, toml 0.8.23, toml_datetime 0.6.11, toml_edit 0.22.27, toml_write 0.1.2
 
@@ -1238,7 +1215,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 13
+### Text 12
 
 From: arc-swap 1.9.5
 
@@ -1270,9 +1247,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 14
+### Text 13
 
-From: argon2 0.6.0, phc 0.6.1
+From: argon2 0.6.0, crypto-bigint 0.7.12, phc 0.6.1, scrypt 0.12.0, sec1 0.8.1
 
 ~~~~text
 Copyright (c) 2021-2026 The RustCrypto Project Developers
@@ -1302,7 +1279,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 15
+### Text 14
 
 From: arraydeque 0.5.1
 
@@ -1330,7 +1307,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 16
+### Text 15
 
 From: askama 0.16.1
 
@@ -1538,7 +1515,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 17
+### Text 16
 
 From: askama 0.16.1
 
@@ -1570,7 +1547,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 18
+### Text 17
 
 From: asn1-rs 0.6.2, der-parser 9.0.0, oid-registry 0.7.1, rusticata-macros 4.1.0, x509-parser 0.16.0
 
@@ -1602,7 +1579,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 19
+### Text 18
 
 From: async-compression 0.4.52, compression-codecs 0.4.48, compression-core 0.4.34
 
@@ -1630,7 +1607,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 20
+### Text 19
 
 From: atoi 2.0.0
 
@@ -1658,7 +1635,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 21
+### Text 20
 
 From: atomic-waker 1.1.2
 
@@ -1710,7 +1687,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 22
+### Text 21
 
 From: aws-lc-rs 1.19.0
 
@@ -1919,7 +1896,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ~~~~
 
-### Text 23
+### Text 22
 
 From: aws-lc-sys 0.47.0
 
@@ -2242,7 +2219,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 24
+### Text 23
 
 From: aws-lc-sys 0.47.0
 
@@ -2271,7 +2248,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 25
+### Text 24
 
 From: axum 0.8.9
 
@@ -2303,7 +2280,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 26
+### Text 25
 
 From: axum-core 0.5.6
 
@@ -2337,7 +2314,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 27
+### Text 26
 
 From: axum-extra 0.12.6
 
@@ -2351,12 +2328,45 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 28
+### Text 27
 
 From: backtrace 0.3.77, cfg-if 1.0.5, openssl-probe 0.2.2, openssl-sys 0.9.117, rustc-demangle 0.1.28, socket2 0.6.5
 
 ~~~~text
 Copyright (c) 2014 Alex Crichton
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 28
+
+From: base16ct 1.0.0
+
+~~~~text
+Copyright (c) 2014 Steve "Sc00bz" Thomas (steve at tobtu dot com)
+Copyright (c) 2022-2025 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -2500,6 +2510,38 @@ DEALINGS IN THE SOFTWARE.
 
 ### Text 33
 
+From: bech32 0.12.0
+
+~~~~text
+Copyright (c) 2017 Clark Moody
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 34
+
 From: bitflags 2.13.2, getopts 0.2.24, log 0.4.34, num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19, regex 1.13.1, regex-automata 0.4.18, regex-syntax 0.8.11
 
 ~~~~text
@@ -2530,7 +2572,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 34
+### Text 35
 
 From: blake2 0.11.0
 
@@ -2564,7 +2606,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 35
+### Text 36
 
 From: block-buffer 0.10.4
 
@@ -2596,7 +2638,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 36
+### Text 37
 
 From: block-buffer 0.12.1
 
@@ -2628,7 +2670,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 37
+### Text 38
 
 From: brotli 9.1.3
 
@@ -2654,7 +2696,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 38
+### Text 39
 
 From: bytemuck 1.25.2
 
@@ -2670,7 +2712,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 39
+### Text 40
 
 From: bytemuck 1.25.2, tinyvec 1.13.3
 
@@ -2688,7 +2730,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ~~~~
 
-### Text 40
+### Text 41
 
 From: byteorder 1.5.0, jiff 0.2.38, jiff-core 0.1.1, jiff-sqlx 0.2.0, jiff-tzdb 0.1.9, memchr 2.8.3, same-file 1.0.6, walkdir 2.5.0
 
@@ -2698,7 +2740,7 @@ This project is dual-licensed under the Unlicense and MIT licenses.
 You may use this code under the terms of either license.
 ~~~~
 
-### Text 41
+### Text 42
 
 From: byteorder 1.5.0, byteorder-lite 0.1.0, encoding_rs_io 0.1.8, jiff 0.2.38, jiff-core 0.1.1, jiff-sqlx 0.2.0, jiff-tzdb 0.1.9, memchr 2.8.3, walkdir 2.5.0
 
@@ -2726,7 +2768,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 42
+### Text 43
 
 From: byteorder 1.5.0, byteorder-lite 0.1.0, jiff 0.2.38, jiff-core 0.1.1, jiff-sqlx 0.2.0, jiff-tzdb 0.1.9, memchr 2.8.3, same-file 1.0.6, walkdir 2.5.0
 
@@ -2757,7 +2799,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 ~~~~
 
-### Text 43
+### Text 44
 
 From: bytes 1.12.1
 
@@ -2789,103 +2831,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 44
-
-From: chacha20 0.9.1
-
-~~~~text
-Copyright (c) 2019-2023 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
 ### Text 45
-
-From: chacha20poly1305 0.10.1
-
-~~~~text
-Copyright (c) 2019 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 46
-
-From: cipher 0.4.4
-
-~~~~text
-Copyright (c) 2016-2020 RustCrypto Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 47
 
 From: cipher 0.5.2
 
@@ -2917,7 +2863,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 48
+### Text 46
 
 From: cmov 0.5.4, hybrid-array 0.4.15
 
@@ -2949,9 +2895,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 49
+### Text 47
 
-From: const-oid 0.10.2, cpufeatures 0.3.1
+From: const-oid 0.10.2, cpufeatures 0.3.1, der 0.8.3
 
 ~~~~text
 Copyright (c) 2020-2026 The RustCrypto Project Developers
@@ -2981,7 +2927,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 50
+### Text 48
 
 From: constant_time_eq 0.4.2
 
@@ -3109,7 +3055,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 ~~~~
 
-### Text 51
+### Text 49
 
 From: constant_time_eq 0.4.2
 
@@ -3130,7 +3076,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 52
+### Text 50
 
 From: cookie 0.18.3
 
@@ -3339,7 +3285,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 53
+### Text 51
 
 From: cookie 0.18.3
 
@@ -3372,7 +3318,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 54
+### Text 52
 
 From: core_detect 1.0.0
 
@@ -3404,7 +3350,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 55
+### Text 53
 
 From: cpubits 0.1.1
 
@@ -3436,7 +3382,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 56
+### Text 54
 
 From: cpufeatures 0.2.17
 
@@ -3468,7 +3414,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 57
+### Text 55
 
 From: crc 3.4.0
 
@@ -3676,7 +3622,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 58
+### Text 56
 
 From: crc 3.4.0
 
@@ -3704,7 +3650,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 59
+### Text 57
 
 From: crc32fast 1.5.4
 
@@ -3732,7 +3678,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 60
+### Text 58
 
 From: crossbeam-queue 0.3.14, crossbeam-utils 0.8.23
 
@@ -3766,7 +3712,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 61
+### Text 59
 
 From: crypto-common 0.1.6
 
@@ -3798,9 +3744,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 62
+### Text 60
 
-From: crypto-common 0.2.2
+From: crypto-common 0.2.2, kem 0.3.0
 
 ~~~~text
 Copyright (c) 2021-2026 RustCrypto Developers
@@ -3830,7 +3776,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 63
+### Text 61
 
 From: ctr 0.10.1
 
@@ -3863,9 +3809,9 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 64
+### Text 62
 
-From: ctutils 0.4.7
+From: ctutils 0.4.9
 
 ~~~~text
 Copyright (c) 2025-2026 The RustCrypto Project Developers
@@ -3895,13 +3841,16 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 65
+### Text 63
 
-From: curve25519-dalek 4.1.3
+From: curve25519-dalek 5.1.1
 
 ~~~~text
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2022-2026 Tony Arcieri. All rights reserved.
+Copyright (c) 2022-2026 Michael Rosenberg. All rights reserved.
+Copyright (c) 2025-2026 The Beneficial AI Foundation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are
@@ -3929,45 +3878,9 @@ PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
 LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-========================================================================
-
-Portions of curve25519-dalek were originally derived from Adam Langley's
-Go ed25519 implementation, found at <https://github.com/agl/ed25519/>,
-under the following licence:
-
-========================================================================
-
-Copyright (c) 2012 The Go Authors. All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are
-met:
-
-   * Redistributions of source code must retain the above copyright
-notice, this list of conditions and the following disclaimer.
-   * Redistributions in binary form must reproduce the above
-copyright notice, this list of conditions and the following disclaimer
-in the documentation and/or other materials provided with the
-distribution.
-   * Neither the name of Google Inc. nor the names of its
-contributors may be used to endorse or promote products derived from
-this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
-IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
-TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
-PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
-OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
-EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
-PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
-PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
-LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
-NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
-SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 66
+### Text 64
 
 From: data-encoding 2.11.1
 
@@ -3996,7 +3909,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 67
+### Text 65
 
 From: deranged 0.5.9
 
@@ -4204,7 +4117,7 @@ From: deranged 0.5.9
    limitations under the License.
 ~~~~
 
-### Text 68
+### Text 66
 
 From: deranged 0.5.9
 
@@ -4230,9 +4143,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 69
+### Text 67
 
-From: digest 0.10.7, hmac 0.12.1, hmac 0.13.0
+From: digest 0.10.7, hmac 0.13.0
 
 ~~~~text
 Copyright (c) 2017 Artyom Pavlov
@@ -4262,7 +4175,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 70
+### Text 68
 
 From: digest 0.11.3
 
@@ -4295,7 +4208,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 71
+### Text 69
 
 From: dotenvy 0.15.7
 
@@ -4323,7 +4236,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 72
+### Text 70
 
 From: either 1.19.0
 
@@ -4355,7 +4268,39 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 73
+### Text 71
+
+From: elliptic-curve 0.14.3, p256 0.14.0, p521 0.14.1, password-hash 0.6.1
+
+~~~~text
+Copyright (c) 2020-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 72
 
 From: encoding_rs 0.8.42
 
@@ -4379,7 +4324,7 @@ Test code within encoding_rs is dedicated to the Public Domain when so
 designated (see the individual files for PD/CC0-dedicated sections).
 ~~~~
 
-### Text 74
+### Text 73
 
 From: encoding_rs 0.8.42, utf8_iter 1.1.0, utf_types 1.0.0
 
@@ -4411,7 +4356,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 75
+### Text 74
 
 From: encoding_rs 0.8.42
 
@@ -4444,7 +4389,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 76
+### Text 75
 
 From: encoding_rs_io 0.1.8
 
@@ -4459,7 +4404,7 @@ This project is licensed under either of
 at your option.
 ~~~~
 
-### Text 77
+### Text 76
 
 From: equivalent 1.0.3
 
@@ -4491,7 +4436,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 78
+### Text 77
 
 From: errno 0.3.14
 
@@ -4523,7 +4468,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 79
+### Text 78
 
 From: fdeflate 0.3.7, half 2.7.1, image 0.25.10, image-webp 0.2.4, simdutf8 0.1.5, whoami 2.1.3
 
@@ -4553,6 +4498,34 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 79
+
+From: ff 0.14.0
+
+~~~~text
+The MIT License (MIT)
+
+Copyright (c) 2017 Sean Bowe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ~~~~
 
 ### Text 80
@@ -4621,7 +4594,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### Text 82
 
-From: fluent 0.16.1, fluent-bundle 0.15.3, fluent-syntax 0.11.1, intl-memoizer 0.5.3
+From: fluent 0.17.0, fluent-bundle 0.16.0, fluent-syntax 0.12.0, intl-memoizer 0.5.3
 
 ~~~~text
                                  Apache License
@@ -4829,7 +4802,7 @@ From: fluent 0.16.1, fluent-bundle 0.15.3, fluent-syntax 0.11.1, intl-memoizer 0
 
 ### Text 83
 
-From: fluent 0.16.1, fluent-bundle 0.15.3, fluent-syntax 0.11.1, intl-memoizer 0.5.3
+From: fluent 0.17.0, fluent-bundle 0.16.0, fluent-syntax 0.12.0, intl-memoizer 0.5.3
 
 ~~~~text
 Copyright 2017 Mozilla
@@ -5449,7 +5422,7 @@ SOFTWARE.
 
 ### Text 92
 
-From: getrandom 0.2.17, getrandom 0.3.4, getrandom 0.4.3, rand 0.10.3, rand 0.8.8, rand 0.9.5, rand_chacha 0.3.1, rand_chacha 0.9.0, rand_core 0.10.1, rand_core 0.6.4, rand_core 0.9.5
+From: getrandom 0.3.4, getrandom 0.4.3, rand 0.10.3, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.10.1, rand_core 0.9.5
 
 ~~~~text
                               Apache License
@@ -5657,39 +5630,6 @@ limitations under the License.
 
 ### Text 93
 
-From: getrandom 0.2.17
-
-~~~~text
-Copyright (c) 2018-2024 The rust-random Project Developers
-Copyright (c) 2014 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 94
-
 From: getrandom 0.3.4
 
 ~~~~text
@@ -5721,7 +5661,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 95
+### Text 94
 
 From: getrandom 0.4.3
 
@@ -5754,7 +5694,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 96
+### Text 95
 
 From: granit-parser 2.0.0
 
@@ -5774,6 +5714,27 @@ granit-parser modification notice:
 Modifications after commit `825edf857426d034954523fed19599635cbb5043` are Copyright (c) 2026 Bourumir Wyngs and licensed under MIT OR Apache-2.0.
 
 Redistributions of this Work must include all inherited and new license notices, including the notices for Chen Yuheng, Ethiraric, and Bourumir Wyngs.
+~~~~
+
+### Text 96
+
+From: group 0.14.0
+
+~~~~text
+Copyrights in the "group" library are retained by their contributors. No
+copyright assignment is required to contribute to the "group" library.
+
+The "group" library is licensed under either of
+
+ * Apache License, Version 2.0, (see ./LICENSE-APACHE or http://www.apache.org/licenses/LICENSE-2.0)
+ * MIT license (see ./LICENSE-MIT or http://opensource.org/licenses/MIT)
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.
 ~~~~
 
 ### Text 97
@@ -5870,7 +5831,7 @@ SOFTWARE.
 
 ### Text 100
 
-From: hkdf 0.12.4, hkdf 0.13.0
+From: hkdf 0.13.0
 
 ~~~~text
 Copyright (c) 2015-2018 Vlad Filippov
@@ -5931,6 +5892,49 @@ SOFTWARE.
 ~~~~
 
 ### Text 102
+
+From: hpke 0.15.3
+
+~~~~text
+Copyright 2020 Michael Rosenberg
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+implied. See the License for the specific language governing permissions and limitations under the
+License.
+~~~~
+
+### Text 103
+
+From: hpke 0.15.3
+
+~~~~text
+The MIT License (MIT)
+
+Copyright (c) 2020 Michael Rosenberg
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 104
 
 From: http 1.5.0
 
@@ -6138,7 +6142,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 103
+### Text 105
 
 From: http 1.5.0
 
@@ -6170,7 +6174,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 104
+### Text 106
 
 From: http-body 1.1.0, http-body-util 0.1.5
 
@@ -6202,7 +6206,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 105
+### Text 107
 
 From: http-range-header 0.4.2
 
@@ -6230,7 +6234,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 106
+### Text 108
 
 From: httparse 1.10.1
 
@@ -6256,7 +6260,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 107
+### Text 109
 
 From: httpdate 1.0.3
 
@@ -6282,7 +6286,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 108
+### Text 110
 
 From: hyper 1.12.0, unicase 2.10.0
 
@@ -6308,7 +6312,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 109
+### Text 111
 
 From: hyper-rustls 0.27.10, rustls 0.23.46, rustls-native-certs 0.8.5
 
@@ -6330,7 +6334,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ~~~~
 
-### Text 110
+### Text 112
 
 From: hyper-rustls 0.27.10, rustls 0.23.46, rustls-native-certs 0.8.5
 
@@ -6362,7 +6366,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 111
+### Text 113
 
 From: hyper-util 0.1.21
 
@@ -6388,9 +6392,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 112
+### Text 114
 
-From: i18n-embed 0.15.4
+From: i18n-embed 0.16.0
 
 ~~~~text
 Copyright 2020 Luke Frisken
@@ -6403,7 +6407,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 © 2020 Luke Frisken
 ~~~~
 
-### Text 113
+### Text 115
 
 From: icu_collections 2.4.0, icu_locale_core 2.4.0, icu_normalizer 2.4.0, icu_normalizer_data 2.4.0, icu_properties 2.4.0, icu_properties_data 2.4.0, icu_provider 2.4.0, litemap 0.8.3, potential_utf 0.1.6, tinystr 0.8.5, writeable 0.6.4, yoke 0.8.4, zerofrom 0.1.8, zerotrie 0.2.5, zerovec 0.11.9
 
@@ -6456,7 +6460,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 ~~~~
 
-### Text 114
+### Text 116
 
 From: idna 1.1.0, percent-encoding 2.3.2, url 2.5.9
 
@@ -6488,7 +6492,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 115
+### Text 117
 
 From: idna_adapter 1.2.2
 
@@ -6520,7 +6524,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 116
+### Text 118
 
 From: indexmap 2.14.2
 
@@ -6552,40 +6556,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 117
-
-From: inout 0.1.4
-
-~~~~text
-Copyright (c) 2022 The RustCrypto Project Developers
-Copyright (c) 2022 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 118
+### Text 119
 
 From: inout 0.2.5
 
@@ -6618,7 +6589,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 119
+### Text 120
 
 From: ipnet 2.12.2
 
@@ -6826,7 +6797,7 @@ From: ipnet 2.12.2
    limitations under the License.
 ~~~~
 
-### Text 120
+### Text 121
 
 From: ipnet 2.12.2
 
@@ -6840,7 +6811,59 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 121
+### Text 122
+
+From: keccak 0.2.2, zeroize 1.9.1
+
+~~~~text
+Copyright (c) 2018-2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 123
+
+From: kem 0.3.0
+
+~~~~text
+Copyright 2021 RustCrypto Developers
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+~~~~
+
+### Text 124
 
 From: libc 0.2.191
 
@@ -6872,7 +6895,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 122
+### Text 125
 
 From: lock_api 0.4.14, parking_lot 0.12.5, parking_lot_core 0.9.12, thread_local 1.1.10
 
@@ -6904,7 +6927,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 123
+### Text 126
 
 From: matchers 0.2.0, sharded-slab 0.1.7
 
@@ -6930,7 +6953,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 124
+### Text 127
 
 From: matchit 0.8.4
 
@@ -6958,7 +6981,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 125
+### Text 128
 
 From: matchit 0.8.4
 
@@ -6994,7 +7017,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 126
+### Text 129
 
 From: md-5 0.11.0, sha1 0.11.0, sha2 0.11.1
 
@@ -7029,7 +7052,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 127
+### Text 130
 
 From: mime 0.3.17
 
@@ -7055,7 +7078,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 128
+### Text 131
 
 From: mime_guess 2.0.5
 
@@ -7083,7 +7106,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 129
+### Text 132
 
 From: minimal-lexical 0.2.1
 
@@ -7127,7 +7150,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 130
+### Text 133
 
 From: miniz_oxide 0.8.9, miniz_oxide 0.9.1
 
@@ -7159,7 +7182,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 131
+### Text 134
 
 From: miniz_oxide 0.8.9, miniz_oxide 0.9.1
 
@@ -7180,7 +7203,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ~~~~
 
-### Text 132
+### Text 135
 
 From: mio 1.2.4
 
@@ -7206,7 +7229,33 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 133
+### Text 136
+
+From: ml-kem 0.3.7, module-lattice 0.2.7, primefield 0.14.0, x-wing 0.1.1
+
+~~~~text
+Copyright (c) 2024-2026 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+~~~~
+
+### Text 137
 
 From: moxcms 0.8.1, pxfm 0.1.30
 
@@ -7414,7 +7463,7 @@ From: moxcms 0.8.1, pxfm 0.1.30
    limitations under the License.
 ~~~~
 
-### Text 134
+### Text 138
 
 From: moxcms 0.8.1, pxfm 0.1.30
 
@@ -7447,7 +7496,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 135
+### Text 139
 
 From: multer 3.1.0
 
@@ -7475,7 +7524,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 136
+### Text 140
 
 From: nohash-hasher 0.2.0
 
@@ -7500,9 +7549,9 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 137
+### Text 141
 
-From: nom 7.1.3
+From: nom 7.1.3, nom 8.0.0
 
 ~~~~text
 Copyright (c) 2014-2019 Geoffroy Couprie
@@ -7527,7 +7576,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 138
+### Text 142
 
 From: nu-ansi-term 0.50.3
 
@@ -7556,7 +7605,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 139
+### Text 143
 
 From: num-conv 0.2.2
 
@@ -7582,7 +7631,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 140
+### Text 144
 
 From: object 0.40.0
 
@@ -7614,39 +7663,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 141
-
-From: opaque-debug 0.3.1
-
-~~~~text
-Copyright (c) 2018-2024 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 142
+### Text 145
 
 From: openssl 0.10.81
 
@@ -7668,28 +7685,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 143
+### Text 146
 
-From: parking 2.2.1
-
-~~~~text
-===============================================================================
-
-Copyright 2014-2020 The Rust Project Developers
-
-Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
-http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
-<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
-option. All files in the project carrying such notice may not be
-copied, modified, or distributed except according to those terms.
-~~~~
-
-### Text 144
-
-From: password-hash 0.6.1
+From: p384 0.14.0
 
 ~~~~text
-Copyright (c) 2020-2026 RustCrypto Developers
+Copyright (c) 2020-2021 RustCrypto Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -7716,9 +7717,25 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 145
+### Text 147
 
-From: pbkdf2 0.12.2
+From: parking 2.2.1
+
+~~~~text
+===============================================================================
+
+Copyright 2014-2020 The Rust Project Developers
+
+Licensed under the Apache License, Version 2.0 <LICENSE-APACHE or
+http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
+<LICENSE-MIT or http://opensource.org/licenses/MIT>, at your
+option. All files in the project carrying such notice may not be
+copied, modified, or distributed except according to those terms.
+~~~~
+
+### Text 148
+
+From: pbkdf2 0.13.0
 
 ~~~~text
 Copyright (c) 2017 Artyom Pavlov
@@ -7749,7 +7766,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 146
+### Text 149
 
 From: png 0.18.1
 
@@ -7781,12 +7798,12 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 147
+### Text 150
 
-From: poly1305 0.8.0
+From: poly1305 0.9.1
 
 ~~~~text
-Copyright (c) 2015-2019 RustCrypto Developers
+Copyright (c) 2015-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -7813,7 +7830,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 148
+### Text 151
 
 From: powerfmt 0.2.1
 
@@ -8021,7 +8038,7 @@ From: powerfmt 0.2.1
    limitations under the License.
 ~~~~
 
-### Text 149
+### Text 152
 
 From: powerfmt 0.2.1
 
@@ -8047,7 +8064,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 150
+### Text 153
 
 From: ppv-lite86 0.2.21
 
@@ -8255,7 +8272,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 151
+### Text 154
 
 From: ppv-lite86 0.2.21
 
@@ -8287,7 +8304,39 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 152
+### Text 155
+
+From: primeorder 0.14.0
+
+~~~~text
+Copyright (c) 2020-2023 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 156
 
 From: pulldown-cmark 0.13.6, pulldown-cmark-escape 0.11.0
 
@@ -8315,7 +8364,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 153
+### Text 157
 
 From: quick-error 2.0.1
 
@@ -8341,9 +8390,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 154
+### Text 158
 
-From: rand 0.10.3, rand 0.8.8, rand 0.9.5, rand_chacha 0.3.1, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5
+From: rand 0.10.3, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5
 
 ~~~~text
 Copyrights in the Rand project are retained by their contributors. No
@@ -8360,9 +8409,9 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 ~~~~
 
-### Text 155
+### Text 159
 
-From: rand 0.10.3, rand 0.8.8, rand 0.9.5, rand_chacha 0.3.1, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5
+From: rand 0.10.3, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5
 
 ~~~~text
 Copyright 2018 Developers of the Rand project
@@ -8393,7 +8442,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 156
+### Text 160
 
 From: rand_core 0.10.1
 
@@ -8409,7 +8458,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 ~~~~
 
-### Text 157
+### Text 161
 
 From: rand_core 0.10.1
 
@@ -8441,7 +8490,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 158
+### Text 162
 
 From: regex-syntax 0.8.11
 
@@ -8505,7 +8554,7 @@ use or other dealings in these Data Files or Software without prior
 written authorization of the copyright holder.
 ~~~~
 
-### Text 159
+### Text 163
 
 From: reqwest 0.13.5
 
@@ -8713,7 +8762,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 160
+### Text 164
 
 From: reqwest 0.13.5
 
@@ -8739,7 +8788,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 161
+### Text 165
 
 From: rust-embed 8.14.0, rust-embed-utils 8.14.0
 
@@ -8767,7 +8816,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 162
+### Text 166
 
 From: rustls-native-certs 0.8.5
 
@@ -8783,7 +8832,7 @@ respectively.  You may use this software under the terms of any
 of these licenses, at your option.
 ~~~~
 
-### Text 163
+### Text 167
 
 From: rustls-pki-types 1.15.1
 
@@ -8991,7 +9040,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 164
+### Text 168
 
 From: rustls-pki-types 1.15.1
 
@@ -9023,7 +9072,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 165
+### Text 169
 
 From: rustls-platform-verifier 0.7.1
 
@@ -9051,7 +9100,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 166
+### Text 170
 
 From: rustls-webpki 0.103.16
 
@@ -9077,7 +9126,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 ~~~~
 
-### Text 167
+### Text 171
 
 From: ryu 1.0.23, whoami 2.1.3
 
@@ -9107,11 +9156,12 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 168
+### Text 172
 
-From: salsa20 0.10.2
+From: salsa20 0.11.0
 
 ~~~~text
+Copyright (c) 2019-2026 The RustCrypto Project Developers
 Copyright (c) 2019 Eric McCorkle
 
 Permission is hereby granted, free of charge, to any
@@ -9139,7 +9189,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 169
+### Text 173
 
 From: same-file 1.0.6
 
@@ -9167,7 +9217,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 170
+### Text 174
 
 From: scopeguard 1.2.0
 
@@ -9199,39 +9249,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 171
-
-From: scrypt 0.11.0
-
-~~~~text
-Copyright (c) 2021-2023 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 172
+### Text 175
 
 From: secrecy 0.10.3
 
@@ -9259,7 +9277,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 173
+### Text 176
 
 From: sentry 0.49.3, sentry-backtrace 0.49.5, sentry-contexts 0.49.5, sentry-core 0.49.5, sentry-debug-images 0.49.5, sentry-panic 0.49.5, sentry-tracing 0.49.5, sentry-types 0.49.5
 
@@ -9287,7 +9305,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 174
+### Text 177
 
 From: serde_cbor_2 0.13.0
 
@@ -9313,7 +9331,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 175
+### Text 178
 
 From: serde_urlencoded 0.7.1
 
@@ -9345,7 +9363,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 176
+### Text 179
 
 From: sha2 0.10.9
 
@@ -9379,7 +9397,75 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 177
+### Text 180
+
+From: sha3 0.12.0
+
+~~~~text
+Copyright (c) 2020-2026 The RustCrypto Project Developers
+Copyright (c) 2016-2023 Artyom Pavlov, Marek Kotewicz
+Copyright (c) 2014 Sébastien Martini
+Copyright (c) 2009-2013 Mozilla Foundation
+Copyright (c) 2006-2009 Graydon Hoare
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 181
+
+From: shake 0.1.0, sponge-cursor 0.1.0, turboshake 0.7.1
+
+~~~~text
+Copyright (c) 2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 182
 
 From: signal-hook-registry 1.4.8
 
@@ -9411,7 +9497,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 178
+### Text 183
 
 From: simd-adler32 0.3.10
 
@@ -9439,7 +9525,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 179
+### Text 184
 
 From: slab 0.4.12
 
@@ -9471,7 +9557,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 180
+### Text 185
 
 From: smallvec 1.16.4
 
@@ -9503,7 +9589,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 181
+### Text 186
 
 From: spin 0.9.9, tracing-core 0.1.36
 
@@ -9531,7 +9617,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 182
+### Text 187
 
 From: sqlx 0.9.0
 
@@ -9740,7 +9826,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 183
+### Text 188
 
 From: sqlx 0.9.0
 
@@ -9773,7 +9859,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 184
+### Text 189
 
 From: sqlx-core 0.9.0, sqlx-postgres 0.9.0
 
@@ -9781,7 +9867,7 @@ From: sqlx-core 0.9.0, sqlx-postgres 0.9.0
 ../LICENSE-APACHE
 ~~~~
 
-### Text 185
+### Text 190
 
 From: sqlx-core 0.9.0, sqlx-postgres 0.9.0
 
@@ -9789,7 +9875,7 @@ From: sqlx-core 0.9.0, sqlx-postgres 0.9.0
 ../LICENSE-MIT
 ~~~~
 
-### Text 186
+### Text 191
 
 From: stable_deref_trait 1.2.1
 
@@ -9821,7 +9907,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 187
+### Text 192
 
 From: stringprep 0.1.5
 
@@ -9847,7 +9933,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 188
+### Text 193
 
 From: subtle 2.6.1
 
@@ -9883,7 +9969,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 189
+### Text 194
 
 From: time 0.3.55, time-core 0.1.9
 
@@ -9909,7 +9995,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 190
+### Text 195
 
 From: tokio 1.53.3, tokio-stream 0.1.19, tokio-util 0.7.20
 
@@ -9937,7 +10023,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 191
+### Text 196
 
 From: tokio-rustls 0.26.6
 
@@ -10145,7 +10231,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 192
+### Text 197
 
 From: tokio-rustls 0.26.6
 
@@ -10177,7 +10263,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 193
+### Text 198
 
 From: totp-rs 6.0.0
 
@@ -10205,7 +10291,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 194
+### Text 199
 
 From: tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
 
@@ -10237,7 +10323,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 195
+### Text 200
 
 From: tower-http 0.6.11, tower-http 0.7.1
 
@@ -10269,7 +10355,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 196
+### Text 201
 
 From: tracing 0.1.44, tracing-core 0.1.36, tracing-log 0.2.0, tracing-serde 0.2.0, tracing-subscriber 0.3.23
 
@@ -10301,7 +10387,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 197
+### Text 202
 
 From: try-lock 0.2.5
 
@@ -10328,7 +10414,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 198
+### Text 203
 
 From: type-map 0.5.1
 
@@ -10740,7 +10826,7 @@ limitations under the License.
    limitations under the License.
 ~~~~
 
-### Text 199
+### Text 204
 
 From: type-map 0.5.1
 
@@ -10826,7 +10912,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 200
+### Text 205
 
 From: typenum 1.20.1
 
@@ -10834,7 +10920,7 @@ From: typenum 1.20.1
 MIT OR Apache-2.0
 ~~~~
 
-### Text 201
+### Text 206
 
 From: typenum 1.20.1
 
@@ -11042,7 +11128,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 202
+### Text 207
 
 From: typenum 1.20.1
 
@@ -11070,7 +11156,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 203
+### Text 208
 
 From: uname 0.1.1
 
@@ -11278,7 +11364,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ~~~~
 
-### Text 204
+### Text 209
 
 From: uname 0.1.1
 
@@ -11310,7 +11396,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 205
+### Text 210
 
 From: unicode-bidi 0.3.18
 
@@ -11325,7 +11411,7 @@ carrying such notice may not be copied, modified, or distributed except
 according to those terms.
 ~~~~
 
-### Text 206
+### Text 211
 
 From: unicode-normalization 0.1.24, unicode-properties 0.1.4, unicode-width 0.2.3
 
@@ -11339,39 +11425,7 @@ notice may not be copied, modified, or distributed except
 according to those terms.
 ~~~~
 
-### Text 207
-
-From: universal-hash 0.5.1
-
-~~~~text
-Copyright (c) 2019-2020 RustCrypto Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 208
+### Text 212
 
 From: universal-hash 0.6.1
 
@@ -11403,7 +11457,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 209
+### Text 213
 
 From: untrusted 0.9.0
 
@@ -11423,7 +11477,7 @@ From: untrusted 0.9.0
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ~~~~
 
-### Text 210
+### Text 214
 
 From: utf8_iter 1.1.0
 
@@ -11472,7 +11526,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 ~~~~
 
-### Text 211
+### Text 215
 
 From: utf_types 1.0.0
 
@@ -11499,7 +11553,7 @@ Test code is dedicated to the Public Domain when so designated (see
 the individual files for PD/CC0-dedicated sections).
 ~~~~
 
-### Text 212
+### Text 216
 
 From: uuid 1.28.0
 
@@ -11532,7 +11586,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 213
+### Text 217
 
 From: want 0.3.2
 
@@ -11558,7 +11612,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ~~~~
 
-### Text 214
+### Text 218
 
 From: webpki-roots 1.0.11
 
@@ -11626,9 +11680,42 @@ of Data, including for example machine learning models and models'
 insights.
 ~~~~
 
-### Text 215
+### Text 219
 
-From: x25519-dalek 2.0.1
+From: wnaf 0.14.1
+
+~~~~text
+Copyright (c) 2026 RustCrypto Developers
+Copyright (c) 2018-2025 `group` crate developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+~~~~
+
+### Text 220
+
+From: x25519-dalek 3.0.0
 
 ~~~~text
 Copyright (c) 2017-2021 isis agora lovecruft. All rights reserved.
@@ -11662,7 +11749,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 216
+### Text 221
 
 From: zerocopy 0.8.63
 
@@ -11870,7 +11957,7 @@ From: zerocopy 0.8.63
    limitations under the License.
 ~~~~
 
-### Text 217
+### Text 222
 
 From: zerocopy 0.8.63
 
@@ -11901,7 +11988,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ~~~~
 
-### Text 218
+### Text 223
 
 From: zerocopy 0.8.63
 
@@ -11933,39 +12020,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ~~~~
 
-### Text 219
-
-From: zeroize 1.9.1
-
-~~~~text
-Copyright (c) 2018-2026 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-~~~~
-
-### Text 220
+### Text 224
 
 From: zune-core 0.5.3, zune-jpeg 0.5.15
 
@@ -11993,7 +12048,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~~
 
-### Text 221
+### Text 225
 
 From: zune-core 0.5.3, zune-jpeg 0.5.15
 

@@ -70,7 +70,7 @@ base64 = "=0.23.1"
 proptest = "=1.12.0"
 trybuild = "=1.0.122"
 toml = "=1.1.8"
-age = { version = "=0.11.5", default-features = false }
+age = { version = "=0.13.0", default-features = false, features = ["legacy"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

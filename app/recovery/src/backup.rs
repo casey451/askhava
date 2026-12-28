@@ -156,6 +156,7 @@ fn dump_command(tool: &PgTool, url: &SecretString) -> Result<Command, RecoveryEr
 }
 
 /// PRIV-018, PRIV-024: `input` encrypted to `recipient` as a binary `age` file.
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 fn encrypt_stream(
     mut input: impl Read,
     recipient: &age::x25519::Recipient,
@@ -449,6 +450,7 @@ where
 }
 
 #[cfg(test)]
+#[expect(deprecated, reason = "PRIV-024 keeps the offline X25519 recovery key")]
 mod tests {
     //! TD-PRIV-09 (export half), TD-PRIV-14, TD-OPS-19 (export half) and the backup-role dump
     //! (PRIV-018, PRIV-024, PRIV-029, OPS-013, OPS-051). Fake data only.
