@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n           SELECT 1 FROM core.task WHERE kind = $1 AND done_at IS NULL AND (\n             payload->>'job' <> ALL($2::text[])\n             AND payload->>'job' ~ $3 AND payload->>'complaint' ~ $3\n             AND jsonb_typeof(payload->'open') = 'boolean'\n             AND payload = jsonb_build_object('job', payload->>'job',\n               'complaint', payload->>'complaint', 'open', payload->'open')\n             AND dedupe_key = kind || ':' || (payload->>'complaint') || ':' ||\n               CASE WHEN payload->>'open' = 'true' THEN 'open' ELSE 'closed' END\n           ) IS NOT TRUE) AS \"unfinished!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "unfinished!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a63d8b8048b83f4cc3878918ff0bd8461a63ac71ef4f96f59d71026b8e7da3b4"
+}

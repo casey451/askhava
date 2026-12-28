@@ -534,3 +534,26 @@ fn distinguish_previous_installations_and_unrelated_units_from_new_work() {
         );
     }
 }
+
+#[test]
+fn fixed_rules_keep_priority_and_distinguish_exact_job_types() {
+    let candidates = ["fence panel".to_owned(), "RE-ROOF".to_owned()];
+    for _ in 0..2 {
+        assert_eq!(
+            never_handyman(&request("fence panel", &candidates[..1])),
+            None
+        );
+        assert_eq!(
+            never_handyman(&request("fence panel", &candidates)),
+            Some(NeverHandyman::PermitType)
+        );
+        assert_eq!(
+            never_handyman(&request("Removing a wall", &[])),
+            Some(NeverHandyman::PermitType)
+        );
+        assert_eq!(
+            never_handyman(&request("fire sprinklers and smoke-detectors", &candidates)),
+            Some(NeverHandyman::SmokeAlarm)
+        );
+    }
+}

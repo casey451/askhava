@@ -77,7 +77,7 @@ jobs:
           if ! base="$(git merge-base origin/main HEAD)"; then run=true; fi
           if ! git diff --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed-files.txt"; then run=true; fi
           doubt=$run  # true only when one of the three commands above failed
-          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
+          < "$RUNNER_TEMP/changed-files.txt" grep -Eq '^(app/|migrations/|docs/legal/|docs/catalog/|docs/architecture\.md|docs/copy/mail-app-steps\.md|schemas/|stand_ins/|scripts/e2e_late\.sh|tests/(e2e|a11y|perf)/|tests/security/(Cargo\.toml|tests/(perf_db_route|control_router_absent)\.rs)|perf/|package(-lock)?\.json|tsconfig|Cargo\.(toml|lock)|rust-toolchain\.toml|\.sqlx/|\.github/workflows/(ci|a11y)\.yml)' && run=true
           why="no Ally input changed"
           # Identical-tree pass (D-7647): a true run goes back to false only on an exact proven= line, for an update
           # merge whose tree is HEAD^1's own, where every attempt of every push run of this workflow passed. Not tried

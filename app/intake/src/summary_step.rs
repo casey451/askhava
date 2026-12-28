@@ -7,7 +7,7 @@
 //! Requirements: CARD-007, INT-041, PRIV-001.
 
 use jiff::{SignedDuration, Timestamp};
-use laftly_core::api::database_failure;
+use laftly_core::api::database_failure as db_err;
 use laftly_core::api::{
     Claimed, Clock, HandlerError, NewTask, SystemClock, enqueue as enqueue_task, sha256_hex,
 };
@@ -155,6 +155,7 @@ pub enum Shown {
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Job`], [`IntakeError::Template`],
 /// [`IntakeError::Outbox`], [`IntakeError::Audit`] or [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn show_card(
     db: &mut PgConnection,
     secret: &SecretString,
@@ -175,10 +176,7 @@ pub async fn show_card(
     let shown = (number.to_string(), p.card.text());
     let (template, body) = preview_text((&shown.0, shown.1), p.link, p.wait, language)?;
     let digest = card_digest(p.card.text());
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if state(&mut tx, p.conversation, p.job)
         .await?
         .1
@@ -187,6 +185,7 @@ pub async fn show_card(
         return Ok(Shown::AlreadySent);
     }
     let show = next_time(&mut tx, (p.conversation, p.job), p.at).await?;
+    timer_due(show, p.wait)?;
     let choice = shown_choice(&digest, show);
     models::insert_plain(&mut tx, p.conversation, (&question(p.job), &choice), show).await?;
     let subject = [p.job, card_id(&digest), show_id(show)];
@@ -202,9 +201,7 @@ pub async fn show_card(
         watch: true,
     };
     queue_timer(&mut tx, &timer).await?;
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(Shown::Texted(queued))
 }
 
@@ -237,10 +234,7 @@ pub async fn answer_card(
     let Some(reply) = reply.filter(|_| !msg.inbound.opt_out && !msg.inbound.help) else {
         return Ok(CardStep::Nothing);
     };
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     let (homeowner, now) = state(&mut tx, conversation, job).await?;
     let Some(digest) = shown_digest(&now) else {
         return Ok(CardStep::Nothing);
@@ -256,9 +250,7 @@ pub async fn answer_card(
         models::insert_answer(&mut tx, row, (&question(job), "edit"), at).await?;
         CardStep::Edit(ask_edit(&mut tx, secret, ids, msg.inbox_id).await?)
     };
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(step)
 }
 
@@ -294,18 +286,17 @@ pub struct CardTimer {
 ///
 /// [`IntakeError::UnknownRequest`], [`IntakeError::Outbox`], [`IntakeError::Audit`] or
 /// [`IntakeError::Database`].
+/// An unrepresentable wait returns [`IntakeError::InvalidCardWait`].
 pub async fn card_timer_step(
     db: &mut PgConnection,
     t: &CardTimer,
     now: Timestamp,
 ) -> Result<bool, IntakeError> {
+    timer_due(t.show, t.wait)?;
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
@@ -317,10 +308,19 @@ pub async fn card_timer_step(
         approve(&mut tx, (t.conversation, t.job), (&t.card, by), now).await?;
         true
     };
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(approved)
+}
+
+/// INT-041. The queue stores whole seconds. Reject waits that would be
+/// shortened by serialization and check that the deadline fits the clock.
+fn timer_due(start: Timestamp, wait: SignedDuration) -> Result<Timestamp, IntakeError> {
+    if wait.as_secs() <= 0 || wait.subsec_nanos() != 0 {
+        return Err(IntakeError::InvalidCardWait);
+    }
+    start
+        .checked_add(wait)
+        .map_err(|_| IntakeError::InvalidCardWait)
 }
 
 /// A watching timer's next step: look again, start the wait, or stop.
@@ -331,7 +331,7 @@ async fn watch(tx: &mut PgConnection, t: &CardTimer, now: Timestamp) -> Result<(
     let Some(watch) = card_text_watch(status) else {
         return Ok(());
     };
-    let due = now + if watch { RECHECK_AFTER } else { t.wait };
+    let due = timer_due(now, if watch { RECHECK_AFTER } else { t.wait })?;
     let next = CardTimer {
         due,
         watch,
@@ -383,7 +383,7 @@ pub async fn approved_card(
     Ok(now == Some(format!("sent.{}", card_digest(card.text()))))
 }
 
-fn question(job: Uuid) -> String {
+pub(crate) fn question(job: Uuid) -> String {
     format!("card.{}", job.simple())
 }
 
@@ -473,13 +473,16 @@ async fn queue_timer(tx: &mut PgConnection, t: &CardTimer) -> Result<(), IntakeE
 /// A [`CardTimer`] from its task payload; `None` when a field is missing or malformed.
 pub(crate) fn parse(p: &Value) -> Option<CardTimer> {
     let id = |key: &str| p[key].as_str().and_then(|s| Uuid::parse_str(s).ok());
+    let show = Timestamp::from_microsecond(p["show"].as_i64()?).ok()?;
+    let wait = SignedDuration::from_secs(p["wait"].as_i64()?);
+    timer_due(show, wait).ok()?;
     Some(CardTimer {
         job: id("job")?,
         conversation: id("conversation")?,
         card: p["card"].as_str()?.to_owned(),
-        show: Timestamp::from_microsecond(p["show"].as_i64()?).ok()?,
+        show,
         outbox: id("outbox")?,
-        wait: SignedDuration::from_secs(p["wait"].as_i64()?),
+        wait,
         due: Timestamp::from_microsecond(p["due"].as_i64()?).ok()?,
         watch: p["watch"].as_bool()?,
     })
@@ -607,10 +610,7 @@ pub async fn page_card_timer_step(
     if now < t.due {
         return Ok(false);
     }
-    let mut tx = db
-        .begin()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    let mut tx = db.begin().await.map_err(db_err(IntakeError::Database))?;
     if !waiting_show(&mut tx, t.conversation, t.job, &t.card, t.show).await? {
         return Ok(false);
     }
@@ -634,9 +634,7 @@ pub async fn page_card_timer_step(
         now,
     )
     .await?;
-    tx.commit()
-        .await
-        .map_err(database_failure(IntakeError::Database))?;
+    tx.commit().await.map_err(db_err(IntakeError::Database))?;
     Ok(true)
 }
 
@@ -709,7 +707,15 @@ pub(crate) async fn answer_page_card(
         )
         .await?;
         let request = (msg, conversation);
-        return crate::order_dispatch::page_steps(tx, session, request, settings, true).await;
+        let mut next =
+            crate::order_dispatch::page_steps(tx, session, request, settings, true).await?;
+        if next.is_empty() {
+            next.push(
+                crate::web_dispatch::approval_receipt(tx, (conversation, session), settings)
+                    .await?,
+            );
+        }
+        return Ok(next);
     }
     let spanish_on = settings.spanish_conversations_on;
     let edited = edit_page_card(tx, (session, conversation, job), msg, spanish_on).await?;

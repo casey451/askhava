@@ -69,18 +69,6 @@ pub async fn lock_retention_for_purge(db: &mut PgConnection) -> Result<(), Vault
     .map_err(db_err)
 }
 
-/// The same key shared, held by each hold placement or release until it commits.
-async fn lock_retention_shared(db: &mut PgConnection) -> Result<(), VaultError> {
-    sqlx::query_scalar!(
-        r#"SELECT 1 AS "locked!" FROM (SELECT pg_advisory_xact_lock_shared(
-           hashtextextended('privacy.retention', 274))) AS lock"#
-    )
-    .fetch_one(db)
-    .await
-    .map(|_| ())
-    .map_err(db_err)
-}
-
 /// PRIV-007: holds job `job`'s contact details for `source`'s record `id` from `at`. A record
 /// already held or released is left as it is, so a repeated event changes nothing. Runs in its own
 /// transaction (a savepoint inside the caller's) under the shared retention key.
@@ -95,7 +83,9 @@ pub async fn place_hold(
     at: Timestamp,
 ) -> Result<(), VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
-    lock_retention_shared(&mut tx).await?;
+    laftly_core::api::lock_retention_source(&mut tx)
+        .await
+        .map_err(db_err)?;
     sqlx::query!(
         "INSERT INTO privacy.retention_hold (source, source_id, job_id, placed_at) \
          VALUES ($1, $2, $3, $4) ON CONFLICT (source, source_id) DO NOTHING",
@@ -124,7 +114,9 @@ pub async fn release_hold(
     at: Timestamp,
 ) -> Result<(), VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
-    lock_retention_shared(&mut tx).await?;
+    laftly_core::api::lock_retention_source(&mut tx)
+        .await
+        .map_err(db_err)?;
     sqlx::query!(
         "INSERT INTO privacy.retention_hold (source, source_id, job_id, placed_at, released_at) \
          VALUES ($1, $2, $3, $4, $4) ON CONFLICT (source, source_id) DO UPDATE \
@@ -204,6 +196,16 @@ async fn purge_job_photos(
     jobs: &[Uuid],
     now: Timestamp,
 ) -> Result<u64, VaultError> {
+    // Each job has an independent deletion counter, even before its first photo.
+    sqlx::query!(
+        "INSERT INTO privacy.photo_generation(job_id, generation) \
+         SELECT DISTINCT id, 1 FROM unnest($1::uuid[]) AS jobs(id) ORDER BY id \
+         ON CONFLICT (job_id) DO UPDATE SET generation = photo_generation.generation + 1",
+        jobs
+    )
+    .execute(&mut **tx)
+    .await
+    .map_err(db_err)?;
     let names = sqlx::query_scalar!(
         "DELETE FROM privacy.photo WHERE job_id = ANY($1) RETURNING storage_key",
         jobs
@@ -219,7 +221,7 @@ async fn purge_job_photos(
 
 /// Queues the delete of object `name` at `at`, once per `why` (`purged` or `orphan`): an object
 /// the sweep saw before its row existed is queued again when its row is purged (SEC-018).
-async fn queue_object_delete(
+pub(crate) async fn queue_object_delete(
     db: &mut PgConnection,
     name: &str,
     why: &str,
@@ -395,6 +397,14 @@ async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), Handle
 /// [`VaultError::Database`], [`VaultError::Audit`].
 pub async fn purge_contact(db: &mut PgConnection, id: Uuid) -> Result<bool, VaultError> {
     let mut tx = sqlx::Acquire::begin(db).await.map_err(db_err)?;
+    // Even a phone-only contact can have uncommitted work from before deletion.
+    sqlx::query!(
+        "UPDATE privacy.contact SET deletion_generation = deletion_generation + 1 WHERE id = $1",
+        id,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(db_err)?;
     let cleared = sqlx::query!(
         "UPDATE privacy.contact SET name = NULL, email = NULL, address = NULL, \
          onsite_contact = NULL WHERE id = $1 AND (name IS NOT NULL OR email IS NOT NULL \

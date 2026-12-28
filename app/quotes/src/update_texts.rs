@@ -73,7 +73,7 @@ impl Shape {
 /// TXT-040: every homeowner update template after intake about her quotes, and its shape, then
 /// the other texts after intake held to the 20-word limit only; the
 /// who's-calling texts are `Capped`: TXT-027 fixes their words (TD-TXT-29).
-pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
+pub const UPDATE_TEXTS: [(&str, Shape); 33] = [
     ("first_quote", Shape::Fixed),
     ("quote_update", Shape::Update),
     ("quote_update_one", Shape::Update),
@@ -87,6 +87,10 @@ pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
     ("request_out_held", Shape::Capped),
     ("request_out_today", Shape::Capped),
     ("request_out_slow", Shape::Capped),
+    ("details_ask", Shape::Capped),
+    ("details_wait", Shape::Capped),
+    ("details_added", Shape::Capped),
+    ("card_approved_web", Shape::Capped),
     ("no_quotes_yet", Shape::Capped),
     ("closed_no_quotes", Shape::Capped),
     ("closed_no_pick", Shape::Capped),
@@ -111,12 +115,14 @@ pub const UPDATE_TEXTS: [(&str, Shape); 29] = [
 /// intake; `job_unsure` is INT-040's, cold-read under WORD-028), the card review texts
 /// (INT-041), and the command replies that are not updates (CLOSE, LIST-which, the other
 /// `text_pick_*` replies, the missed-call note). A template is in this list or in [`UPDATE_TEXTS`], never both (`src/tests/update_texts.rs`).
-pub const NOT_UPDATE_TEXTS: [&str; 69] = [
+pub const NOT_UPDATE_TEXTS: [&str; 72] = [
     "consent",
     "consent_safety_call",
     "who_is_this",
     "opt_out_confirmation",
     "start_reply",
+    "web_help",
+    "web_help_sent",
     "help_reply",
     "help_reply_ca",
     "help_reply_away",
@@ -159,6 +165,7 @@ pub const NOT_UPDATE_TEXTS: [&str; 69] = [
     "request_closed_no_reply",
     "close_which",
     "close_mention",
+    "request_withdrawn",
     "job_closed",
     "jobs_closed",
     "page_pick_done_email",
@@ -258,7 +265,10 @@ pub fn check(text: &str, shape: Shape) -> Vec<Problem> {
     if !text.contains("{link}") && !links_page(text) {
         found.push(Problem::NoLink);
     }
-    if text.contains('$') || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p)) {
+    // ASCII, fullwidth and small dollar signs all introduce a price.
+    if text.contains(['$', '\u{FF04}', '\u{FE69}'])
+        || placeholders(text).iter().any(|p| !PLAIN_VALUES.contains(p))
+    {
         found.push(Problem::Details);
     }
     found

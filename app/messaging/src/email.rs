@@ -7,8 +7,8 @@
 //! dropped.
 //! No other crate may call the email provider. Homeowner update emails go to the address on their
 //! quote page. Bounces are not received yet (see `docs/status.md`).
-//! Requirements: A11Y-034, BIZ-045, OPS-038, PRIV-031, SEC-018, SEC-028, SEC-037, SEC-050, SEC-051,
-//! TXT-018.
+//! Requirements: A11Y-034, BIZ-045, JOB-025, OPS-038, PICK-046, PRIV-031, SEC-018, SEC-028,
+//! SEC-037, SEC-050, SEC-051, TXT-018.
 
 use std::fmt;
 
@@ -125,6 +125,11 @@ pub enum MailboxKind {
 pub struct PostalAddress(String);
 
 impl PostalAddress {
+    /// The checked footer line for the email templates (SEC-028).
+    pub(crate) fn line(&self) -> &str {
+        &self.0
+    }
+
     /// Checks `line` against `kind`: a `PoBox` line names a box, a `PrivateMailbox` line a PMB,
     /// each as whole words with its number; a bare `#` unit is a street address (SEC-028).
     ///
@@ -183,13 +188,15 @@ pub enum Notice<'a> {
     /// After an opt-out from a number with a live job, request `n` is still open (CON-028).
     StillOpen(i64),
     /// PICK-046's notice by email when she can't be texted: the lapsed business's
-    /// public name and, while other quotes remain, her quote-page link; with none, the "we'll
-    /// email you" line. No amount and no other business's contact.
+    /// public name and, while other quotes remain, her quote-page link. With none,
+    /// distinguish a closed request from one still waiting for more quotes (JOB-025).
     PickLapsed {
         /// The lapsed business's public name.
         business: &'a str,
         /// Her quote page, only when another pickable quote remains.
         quotes_link: Option<&'a str>,
+        /// The failed pick closed the request immediately. Never promise another quote.
+        closed: bool,
     },
     /// CARD-022: the open-cards email as `picks` composed it in the person's language,
     /// one paragraph per line, picks first; BIZ-038's "open it in your phone's browser" line is

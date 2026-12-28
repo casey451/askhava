@@ -67,7 +67,7 @@ function seedHoldLink(): { path: string; hash: string } {
   return hold;
 }
 
-/** The firm $325 quote with every quote fact (PICK-040), visiting ten days from now. */
+/** A $325 AC diagnostic visit with every quote fact (PICK-040). Its fixed fee appears before the first press. */
 function quoteFields(): Record<string, string> {
   const visit = new Date(Date.now() + 10 * 24 * 3600 * 1000).toISOString().slice(0, 10);
   return {

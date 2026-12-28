@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ARRAY(SELECT a.id FROM intake.intake_answer a WHERE a.conversation_id = c.id) AS \"answers!\",\n           ARRAY(SELECT c.job_id WHERE c.job_id IS NOT NULL UNION\n                 SELECT r.job_id FROM intake.request_job r WHERE r.conversation_id = c.id) AS \"jobs!\"\n           FROM intake.conversation c WHERE c.homeowner_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "answers!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "jobs!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4c5336998e7f6e7d2fac3601b75190e3732d2b6349c4d0400bc8927716278973"
+}

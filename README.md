@@ -14,15 +14,19 @@ You need Docker, Rust ([rustup](https://rustup.rs)), Node 26, Python 3.12 or new
 make demo
 ```
 
-This starts Laftly with made-up people already in it, then prints links to open: a homeowner's request with three quotes, a pick waiting for the business to confirm, a confirmed and paid job, a business's portal and billing, and the owner's pages. Each link signs your browser in as that person. The first build takes several minutes, and filling in the demo takes a minute or two more. Use Chrome, Edge or Firefox (tried only in Chromium so far). Press Ctrl+C to stop.
+This starts Laftly with made-up people already in it, then prints links to open: a homeowner's request with three quotes, a pick waiting for the business to confirm, a confirmed and paid job, a business's portal and billing, and the owner's pages. Each link signs your browser in as that person. The first build takes several minutes, and filling in the demo can take another three minutes while the fake emails arrive. Use Chrome, Edge or Firefox (tried only in Chromium so far). Press Ctrl+C to stop.
 
 The script, [dev/demo.py](dev/demo.py), signs up the businesses, asks for the quotes and picks through the real pages. Nothing is written straight into the database.
 
 To start with nothing in it instead, run `make run` and open <http://localhost:3000>.
 
-To run the checks as well, install two Python packages: `python3 -m pip install -r requirements-dev.txt`. The full check, `make check`, works only on Debian or Ubuntu. It needs PostgreSQL 16 installed there, `sudo`, more than an hour and about 35 GB of disk. On any other system use `make test MODULE=<name>` for one module; GitHub runs the full set.
-
 Both commands start with a new database and fake versions of the texting, payment and email services, so nothing real can be sent or charged. After `make run` the public pages open straight away. That database has one account, the owner's, and no businesses, so a homeowner's request ends with "We don't cover plumbing jobs yet" until a business has signed up.
+
+### Run the checks
+
+Use `make test MODULE=payments` for one module. For the full local check, install the two Python packages in an active virtual environment with `python3 -m pip install -r requirements-dev.txt`. Allow more than an hour and about 35 GB of disk. GitHub runs the full set.
+
+Run `make check` only on Debian or Ubuntu with a dedicated PostgreSQL 16 test cluster. It uses `sudo -n` (no password prompt) to start the local `16/main` cluster if needed. On the default server at port 5432 it creates the `laftly_ci` database and roles if missing, resets the `laftly_ci` superuser password and grants it the application and migration roles on every run. Those changes remain after the checks finish.
 
 ### Try it
 

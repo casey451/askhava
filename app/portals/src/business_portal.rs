@@ -218,13 +218,14 @@ struct HomeView<'a> {
     typical: Vec<(&'a str, String)>,
     boxes: Vec<TimeBox>,
     too_many: bool,
+    retry_only: bool,
     csrf: &'a str,
     card: Vec<String>,
     card_name: String,
     card_note: String,
     inbox: &'a InboxSwitch,
     away: Option<String>,
-    link_fields: [(&'static str, &'static str, &'a str); 2],
+    link_fields: [(&'static str, &'static str, Option<&'a str>); 2],
     link_error: Option<(&'static str, &'static str)>,
     waiting: &'a [(i64, String)],
 }
@@ -232,6 +233,8 @@ struct HomeView<'a> {
 /// The optional parts of the home; the review links are the saved ones or the ones just refused.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HomeExtras<'a> {
+    /// Render only the refused form. Carries the submitted time codes, empty for links.
+    pub retry_only: Option<&'a [String]>,
     /// The date the owner is away until (`ops::api::away_until`), `None` while not away.
     pub away_until: Option<Date>,
     /// The Google Business Profile link shown in the form.
@@ -286,7 +289,10 @@ pub fn business_home_page_with(
         OpenCardsTime::Noon => "Noon",
         OpenCardsTime::FivePm => "5 p.m.",
     };
+    let google = ("google", "Google Business Profile link", extras.google);
+    let yelp = ("yelp", "Yelp page link", extras.yelp);
     let view = HomeView {
+        retry_only: extras.retry_only.is_some(),
         lines: number_lines(numbers),
         typical: (numbers.typical_quotes.iter())
             .map(|(trade, t)| (trade.as_str(), format!("{}.{}", t / 10, t % 10)))
@@ -295,7 +301,10 @@ pub fn business_home_page_with(
             .map(|t| TimeBox {
                 code: t.code(),
                 label: label(t),
-                checked: chosen.contains(&t),
+                checked: match extras.retry_only {
+                    Some(codes) => codes.iter().any(|c| c == t.code()),
+                    None => chosen.contains(&t),
+                },
             })
             .collect(),
         too_many,
@@ -305,14 +314,7 @@ pub fn business_home_page_with(
         card_note: contact_card_note(),
         inbox,
         away: (extras.away_until).map(|d| d.strftime("%B %-d").to_string()),
-        link_fields: [
-            (
-                "google",
-                "Google Business Profile link",
-                extras.google.unwrap_or_default(),
-            ),
-            ("yelp", "Yelp page link", extras.yelp.unwrap_or_default()),
-        ],
+        link_fields: [google, yelp],
         waiting: extras.waiting,
         link_error: extras.refused.map(|r| (refused_field(r), r.reason())),
     };
@@ -321,12 +323,10 @@ pub fn business_home_page_with(
 
 /// The form field a link refusal belongs to.
 const fn refused_field(refusal: LinkRefusal) -> &'static str {
+    use LinkRefusal::{DoesNotOpen, WrongSite};
     match refusal {
-        LinkRefusal::WrongSite(ReviewSite::Google)
-        | LinkRefusal::DoesNotOpen(ReviewSite::Google) => "google",
-        LinkRefusal::WrongSite(ReviewSite::Yelp) | LinkRefusal::DoesNotOpen(ReviewSite::Yelp) => {
-            "yelp"
-        }
+        WrongSite(ReviewSite::Google) | DoesNotOpen(ReviewSite::Google) => "google",
+        WrongSite(ReviewSite::Yelp) | DoesNotOpen(ReviewSite::Yelp) => "yelp",
     }
 }
 

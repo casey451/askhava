@@ -1,4 +1,4 @@
-//! The delete of a contact made from a typed number, 48 hours after it was made.
+//! Unused typed contacts expire 48 hours after creation or the latest web verification.
 //! Requirements: PRIV-032, PRIV-001, PRIV-010, CON-035, SEC-055. Decisions: D-7676.
 //!
 //! Hermes L-1932: a number typed in the web chat was stored for good before its code proved it. The
@@ -23,8 +23,9 @@ use laftly_integration::{set_app_role, wait_for_lock_waiters};
 use laftly_messaging::api::{Language, NewText, Relation, RevokeChannel, enqueue, suppress_logged};
 use laftly_picks::api::ConfirmSettings;
 use laftly_privacy::api::{
-    NewContact, TYPED_CONTACT_DELETED, UsPhone, Vault, VaultError, find_by_phone, phone_digests,
-    rotate_batch, store_contact, store_typed_contact,
+    NewContact, TYPED_CONTACT_DELETED, UsPhone, Vault, VaultError, claim_typed_contact,
+    find_by_phone, phone_digests, rotate_batch, store_contact, store_typed_contact,
+    typed_contacts_due, verify_web_contact,
 };
 use secrecy::SecretString;
 use sqlx::postgres::PgPoolOptions;
@@ -290,11 +291,28 @@ async fn store(pool: &PgPool, kept: &Record, (id, at): (Uuid, Timestamp)) {
 /// number beside them that has none goes.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn each_record_alone_keeps_it(pool: PgPool) {
+    records_keep_contact(pool, false).await;
+}
+
+/// PRIV-032: all the same record protections apply after the web code succeeds.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn each_record_keeps_a_verified_contact(pool: PgPool) {
+    records_keep_contact(pool, true).await;
+}
+
+/// Exercise every linked-record case with either kind of temporary contact.
+async fn records_keep_contact(pool: PgPool, verified: bool) {
     let at = Timestamp::now() + HOUR * 72;
     let made = at - HOUR * 24 * 90;
     let mut kept = Vec::new();
     for (n, one) in (1..).zip(RECORDS.iter().chain(&VAULT_RECORDS)) {
         let id = typed(&pool, n, made).await;
+        if verified {
+            let mut db = pool.acquire().await.expect("db");
+            verify_web_contact(&mut db, id, made + HOUR)
+                .await
+                .expect("verify");
+        }
         store(&pool, one, (id, made)).await;
         kept.push((one, id));
     }
@@ -325,10 +343,27 @@ const IN_USE: [(&str, &str); 6] = [
 /// its mark. A day after the last sign (once the queued work is done) it goes.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn a_contact_in_use_stays_until_a_day_later(pool: PgPool) {
+    in_use_stays(pool, false).await;
+}
+
+/// PRIV-032: the 48-hour verification deadline never overrides active use.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_verified_contact_stays_while_in_use(pool: PgPool) {
+    in_use_stays(pool, true).await;
+}
+
+/// The same recent activity defers both types of cleanup to the next eligible run.
+async fn in_use_stays(pool: PgPool, verified: bool) {
     let at = Timestamp::now() + HOUR * 72;
     let mut used = Vec::new();
     for (n, (sign, sql)) in (1..).zip(IN_USE) {
         let id = typed(&pool, n, at - HOUR * 90).await;
+        if verified {
+            let mut db = pool.acquire().await.expect("db");
+            verify_web_contact(&mut db, id, at - HOUR * 48)
+                .await
+                .expect("verify");
+        }
         sqlx::query(sql)
             .bind(id)
             .bind(sql_time(at - MINUTE * 5))
@@ -617,32 +652,104 @@ async fn ends(pool: &PgPool, n: u8, ending: Ending, at: Timestamp) -> Uuid {
     id
 }
 
-/// L-1932 (PRIV-032, SEC-014, INT-038): a right code proves the number also when no request comes of
-/// it, because the new-request limit is full or the page's words state an age: the mark ends with the
-/// check and the contact is never deleted. No request row says so; a wrong code still proves nothing.
+/// PRIV-032, SEC-014, INT-038: after a successful code, a full request limit or an age stop
+/// leaves only the temporary contact. Its 48 hours restart even if the session is detached.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
-async fn a_right_code_keeps_it_when_no_request_opens(pool: PgPool) {
-    let at = Timestamp::now();
+async fn unused_contact_expires_48_hours_after_verification(pool: PgPool) {
+    // Set the check in the future so its synthetic clock is later than the real provider return.
+    let at = Timestamp::now() + HOUR;
     let mut proven = Vec::new();
     for (n, ending) in (1..).zip([
         Ending::LimitFull,
         Ending::Age("I'm 15 and my sink leaks"),
         Ending::Age("I'm 11 and my sink leaks"),
     ]) {
-        proven.push((ending, ends(&pool, n, ending, at).await));
+        let id = ends(&pool, n, ending, at).await;
+        age(&pool, id, at - HOUR * 90).await;
+        proven.push((ending, id));
     }
     let wrong = ends(&pool, 9, Ending::WrongCode, at).await;
+    age(&pool, wrong, at - HOUR * 90).await;
     let recorded = "SELECT (SELECT count(*) FROM intake.homeowner) \
          + (SELECT count(*) FROM intake.conversation) + (SELECT count(*) \
            FROM intake.web_chat_session WHERE verified_at IS NOT NULL OR code_used_at IS NOT NULL)";
-    assert_eq!(count(&pool, recorded).await, 0, "nothing else says so");
+    assert_eq!(
+        count(&pool, recorded).await,
+        0,
+        "no request or linked proof"
+    );
     let app = app_pool(&pool).await;
-    let much_later = at + HOUR * 24 * 365;
-    assert_eq!(purge_typed_contacts(&app, much_later, 50).await, Ok(1));
-    for (ending, id) in proven {
-        assert_eq!(rows(&pool, id).await, [1, 1, 0], "{ending:?}");
+    let due = at + HOUR * 48;
+    assert_eq!(purge_typed_contacts(&app, due - MINUTE, 1).await, Ok(1));
+    assert_eq!(
+        rows(&pool, wrong).await,
+        [0, 0, 0],
+        "wrong code did not restart the clock"
+    );
+    for (ending, id) in &proven {
+        assert_eq!(rows(&pool, *id).await, [1, 1, 1], "{ending:?}");
     }
-    assert_eq!(rows(&pool, wrong).await, [0, 0, 0]);
+    assert_eq!(purge_typed_contacts(&app, due, 1).await, Ok(3));
+    assert_eq!(purge_typed_contacts(&app, due, 1).await, Ok(0));
+    for (ending, id) in proven {
+        assert_eq!(rows(&pool, id).await, [0, 0, 0], "{ending:?}");
+    }
+}
+
+/// PRIV-032: the supplied time precedes the remote check. A delayed response must receive
+/// its own full 48 hours from success, even if the challenge started earlier.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn time_spent_checking_the_code_does_not_shorten_the_48_hours(pool: PgPool) {
+    let before = Timestamp::now();
+    let started = before - MINUTE;
+    let id = ends(&pool, 4, Ending::LimitFull, started).await;
+    let after = Timestamp::now();
+    age(&pool, id, started - HOUR * 80).await;
+    let app = app_pool(&pool).await;
+    assert_eq!(
+        purge_typed_contacts(&app, started + HOUR * 48, 1).await,
+        Ok(0)
+    );
+    assert_eq!(
+        purge_typed_contacts(&app, after + HOUR * 48, 1).await,
+        Ok(1)
+    );
+}
+
+/// PRIV-032: a second verification after listing restarts the clock. A late completion
+/// for an older verification cannot move the clock back.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn latest_successful_check_is_rechecked_when_claiming(pool: PgPool) {
+    let now = Timestamp::now();
+    let app = app_pool(&pool).await;
+    let mut db = app.acquire().await.expect("conn");
+    let id = typed(&pool, 3, now - HOUR * 91).await;
+    let first = now - HOUR * 48;
+    verify_web_contact(&mut db, id, first).await.expect("first");
+    let listed = typed_contacts_due(&mut db, (Uuid::nil(), now), 1)
+        .await
+        .expect("list");
+    assert_eq!(listed, [id]);
+    for verified in [now, first] {
+        verify_web_contact(&mut db, id, verified)
+            .await
+            .expect("recheck");
+    }
+    let mut tx = app.begin().await.expect("transaction");
+    assert!(
+        claim_typed_contact(&mut tx, id, now)
+            .await
+            .expect("claim")
+            .is_none()
+    );
+    tx.rollback().await.expect("rollback");
+    let due = now + HOUR * 48;
+    assert_eq!(purge_typed_contacts(&app, due - MINUTE, 1).await, Ok(0));
+    assert_eq!(purge_typed_contacts(&app, due, 1).await, Ok(1));
+    verify_web_contact(&mut db, id, due)
+        .await
+        .expect("late success");
+    assert_eq!(rows(&pool, id).await, [0, 0, 0]);
 }
 
 /// PRIV-032: a number looked up after the purge listed its contact, and before the purge came to it,
@@ -910,8 +1017,10 @@ const OTHER_IDS: [&str; 46] = [
 
 /// ID columns whose name could mean a contact but that never keep one, and why.
 #[rustfmt::skip]
-const NOT_A_KEEPER: [(&str, &str); 20] = [
+const NOT_A_KEEPER: [(&str, &str); 22] = [
     ("ai.call_stat.subject_id", "a message or job"),
+    ("ai.provider_terms.submission_id", "one provider terms form submission"),
+    ("ai.provider_terms.submitted_by", "the owner who reviewed the provider terms"),
     ("ai.reading.subject_id", "a message"),
     ("businesses.team_member.step_up_session", "a business session"),
     ("intake.consent_record.homeowner_id", "a homeowner row, itself asked for"),

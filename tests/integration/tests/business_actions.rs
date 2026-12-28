@@ -112,16 +112,7 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
         fee_lines(&monthly(60_000), recurring).expect("capped"),
         ["If picked, this quote's fee is $75 (4 months of the price $2,400, capped at $75)."]
     );
-    let per_visit = Price::Monthly {
-        cents: 5_000,
-        period: Period::Visit,
-        setup: None,
-    };
-    assert_eq!(
-        fee_lines(&per_visit, recurring),
-        Err(FeeError::NeedsPeriod),
-        "a per-visit price has no visit schedule, so no guessed weekly fee (D-1957)"
-    );
+    assert_per_visit_fees(recurring);
     let free = PeriodJob {
         job: FeeJob {
             fee_free: true,
@@ -132,6 +123,28 @@ fn td_pick_37_tiers_monthly_and_fee_free_quotes_show_their_fees_before_submit() 
     assert_eq!(
         fee_lines(&Price::Firm(30_000), free).expect("free"),
         ["No introduction fee for this job."]
+    );
+}
+
+fn assert_per_visit_fees(recurring: PeriodJob) {
+    let per_visit = Price::Monthly {
+        cents: 5_000,
+        period: Period::Visit,
+        setup: None,
+    };
+    assert_eq!(
+        fee_lines(&per_visit, recurring),
+        Err(FeeError::NeedsPeriod),
+        "a per-visit price has no visit schedule, so no guessed weekly fee (D-1957)"
+    );
+    assert_eq!(
+        laftly_portals::api::scheduled_fee_lines(
+            &per_visit,
+            recurring,
+            Some(laftly_quotes::api::VisitSchedule::Monthly)
+        )
+        .expect("scheduled visit"),
+        ["If picked, this quote's fee is $25 (4 months of the price $200)."]
     );
 }
 

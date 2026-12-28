@@ -590,3 +590,27 @@ async fn l3104_a_double_click_waits_for_the_first_press(pool: PgPool) {
     assert_eq!(done.expect("in time").expect("ran"), Ok(Some(3)));
     assert_eq!(rows(&mut db, "picks.backup_choice").await, 1);
 }
+
+/// PICK-047, PICK-053: a quote edited into packages needs a new manual choice.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_backup_without_a_package_cannot_roll_back_the_lapse(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (job, pick) = picked(&mut db).await;
+    assert_eq!(
+        chosen(&mut db, (job, pick, 1), Some(3), at(6)).await,
+        Some(3)
+    );
+    sqlx::query(
+        "UPDATE quotes.quote SET format='tiers', amount_cents=NULL, \
+         tier_names=ARRAY['Basic','Plus'], tier_cents=ARRAY[10000,80000]::bigint[] \
+         WHERE job_id=$1 AND business_id=$2",
+    )
+    .bind(job)
+    .bind(business(3))
+    .execute(&mut *db)
+    .await
+    .expect("edit backup quote");
+    let ended = lapse(&mut db, pick, false, (Actor::System, at(300))).await;
+    assert_eq!(ended, Ok(Backup::NoBackup));
+    assert!(waiting(&mut db, job).await.is_empty());
+}

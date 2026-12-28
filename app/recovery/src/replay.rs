@@ -3,9 +3,8 @@
 //! Every charge Stripe lists is booked once under the key derived from its pick. A charge that fits
 //! no pick is listed for the owner. This file moves no money. Every text Twilio lists is matched to
 //! an unsent row by its contents, never by a key. A match is marked as sent and never sent again. A
-//! row that fits several is listed for the owner, but nothing holds it yet, so it can go out once
-//! texting starts again. A vendor that can't be reached is waited for, never guessed. All of it
-//! only reads, so it can repeat.
+//! row that fits several is held for owner review even after a restart. If a vendor is down,
+//! replay retries the read before returning an error. The recorded results are safe to replay.
 //! Requirements: FEE-032, OPS-015, OPS-016, OPS-017.
 
 use std::future::Future;
@@ -16,7 +15,8 @@ use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{AdapterError, ListedCharge, SentMessage, SmsSentLog};
 use laftly_core::api::database_failure;
 use laftly_messaging::api::{
-    Lines, ListedText, ReplayMatch, ReplaySent, mark_replayed_sent, replay_match, replay_window,
+    CLOCK_SKEW, Lines, ListedText, ReplayMatch, ReplaySent, hold_for_recovery, mark_replayed_sent,
+    replay_match, replay_window,
 };
 use laftly_payments::api::{ChargePage, PAGE_SIZE, Rebuilt, StripeCharge, rebuild_charge};
 use laftly_privacy::api::Vault;
@@ -97,7 +97,7 @@ pub enum ItemKind {
     TextAmbiguous,
     /// `messaging` refused to mark the matched outbox row sent.
     TextRefused,
-    /// A Stripe charge no pick holds; the nightly reconcile refunds it.
+    /// OPS-019. The nightly reconcile refunds this flagged charge with no matching pick.
     ChargeUnmatched,
     /// A Stripe charge already refunded; booked nowhere.
     ChargeRefunded,
@@ -243,16 +243,28 @@ async fn replay_texts<S: SmsSentLog + Sync, C>(
     report: &mut ReplayReport,
 ) -> Result<(), RecoveryError> {
     let db = |_| RecoveryError::Database;
-    let Some(window) = replay_window(conn, from.lines).await.map_err(db)? else {
-        return Ok(());
-    };
+    // Jobs created after the backup may have no surviving outbox row at all.
+    let window = replay_window(conn, from.lines).await.map_err(db)?;
     let mut sent = Vec::new();
-    if !window.numbers.is_empty() {
-        let span = (window.earliest, at);
-        sent = retried(from.retry, || from.sms.list_sent(None, span)).await?;
+    if from.lines.homeowner.number.is_some() || from.lines.business.number.is_some() {
+        let since = from
+            .charges_since
+            .saturating_sub(CLOCK_SKEW)
+            .unwrap_or(Timestamp::MIN);
+        let start = window.as_ref().map_or(since, |w| since.min(w.earliest));
+        sent = retried(from.retry, || from.sms.list_sent(None, (start, at))).await?;
     }
     let (times, listed): (Vec<Timestamp>, Vec<ListedText>) =
         sent.into_iter().filter_map(text).unzip();
+    let numbers = listed.iter().filter_map(ListedText::highest_job_number);
+    if let Some(highest) = numbers.max() {
+        laftly_jobs::api::raise_number_floor(conn, highest)
+            .await
+            .map_err(|_| RecoveryError::Database)?;
+    }
+    if window.is_none() {
+        return Ok(());
+    }
     let keys = (from.vault, from.lines);
     for (row, found) in replay_match(conn, keys, &listed).await.map_err(db)? {
         match found {
@@ -263,10 +275,16 @@ async fn replay_texts<S: SmsSentLog + Sync, C>(
                 match marked.map_err(db)? {
                     ReplaySent::Marked => report.texts_marked += 1,
                     ReplaySent::AlreadySent => {}
-                    ReplaySent::Refused(_) => item(report, ItemKind::TextRefused, row.to_string()),
+                    ReplaySent::Refused(_) => {
+                        hold_for_recovery(conn, row).await.map_err(db)?;
+                        item(report, ItemKind::TextRefused, row.to_string());
+                    }
                 }
             }
-            ReplayMatch::Ambiguous => item(report, ItemKind::TextAmbiguous, row.to_string()),
+            ReplayMatch::Ambiguous => {
+                hold_for_recovery(conn, row).await.map_err(db)?;
+                item(report, ItemKind::TextAmbiguous, row.to_string());
+            }
             ReplayMatch::Unmatched => report.texts_unsent += 1,
         }
     }

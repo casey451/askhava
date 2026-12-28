@@ -1158,3 +1158,43 @@ async fn safety_call_expires_between_claim_and_dial(pool: PgPool) {
     assert!(matches!(placed, Ok(SafetyOutcome::Placed(_))));
     assert_eq!(voice.calls().len(), 1);
 }
+
+/// CALL-022. A bad local script and a failed refusal write must not consume
+/// the only claim before the worker can record why no call was made.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn failed_script_audit_leaves_the_call_retryable(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let contact = her(&mut db).await;
+    let call = SafetyCall {
+        contact,
+        message: Uuid::new_v4(),
+        arrived_at: ts(),
+        alert: critical(&mut db, contact).await,
+    };
+    let (voice, from, key) = (FakeVoice::default(), pool_number(), secret());
+    let dialer = SafetyDialer {
+        voice: &voice,
+        from: &from,
+        main: "invalid",
+        switch: switched_on(),
+        secret: &key,
+        public_base: "https://hooks.example.test",
+    };
+    let clock = ManualClock::new(ts());
+    let vault = vault();
+    let attempt = || place_safety_call(&pool, &vault, &dialer, &call, &clock);
+    sqlx::query("ALTER TABLE ops.audit_log ADD CONSTRAINT block_unsent CHECK (action <> 'calls.safety_call_unsent')")
+        .execute(&mut *db).await.expect("block");
+    assert!(matches!(attempt().await, Err(VoiceError::Calls(_))));
+    sqlx::query("ALTER TABLE ops.audit_log DROP CONSTRAINT block_unsent")
+        .execute(&mut *db)
+        .await
+        .expect("restore");
+    let sql = "SELECT count(*) FROM ops.audit_log WHERE action = $1";
+    assert_eq!(count(&mut db, sql, SAFETY_CLAIM_ACTION).await, 0);
+    assert_eq!(attempt().await, Err(VoiceError::Script));
+    assert_eq!(attempt().await, Ok(SafetyOutcome::AlreadyPlaced));
+    assert_eq!(count(&mut db, sql, SAFETY_CLAIM_ACTION).await, 1);
+    assert_eq!(count(&mut db, sql, "calls.safety_call_unsent").await, 1);
+    assert!(voice.calls().is_empty());
+}

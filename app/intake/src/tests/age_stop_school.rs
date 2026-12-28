@@ -874,3 +874,13 @@ school_vectors! {
     l1609_own_school_after_a_sentence: "My sink leaks. I'm in high school. Can you come?" => U18;
     l1609_own_school_then_a_sentence: "I'm in 5th grade. My mom is out" => U13;
 }
+
+/// TD-INT-66: consume at most two complete hedges after the school lead.
+#[test]
+fn school_leads_require_complete_hedges() {
+    assert_eq!(age_stop("I'm going to be in high school"), U18);
+    assert_eq!(age_stop("I'm just about to be in high school"), U18);
+    assert_eq!(age_stop("I'm still still in high school"), U18);
+    assert_eq!(age_stop("I'm going to work in high school"), NO);
+    assert_eq!(age_stop("I'm still still still in high school"), NO);
+}

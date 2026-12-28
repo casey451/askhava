@@ -16,7 +16,8 @@ use laftly_core::api::{Claimed, Guarded, HandlerError, NewTask, enqueue};
 use laftly_jobs::api::{JobStatus, job_number, lock_for_quote_change, move_to, record_job_facts};
 use laftly_messaging::api::{
     CARDS_OUT_WEB_EMAIL, SendWindow, SendingNumber, UpdateChannel, cards_out_email_ready,
-    held_until, load_lines, queue_cards_out_email, render, send_window, update_channel,
+    held_until, load_lines, queue_cards_out_email, render, send_window, spanish_switch,
+    update_channel,
 };
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{Vault, update_status};
@@ -537,7 +538,10 @@ async fn web_email_body(
     let body = render(
         CARDS_OUT_WEB_EMAIL,
         language_from_code(language),
-        true,
+        spanish_switch(tx)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
         &values,
     )
     .map_err(|_| IntakeError::Template)?;
@@ -693,7 +697,10 @@ async fn cards_out(
     };
     let reader = Reader {
         wanted: language_from_code(&language),
-        spanish_on: true,
+        spanish_on: spanish_switch(db)
+            .await
+            .map_err(|_| IntakeError::Database)?
+            .is_on(),
     };
     let body = cards_out_text(reader, &out, &[]).map_err(|_| IntakeError::Template)?;
     let to = (contact, CARDS_OUT_TEMPLATE);

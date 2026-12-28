@@ -7,9 +7,9 @@ use super::claims::number;
 use super::units::skip_seps;
 use super::words::{
     AFTER_AGE, AGE_UNITS, CLITICS, COMPARE, DASHES, DETERMINERS, DIRECT, HEDGES, MONTHS, NON_AGE,
-    NOT_GERUNDS, NOW, PEOPLE, ROLES,
+    NOT_GERUNDS, NOW, PEOPLE, PRIMES, ROLES,
 };
-use super::{Ctx, Kind, Need, Text};
+use super::{Ctx, Kind, Need, Quotation, Text};
 
 /// An exact "now" phrase, or after an N-minus-1 or `I turned` lead `in` or `en` and a month,
 /// at a clause end (the strict boundary) at `k` (INT-038).
@@ -23,29 +23,42 @@ pub(super) fn clause_phrase(t: &Text, k: usize, c: Ctx) -> bool {
         .is_some_and(|e| strict(t, e, false))
 }
 
+/// Remember each prime's state before consuming it. Looking at the next
+/// lexeme distinguishes an opening quote and a contraction from a closing
+/// quote. A second age candidate never has to read the same prefix again.
+pub(super) fn index_quotes(t: &mut Text) {
+    let mut states = [Quotation::Unseen; PRIMES.len()];
+    for i in 0..t.0.len() {
+        let Some(mark) = t.mark(i) else { continue };
+        let Some(slot) = PRIMES.iter().position(|&prime| prime == mark) else {
+            continue;
+        };
+        let prior = states[slot];
+        if !t.joined(i) {
+            if t.joined(i + 1) {
+                states[slot] = Quotation::Open;
+            }
+        } else if prior == Quotation::Open {
+            let contraction = mark == "'"
+                && t.joined(i + 1)
+                && t.word(i - 1).is_some()
+                && t.word(i + 1).is_some();
+            if !contraction {
+                states[slot] = Quotation::Closed;
+            }
+        }
+        t.0[i].quotation = prior;
+    }
+}
+
 /// INT-038: keep a possible quoted age unless an earlier
 /// quotation closed and the message ends in an explicit feet-and-inches form.
 pub(super) fn quoted(t: &Text, k: usize) -> bool {
-    let Some(close) = t.mark(k) else {
-        return false;
-    };
-    let mut seen = false;
-    let mut open = false;
-    for i in (0..k).filter(|&i| t.mark(i) == Some(close)) {
-        if !t.joined(i) {
-            if t.joined(i + 1) {
-                seen = true;
-                open = true;
-            }
-            continue;
-        }
-        let contraction =
-            close == "'" && t.joined(i + 1) && t.word(i - 1).is_some() && t.word(i + 1).is_some();
-        if !contraction {
-            open = false;
-        }
+    match t.0.get(k).map(|lex| lex.quotation) {
+        Some(Quotation::Open) => true,
+        Some(Quotation::Closed) => !height_end(t, k),
+        _ => false,
     }
-    seen && (open || !height_end(t, k))
 }
 
 /// Only a direct "I'm 6' 2" style height at the end, with or without
@@ -293,4 +306,24 @@ fn person_after_years(t: &Text, end: usize, g: usize) -> bool {
         && t.is(g + 2, "mi")
         && t.word(g + 3).is_some_and(|w| PEOPLE.contains(&w));
     coordinated || relation
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PRIMES, Text, quoted};
+
+    /// INT-038. A long run of measurements cannot open a quotation. A
+    /// matching opener near the end must still apply to its own closing mark.
+    #[test]
+    fn each_prime_uses_the_state_before_that_mark() {
+        for mark in PRIMES {
+            let run = format!("6{mark} ").repeat(2_000);
+            let t = Text::new(&format!("{run}{mark}12{mark}"));
+            let last = t.0.len() - 1;
+            assert!(quoted(&t, last));
+            for i in (1..last - 2).step_by(2) {
+                assert!(!quoted(&t, i));
+            }
+        }
+    }
 }

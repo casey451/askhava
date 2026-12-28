@@ -63,7 +63,10 @@ pub(crate) async fn text_pick_reply(
 /// # Errors
 ///
 /// [`IntakeError::Database`] when either read fails.
-async fn from_her_phone(tx: &mut PgConnection, msg: &TextIn<'_>) -> Result<bool, IntakeError> {
+pub(crate) async fn from_her_phone(
+    tx: &mut PgConnection,
+    msg: &TextIn<'_>,
+) -> Result<bool, IntakeError> {
     let stored = inbox_message(tx, msg.inbox_id)
         .await
         .map_err(|_| IntakeError::Database)?

@@ -13,6 +13,7 @@ use laftly_businesses::api::COMPLAINT_HOLD_KIND;
 use laftly_core::api::database_failure;
 use laftly_core::api::{
     Claimed, HandlerError, NewTask, TaskError, enqueue, enqueue_all, unfinished,
+    unfinished_complaint_hold,
 };
 use laftly_jobs::api::PURGE_DUE_KIND;
 use laftly_privacy::api::{
@@ -28,6 +29,9 @@ use crate::models::lock_homeowner;
 /// The contact purge of a request that never got a job: payload `{"conversation"}` (PRIV-007).
 pub const REQUEST_PURGE_KIND: &str = "intake.request_purge";
 const DB_FAILED: HandlerError = HandlerError("intake purge database call failed");
+// Same three-year maximum as jobs' text stage, including a leap day.
+const TEXT_AGE: SignedDuration = SignedDuration::from_hours(1096 * 24);
+const DAILY: SignedDuration = SignedDuration::from_hours(24);
 const CONTACT_DAYS: SignedDuration = SignedDuration::from_hours(180 * 24);
 /// PRIV-007: how long a contact purge kept back by an unfinished hold-producing task waits
 /// before it runs again.
@@ -39,8 +43,9 @@ const SWEEP_PAGE: i64 = 500;
 /// What one run of the contact purge did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Purged {
-    /// Cleared, kept for a request or hold its own purge or re-check comes back for, or nothing
-    /// left to clear: this task is finished.
+    /// A hold or another request still needs this contact. Revisit it daily.
+    Protected,
+    /// Cleared or nothing left to clear.
     Settled,
     /// Kept while a hold-producing task is unfinished: this purge must run again.
     Waiting,
@@ -126,7 +131,8 @@ async fn standing(
     })
 }
 
-/// PRIV-007: true while a hold-producing task is unfinished: any complaint hold event, or
+/// PRIV-007: true while a hold-producing task is unfinished: a complaint event
+/// for any of her jobs (including this one), an event we cannot assign safely, or
 /// a contact-stage purge task (where `payments`' dispute holds are placed) of any of `jobs` but
 /// `own` (the task that handed this purge on has placed its own).
 ///
@@ -141,8 +147,7 @@ async fn hold_on_its_way(
     jobs: &[Uuid],
     own: Option<Uuid>,
 ) -> Result<bool, HandlerError> {
-    let complaint = format!("{COMPLAINT_HOLD_KIND}:");
-    if unfinished(db, COMPLAINT_HOLD_KIND, &complaint)
+    if unfinished_complaint_hold(db, COMPLAINT_HOLD_KIND, jobs)
         .await
         .map_err(|_| DB_FAILED)?
     {
@@ -160,6 +165,27 @@ async fn hold_on_its_way(
     Ok(false)
 }
 
+/// PRIV-007. Refresh holds on the same connection as the final decision. These
+/// source reads take no row locks and happen only after the retention lock.
+async fn protected_jobs(
+    db: &mut PgConnection,
+    jobs: &[Uuid],
+    now: Timestamp,
+) -> Result<bool, HandlerError> {
+    use laftly_privacy::api::{HoldSource, place_hold, release_hold};
+    for &job in jobs {
+        for (id, open) in laftly_businesses::api::retention_sources(db, job, now).await? {
+            if open {
+                place_hold(db, HoldSource::Complaint, id, job, now).await
+            } else {
+                release_hold(db, HoldSource::Complaint, id, job, now).await
+            }
+            .map_err(|_| DB_FAILED)?;
+        }
+    }
+    any_held(db, jobs).await.map_err(|_| DB_FAILED)
+}
+
 /// PRIV-007: with (1) and (2) held, whether `owner`'s contact may go: no other request of
 /// hers live at `now` less 180 days and no job of hers held.
 async fn free_under_locks(
@@ -169,7 +195,17 @@ async fn free_under_locks(
     now: Timestamp,
 ) -> Result<bool, HandlerError> {
     let seen = standing(db, owner.homeowner, job, now - CONTACT_DAYS).await?;
-    Ok(!seen.live && !any_held(db, &seen.jobs).await.map_err(|_| DB_FAILED)?)
+    if seen.live || protected_jobs(db, &seen.jobs, now).await? {
+        return Ok(false);
+    }
+    // A sibling in this same conversation may still be open, without a purge task.
+    // Check each job's own deadline, including the legacy first-job link.
+    let jobs = laftly_jobs::api::current_all(db, &seen.jobs)
+        .await
+        .map_err(|_| DB_FAILED)?;
+    Ok(jobs
+        .iter()
+        .all(|(_, j)| j.status.is_final() && j.status_at <= now - CONTACT_DAYS))
 }
 
 /// PRIV-007: before any lock, whether a hold-producing task for `target`'s homeowner is
@@ -217,7 +253,8 @@ async fn purge_owner_contact(
         .await
         .map_err(|_| DB_FAILED)?;
     if !free_under_locks(&mut tx, owner, own_job(target), now).await? {
-        return Ok(Purged::Settled);
+        tx.commit().await.map_err(|_| DB_FAILED)?;
+        return Ok(Purged::Protected);
     }
     purge_contact(&mut tx, owner.contact)
         .await
@@ -229,18 +266,20 @@ async fn purge_owner_contact(
 /// PRIV-007: runs the contact purge of `target` for `task`; when it is
 /// [`Purged::Waiting`], queues `kind` with the same payload [`WAIT_AGAIN`] from `now`, keyed by
 /// the target and `task`'s row ID (so a second run of the same task queues nothing more, and each
-/// queued run queues its own next one), so it runs again until the hold-producing task finished.
+/// queued run queues its own next one). Protected contacts get a daily successor.
 async fn purge_or_wait(
     db: &mut PgConnection,
     (kind, task): (&'static str, &Claimed),
     target: Target,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
-    if purge_owner_contact(db, target, now).await? == Purged::Settled {
-        return Ok(());
-    }
+    let wait = match purge_owner_contact(db, target, now).await? {
+        Purged::Settled => return Ok(()),
+        Purged::Protected => DAILY,
+        Purged::Waiting => WAIT_AGAIN,
+    };
     let (Target::Job(id) | Target::Request(id)) = target;
-    let at = now + WAIT_AGAIN;
+    let at = now + wait;
     let mut again = NewTask::new(kind, task.payload.clone(), at);
     again.dedupe_key = Some(format!("{kind}:{id}:after:{}", task.id));
     enqueue(db, &again).await.map(|_| ()).map_err(|_| DB_FAILED)
@@ -342,16 +381,17 @@ pub async fn sweep_requests(db: &mut PgConnection, now: Timestamp) -> Result<u64
 }
 
 /// The next [`SWEEP_PAGE`] requests [`sweep_requests`] queues after request `last`, by ID, each with
-/// its purge task.
+/// its contact task and, when due, a separate text task.
 async fn ended_after(
     db: &mut PgConnection,
     last: Uuid,
     now: Timestamp,
 ) -> Result<Vec<(Uuid, NewTask)>, TaskError> {
     let rows = sqlx::query!(
-        r#"SELECT id, ended AS "ended!: jiff_sqlx::Timestamp" FROM (SELECT c.id, c.closed_at,
-             COALESCE(c.closed_at, GREATEST(c.opened_at, (SELECT max(a.answered_at)
-               FROM intake.intake_answer a WHERE a.conversation_id = c.id))) AS ended
+        r#"SELECT id, COALESCE(closed_at, ended) AS "ended!: jiff_sqlx::Timestamp",
+             ended AS "text_end!: jiff_sqlx::Timestamp" FROM (SELECT c.id, c.closed_at,
+             GREATEST(c.closed_at, c.opened_at, (SELECT max(a.answered_at)
+               FROM intake.intake_answer a WHERE a.conversation_id = c.id)) AS ended
            FROM intake.conversation c WHERE c.job_id IS NULL AND c.id > $2) r
            WHERE closed_at IS NOT NULL OR ended <= $1 ORDER BY id LIMIT $3"#,
         (now - CONTACT_DAYS).to_sqlx() as _,
@@ -368,8 +408,24 @@ async fn ended_after(
         task.dedupe_key = Some(key);
         (id, task)
     };
-    let tasks = rows.into_iter().map(|r| task(r.id, r.ended.to_jiff()));
-    Ok(tasks.collect())
+    let mut tasks = Vec::new();
+    for row in rows {
+        let ended = row.ended.to_jiff();
+        tasks.push(task(row.id, ended));
+        // Include old requests whose contact task completed years ago.
+        let text_end = row.text_end.to_jiff();
+        if text_end <= now - TEXT_AGE {
+            let id = row.id;
+            let payload = json!({"conversation": id, "stage": "text"});
+            let mut text = NewTask::new(REQUEST_PURGE_KIND, payload, now);
+            text.dedupe_key = Some(format!(
+                "{REQUEST_PURGE_KIND}:{id}:text:{}",
+                text_end.as_second()
+            ));
+            tasks.push((id, text));
+        }
+    }
+    Ok(tasks)
 }
 
 /// The composition's step on `jobs`' daily sweep: [`run_request_sweep_at`] at the wall clock.
@@ -415,12 +471,168 @@ pub async fn run_request_purge_at(
     task: Claimed,
     now: Timestamp,
 ) -> Result<(), HandlerError> {
+    if task.payload["stage"].as_str() == Some("explicit") {
+        return recheck_delete(&pool, task, now).await;
+    }
     let conversation = task.payload["conversation"]
         .as_str()
         .and_then(|s| Uuid::parse_str(s).ok())
         .ok_or(HandlerError("request purge payload is not a request"))?;
     let mut conn = pool.acquire().await.map_err(|_| DB_FAILED)?;
     let target = Target::Request(conversation);
+    if task.payload["stage"].as_str() == Some("text") {
+        return purge_request_text(&mut conn, conversation, now).await;
+    }
     let kind = (REQUEST_PURGE_KIND, &task);
     purge_or_wait(&mut conn, kind, target, now).await
+}
+
+/// PRIV-008. A short opener is filed under its request ID until a job is opened.
+/// Recheck both job links and activity under the writer lock before removing text.
+/// Never delete a later job's answers or the request's consent evidence.
+async fn purge_request_text(
+    db: &mut PgConnection,
+    request: Uuid,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let mut tx = db.begin().await.map_err(|_| DB_FAILED)?;
+    let Some(owner) = owner_of(&mut tx, Target::Request(request)).await? else {
+        return Ok(());
+    };
+    lock_homeowner(&mut tx, owner.homeowner)
+        .await
+        .map_err(|_| DB_FAILED)?;
+    let due = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM intake.conversation c
+           WHERE c.id = $1 AND c.job_id IS NULL
+             AND NOT EXISTS (SELECT 1 FROM intake.request_job r WHERE r.conversation_id = c.id)
+             AND GREATEST(c.closed_at, c.opened_at, (SELECT max(a.answered_at)
+               FROM intake.intake_answer a WHERE a.conversation_id = c.id)) <= $2) AS "due!""#,
+        request,
+        (now - TEXT_AGE).to_sqlx() as _,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    if !due {
+        return Ok(());
+    }
+    laftly_quotes::api::purge_job_text(&mut tx, request)
+        .await
+        .map_err(|_| DB_FAILED)?;
+    sqlx::query!(
+        "DELETE FROM intake.intake_answer WHERE conversation_id = $1",
+        request
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    tx.commit().await.map_err(|_| DB_FAILED)
+}
+
+/// IDs only. A hold can outlive a later request, so never repeat a broad delete.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct DeleteRows {
+    homeowner: Uuid,
+    jobs: Vec<Uuid>,
+    answers: Vec<Uuid>,
+    properties: Vec<Uuid>,
+}
+
+/// PRIV-011, PRIV-031. Inside the authenticated delete transaction, with the
+/// retention key and homeowner row locked, remove the homeowner's answers and
+/// properties. A request's jobs protect its answers together. Property rows
+/// belong to the homeowner as a whole, so any held job protects them.
+/// Consent, opt-outs, emergency records and ID-only evidence stay untouched.
+///
+/// # Errors
+/// A fixed handler error if any read, deletion or durable recheck fails.
+pub async fn delete_intake_rows(
+    db: &mut PgConnection,
+    homeowner: Uuid,
+    now: Timestamp,
+) -> Result<(), HandlerError> {
+    let requests = sqlx::query!(
+        r#"SELECT ARRAY(SELECT a.id FROM intake.intake_answer a WHERE a.conversation_id = c.id) AS "answers!",
+           ARRAY(SELECT c.job_id WHERE c.job_id IS NOT NULL UNION
+                 SELECT r.job_id FROM intake.request_job r WHERE r.conversation_id = c.id) AS "jobs!"
+           FROM intake.conversation c WHERE c.homeowner_id = $1"#,
+        homeowner
+    ).fetch_all(&mut *db).await.map_err(|_| DB_FAILED)?;
+    let mut jobs = Vec::new();
+    for request in requests {
+        jobs.extend_from_slice(&request.jobs);
+        if !request.answers.is_empty() {
+            let rows = DeleteRows {
+                homeowner,
+                jobs: request.jobs,
+                answers: request.answers,
+                properties: Vec::new(),
+            };
+            delete_or_defer(db, &rows, now, None).await?;
+        }
+    }
+    let properties = sqlx::query_scalar!(
+        "SELECT id FROM intake.property WHERE homeowner_id = $1",
+        homeowner
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    if !properties.is_empty() {
+        let rows = DeleteRows {
+            homeowner,
+            jobs,
+            properties,
+            answers: Vec::new(),
+        };
+        delete_or_defer(db, &rows, now, None).await?;
+    }
+    Ok(())
+}
+
+/// Preserve only the snapshot's row IDs across waits. Initial requests are
+/// confirmed once. A repeated worker attempt has the same successor key.
+async fn delete_or_defer(
+    db: &mut PgConnection,
+    rows: &DeleteRows,
+    now: Timestamp,
+    prior: Option<i64>,
+) -> Result<(), HandlerError> {
+    if protected_jobs(db, &rows.jobs, now).await? {
+        let payload = json!({"stage": "explicit", "rows": rows});
+        let mut task = NewTask::new(REQUEST_PURGE_KIND, payload, now + DAILY);
+        task.dedupe_key = prior.map(|id| format!("{REQUEST_PURGE_KIND}:explicit:after:{id}"));
+        enqueue(db, &task).await.map_err(|_| DB_FAILED)?;
+        return Ok(());
+    }
+    sqlx::query!(
+        "DELETE FROM intake.intake_answer a WHERE a.id = ANY($1) AND EXISTS
+         (SELECT 1 FROM intake.conversation c WHERE c.id = a.conversation_id AND c.homeowner_id = $2)",
+        &rows.answers, rows.homeowner
+    ).execute(&mut *db).await.map_err(|_| DB_FAILED)?;
+    sqlx::query!(
+        "DELETE FROM intake.property WHERE id = ANY($1) AND homeowner_id = $2",
+        &rows.properties,
+        rows.homeowner
+    )
+    .execute(db)
+    .await
+    .map_err(|_| DB_FAILED)?;
+    Ok(())
+}
+
+/// Run the held part of an authorized deletion in retention order.
+async fn recheck_delete(pool: &PgPool, task: Claimed, now: Timestamp) -> Result<(), HandlerError> {
+    let rows: DeleteRows =
+        serde_json::from_value(task.payload["rows"].clone()).map_err(|_| DB_FAILED)?;
+    let mut tx = pool.begin().await.map_err(|_| DB_FAILED)?;
+    lock_retention_for_purge(&mut tx)
+        .await
+        .map_err(|_| DB_FAILED)?;
+    lock_homeowner(&mut tx, rows.homeowner)
+        .await
+        .map_err(|_| DB_FAILED)?;
+    delete_or_defer(&mut tx, &rows, now, Some(task.id)).await?;
+    tx.commit().await.map_err(|_| DB_FAILED)
 }

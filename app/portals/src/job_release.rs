@@ -27,8 +27,12 @@ pub const EMAIL_CHOSEN_LINE: &str = "Homeowner chose email. Email first; calls m
 /// What happened to the missed-call text after an unanswered call (FEE-022).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissedText {
-    /// The call was answered, so none was due.
+    /// This was not the first unanswered attempt that triggers a notice.
     NotDue,
+    /// No notice attempt is recorded for the missed call.
+    Absent,
+    /// The provider outcome is still pending.
+    Pending,
     /// Laftly sent it (or its email copy).
     Sent,
     /// Laftly tried and delivery failed; this never counts against the business.
@@ -161,6 +165,8 @@ fn row(c: &CallAttempt) -> Row {
         answered: yes_no(c.answered),
         text: match c.missed_text {
             MissedText::NotDue => "Not needed",
+            MissedText::Absent => "No attempt recorded",
+            MissedText::Pending => "Pending",
             MissedText::Sent => "Sent",
             MissedText::Attempted => "Tried, but it didn't go through",
         },
@@ -193,7 +199,7 @@ pub enum JobReleaseError {
     Render,
 }
 
-/// PICK-022 to PICK-024, BIZ-013, BIZ-035: the page for `facts.pick`, read now through
+/// PICK-022 to PICK-024, BIZ-013, BIZ-035: the page for `pick`, read now through
 /// `released_view` with `principal`'s session proof; `None` when the view refuses (a bare 404).
 ///
 /// # Errors
@@ -201,11 +207,47 @@ pub enum JobReleaseError {
 pub async fn job_release_page(
     (pool, vault, mint): (&PgPool, &Vault, &SessionMint),
     principal: &BusinessPrincipal,
-    facts: JobFacts<'_>,
+    (job_number, pick): (i64, Uuid),
 ) -> Result<Option<String>, JobReleaseError> {
     let proof = principal.session_proof(mint);
-    let answer = released_view(pool, vault, &proof, facts.pick).await;
+    let answer = released_view(pool, vault, &proof, pick).await;
     let answer = Answer::from(answer.map_err(|_: PicksError| JobReleaseError::Database)?);
+    let calls = if matches!(answer, Answer::Shown(_)) {
+        let mut db = pool
+            .acquire()
+            .await
+            .map_err(laftly_core::api::database_failure(
+                JobReleaseError::Database,
+            ))?;
+        let attempts = laftly_picks::api::released_calls(&mut db, &proof, pick)
+            .await
+            .map_err(|_| JobReleaseError::Database)?;
+        attempts
+            .into_iter()
+            .map(|(call, notice)| {
+                use laftly_messaging::api::NoticeDelivery;
+                CallAttempt {
+                    at: call.at,
+                    in_window: laftly_core::api::is_business_hours(call.at),
+                    answered: call.answer == laftly_payments::api::Answer::Person,
+                    missed_text: match notice {
+                        None => MissedText::NotDue,
+                        Some(NoticeDelivery::Absent) => MissedText::Absent,
+                        Some(NoticeDelivery::Pending) => MissedText::Pending,
+                        Some(NoticeDelivery::Sent) => MissedText::Sent,
+                        Some(NoticeDelivery::Failed) => MissedText::Attempted,
+                    },
+                }
+            })
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    let facts = JobFacts {
+        job_number,
+        pick,
+        calls: &calls,
+    };
     page_for(facts, &answer).map_err(|_| JobReleaseError::Render)
 }
 

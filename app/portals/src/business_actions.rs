@@ -22,13 +22,13 @@ use laftly_intake::api::paused_by_homeowner;
 use laftly_messaging::api::{notice_log, record_first_open};
 use laftly_ops::api::Actor;
 use laftly_payments::api::{
-    BusinessId, Fee, FeeError, FeeQuote, JobFeeFacts, Period as FeePeriod, PeriodJob, Tier,
-    fee_for, period_fee_for, saved_card_of,
+    BusinessId, Fee, FeeError, FeeQuote, JobFeeFacts, PeriodJob, Tier, fee_for, period_fee_for,
+    saved_card_of,
 };
 use laftly_picks::api::{Backup, cant_take, cant_take_job};
 use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmError as QuotesAutoError, AutoConfirmTick, DayPart, Format,
-    JobPage, NoteProblem, OTHER_SCHEDULE, Parts, Period, Permit, Price, PriceFields, PriceProblem,
+    JobPage, NoteProblem, OTHER_SCHEDULE, Parts, Permit, Price, PriceFields, PriceProblem,
     QuoteFacts, Spanish, TripFee, Untick, VisitSchedule, auto_confirm_authorization,
     auto_confirm_of, format_definition, stripe_answer_filed, tick_auto_confirm, trip_code,
     untick_auto_confirm,
@@ -462,25 +462,6 @@ pub async fn cant_take_pick(
         .map_err(|_| PortalsError::Database)
 }
 
-// --- What a quote would cost the business -------------------------------------------------------
-// [`fee_lines`] shows the introduction fee, and what it is based on, before the business
-// sends a quote. The amounts come from `payments::api`; this file only puts them into
-// words.
-
-/// REC-004, REC-010: a per-visit price has no visit schedule on the form, and
-/// `payments` takes a per-visit price only as `Weekly` with weekly visits or converted to a
-/// monthly amount by the caller, so it gets no fee line (`NeedsPeriod`) rather than a guessed
-/// weekly one.
-const fn fee_period(period: Period) -> Result<FeePeriod, FeeError> {
-    match period {
-        Period::Visit => Err(FeeError::NeedsPeriod),
-        Period::Week => Ok(FeePeriod::Weekly),
-        Period::Month => Ok(FeePeriod::Monthly),
-        Period::Quarter => Ok(FeePeriod::Quarterly),
-        Period::Year => Ok(FeePeriod::Yearly),
-    }
-}
-
 fn fee_line(fee: Fee, how: &str) -> String {
     match fee {
         Fee::FeeFree { .. } => FEE_FREE_LINE.to_owned(),
@@ -515,6 +496,18 @@ fn fee_line(fee: Fee, how: &str) -> String {
 /// diagnostic-visit category, a missing period, a per-visit price); the form shows the field's
 /// error instead.
 pub fn fee_lines(price: &Price, job: PeriodJob) -> Result<Vec<String>, FeeError> {
+    scheduled_fee_lines(price, job, None)
+}
+
+/// PICK-039, REC-010. Preview with the same visit schedule the pick will use.
+///
+/// # Errors
+/// [`FeeError`] for missing or unpriceable input.
+pub fn scheduled_fee_lines(
+    price: &Price,
+    job: PeriodJob,
+    schedule: Option<VisitSchedule>,
+) -> Result<Vec<String>, FeeError> {
     let one = |quote, how: &str| fee_for(quote, job.job).map(|f| vec![fee_line(f, how)]);
     match price {
         Price::Firm(c) => one(FeeQuote::Fixed(*c), "price"),
@@ -535,7 +528,9 @@ pub fn fee_lines(price: &Price, job: PeriodJob) -> Result<Vec<String>, FeeError>
         Price::VisitFee(v) => one(FeeQuote::DiagnosticVisit { visit_fee: *v }, "price"),
         Price::Monthly { cents, period, .. } => {
             let quote = FeeQuote::Fixed(*cents);
-            let fee = period_fee_for(quote, Some(fee_period(*period)?), job)?;
+            let period =
+                laftly_picks::api::fee_period(*period, schedule).ok_or(FeeError::NeedsPeriod)?;
+            let fee = period_fee_for(quote, Some(period), job)?;
             Ok(vec![fee_line(fee, "4 months of the price")])
         }
         Price::Tiers(tiers) => tiers
@@ -807,11 +802,14 @@ pub fn prefill(last: Option<&QuoteFacts>) -> FactsForm {
 }
 
 // --- The quote form -----------------------------------------------------------------------------
-// The server uses [`quote_form_page_with_answers`]. The shorter-named versions show the
-// same form with fewer parts and are kept for tests. A price above the largest job the
-// business said it takes is warned about first ([`largest_job_warning`]), and the send
-// goes through only when the same amount is confirmed, so a raised price is warned about
-// again.
+impl ActionsView<'_> {
+    fn needs_price(&self) -> bool {
+        self.fee_rule.is_some_and(|rule| rule != FEE_FREE_LINE)
+            && self
+                .price
+                .is_some_and(|p| p.format != Format::DiagnosticVisit)
+    }
+}
 
 /// What the quote form shows (PICK-006, PICK-039, PICK-040, CARD-019).
 #[derive(Debug, Clone)]

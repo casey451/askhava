@@ -103,6 +103,12 @@ fn task(kind: &str, stage: &str) -> Claimed {
 /// A homeowner with a fake contact, one closed request for [`JOB`] with a consent record, a
 /// terms acceptance, one intake answer and one photo with a live link; returns the contact.
 async fn seeded(pool: &PgPool) -> Uuid {
+    // The final contact check reads the actual jobs as well as the request links.
+    for id in [JOB, JOB_B] {
+        sqlx::query("INSERT INTO jobs.job (id, status, created_at, status_at, timer_from)
+            SELECT $1, 'closed', ended, ended, ended FROM (SELECT now() - interval '181 days' AS ended) t")
+            .bind(id).execute(pool).await.expect("aged final job");
+    }
     let new = NewContact {
         name: Some(SecretString::from("Zelda Canary".to_owned())),
         phone: Some(SecretString::from(PHONE.to_owned())),

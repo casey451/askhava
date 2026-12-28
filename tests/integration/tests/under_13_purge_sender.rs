@@ -374,7 +374,7 @@ async fn td_int_62_under13_paymentpending_own_vs_other(mut db: Db) {
     stop(&mut db, who, b, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
         current(&mut db, ja).await.expect("other").status.code(),
-        "payment_pending"
+        "cancelled"
     );
     assert_eq!(
         current(&mut db, jb).await.expect("own").status.code(),
@@ -391,7 +391,7 @@ async fn td_int_62_under13_connected_own_vs_other(mut db: Db) {
     stop(&mut db, who, b, "I'm 11", 30, AgeStop::Under13).await;
     assert_eq!(
         current(&mut db, ja).await.expect("other").status.code(),
-        "connected"
+        "cancelled"
     );
     assert_eq!(
         current(&mut db, jb).await.expect("own").status.code(),
@@ -713,7 +713,7 @@ async fn outbox_rows(db: &mut Db) -> i64 {
 
 /// K04 (D-6311): T874's page age stop takes the same sender-wide path through the stop core:
 /// the current and the earlier request purged, the own job cancelled, the earlier request's
-/// non-final job cancelled and its Connected job left, Under13, another homeowner untouched,
+/// non-final job and its Connected job cancelled, Under13, another homeowner untouched,
 /// zero new outbox rows against the fixture's own baseline.
 #[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
 async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
@@ -752,7 +752,7 @@ async fn td_int_62_the_page_stop_takes_the_same_sender_wide_path(mut db: Db) {
     );
     assert_eq!(
         current(&mut db, exempt).await.expect("x").status.code(),
-        "connected"
+        "cancelled"
     );
     assert_eq!(content_counts(&mut db, oa, oj).await, other_before);
     assert_eq!(

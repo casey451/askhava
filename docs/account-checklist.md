@@ -259,7 +259,7 @@ That file writes to the owner, and its older parts use the old name and older ru
 - [ ] How long small technical records are kept, which the privacy policy doesn't say (D-7658).
 - [ ] How long texting permissions and opt-outs are kept when the last text is not the last
   event, or no text was ever sent (D-7672).
-- [ ] A web chat number that was proven with a code and never used has no delete date (D-7676).
+- [ ] Check that the privacy policy covers the 48-hour waiting period for unused web chat numbers, including verified numbers (D-7708).
 - [ ] Splitting one project between handyman jobs under the $1,000 limit (D-2407, D-2408).
 - [ ] Whether an alarm business with only a BTR certificate may sign up (D-7615).
 - [ ] Texting Canadian numbers (D-100).

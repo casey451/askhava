@@ -2,16 +2,15 @@
 //!
 //! Every route reads the signed-in person first. No session is a 401 with a sign-in link; anything
 //! the person may not see is the one not-found page and a security event. Facts come through each
-//! module's `api`, never from its tables. The billing page shows no monthly fee limit, because no
-//! `api` reads it back. The notice page offers texts only while business texting is switched on.
+//! module's `api`, never from its tables. The billing page shows the business's saved monthly
+//! fee limit. The notice page offers texts only while business texting is switched on.
 //! Requirements: BIZ-004, BIZ-007, BIZ-013, BIZ-015, BIZ-025, BIZ-029, BIZ-036, BIZ-038, BIZ-045, BIZ-049,
 //! BIZ-050, BIZ-052, CARD-022, FEE-014, FEE-031, OPS-026, PICK-024, PICK-057, SEC-004, SEC-009,
 //! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
 
 use std::collections::BTreeSet;
-use std::io;
-use std::net::IpAddr;
 use std::sync::{Arc, LazyLock};
+use std::{io, net::IpAddr};
 
 use axum::Router;
 use axum::extract::{Extension, FromRef, MatchedPath, Path, Request, State};
@@ -45,7 +44,7 @@ use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, CONFIRM_ROUTE, ChannelChangeError,
     ChannelFacts, CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
-    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobFacts, JobNumbers, JobTypesOutcome, JobTypesPage,
+    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobNumbers, JobTypesOutcome, JobTypesPage,
     LinksChangeError, NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome,
     NotAFitState, NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal,
     RefusedReply, SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep,
@@ -60,12 +59,13 @@ use laftly_portals::api::{
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use laftly_quotes::api::{accepted_quote, card_holders, quote_numbers};
 use secrecy::ExposeSecret;
-use sqlx::types::Uuid;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, types::Uuid};
 
 use crate::inbound_text::Webhooks;
 use crate::inbound_voice::VoiceHooks;
 use crate::job_page_route::{JOB_PAGE_ROUTE, JOB_PAGE_TOKEN};
+
+mod home_retry;
 
 /// BIZ-045: the job page's notice log, under the caller's own pick (the pick gives the job
 /// and its number, since the door probe fills `{pick}` and no `{job}`).
@@ -377,8 +377,7 @@ async fn home_html(
     (too_many, refused): (bool, Refused<'_>),
     csrf: &str,
 ) -> Option<String> {
-    // One reading of the clock, so every figure is the same month's.
-    let now = portal.clock.now();
+    let now = portal.clock.now(); // One clock reading keeps every figure in the same month.
     let month = this_month(now);
     let statement = month_statement(portal, who.business(), month).await?;
     let mut db = portal.pool.acquire().await.ok()?;
@@ -392,6 +391,7 @@ async fn home_html(
     let saved = review_links(&mut db, who.business()).await.ok()?;
     let waiting = waiting_links(&mut db, who).await?;
     let extras = HomeExtras {
+        retry_only: None,
         away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
@@ -479,7 +479,7 @@ async fn save_times(
             let csrf = csrf_token(&jar).unwrap_or_default();
             match home_html(&portal, &who, (true, None), &csrf).await {
                 Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
-                None => failed("home page"),
+                None => home_retry::render(&form.times, None, &csrf),
             }
         }
         Err(_) => failed("open-cards times"),
@@ -528,7 +528,7 @@ async fn save_links(
     let csrf = csrf_token(&jar).unwrap_or_default();
     match home_html(&portal, &who, (false, Some((&form, refusal))), &csrf).await {
         Some(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
-        None => failed("home page"),
+        None => home_retry::render(&[], Some((&form, refusal)), &csrf),
     }
 }
 
@@ -538,7 +538,7 @@ async fn save_links(
 /// not-found answer, with nothing read from the vault: [`released_number`] checks the pick's
 /// business and role before reading the job number, and `released_view` checks again. The page
 /// shows the real job number; one that does not read back is the failure answer, never job 0.
-/// Not connected yet: the page's call log is always empty (BIZ-035; see `docs/status.md`).
+/// The call log is read only for a released pick (BIZ-035).
 async fn job_page(
     State(portal): State<Portal>,
     Extension(site): Extension<Site>,
@@ -560,13 +560,8 @@ async fn job_page(
     let Some(vault) = portal.vault.get() else {
         return failed("no vault");
     };
-    let facts = JobFacts {
-        job_number,
-        pick,
-        calls: &[],
-    };
     let keys = (&portal.pool, vault, crate::session_minter());
-    match job_release_page(keys, &who, facts).await {
+    match job_release_page(keys, &who, (job_number, pick)).await {
         Ok(Some(html)) => Html(html).into_response(),
         Ok(None) => denied(&portal, &site, &who).await,
         Err(_) => failed("job release page"),
@@ -691,17 +686,10 @@ async fn statement(
 async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<Vec<NoticeAddress>> {
     let mut db = portal.pool.acquire().await.ok()?;
     let purpose = NoticePurpose::PicksAndRelease;
-    let mut ids = notice_addresses(&mut db, business, purpose).await.ok()?;
+    let ids = notice_addresses(&mut db, business, purpose).await.ok()?;
     let returned = returned_mailboxes(&mut db, business).await.ok()?;
-    ids.extend(
-        returned
-            .iter()
-            .filter(|id| !ids.contains(id))
-            .copied()
-            .collect::<Vec<_>>(),
-    );
     let mut list = Vec::with_capacity(ids.len());
-    for id in ids {
+    for (id, returned) in notice_ids(ids, returned) {
         let verified = may_get_notices(&mut db, business, id).await.ok()?;
         let shown = read_business_mailbox(&mut db, vault, BusinessPurpose::AccountEmail, id);
         let shown = match shown.await {
@@ -712,7 +700,7 @@ async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<V
         list.push(NoticeAddress {
             shown,
             verified,
-            returned: returned.contains(&id),
+            returned,
         });
     }
     Some(list)
@@ -1474,6 +1462,33 @@ async fn job_types_post(
     };
     let csrf = csrf_token(&jar).unwrap_or_default();
     job_types_html((&offer, shown), Some(outcome), &csrf)
+}
+
+/// Keep each address at its first position, in team order followed by
+/// returned-only addresses. Even an earlier team entry can be returned.
+fn notice_ids(team: Vec<Uuid>, returned: Vec<Uuid>) -> impl Iterator<Item = (Uuid, bool)> {
+    let flagged: BTreeSet<_> = returned.iter().copied().collect();
+    let mut seen = BTreeSet::new();
+    team.into_iter()
+        .chain(returned)
+        .filter(move |id| seen.insert(*id))
+        .map(move |id| (id, flagged.contains(&id)))
+}
+
+#[cfg(test)]
+mod notice_order {
+    use super::{Uuid, notice_ids};
+
+    /// The indexes must not reorder entries or lose a returned flag.
+    #[test]
+    fn notice_ids_keep_first_positions_and_returned_flags() {
+        let [a, b, c, d] = [4, 2, 3, 1].map(Uuid::from_u128);
+        let overlapping = notice_ids(vec![a, b, a], vec![c, b, c, d]);
+        let expected = [(a, false), (b, true), (c, true), (d, true)];
+        assert_eq!(overlapping.collect::<Vec<_>>(), expected);
+        let separate = notice_ids(vec![a], vec![b, c, d]);
+        assert_eq!(separate.collect::<Vec<_>>(), expected);
+    }
 }
 
 #[cfg(test)]

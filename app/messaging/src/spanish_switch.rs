@@ -161,6 +161,12 @@ fn covers(reviewed: &BTreeMap<String, String>, current: &BTreeMap<String, String
     current.iter().all(|(id, v)| reviewed.get(id) == Some(v))
 }
 
+/// TXT-039: whether `reviewed` names exactly the templates of `current`, each at its current
+/// version and nothing else, so a stored review is never larger than the registry.
+fn names_exactly(reviewed: &BTreeMap<String, String>, current: &BTreeMap<String, String>) -> bool {
+    reviewed.len() == current.len() && covers(reviewed, current)
+}
+
 /// Whether `text`, trimmed, is 1 to `max` characters.
 fn within(text: &str, max: usize) -> bool {
     (1..=max).contains(&text.trim().chars().count())
@@ -175,7 +181,7 @@ pub fn missing(records: &SpanishRecords, current: &BTreeMap<String, String>) -> 
         (Missing::Reviewer, within(&records.reviewer, 200)),
         (
             Missing::ReviewedTemplates,
-            covers(&records.reviewed, current),
+            names_exactly(&records.reviewed, current),
         ),
         (Missing::NoteDate, records.note_on.is_some()),
         (Missing::NoteReference, within(&records.note_reference, 200)),
@@ -347,4 +353,49 @@ async fn insert(
     .fetch_one(tx)
     .await
     .map_err(database_failure(SpanishSwitchError::Database))
+}
+
+#[cfg(test)]
+mod tests {
+    //! TXT-039: a turn-on's reviewed map names exactly the current Spanish templates.
+
+    use std::collections::BTreeMap;
+
+    use jiff::civil::date;
+
+    use super::{Missing, SpanishRecords, missing};
+
+    /// Complete fake records whose review names `reviewed`.
+    fn records(reviewed: BTreeMap<String, String>) -> SpanishRecords {
+        SpanishRecords {
+            reviewed_on: Some(date(2026, 1, 5)),
+            reviewer: "Fake Reviewer".to_owned(),
+            reviewed,
+            note_on: Some(date(2026, 1, 6)),
+            note_reference: "fake-note-1".to_owned(),
+            sample: "Hola, esto es una muestra.".to_owned(),
+        }
+    }
+
+    #[test]
+    fn l2317_extra_reviewed_entries_are_refused() {
+        let current: BTreeMap<String, String> = [("t_a", "v1"), ("t_b", "v2")]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect();
+        assert!(missing(&records(current.clone()), &current).is_empty());
+
+        let mut extra = current.clone();
+        extra.extend((0..1000).map(|n| (format!("extra_{n}"), "x".to_owned())));
+        let refused = vec![Missing::ReviewedTemplates];
+        assert_eq!(missing(&records(extra), &current), refused);
+
+        let mut stale = current.clone();
+        stale.insert("t_a".to_owned(), "old".to_owned());
+        assert_eq!(missing(&records(stale), &current), refused);
+
+        let mut short = current.clone();
+        short.remove("t_b");
+        assert_eq!(missing(&records(short), &current), refused);
+    }
 }

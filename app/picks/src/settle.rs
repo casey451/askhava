@@ -223,6 +223,48 @@ pub async fn accepted_pick(
     }))
 }
 
+/// The caller notice for the verified web request. Use the release's contact
+/// choice and ask for the same locked release and live line as the text worker.
+///
+/// # Errors
+/// A failed read or render in the caller's transaction.
+pub async fn web_call_notice(
+    db: &mut PgConnection,
+    (job, homeowner): (Uuid, Uuid),
+    language: (laftly_messaging::api::Language, bool),
+    now: Timestamp,
+) -> Result<Option<String>, PicksError> {
+    let Some(pick) = accepted_pick(db, job).await? else {
+        return Ok(None);
+    };
+    let bound = crate::models::release_binding(db, pick.pick, &release_shown_codes()).await?;
+    let Some(bound) = bound.filter(|b| b.contact == homeowner && b.business == pick.business)
+    else {
+        return Ok(None);
+    };
+    let row = laftly_jobs::api::current(db, job)
+        .await
+        .map_err(|_| PicksError::Job)?;
+    if !crate::status::connected(row.status) {
+        return Ok(None);
+    }
+    let call = laftly_calls::api::WhosCalling {
+        pick: pick.pick,
+        job,
+        job_number: laftly_jobs::api::job_number(db, job)
+            .await
+            .map_err(|_| PicksError::Job)?,
+        business: pick.business,
+        homeowner,
+        email_contact: bound.email_chosen,
+        emergency: row.emergency,
+    };
+    let release: laftly_calls::api::CallRelease = |db, call| Box::pin(calling_release(db, call));
+    laftly_calls::api::page_call_notice(db, &call, release, language, now)
+        .await
+        .map_err(|_| PicksError::Database)
+}
+
 /// TXT-027: the current pick's release time for a delayed caller notice.
 /// Lock the pick through enqueue so a no-show cannot transfer its notice to a
 /// replacement. The request itself need not be open.

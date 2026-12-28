@@ -491,3 +491,28 @@ async fn an_unreadable_consent_holds_the_row_and_it_goes_later(pool: PgPool) {
     assert_eq!(later, vec![(SHOP.to_owned(), BUSINESS_LINE.to_owned())]);
     assert_eq!(status(&pool, id).await.0, "sent");
 }
+
+/// BIZ-032: without a fresh role check a queued receipt expires, even with consent.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn a_sender_without_a_billing_check_does_not_send_charge_details(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let line = linked(&mut db, SHOP, true).await;
+    switch(&mut db, true).await;
+    let row = queue(
+        &mut db,
+        laftly_messaging::api::CHARGE_REPLY_TEMPLATE,
+        (line, Uuid::new_v4()),
+        false,
+    )
+    .await;
+    assert!(
+        run_at(&pool, NOON, (true, Some(BUSINESS_LINE)))
+            .await
+            .is_empty()
+    );
+    assert_eq!(status(&pool, row).await.0, "expired");
+    assert_eq!(
+        count(&pool, READS, "vault_read.server.business_text").await,
+        0
+    );
+}

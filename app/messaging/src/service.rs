@@ -557,3 +557,36 @@ async fn claim_phone(
         }
     }
 }
+
+/// JOB-010: last carrier-accepted homeowner prompt, only when unambiguous.
+/// Late replies cannot act on prompts sent after the reply. Never return a body.
+///
+/// # Errors
+/// Cannot read the outbox or its carrier delivery status.
+pub async fn latest_homeowner_prompt(
+    db: &mut PgConnection,
+    contact: Uuid,
+    received: Timestamp,
+) -> Result<Option<(String, Vec<Uuid>)>, OutboxError> {
+    let rows = sqlx::query!(
+        r#"SELECT id, template_id, subject_ids, sent_at AS "at!: jiff_sqlx::Timestamp"
+           FROM messaging.outbox WHERE recipient_kind='homeowner' AND recipient_id=$1
+             AND status='sent' AND sent_at IS NOT NULL ORDER BY sent_at DESC LIMIT 2"#,
+        contact
+    )
+    .fetch_all(&mut *db)
+    .await
+    .map_err(database_failure(OutboxError::Database))?;
+    let Some(last) = rows.first() else {
+        return Ok(None);
+    };
+    if last.at.to_jiff() > received
+        || rows
+            .get(1)
+            .is_some_and(|row| row.at.to_jiff() == last.at.to_jiff())
+        || !delivery_status(db, last.id).await?.can_answer()
+    {
+        return Ok(None);
+    }
+    Ok(Some((last.template_id.clone(), last.subject_ids.clone())))
+}

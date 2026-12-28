@@ -551,7 +551,8 @@ async fn quote_form_shows_own_category_answers_before_a_quote(pool: PgPool) {
     let app = assembled(&pool);
     for (i, job) in jobs.into_iter().enumerate() {
         let reply = quote_link(&pool, &app, by, job).await;
-        assert!(reply.text.contains("Send quote for job") && reply.text.contains("name=\"csrf\""));
+        let button = ["Send quote for job", "Review fee for job"][i];
+        assert!(reply.text.contains(button) && reply.text.contains("name=\"csrf\""));
         own_answers(&reply, i);
     }
 }

@@ -616,7 +616,7 @@ export async function closingChecks(j: J4): Promise<void> {
 /** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
 const sentinelRuns = new WeakMap<J4, Inventory>();
 /** The texts `homeowner`'s eleven replies draw (one trade question per answer), then her card and request. */
-const J4_INTAKE = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_shown", "request_out"];
+const J4_INTAKE = ["consent", "zip_question", "how_soon", "coverage_count_one", ...Array<string>(5).fill("trade_question"), "photo_ask", "name_address", "card_link", "request_out"];
 /** The stripe-down pick's Confirm page: its first press is the pre-release checkpoint, a later one a closing page. */
 async function sentinelPress(j: J4, seeded: Seeded, content: string, n: number): Promise<void> {
   const run = sentinelRuns.get(j);

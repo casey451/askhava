@@ -32,8 +32,17 @@ use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::{Connection, PgConnection, types::Uuid};
 
+mod commands;
+mod delivery;
+pub(crate) use delivery::approval_receipt;
+pub use delivery::{PAGE_APPROVED, render_page_notices};
+
 /// The page-only key of the missing description reply; no text template (WORD-028, WORD-029).
 pub const WEB_DESCRIBE_AGAIN_TEMPLATE: &str = "web_describe_again";
+mod caller_notice;
+
+/// A current caller notice. The browser must not carry it into later turns.
+pub const WEB_CALL_NOTICE: &str = "web_call_notice";
 /// A page turn contains no outbox IDs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WebTurn {
@@ -845,6 +854,9 @@ async fn append_notices(
 ) -> Result<(), IntakeError> {
     page_reply(tx, (id, session), (CARDS_OUT_WEB_TEMPLATE, String::new())).await?;
     for job in models::request_jobs(tx, id).await? {
+        if let Some(body) = caller_notice::body(tx, (id, job), settings, now).await? {
+            replies.push(page_reply(tx, (id, session), (WEB_CALL_NOTICE, body)).await?);
+        }
         let row = sqlx::query!(
             "SELECT count, held_until, mail_on_file FROM intake.page_notice \
              WHERE job = $1 AND kind = 'cards_out_web' AND shown_at IS NULL FOR UPDATE",
@@ -1067,6 +1079,7 @@ async fn dispatch_steps(
     if let Some((raw, effects)) = prepared.as_mut()
         && crate::conversation::name_address_open_for_request(db, id).await?
         && crate::handlers::list_ask(msg.inbound.words).is_none()
+        && !commands::interrupts_address(db, request, raw.raw.expose_secret()).await?
     {
         return raw_address_turn(db, session, request, *raw, settings, effects).await;
     }
@@ -1120,6 +1133,13 @@ async fn dispatch_screened(
             replies.extend(page);
             return Ok(replies);
         }
+    }
+    if screened == Screened::Clear
+        && !models::release_state(db, id).await?.waiting_safe
+        && commands::answer(db, session, request, settings, secret, &mut replies).await?
+    {
+        mark_applied(db, request).await?;
+        return finish(db, (id, session), replies, settings).await;
     }
     if !matches!(screened, Screened::Matched(_) | Screened::BeepAsked) {
         replies.extend(

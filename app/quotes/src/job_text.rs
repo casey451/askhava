@@ -422,3 +422,25 @@ pub async fn forget_requests(
     }
     Ok(jobs)
 }
+
+/// JOB-010: the one later message of this job, after the card's final gate.
+/// An expired message or an unrelated job supplies nothing.
+///
+/// # Errors
+/// The scrubbed job description could not be read.
+pub async fn later_description(
+    db_conn: &mut PgConnection,
+    job: Uuid,
+    message: Uuid,
+) -> Result<Option<String>, QuotesError> {
+    let words = db(sqlx::query_scalar!(
+        "SELECT words FROM quotes.job_description WHERE job_id=$1 AND message_id=$2",
+        job,
+        message
+    )
+    .fetch_optional(db_conn)
+    .await)?;
+    Ok(words
+        .map(|text| crate::gate::final_gate(&text))
+        .filter(|text| !text.is_empty()))
+}

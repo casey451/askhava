@@ -272,6 +272,7 @@ struct Said {
     text: String,
     leading_warning: bool,
     warning: bool,
+    current_only: bool,
 }
 
 impl Said {
@@ -357,10 +358,15 @@ impl Turn {
         })
     }
 
-    /// The chat so far as the one hidden `said` field: a line each, `us ` or `you ` first.
+    /// Keep the live callback number out of the history posted on the next turn.
     fn said_field(&self) -> String {
         let line = |s: &Said| format!("{} {}", if s.ours { "us" } else { "you" }, s.text);
-        self.said.iter().map(line).collect::<Vec<_>>().join("\n")
+        self.said
+            .iter()
+            .filter(|s| !s.current_only)
+            .map(line)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn key(&self) -> SecretString {
@@ -375,6 +381,7 @@ impl Turn {
                 text: reply.body.replace(['\r', '\n'], " "),
                 leading_warning: index == 0 && is_safety_template(reply.template),
                 warning: is_safety_template(reply.template),
+                current_only: reply.template == laftly_intake::api::WEB_CALL_NOTICE,
             });
         }
         self.photo = page.photo.clone().map(|form| PhotoView {
@@ -388,7 +395,12 @@ impl Turn {
         self.said
             .iter()
             .filter(|s| s.leading_warning)
-            .chain(self.said.iter().filter(|s| !s.leading_warning))
+            .chain(self.said.iter().filter(|s| s.current_only))
+            .chain(
+                self.said
+                    .iter()
+                    .filter(|s| !s.leading_warning && !s.current_only),
+            )
             .collect()
     }
 
@@ -397,7 +409,7 @@ impl Turn {
         self.said
             .iter()
             .rev()
-            .find(|s| !s.leading_warning)
+            .find(|s| !s.leading_warning && !s.current_only)
             .is_some_and(|s| s.ours && !s.warning)
     }
 
@@ -415,6 +427,7 @@ impl Turn {
             text: text.replace(['\r', '\n'], " "),
             leading_warning: false,
             warning: false,
+            current_only: false,
         });
     }
 }
@@ -646,6 +659,7 @@ fn said_line(line: &str) -> Option<Said> {
         text,
         leading_warning: false,
         warning: false,
+        current_only: false,
     })
 }
 
@@ -1778,18 +1792,23 @@ mod tests {
     #[test]
     fn answer_points_to_the_last_question() {
         let mut page = chat_page(Ask::Message, None);
-        assert!(
-            page.render()
-                .expect("first")
-                .contains("What job do you need done?")
-        );
+        let first = page.render().expect("first");
+        assert!(first.contains("What job do you need done?"));
+        assert!(first.contains("Leave out your name, phone and address."));
+        assert!(tag(&first, "chat-words").contains("aria-describedby=\"chat-words-hint\""));
         page.turn
             .reply(laftly_intake::api::rules::SAFETY_TEMPLATE, "Call 911.");
         assert!(!page.turn.answering());
         page.turn.add(true, "Where is the leak?");
         let html = page.render().expect("question");
         assert!(html.contains(">Your answer</label>"));
-        assert!(tag(&html, "chat-words").contains("chat-question chat-words-hint"));
+        assert!(tag(&html, "chat-words").contains("aria-describedby=\"chat-question\""));
+        page.turn
+            .add(true, "What is your first name and street address?");
+        let html = page.render().expect("address");
+        assert!(!html.contains("Leave out your name"));
+        assert!(!html.contains("chat-words-hint"));
+        assert!(tag(&html, "chat-words").contains("aria-describedby=\"chat-question\""));
         assert_eq!(html.matches("id=\"chat-question\"").count(), 1);
     }
 
@@ -1876,7 +1895,7 @@ mod tests {
 
 #[cfg(test)]
 mod replay_boundary {
-    use super::{MAX_SAID, WORDS_MAX_CHARS, replay_said};
+    use super::{MAX_SAID, SAID_LINE_MAX_CHARS, replay_said};
     use secrecy::ExposeSecret;
 
     #[test]
@@ -1903,8 +1922,17 @@ mod replay_boundary {
             let capped = format!("{first}\n{exactly}");
             assert!(replay_said(&capped).expose_secret().is_empty());
         }
-        let long = format!("you {}", "a".repeat(2 * WORDS_MAX_CHARS + 1));
-        assert!(replay_said(&long).expose_secret().is_empty());
+        // Count characters, including the speaker prefix. A single oversized
+        // line must suppress even the valid lines on either side.
+        let prefix = "you ";
+        let body = "é".repeat(SAID_LINE_MAX_CHARS - prefix.chars().count());
+        let exact = format!("you first\n{prefix}{body}\nyou last");
+        assert_eq!(
+            replay_said(&exact).expose_secret(),
+            format!("first\n{body}\nlast")
+        );
+        let over = format!("you first\n{prefix}{body}é\nyou last");
+        assert!(replay_said(&over).expose_secret().is_empty());
         assert_eq!(
             replay_said("us hello\nyou sink\ninvalid\nyou leaks").expose_secret(),
             "sink\nleaks"
@@ -1914,3 +1942,6 @@ mod replay_boundary {
 
 #[cfg(test)]
 mod field_limits;
+
+#[cfg(test)]
+mod caller_notice;

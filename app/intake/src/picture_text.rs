@@ -176,6 +176,11 @@ async fn hold(db: &mut PgConnection, inbox: Uuid, now: Timestamp) -> Result<Hold
     let Some(row) = models::conversation(db, conversation).await? else {
         return Ok(Hold::Discard);
     };
+    if row.closed_at.is_none()
+        && let Some(job) = crate::no_quotes::picture_job(db, conversation, inbox).await?
+    {
+        return Ok(Hold::Take(conversation, job));
+    }
     Ok(match row.job_id {
         _ if row.closed_at.is_some() => Hold::Discard,
         Some(first) => Hold::Take(conversation, photo_job_of(db, conversation, first).await?),
@@ -351,7 +356,13 @@ async fn fetch_and_keep<P: PictureSource>(
 ) -> Result<Option<String>, HandlerError> {
     let fail = |_| HandlerError(FAILED);
     let (conversation, job) = binding.ids;
-    let prepared = source.fetch(tail, DEFAULT_MIN_SHORT_SIDE).await;
+    let admission = laftly_privacy::api::admit_photo(db, job)
+        .await
+        .map_err(|_| HandlerError(FAILED))?;
+    let prepared = source
+        .fetch(tail, DEFAULT_MIN_SHORT_SIDE)
+        .await
+        .map(|image| image.map(|p| p.admitted(admission)));
     let legacy = matches!(&prepared, Ok(None));
     let mut tx = db.begin().await.map_err(fail)?;
     if !lock_current(&mut tx, binding, now, legacy)
@@ -644,7 +655,17 @@ async fn drive(
         job,
         spanish_on,
     };
-    picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
+    if !crate::no_quotes::show_pictures(
+        &mut tx,
+        secret,
+        (&msg, conversation),
+        (job, spanish_on),
+        steps,
+    )
+    .await?
+    {
+        picture_step(&mut tx, secret, (&msg, conversation), about, steps).await?;
+    }
     tx.commit()
         .await
         .map_err(database_failure(IntakeError::Database))

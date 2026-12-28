@@ -339,7 +339,7 @@ fn masked() -> MaskedPool {
 }
 
 /// `business`'s page pick on a new quoted job, released to her on the $0 path, and its job.
-async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
+async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid, Uuid) {
     let now = Timestamp::now();
     let mut db = pool.acquire().await.expect("db");
     load_embedded(&mut db).await.expect("catalog");
@@ -380,7 +380,7 @@ async fn released_job(pool: &PgPool, business: Uuid) -> (Uuid, Uuid) {
     let proof = laftly_server::release_minter().mint(cleared, contact);
     let shown = release(pool, (&vault(), &masked()), (proof, false), now).await;
     assert!(matches!(shown.expect("release"), Released::Shown(_)));
-    (pick, job)
+    (pick, job, contact)
 }
 
 /// The assembled router, with the vault the portal's vault pages read.
@@ -398,7 +398,7 @@ async fn get(app: &Router, path: &str, jar: &CookieJar) -> Reply {
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn released_pick_page_shows_the_real_job_number(pool: PgPool) {
     let x = owner(&pool, "owner@x.example").await;
-    let (pick, job) = released_job(&pool, x.by.business).await;
+    let (pick, job, _) = released_job(&pool, x.by.business).await;
     let mut db = pool.acquire().await.expect("db");
     let number = job_number(&mut db, job).await.expect("number");
     drop(db);
@@ -459,4 +459,46 @@ async fn another_business_and_a_cards_member_get_the_one_not_found(pool: PgPool)
         unknown,
         "a cards-only member"
     );
+}
+
+/// BIZ-035. Read both business calls from the released line. A homeowner
+/// callback never becomes a business attempt, and no number or SID is shown.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn released_page_reads_the_masked_business_calls(pool: PgPool) {
+    use laftly_calls::api::{AnsweredBy, Caller, FinishedCall, job_line, log_finished_call};
+    let x = owner(&pool, "owner@x.example").await;
+    let (pick, job, contact) = released_job(&pool, x.by.business).await;
+    let mut db = pool.acquire().await.expect("db");
+    let line = job_line(&mut db, (job, x.by.business, contact))
+        .await
+        .expect("line")
+        .expect("open");
+    let now = Timestamp::now();
+    for (n, caller, answered) in [
+        (1, Caller::Business, AnsweredBy::Nobody),
+        (2, Caller::Homeowner, AnsweredBy::Person),
+        (3, Caller::Business, AnsweredBy::Person),
+    ] {
+        let call = FinishedCall {
+            line: line.0,
+            call_sid: format!("CA{n:032x}"),
+            caller,
+            answered,
+            length_seconds: 12,
+            ended_at: now + jiff::SignedDuration::from_mins(n),
+        };
+        assert!(log_finished_call(&mut db, &call).await.expect("log"));
+    }
+    drop(db);
+    let page = get(&app(&pool), &format!("/b/picks/{pick}"), &x.jar).await;
+    assert_eq!(page.status, 200, "{}", page.text);
+    assert_eq!(page.text.matches("<tr><td>").count(), 2);
+    assert!(
+        page.text
+            .contains("<td>No</td><td>No attempt recorded</td>")
+    );
+    assert!(page.text.contains("<td>Yes</td><td>Not needed</td>"));
+    assert!(!page.text.contains("No calls yet"));
+    assert!(!page.text.contains(&line.1) && !page.text.contains("9285550192"));
+    assert!(!page.text.contains("CA000000"));
 }

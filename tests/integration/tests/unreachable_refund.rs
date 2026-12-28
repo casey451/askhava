@@ -523,3 +523,115 @@ async fn td_fee_39_the_fraud_warning(pool: PgPool) {
     assert_eq!(status(&mut db, connected.job).await, "connected");
     assert_eq!(count(&pool, ended, connected.pick).await, 0);
 }
+
+/// TD-FEE-71: run the same cancellation twice using its queued IDs and original time.
+async fn cancel_twice(pool: &PgPool, job: Uuid) {
+    use laftly_core::api::Claimed;
+    use laftly_picks::api::{
+        CANCEL_REFUND_KIND, StepParts, queue_cancel_refund, run_cancel_refund,
+    };
+    use std::sync::Arc;
+
+    let at = az(2, 10, 0);
+    let mut db = pool.acquire().await.expect("db");
+    let old = current(&mut db, job).await.expect("current").status;
+    let moved = move_to(&mut db, job, (old, JobStatus::Cancelled), at, Actor::System).await;
+    assert_eq!(moved, Ok(Guarded::Applied(())));
+    for _ in 0..2 {
+        queue_cancel_refund(&mut db, job, at).await.expect("queue");
+    }
+    drop(db);
+    let rows: Vec<(i64, serde_json::Value)> =
+        sqlx::query_as("SELECT id, payload FROM core.task WHERE kind = $1")
+            .bind(CANCEL_REFUND_KIND)
+            .fetch_all(pool)
+            .await
+            .expect("tasks");
+    assert_eq!(rows.len(), 1);
+    let (id, payload) = &rows[0];
+    assert_eq!(
+        *payload,
+        serde_json::json!({"job":job,"cancelled_at":at.to_string()})
+    );
+    let parts = Arc::new(StepParts {
+        stripe: Some(FakeStripe(true)),
+        secret: SecretString::from(SECRET.to_owned()),
+        vault: None,
+        postal: None,
+    });
+    for attempts in 1..=2 {
+        let task = Claimed {
+            id: *id,
+            kind: CANCEL_REFUND_KIND.to_owned(),
+            payload: payload.clone(),
+            attempts,
+        };
+        run_cancel_refund(pool.clone(), Arc::clone(&parts), task, az(3, 10, 0))
+            .await
+            .expect("check");
+    }
+}
+
+async fn release_and_log(pool: &PgPool, case: &ReleasedPick<'_>, who: &str, when: Timestamp) {
+    sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen)
+                 VALUES ($1, $2, $3, 'paid', $4, $3, false)")
+        .bind(case.pick).bind(case.job).bind(BUSINESS).bind(az(1,9,0).to_sqlx())
+        .execute(pool).await.expect("release");
+    sqlx::query("INSERT INTO calls.call_log (line_id, call_sid, caller, answered_by, length_seconds, reached_45s, ended_at)
+                 SELECT id, 'CA' || md5(id::text), 'homeowner', $2, 20, false, $3
+                   FROM calls.number_pool WHERE job_id = $1")
+        .bind(case.job).bind(who).bind(when.to_sqlx()).execute(pool).await.expect("call");
+}
+
+const CANCELLED_ONCE: &str = "SELECT count(*) FROM payments.refund WHERE pick_id = $1 AND trigger = 'cancelled-before-talk' AND status = 'succeeded'";
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_cancel_after_a_person_answered_refunds_nothing(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    release_and_log(&pool, &case, "person", az(2, 9, 0)).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.refund WHERE pick_id = $1",
+            case.pick
+        )
+        .await,
+        0
+    );
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_a_later_call_does_not_block_a_refund(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    release_and_log(&pool, &case, "person", az(2, 11, 0)).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(count(&pool, CANCELLED_ONCE, case.pick).await, 1);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_cancel_while_waiting_for_settle_refunds_once(pool: PgPool) {
+    let case = waiting(&pool, INTENT).await;
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(count(&pool, CANCELLED_ONCE, case.pick).await, 1);
+}
+
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn td_fee_71_a_free_pick_is_never_refunded(pool: PgPool) {
+    let case = seeded(&pool, JobStatus::Connected, INTENT).await;
+    sqlx::query("UPDATE picks.pick SET status = 'free' WHERE id = $1")
+        .bind(case.pick)
+        .execute(&pool)
+        .await
+        .expect("free");
+    cancel_twice(&pool, case.job).await;
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.refund WHERE pick_id = $1",
+            case.pick
+        )
+        .await,
+        0
+    );
+}

@@ -9,6 +9,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/backup_choice.rs`: Keeps the homeowner's backup choice, and moves an ended pick to it.
 - `src/business_left.rs`: Ends the waiting picks of a business that leaves, with no fee.
 - `src/business_numbers.rs`: Counts one business's picks for the "Your numbers" panel in its portal.
+- `src/cancel_refund.rs`: Checks cancelled jobs for a refund before a conversation.
 - `src/cant_take.rs`: Lets a business say "Can't take it" and ends its waiting pick at once, with no fee.
 - `src/confirm.rs`: Holds the rules of the business's Confirm window, and the checks made at the pick and at Confirm.
 - `src/confirm_refused.rs`: Ends a pick whose Confirm was refused, and reads the public Confirm deadline.

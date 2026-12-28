@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="/static/portals/forms.css">
 <h1>Get help</h1>
 {% if let Some((first, last)) = answer %}<div id="help-answer" role="status" tabindex="-1" autofocus>
-{% for line in first %}<p>{{ line }}</p>
+{% for line in first %}{% if let Some(url) = crate::receipts_page::receipt_link(line) %}<p><a href="{{ url }}">Why was I charged?</a></p>
+{% else %}<p>{{ line }}</p>{% endif %}
 {% endfor %}<p data-fixed="BIZ-047">{{ last }}</p>
 </div>
 <p><a href="{{ crate::api::BUSINESS_HOME_ROUTE }}">Back to your business account</a></p>

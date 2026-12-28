@@ -16,7 +16,8 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum_extra::extract::cookie::CookieJar;
-use laftly_core::api::{Clock, Guarded, LinkToken};
+use laftly_core::api::{Clock, LinkToken};
+use laftly_intake::api::check_in_button_no;
 use laftly_jobs::api::quote_token::resolve;
 use laftly_jobs::api::rules::{CheckIn, Contact};
 use laftly_jobs::api::{Answer, Inbound, answer_check_in, current, job_number};
@@ -200,16 +201,27 @@ async fn send(
     let Ok(mut db) = page.pool.acquire().await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // Read only for PROBLEM, which has no button.
-    let inbound = Inbound {
-        inbox: Uuid::nil(),
-        safety: false,
+    let now = page.clock.now();
+    let sent = if answer == Answer::No {
+        check_in_button_no(&mut db, job, check, now)
+            .await
+            .map(|r| r.applied().is_some())
+            .map_err(|_| ())
+    } else {
+        // Only NO depends on contact choice. PROBLEM has no button.
+        let inbound = Inbound {
+            inbox: Uuid::nil(),
+            safety: false,
+        };
+        let given = (answer, check, Contact::Call);
+        answer_check_in(&mut db, job, given, inbound, (now, Actor::System))
+            .await
+            .map(|r| r.applied().is_some())
+            .map_err(|_| ())
     };
-    let given = (answer, check, Contact::Call);
-    let at = (page.clock.now(), Actor::System);
-    let screen = match answer_check_in(&mut db, job, given, inbound, at).await {
-        Ok(Guarded::Applied(_)) => Screen::Sent,
-        Ok(Guarded::MovedOn) => Screen::Closed,
+    let screen = match sent {
+        Ok(true) => Screen::Sent,
+        Ok(false) => Screen::Closed,
         Err(_) => {
             tracing::warn!("check-in answer not recorded");
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();

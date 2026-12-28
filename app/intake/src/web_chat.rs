@@ -22,7 +22,7 @@ use laftly_messaging::api::{
 use laftly_ops::api::Actor;
 use laftly_privacy::api::{
     UsPhone, Vault, VaultError, find_by_phone, keep_typed_contact, phone_digests,
-    store_typed_contact,
+    store_typed_contact, verify_web_contact,
 };
 use secrecy::{ExposeSecret, SecretString};
 use sha2::{Digest, Sha256};
@@ -1388,8 +1388,7 @@ pub async fn check_code_replay_pooled<C: CodeStep>(
 
 /// SEC-055, CON-013: recheck eligibility after Verify, then relock the same generation
 /// before opening or replaying anything. A provider failure does not restore the attempt.
-/// PRIV-032: a right code proves the number before anything else can end the check, so its contact
-/// is kept also when no request opens: a full new-request limit, a stated age, texting gone live.
+/// PRIV-032: the 48 hours start after Verify succeeds. The supplied time predates that call.
 async fn finish_check<C: CodeStep>(
     db: &mut PgConnection,
     (vault, code): (&Vault, &C),
@@ -1399,8 +1398,8 @@ async fn finish_check<C: CodeStep>(
     (chat, now): (ChatSettings, Timestamp),
 ) -> Result<(Checked, Vec<PageReply>), ChatError> {
     if let (Ok(true), Some(contact)) = (&checked, s.contact) {
-        let kept = keep_typed_contact(db, contact).await;
-        kept.map_err(|_| ChatError::Vault)?;
+        let marked = verify_web_contact(db, contact, now.max(Timestamp::now())).await;
+        marked.map_err(|_| ChatError::Vault)?;
     }
     require_web(db, code).await?;
     let accepted = checked?;
@@ -1810,9 +1809,8 @@ async fn try_open(
     Ok(Opening::Existing)
 }
 
-/// CON-025: admit, open or attach, and record presented web consent atomically.
-/// Attaching to an SMS request is refused; no consent text and no TXT-041 line is queued (the
-/// line shows on the page once per request through `replay_fresh`, TXT-011).
+/// CON-025, TXT-011: admit, record web consent and retire the temporary contact mark atomically.
+/// No attachment to SMS requests or queued consent texts. TXT-041 is shown once by `replay_fresh`.
 async fn open_verified(
     tx: &mut PgConnection,
     s: &Session,
@@ -1861,6 +1859,8 @@ async fn open_verified(
     }
     record(tx, (homeowner, id, s), &version, now).await?;
     verified(tx, s, id, now).await?;
+    let kept = keep_typed_contact(tx, contact).await;
+    kept.map_err(|_| ChatError::Vault)?;
     Ok((Checked::Verified(id, Vec::new()), fresh))
 }
 

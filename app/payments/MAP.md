@@ -6,6 +6,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/card_list.rs`: Lists one business's saved cards for the billing page in its portal.
 - `src/charge.rs`: Charges the business when it presses "Confirm and pay": one PaymentIntent per pick.
 - `src/charge_rebuild.rs`: Books a charge that Stripe has and a restored database lost.
+- `src/charge_time.rs`: Reads the time of a successful charge.
 - `src/dispute_http.rs`: Sends dispute evidence to Stripe over the one HTTP Stripe client.
 - `src/disputes.rs`: Records bank disputes, tells the owner, and sends the evidence before the due date.
 - `src/fee_facts.rs`: Looks up the job facts that the introduction fee depends on.
@@ -26,6 +27,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/purge.rs`: Keeps a homeowner's contact details while a bank dispute on their job may be open.
 - `src/receipts.rs`: Asks for each charge's receipt, and reads the facts for "Why was I charged?".
 - `src/reclear.rs`: Clears a pick again when an emergency job's missing address arrives.
+- `src/reconcile/dashboard.rs`: Books refund increases, alerts for dashboard shortfalls and rechecks reversals.
 - `src/reconcile.rs`: Compares every Stripe charge with the ledger each night, and repairs what is missing.
 - `src/reconcile/progress.rs`: Lets the nightly reconcile carry on where it stopped, across several worker runs.
 - `src/reconcile_http.rs`: Reads Stripe's list of charges over the one HTTP Stripe client.
@@ -34,6 +36,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/refund_stripe.rs`: Reads a refund as Stripe reports it, and never treats a plain 200 as done.
 - `src/refunds.rs`: Refunds each pick at most once, tries again hourly, and never refunds a disputed charge.
 - `src/release_proof.rs`: Makes the proof that lets `picks` show a homeowner's details, and only after payment.
+- `src/routes/inquiry.rs`: Audits card inquiries separately from chargebacks.
 - `src/routes.rs`: Receives Stripe's webhook: the main way a paid pick is released.
 - `src/rules.rs`: Works out the introduction fee from the size of the job.
 - `src/scorecard_inputs.rs`: Reads the money figures on the owner's pilot scorecard.

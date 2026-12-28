@@ -25,6 +25,7 @@ pub use crate::cards_out::{
     send_approved, send_emergency, send_emergency_job,
 };
 pub use crate::chat_purge::purge_chat_sessions;
+pub use crate::check_in_replies::check_in_button_no;
 pub use crate::closing::{
     CLOSE_MENTION_TEMPLATE, CLOSE_WHICH_TEMPLATE, Closing, JOB_CLOSED_TEMPLATE,
     JOBS_CLOSED_TEMPLATE, answer_close, answer_close_for_page, close_from_page,
@@ -67,7 +68,7 @@ pub use crate::handlers::{
     texting_window,
 };
 pub use crate::handlers::{PageReply, page_reply};
-pub use crate::job_answers::{JobAnswer, job_answers, job_answers_of};
+pub use crate::job_answers::{JobAnswer, job_answers, job_answers_of, pending_card};
 pub use crate::job_consent::job_sms_consented;
 pub use crate::job_language::job_language;
 pub use crate::job_texts::run_job_text_at;
@@ -93,6 +94,7 @@ pub use crate::models::{
     ConsentRecordRow, ConversationRow, EmergencyEventRow, GoldenResultRow, HomeownerRow,
     IntakeAnswerRow, IntakeError, PropertyRow, RecruitingDemandRow, TermsAcceptanceRow,
 };
+pub use crate::no_quotes::{later_details, later_photos};
 pub use crate::not_covered_counts::{NotCoveredCount, not_covered_by_trade};
 pub use crate::opted_out_live::{STILL_OPEN_EMAIL, StillOpenSender, run_opted_out_live};
 pub use crate::order::TRADE_QUESTION_TEMPLATE;
@@ -117,8 +119,9 @@ pub use crate::picture_text::{
     run_picture_text_at,
 };
 pub use crate::purge::{
-    REQUEST_PURGE_KIND, jobs_of_contact, purge_answers, run_purge, run_purge_at, run_request_purge,
-    run_request_purge_at, run_request_sweep, run_request_sweep_at, sweep_requests,
+    REQUEST_PURGE_KIND, delete_intake_rows, jobs_of_contact, purge_answers, run_purge,
+    run_purge_at, run_request_purge, run_request_purge_at, run_request_sweep, run_request_sweep_at,
+    sweep_requests,
 };
 pub use crate::question_bank::{
     AiTurn, BankRun, BankSettings, Given, Heard, MAX_ASKED, NOT_SURE, Next, Prompt, SMELL_EN,
@@ -195,9 +198,10 @@ pub use crate::web_chat::{
     chat_raw_message, chat_web_open, lock_chat_page, lock_homeowner_of,
 };
 pub use crate::web_dispatch::{
-    PagePhoto, PagePhotoAction, PagePhotoPost, PageRetry, PageUpload, WEB_DESCRIBE_AGAIN_TEMPLATE,
-    WebTurn, page_retry, reshow_page_card, web_dispatch, web_dispatch_rendered,
-    web_dispatch_rendered_with_number, web_dispatch_with_secret, web_photo_turn,
+    PAGE_APPROVED, PagePhoto, PagePhotoAction, PagePhotoPost, PageRetry, PageUpload,
+    WEB_CALL_NOTICE, WEB_DESCRIBE_AGAIN_TEMPLATE, WebTurn, page_retry, render_page_notices,
+    reshow_page_card, web_dispatch, web_dispatch_rendered, web_dispatch_rendered_with_number,
+    web_dispatch_with_secret, web_photo_turn,
 };
 pub use crate::web_update_store::{
     WebUpdateMark, has_web_update_mark, mark_web_update, store_web_update_address,
@@ -242,6 +246,26 @@ pub async fn conversations_of_contact(
         contact,
     )
     .fetch_all(db)
+    .await
+    .map_err(database_failure(IntakeError::Database))
+}
+
+/// CON-026. The language of this contact's last request, including closed
+/// requests. Break ties in the same order as [`conversations_of_contact`].
+///
+/// # Errors
+///
+/// [`IntakeError::Database`] if the request cannot be read.
+pub async fn latest_request_language(
+    db: &mut sqlx::PgConnection,
+    contact: sqlx::types::Uuid,
+) -> Result<Option<String>, IntakeError> {
+    sqlx::query_scalar!(
+        "SELECT c.language FROM intake.conversation c JOIN intake.homeowner h ON h.id = c.homeowner_id
+         WHERE h.contact_id = $1 ORDER BY c.opened_at DESC, c.id DESC LIMIT 1",
+        contact,
+    )
+    .fetch_optional(db)
     .await
     .map_err(database_failure(IntakeError::Database))
 }

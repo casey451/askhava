@@ -1932,3 +1932,56 @@ async fn two_producers_of_one_email_at_once_share_its_row(pool: PgPool) {
         .expect("rows");
     assert_eq!(rows, 1);
 }
+
+/// L-0097. A notice with no mapped purpose still requires a current main
+/// address or a verified backup belonging to the named business.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unmapped_notices_keep_only_current_members_and_verified_backups(pool: PgPool) {
+    let f = Fix::plain(&pool);
+    let mut db = f.db().await;
+    let (b, owner, member, main, former) = team(&mut db, &f.vault).await;
+    let other = create(&mut db, false, at(0)).await.expect("business");
+    let backup = mailbox(&mut db, &f.vault, BACKUP).await;
+    let pending = mailbox(&mut db, &f.vault, "pending@example.test").await;
+    let gone = mailbox(&mut db, &f.vault, "former@example.test").await;
+    for (who, address, verified) in [
+        (owner.member, backup, true),
+        (owner.member, pending, false),
+        (member, gone, true),
+    ] {
+        sqlx::query(
+            "INSERT INTO businesses.backup_address (business_id, member_id, mailbox_id, \
+             requested_by, sent_at, verified_at) VALUES ($1, $2, $3, $2, now(), \
+             CASE WHEN $4 THEN now() END)",
+        )
+        .bind(b)
+        .bind(who)
+        .bind(address)
+        .bind(verified)
+        .execute(&mut *db)
+        .await
+        .expect("backup");
+    }
+    let mut expected = Vec::new();
+    for (business, recipient, outcome) in [
+        (b, main, "sent"),
+        (b, backup, "sent"),
+        (b, pending, "dropped"),
+        (b, former, "dropped"),
+        (b, gone, "dropped"),
+        (other, backup, "dropped"),
+    ] {
+        let subjects = [business];
+        let target = ("unmapped_notice", "business", recipient, &subjects[..]);
+        let id = row(&mut db, target, ("notice", "Fake"), 0).await;
+        expected.push((id, outcome));
+    }
+    remove_member(&mut db, owner, member, at(1))
+        .await
+        .expect("remove");
+    f.run_at(2).await;
+    for (id, outcome) in expected {
+        assert_eq!(status(&mut db, id).await, outcome);
+    }
+    assert_eq!(f.mail.calls().len(), 2);
+}

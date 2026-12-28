@@ -4,6 +4,7 @@
 All money moves through this crate and no other (FEE-032). Layer 3 (`docs/architecture.md` section 3). Only businesses are ever charged. Some of it is not connected yet: those comments say so, and `docs/status.md` lists them.
 
 ## Never break
+- FEE-047: A Confirm page cleanup may cancel only a verified unconfirmed intent on an ended pick without an attempt. The retry is durable before the call. See `payment_hold.rs` and `confirm_press_code.rs`.
 - No `UPDATE`, `DELETE` or `TRUNCATE` on `payments.ledger_entry` for `laftly_app`; a wrong entry is corrected by a new entry: `src/tests/ledger_append.rs` `the_app_role_cannot_change_a_row`.
 - `EntryKind::code` matches the migration's `kind` check exactly: `every_entry_type_appends`.
 - Amounts are unsigned whole cents; direction comes from the kind. Do not store negative amounts.
@@ -22,6 +23,7 @@ All money moves through this crate and no other (FEE-032). Layer 3 (`docs/archit
 - Release only through `paid_release`, `no_fee_release`, `reclear_release` or `held_release` (a pick held while safe mode was on, OPS-024; it re-fetches the intent and never uses `from_stored_success`) and then `Minter::mint`: guarded by `tests/integration/tests/confirm_and_pay.rs`. More: `(never 14)` in NOTES.md.
 - `payments.charge_evidence` is append-only for the app role: `confirm_and_pay.rs` `td_fee_38_evidence_is_append_only`.
 - Refund rules are pure and take the call log from `picks`; `payments` never reads job, pick or call tables. A pick with nothing charged gives `NothingCharged`, a pick already refunded is never refunded again, and every refund of a pick uses `refund_label` (FEE-026): `src/tests/refund_rules.rs`. FEE-026's hourly retry and its block on a disputed charge are in `refunds.rs` and `disputes.rs`, not in `refund_rules.rs`. More: `(never 16)` in NOTES.md.
+- FEE-027: An inquiry is audited and alerts the owner. Only escalation records a dispute, charges its fee and blocks a refund. See `stripe_webhook_dispatch.rs`.
 - FEE-027, FEE-050: `mark_auto_submit` (mark and its submit task) and `record_owner_submission` (`submitted_at` and its countering fee) write both rows in one transaction on their connection (a savepoint inside a caller's), and `record_dispute` queues its `picks.dispute_opened` checks in the dispute's transaction: `tests/integration/tests/dispute_submit.rs` (TD-FEE-51). More: `(never 17)` in NOTES.md.
 - FEE-045: `resolve_fee_facts` makes any fee-free candidate fee-free and is one-time only when every candidate is; an unknown code, a candidate outside the category or a tier not $25 or $75 is `None`, never a guess: `tests/integration/tests/fee_facts_at_pick.rs` (TD-FEE-62).
 - A success books one `charge` entry per pick (key `charge.<pick>`, intent amount, `ch_` ID) with its evidence and receipt in one transaction, never without a `ch_` ID: `tests/integration/tests/charge_ledger_entry.rs` (TD-FEE-64).

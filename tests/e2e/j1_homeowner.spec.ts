@@ -30,6 +30,7 @@ import { join } from "node:path";
 import { test, expect, type Control } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { keyedUrl } from "./keyed";
+import { daytime } from "./j1_full";
 import { TWILIO_SMS_PATH, twilioSignature } from "./twilio_signature";
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -202,7 +203,7 @@ async function quotePath(control: Control, chat: Chat): Promise<string> {
 /**
  * The first-quote text is no reply, so quiet hours (8 p.m. to 8 a.m. in Arizona, QH-001) hold it:
  * outside them the worker queues it within seconds; inside them the shared app clock moves once to
- * 8:30 a.m., the one forward move this file makes (a later spec that seeds a short-lived link
+ * 8:30 a.m. if step 1 did not already advance it (a later spec that seeds a short-lived link
  * after it at night is the hazard; D-5717, D-5720). The path is read once no newer text names her page.
  */
 async function quoteTextQueued(control: Control, chat: Chat): Promise<string> {
@@ -249,6 +250,9 @@ async function verifyStarts(phone: string): Promise<string[]> {
 const state = { since: "", conversation: "", contact: "", path: "", job: "", chat: { from: HOMEOWNER, contact: "", seen: new Set<string>() } satisfies Chat };
 
 test("J1 step 1 CON-005 CON-031 INT-002 D-419: the first text is the consent; the consent text is queued once, no 911 text, no reply asked", async ({ control }) => {
+  // PICK-055: the voice code in step 6 needs daytime. An immediate quote link
+  // can arrive without the first-quote wait ever advancing the shared clock.
+  await daytime(control);
   seedHvacBusinesses(await arizonaDay(control), await control.now());
   state.since = now();
   const sid = `SM${randomBytes(16).toString("hex")}`;

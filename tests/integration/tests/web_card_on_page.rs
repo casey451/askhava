@@ -352,7 +352,16 @@ async fn page_card_follows_stored_address_without_outbox(
     let base = outbox(&mut db, p).await;
     to_address(&mut db, p).await;
     assert!(timers(&mut db, p).await.is_empty());
-    address_card(&mut db, p, ADDRESS).await;
+    let lines = address_card(&mut db, p, ADDRESS).await;
+    let card = &lines
+        .iter()
+        .find(|r| r.template == CARD_SHOWN_TEMPLATE)
+        .expect("card")
+        .body;
+    for text in ["Door repair", "How many items or spots?", "Not sure"] {
+        assert!(card.contains(text));
+    }
+    assert!(!card.contains("it sticks at the top"));
     assert_eq!(outbox(&mut db, p).await, base);
     assert_eq!(approvals(&mut db, p).await, 0);
 }
@@ -443,7 +452,12 @@ async fn page_send_approves_shown_revision_once(
     let base = outbox(&mut db, p).await;
     shown(&mut db, p).await;
     assert_eq!(approvals(&mut db, p).await, 0);
-    page(&mut db, p, "SEND", 12).await;
+    let lines = page(&mut db, p, "SEND", 12).await;
+    assert!(
+        lines
+            .iter()
+            .any(|r| r.template == laftly_intake::api::PAGE_APPROVED)
+    );
     assert_eq!(approvals(&mut db, p).await, 1);
     turn(&mut db, p, "SEND", 13, 0x860100 + 12).await;
     assert_eq!(approvals(&mut db, p).await, 1);
@@ -542,6 +556,11 @@ async fn cards_out_notice_is_durable_original_and_shown_once(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let (p, base) = approved(&mut db).await;
     assert!(notices(&mut db, p).await.is_empty());
+    let ids = (p.session, p.req, p.her);
+    let key = secret();
+    let before = (&key, at(13), Settings::default());
+    let waiting = laftly_intake::api::render_page_notices(&mut db, ids, before, |_| Ok(()));
+    assert!(waiting.await.expect("worker has not run").is_none());
     cards_out(&pool, p).await;
     let pending = notices(&mut db, p).await;
     assert_eq!(pending.len(), 1);
@@ -550,7 +569,19 @@ async fn cards_out_notice_is_durable_original_and_shown_once(pool: PgPool) {
     assert!(pending[0].3.is_none());
     cards_out(&pool, p).await;
     assert_eq!(notices(&mut db, p).await, pending);
-    let next = page(&mut db, p, "anything else", 15).await;
+    let args = (&key, at(15), Settings::default());
+    let failed = laftly_intake::api::render_page_notices(&mut db, ids, args, |_| {
+        Err::<(), _>(laftly_intake::api::IntakeError::Template)
+    })
+    .await;
+    assert!(failed.is_err());
+    assert_eq!(notices(&mut db, p).await, pending);
+    let next = laftly_intake::api::render_page_notices(&mut db, ids, args, |turn| {
+        Ok(turn.replies.clone())
+    })
+    .await
+    .expect("render without a new answer")
+    .expect("delivery result");
     assert_eq!(next.iter().filter(|r| r.template == NOTICE).count(), 1);
     let body = &next
         .iter()
@@ -871,4 +902,133 @@ async fn page_timer_retires_after_request_close(pool: PgPool) {
         .expect("timer");
     assert_eq!(approvals(&mut db, p).await, 0);
     assert_eq!(timers(&mut db, p).await, original);
+}
+
+/// Connect the verified fixture's job, with a released pick and its masked line.
+async fn caller_fixture(db: &mut PgConnection, mail: bool) -> (Page, Uuid) {
+    use jiff_sqlx::ToSqlx;
+    use laftly_jobs::api::{JobStatus, current, move_to};
+
+    let business = setup(db, &[DOOR]).await[0];
+    let p = open(db).await;
+    shown(db, p).await;
+    page(db, p, "SEND", 12).await;
+    let states = [
+        JobStatus::Intake,
+        JobStatus::Open,
+        JobStatus::QuotesReady,
+        JobStatus::AwaitingConfirm,
+        JobStatus::PaymentPending,
+        JobStatus::Connected,
+    ];
+    let start = current(db, p.job).await.expect("job").status;
+    for pair in states.windows(2).skip_while(|s| s[0] != start) {
+        let step = (pair[0], pair[1]);
+        let _ = move_to(db, p.job, step, at(13), Actor::System)
+            .await
+            .expect("move");
+    }
+    let pick: Uuid = sqlx::query_scalar("INSERT INTO picks.pick (job_id, business_id, quote_number, channel, status, picked_at) VALUES ($1, $2, 1, 'page', 'paid', $3) RETURNING id")
+        .bind(p.job).bind(business).bind(at(13).to_sqlx()).fetch_one(&mut *db).await.expect("pick");
+    sqlx::query("INSERT INTO picks.release (pick_id, job_id, business_id, basis, released_at, contact_id, mail_chosen) VALUES ($1, $2, $3, 'paid', $4, $5, $6)")
+        .bind(pick).bind(p.job).bind(business).bind(at(13).to_sqlx()).bind(p.her).bind(mail)
+        .execute(&mut *db).await.expect("release");
+    sqlx::query("INSERT INTO calls.number_pool (job_id, homeowner_id, business_id, pool_number, shared, assigned_at) VALUES ($1, $2, $3, '+19285550199', false, $4)")
+        .bind(p.job).bind(p.her).bind(business).bind(at(13).to_sqlx()).execute(&mut *db).await.expect("line");
+    (p, pick)
+}
+
+/// The notice follows the verified request and its active masked line. It is never sent.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn web_only_caller_notice_ends_with_the_line(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (p, _) = caller_fixture(&mut db, false).await;
+    let before = outbox(&mut db, p).await;
+    let wrong = web_dispatch(
+        &mut db,
+        (Uuid::new_v4(), p.req),
+        &msg(p.her, "hello", at(14), 3100),
+        Settings::default(),
+    )
+    .await;
+    assert!(wrong.is_err());
+    let replies = page(&mut db, p, "anything else", 15).await;
+    let notice = replies
+        .iter()
+        .find(|r| r.template == laftly_intake::api::WEB_CALL_NOTICE)
+        .expect("caller");
+    assert!(notice.body.contains("Sample Hinge One"));
+    assert!(notice.body.contains("+19285550199"));
+    assert!(notice.body.contains("call them back"));
+    sqlx::query("UPDATE calls.number_pool SET closed_at = assigned_at + interval '3 minutes' WHERE job_id = $1")
+        .bind(p.job).execute(&pool).await.expect("closed");
+    let next = page(&mut db, p, "anything else", 17).await;
+    assert!(
+        !next
+            .iter()
+            .any(|r| r.template == laftly_intake::api::WEB_CALL_NOTICE)
+    );
+    assert_eq!(outbox(&mut db, p).await, before);
+    assert_eq!(
+        count(
+            &mut db,
+            "SELECT count(*) FROM messaging.email_outbox WHERE recipient_id = $1",
+            p.her
+        )
+        .await,
+        0
+    );
+}
+
+/// A homeowner who asked for email contact sees that promise instead of a call.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn web_only_caller_notice_respects_email_contact(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (p, _) = caller_fixture(&mut db, true).await;
+    let replies = page(&mut db, p, "anything else", 15).await;
+    let notice = replies
+        .iter()
+        .find(|r| r.template == laftly_intake::api::WEB_CALL_NOTICE)
+        .expect("notice");
+    assert!(notice.body.contains("Sample Hinge One"));
+    assert!(notice.body.contains("email you"));
+    assert!(!notice.body.contains("+19285550199"));
+}
+
+/// CON-034: the verified chat answers a common question without consuming the open step.
+/// Following up about the same problem opens help. A CLOSE command still works.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn page_help_then_close_stays_on_the_page(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    setup(&mut db, &[DOOR, DOOR]).await;
+    let p = open(&mut db).await;
+    let base = outbox(&mut db, p).await;
+    let help = page(&mut db, p, "HELP", 4).await;
+    assert_eq!(help[0].template, "web_help");
+    let cost = page(&mut db, p, "Does it cost anything?", 5).await;
+    assert_eq!(cost[0].template, laftly_messaging::api::COST_ANSWER);
+    let follow = page(&mut db, p, "I still need help", 6).await;
+    assert_eq!(follow[0].template, "web_help_sent");
+    let done = page(&mut db, p, "CLOSE", 7).await;
+    assert_eq!(done[0].template, laftly_intake::api::JOB_CLOSED_TEMPLATE);
+    assert_eq!(outbox(&mut db, p).await, base);
+}
+
+/// JOB-019: do not treat CERRAR as a name or street.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn close_at_the_address_step_ends_the_request(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    setup(&mut db, &[DOOR, DOOR]).await;
+    let p = open(&mut db).await;
+    let base = outbox(&mut db, p).await;
+    to_address(&mut db, p).await;
+    let number = laftly_jobs::api::job_number(&mut db, p.job)
+        .await
+        .expect("number");
+    let close = format!("CERRAR {number}");
+    assert!(!laftly_intake::api::hides_as_address(&close, &close));
+    let done = page(&mut db, p, &close, 11).await;
+    assert_eq!(done[0].template, laftly_intake::api::JOB_CLOSED_TEMPLATE);
+    assert!(timers(&mut db, p).await.is_empty());
+    assert_eq!(outbox(&mut db, p).await, base);
 }

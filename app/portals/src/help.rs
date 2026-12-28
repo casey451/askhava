@@ -256,7 +256,7 @@ pub async fn send_get_help(
     let opened = business_help(db, (Uuid::new_v4(), who.business()), &words, now)
         .await
         .map_err(|_| HelpError::Request)?;
-    let answer = get_help_answer(form.topic)?;
+    let answer = crate::receipts_page::help_answer(db, who, form.topic, form.job).await?;
     let subject = format!("{}: Got it", brand().short_name());
     let ids = (form.topic.template(), who.member(), &[opened.request()][..]);
     let (email, _) = queue_account_email(db, mail, ids, (&subject, &answer), now)

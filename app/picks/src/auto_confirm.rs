@@ -17,7 +17,7 @@ use laftly_core::api::database_failure;
 use laftly_core::api::{NewTask, enqueue};
 use laftly_payments::api::{
     BusinessId, JoinDates, OffSessionCharge, OffSessionOutcome, OffSessionStripe, Standing,
-    charge_off_session, fee_due, pick_fee, saved_card_of,
+    charge_off_session, fee_due, pick_fee, prior_auto_outcome, saved_card_of,
 };
 use laftly_quotes::api::{
     AUTO_CONFIRM_VERSION, AutoConfirmTick, Untick, auto_confirm_of, stripe_answer_filed,
@@ -192,7 +192,7 @@ pub enum AutoConfirmed {
     Skipped(Skip),
     /// The tick was voided and the business told; the normal Confirm step runs.
     Voided(Void),
-    /// The one off-session charge was tried; `payments` says how it went (PICK-048).
+    /// The outcome of an automatic charge or a previously recorded press (PICK-048).
     Tried(OffSessionOutcome),
 }
 
@@ -289,6 +289,12 @@ pub async fn auto_confirm(
     waiver: WaiverFacts<'_>,
     at: Timestamp,
 ) -> Result<AutoConfirmed, PicksError> {
+    if let Some(outcome) = prior_auto_outcome(pool, stripe, pick, at)
+        .await
+        .map_err(|_| PicksError::Database)?
+    {
+        return Ok(AutoConfirmed::Tried(outcome));
+    }
     let mut db = pool
         .acquire()
         .await

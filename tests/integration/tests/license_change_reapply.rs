@@ -280,10 +280,18 @@ async fn td_biz_30_unknown_business_and_class_spelling(pool: sqlx::PgPool) {
     assert!(matches!(unknown, Err(BusinessesError::UnknownBusiness)));
     assert!(notices(&mut db).await.is_empty());
     let id = r11_business(&mut db, Some(WINDOWS)).await;
-    let classes: (&[&str], &[&str]) = (&["R-11", "R-37"], &["r-37"]);
+    let classes: (&[&str], &[&str]) = (
+        &["R-37R  RESIDENTIAL", "R-11", "R-37", "R-37R RESIDENTIAL"],
+        &["r-37"],
+    );
     let change = reapply_license(&mut db, id, (map(), &catalog()), classes, when()).await;
-    assert!(!change.expect("re-applied").removed.is_empty());
+    let change = change.expect("re-applied");
+    assert!(!change.removed.is_empty());
     let tasks = notices(&mut db).await;
     assert_eq!(tasks.len(), 1);
-    assert_eq!(tasks[0]["dropped_classes"], serde_json::json!(["R-11"]));
+    let dropped = tasks[0]["dropped_classes"].as_array().expect("classes");
+    let reasons: Vec<_> = dropped.iter().map(|c| c.as_str().expect("class")).collect();
+    assert_eq!(reasons, ["R-11", "R-37R RESIDENTIAL"]);
+    let [_, body] = license_change_words(false, &change, &reasons);
+    assert_eq!(body.matches("R-37R").count(), 1);
 }

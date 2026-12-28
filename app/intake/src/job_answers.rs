@@ -121,3 +121,59 @@ fn in_order(set: &QuestionSet, latest: &BTreeMap<String, String>) -> Vec<JobAnsw
         })
         .collect()
 }
+
+/// INT-041. The active preview for a job's quote link. An edit or approval
+/// retires the shown state. Never return an older revision or another job.
+///
+/// # Errors
+/// Reading the request or stored card failed.
+pub async fn pending_card(db: &mut PgConnection, job: Uuid) -> Result<Option<String>, IntakeError> {
+    use crate::{models, summary_step};
+    let Some((request, _)) = models::request_of_job(db, job).await? else {
+        return Ok(None);
+    };
+    let state = models::latest_answer(db, request, &summary_step::question(job)).await?;
+    let Some(digest) = state.as_deref().and_then(summary_step::shown_digest) else {
+        return Ok(None);
+    };
+    let row = laftly_quotes::api::stored_card(db, job, digest)
+        .await
+        .map_err(|_| IntakeError::Quotes)?;
+    Ok(row
+        .filter(|r| r.request == request && !r.facts.emergency)
+        .map(|r| r.card.text().to_owned()))
+}
+
+/// CARD-007, INT-039. Rebuild the same run as the question step, including
+/// keyword skips. Only catalog choices and the fixed unsure answer are printable.
+pub(crate) async fn card_fields(
+    db: &mut PgConnection,
+    ids: (Uuid, Uuid),
+    category: &str,
+) -> Result<Vec<(String, String)>, IntakeError> {
+    use crate::bank_answers::job_bank_answers;
+    use crate::order::{bank_words, replay};
+    use crate::question_bank::{BankRun, BankSettings};
+    use laftly_ai::api::WriteSources;
+    use laftly_messaging::api::Language;
+
+    let bank = question_bank().map_err(|_| IntakeError::Catalog)?;
+    let Some(set) = bank.sets.get(category) else {
+        return Ok(Vec::new());
+    };
+    let stored = job_bank_answers(db, ids).await?;
+    if stored.is_empty() {
+        return Ok(Vec::new());
+    }
+    let spanish = crate::service::request_language(db, ids.0).await? == Language::Es;
+    let mut run = BankRun::new(set, spanish, false, BankSettings::default());
+    let (words, scrubbed) = bank_words(db, ids.1).await?;
+    let sources = WriteSources {
+        words: &scrubbed,
+        answers: &[],
+        photo_notes: &[],
+        business_names: &[],
+    };
+    let _ = replay(&mut run, &stored, (&words, &sources));
+    Ok(run.card_answers())
+}

@@ -65,6 +65,14 @@ enum Kind {
     Cut,
 }
 
+/// Whether a matching quotation opened before a prime mark (INT-038).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Quotation {
+    Unseen,
+    Open,
+    Closed,
+}
+
 /// One lexeme: a folded word, a digit run, one mark or the scrubber's cut.
 #[derive(Debug)]
 struct Lex {
@@ -72,6 +80,8 @@ struct Lex {
     text: String,
     /// Whether a space comes before it.
     sp: bool,
+    /// State before this mark, independent of the other kinds of quotes.
+    quotation: Quotation,
 }
 
 /// The lexemes of the words, read by the grammar.
@@ -162,12 +172,15 @@ impl Text {
                     kind: Kind::Cut,
                     text: String::new(),
                     sp: true,
+                    quotation: Quotation::Unseen,
                 });
             } else {
                 lex_token(token, &mut out);
             }
         }
-        Self(out)
+        let mut text = Self(out);
+        limits::index_quotes(&mut text);
+        text
     }
 
     fn word(&self, i: usize) -> Option<&str> {
@@ -257,7 +270,12 @@ fn lex_token(token: &str, out: &mut Vec<Lex>) {
                 let mut text = String::new();
                 fold_into(&mut text, c);
                 let sp = out.len() == start;
-                out.push(Lex { kind, text, sp });
+                out.push(Lex {
+                    kind,
+                    text,
+                    sp,
+                    quotation: Quotation::Unseen,
+                });
             }
         }
     }

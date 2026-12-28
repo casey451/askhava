@@ -215,14 +215,15 @@ pub async fn post_expense(
         return Err(OwnerToolError::Refused);
     }
     let added = match parse_expense(form) {
-        Ok(expense) => add_owner_expense(pool, (owner, key), &expense, now).await,
+        Ok(expense) => add_owner_expense(pool, (owner, key), &expense, now)
+            .await
+            .map(|saved| saved.map(|_| expense.spent_on())),
         Err(e) => Err(e),
     };
     match added {
         Ok(None) => Err(OwnerToolError::Refused),
-        Ok(Some(_)) => {
-            let first = Date::strptime("%Y-%m-%d", form.spent_on.trim()).map_err(db)?;
-            let month = first.strftime("%Y-%m");
+        Ok(Some(spent_on)) => {
+            let month = spent_on.strftime("%Y-%m");
             Ok(ExpenseAnswer::Added(format!(
                 "{OWNER_MONEY_ROUTE}?month={month}"
             )))

@@ -1,8 +1,8 @@
-//! Keeps a contact made from a typed number only as long as someone proves the number.
+//! Removes unused web chat contacts after 48 hours from typing or verification.
 //!
 //! The web chat stores the contact before its code comes back right, and marks it in
-//! `privacy.typed_contact`. Only a marked contact can be deleted here, after 48 hours;
-//! [`keep_typed_contact`] ends the mark once the number is proved or a record needs it. `server`'s
+//! `privacy.typed_contact`. Each successful web verification restarts the 48 hours.
+//! [`keep_typed_contact`] ends the mark once a request or another record needs it. `server`'s
 //! daily purge locks the mark and the contact, asks every crate whether it holds the contact, and
 //! then deletes it. Someone who starts to use the number meanwhile moves `last_found_at` first, so
 //! either the delete waits for them or they find nothing, as for a number never typed.
@@ -55,9 +55,31 @@ pub async fn store_typed_contact(
     Ok(id)
 }
 
-/// PRIV-032: contact `id` now is kept, by a right code, called as soon as it is accepted, or by a
-/// record (a request, a message, an opt-out), so it is no longer deleted as a typed number; does
-/// nothing for any other contact.
+/// PRIV-032: restart the cleanup clock on a successful web check, even if no request
+/// opens. A repeated or out-of-order reply cannot shorten it. Never mark an unmarked contact.
+///
+/// # Errors
+///
+/// [`VaultError::Database`] if the timestamp cannot be written.
+pub async fn verify_web_contact(
+    db: &mut PgConnection,
+    id: Uuid,
+    at: Timestamp,
+) -> Result<(), VaultError> {
+    sqlx::query!(
+        "UPDATE privacy.typed_contact SET web_verified_at = GREATEST(web_verified_at, $2) \
+         WHERE contact_id = $1",
+        id,
+        at.to_sqlx() as _
+    )
+    .execute(db)
+    .await
+    .map(drop)
+    .map_err(db_err)
+}
+
+/// PRIV-032: a portal sign-in, request or another record keeps contact `id` under its
+/// own retention rules. Remove only the temporary web chat mark.
 ///
 /// # Errors
 ///
@@ -73,7 +95,7 @@ pub async fn keep_typed_contact(db: &mut PgConnection, id: Uuid) -> Result<(), V
     .map_err(db_err)
 }
 
-/// PRIV-032: up to `most` marked contacts made at least 48 hours before `now` and not in use, with
+/// PRIV-032: up to `most` marked contacts due at `now` and not in use, with
 /// IDs after `after`, in ID order. Only a list to try: [`claim_typed_contact`] decides again.
 ///
 /// # Errors
@@ -87,7 +109,8 @@ pub async fn typed_contacts_due(
     sqlx::query_scalar!(
         "SELECT t.contact_id FROM privacy.typed_contact t \
          JOIN privacy.contact c ON c.id = t.contact_id \
-         WHERE t.contact_id > $1 AND c.created_at <= $2 AND t.last_found_at <= $3 \
+         WHERE t.contact_id > $1 AND GREATEST(c.created_at, t.web_verified_at) <= $2 \
+         AND t.last_found_at <= $3 \
          ORDER BY t.contact_id LIMIT $4",
         after,
         (now - TYPED_CONTACT_LIFE).to_sqlx() as _,
@@ -130,7 +153,7 @@ impl DueContact {
 }
 
 /// PRIV-032: locks contact `id` and its mark in the caller's transaction when it is still marked,
-/// made at least 48 hours before `now` and not looked up in the last [`IN_USE`]; `None` otherwise,
+/// 48 hours past creation and any web verification, with no look-up in the last [`IN_USE`]; `None` otherwise,
 /// and when another transaction holds either row (the next run tries again). The vault's own
 /// records are read after the lock, which a new one of them has to wait for.
 ///
@@ -144,7 +167,8 @@ pub async fn claim_typed_contact(
 ) -> Result<Option<DueContact>, VaultError> {
     let claimed = sqlx::query_scalar!(
         "SELECT c.id FROM privacy.typed_contact t JOIN privacy.contact c ON c.id = t.contact_id \
-         WHERE t.contact_id = $1 AND c.created_at <= $2 AND t.last_found_at <= $3 \
+         WHERE t.contact_id = $1 AND GREATEST(c.created_at, t.web_verified_at) <= $2 \
+         AND t.last_found_at <= $3 \
          FOR UPDATE OF t, c SKIP LOCKED",
         id,
         (now - TYPED_CONTACT_LIFE).to_sqlx() as _,

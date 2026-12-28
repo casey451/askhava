@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "ALTER TABLE privacy.contact ADD CONSTRAINT retention_r02_fault\n        CHECK (address IS NOT NULL) NOT VALID",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "b9f0b9a877335c038aa123ae16fd316444788fee27303c0483b14072a7e28352"
+}

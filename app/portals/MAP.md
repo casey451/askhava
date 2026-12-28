@@ -74,6 +74,7 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/photo_upload.rs`: The homeowner's page for adding a photo to a request.
 - `src/pick_code_words.rs`: The lines at the top of the quote page's code step, in English and Spanish.
 - `src/pick_flow.rs`: Picking a quote: the review step, the code, and the page shown once it is picked.
+- `src/pick_flow/package.rs`: Keeps a package choice with the review and code forms that displayed it.
 - `src/quote_cards.rs`: Builds the card shown with each quote: name, license lines, review links and facts.
 - `src/quote_page.rs`: The homeowner's quote page: every quote in the order it came, each with a Pick button.
 - `src/receipts_page.rs`: The business's "Why was I charged?" page for one charge.

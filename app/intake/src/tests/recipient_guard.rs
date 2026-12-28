@@ -194,3 +194,25 @@ async fn malformed_subject(pool: PgPool) {
     refused(&mut db, &[], a, &[a, b]).await;
     refused(&mut db, &[fresh(), ra], a, &[a, b]).await;
 }
+
+/// CON-027: a returning contact keeps the same locked row, including its
+/// physical tuple version. PostgreSQL changes ctid even on a no-op update.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn returning_contact_keeps_the_homeowner_tuple(pool: PgPool) {
+    let mut tx = pool.begin().await.expect("begin");
+    let contact = fresh();
+    let mut versions = Vec::new();
+    for _ in 0..2 {
+        let id = crate::models::homeowner_for(&mut tx, contact, at())
+            .await
+            .expect("home");
+        let version =
+            sqlx::query_scalar!("SELECT ctid::text FROM intake.homeowner WHERE id = $1", id)
+                .fetch_one(&mut *tx)
+                .await
+                .expect("version")
+                .expect("tuple");
+        versions.push((id, version));
+    }
+    assert_eq!(versions[0], versions[1]);
+}

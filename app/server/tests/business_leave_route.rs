@@ -809,3 +809,74 @@ async fn leave_step_up_event_failure_does_not_redirect(pool: PgPool) {
         Some("/b/step-up?return=%2Fb%2Fleave")
     );
 }
+
+/// L-0080. Count only these handlers, without the full router's request log.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn leave_and_pause_use_the_session_checkout(pool: PgPool) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let (who, jar, _) = owner(&pool).await;
+    let (_, member_jar, _) = member(&pool, who, Roles::BOTH).await;
+    let mut db = pool.acquire().await.expect("fixture");
+    pause_self(&mut db, who.business, ago(14 * 24 * 60 + 5))
+        .await
+        .expect("pause");
+    let count = Arc::new(AtomicUsize::new(0));
+    let used = Arc::clone(&count);
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .before_acquire(move |_, _| {
+            used.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok(true) })
+        })
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("one connection");
+    let app = laftly_server::business_leave_routes::routes(single, fake_detach(true).0);
+    for (method, path, cookies, status) in [
+        (Method::GET, LEAVE, &jar, 200),
+        (Method::GET, LEAVE, &member_jar, 303),
+        (Method::POST, LEAVE, &member_jar, 403),
+        (Method::GET, PAUSE, &jar, 200),
+        (Method::POST, PAUSE, &jar, 303),
+        (Method::POST, LEAVE, &jar, 303),
+    ] {
+        let before = count.load(Ordering::SeqCst);
+        let reply = answer(&app, request(&method, path, cookies, "&reason=busy")).await;
+        assert_eq!(reply.status, status, "{method} {path}");
+        assert_eq!(count.load(Ordering::SeqCst) - before, 1, "{method} {path}");
+    }
+}
+
+/// L-0080. Stripe must be able to borrow the route's only connection
+/// during each detach, including after the previous confirmation write.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn detach_does_not_hold_the_session_connection(pool: PgPool) {
+    let (who, jar, session) = owner(&pool).await;
+    cards(&pool, who).await;
+    let mut db = pool.acquire().await.expect("fixture");
+    record_session_step_up(&mut db, who, session, ago(1))
+        .await
+        .expect("code");
+    let single = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect_with(pool.connect_options().as_ref().clone())
+        .await
+        .expect("one connection");
+    let provider = single.clone();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let calls = Arc::clone(&seen);
+    let detach = ServedDetach::from_fn(move |card| {
+        let provider = provider.clone();
+        let calls = Arc::clone(&calls);
+        async move {
+            let _available = provider.acquire().await.expect("free during detach");
+            calls.lock().expect("calls").push(card);
+            Ok(())
+        }
+    });
+    let app = laftly_server::business_leave_routes::routes(single, detach);
+    let reply = answer(&app, request(&Method::POST, LEAVE, &jar, "&reason=fee")).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(seen.lock().expect("detaches").len(), CARDS.len());
+}

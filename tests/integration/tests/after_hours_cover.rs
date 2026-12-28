@@ -132,6 +132,16 @@ async fn td_biz_47_signup_yes_with_nobody_covering_is_held_back(pool: PgPool) {
     let [owner, _] = business(&mut db, 0x4700).await;
     let known = r39_known(&mut db).await;
     let b = owner.business;
+    // This step owns the after-hours answer only. Even an unchanged write fires this trigger.
+    sqlx::raw_sql(
+        "CREATE FUNCTION reject_other_ticks() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'unexpected tick write'; END $$;
+         CREATE TRIGGER unrelated_ticks BEFORE UPDATE OF overflow_on, speaks_spanish, insured
+         ON businesses.business FOR EACH ROW EXECUTE FUNCTION reject_other_ticks()",
+    )
+    .execute(&mut *db)
+    .await
+    .expect("guard unrelated ticks");
     let saved = save_capability(
         &mut db,
         b,

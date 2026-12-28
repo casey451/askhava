@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT a.subject_id AS \"subject_id!\" FROM ops.alert a\n           WHERE a.kind = $1 AND a.resolved_at IS NULL\n             AND a.subject_kind = $2 AND a.subject_id = ANY($3)\n             AND NOT EXISTS (SELECT 1 FROM ops.audit_log m\n                             WHERE m.subject_kind = a.subject_kind\n                               AND m.subject_id = a.subject_id AND m.action = $4)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subject_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "ops.alert",
+            "name": "subject_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "0e306cb4e492103537745f096278af3a0558edad3a12fcabc175c608e5462dd7"
+}

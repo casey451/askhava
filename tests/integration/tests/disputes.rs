@@ -569,3 +569,28 @@ async fn td_fee_23_late_mark_still_submits(pool: PgPool) {
     );
     assert_eq!(task_at(&pool, SUBMIT_KIND).await.len(), 3);
 }
+
+/// A task that reaches the worker at or after the deadline never sends evidence.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn expired_dispute_submission_only_alerts_once(pool: PgPool) {
+    charged(&pool).await;
+    dispute(&pool, 5).await.expect("dispute");
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(mark_auto_submit(&mut db, DISPUTE, at(0)).await, Ok(true));
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM payments.dispute")
+        .fetch_one(&mut *db)
+        .await
+        .expect("id");
+    let fake = stripe(vec![]);
+    let task = json!({"dispute":id});
+    for days in [5, 6] {
+        run_dispute_submit(&pool, &fake, &secret(), &task, at(days * DAY))
+            .await
+            .expect("no send");
+    }
+    assert!(fake.submitted.lock().expect("lock").is_empty());
+    assert!(ledger(&pool, "countering-fee").await.is_empty());
+    let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM ops.alert WHERE kind = 'payments.dispute_deadline_missed' AND severity::text = 'high' AND subject_id = $1")
+        .bind(PICK).fetch_one(&pool).await.expect("alert");
+    assert_eq!(alerts, 1);
+}

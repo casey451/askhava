@@ -30,7 +30,7 @@ The planned host is Railway, or Render ([runbook](runbook.md) section 1). No hos
 
 ## 3. Settings
 
-Set these as variables on each service, sealed where the host offers it. An unknown name that starts with `LAFTLY_`, a missing one or a bad value stops the start, and the message names the setting, never its value. One message is unclear: a `worker` that stops with only the word `Settings` is missing `LAFTLY_RESTORE_ADMIN_URL`. A blank value counts as missing.
+Set these as variables on each service, sealed where the host offers it. An unknown name that starts with `LAFTLY_`, a missing one or a bad value stops the start, and the message names the setting, never its value. A blank `LAFTLY_RESTORE_ADMIN_URL` counts as missing at worker startup.
 
 **M** = `migrate`, **W** = `web`, **K** = `worker`. A letter means that service will not start without it. A letter in brackets means it is used there but does not stop the start. "Secret" also covers private contact details.
 
@@ -152,11 +152,13 @@ The app gives Twilio its status addresses by itself. The retry settings and the 
 
 ## 6. Upgrade and roll back
 
-**Upgrade.** Pick a commit whose pull request passed every check. Read its new files in `migrations/`. Then run `migrate`, deploy `web`, check `/healthz`, and deploy `worker`. The old version keeps running while `migrate` works, so each migration must leave the old version working. That is a rule for the people who write them. No test runs an old version against a newer database.
+**Upgrade.** Pick a commit whose pull request passed every check. Read its new files in `migrations/`. Compare the tasks both versions enqueue and handle, including changes to the fields each task carries. The registry test checks one version at a time. A worker can claim a task it does not recognize and exhaust its five default attempts in about 7 minutes and 30 seconds (`app/core/src/tasks.rs`).
+
+Run `migrate`, then deploy `worker`. If task formats change, this worker must accept old and new tasks and still produce tasks the old workers understand. Wait for every old worker to stop before enabling new task formats in either program. Split the release if needed. Then deploy `web` and check `/healthz`. Keep support for older tasks until even delayed and retried work has finished. The old version keeps running while `migrate` works, so each migration must leave the old version working. That is a rule for the people who write them. No test runs an old version against a newer database.
 
 **Roll back.** There are no "down" migrations: nothing in the repository undoes a database change. That means:
 
-- Roll back `web` and `worker` only, to the image before. The database stays as it is now.
+- Before rolling back, check that the previous worker understands the queued tasks and anything still being produced. If it cannot, keep a compatible worker and fix forward. Otherwise roll back `web` and then `worker` to the previous image. The database stays as it is now.
 - Don't run the old version's `migrate`. It stops with an error, because the database holds changes it doesn't know.
 - Never edit or delete a migration that has run. `migrate` then refuses to work. Fix a bad one with a new one.
 - Never roll back to a version from before a key change. The host may bring the old keys back with it (OPS-054).
@@ -208,7 +210,7 @@ The host keeps the logs. They hold no phone numbers, names or addresses.
 
 ## 9. Restore
 
-Follow [runbook section 8](runbook.md). It lists the settings the restore command needs. Steps 4 to 7 were run on one computer on December 26, 2026, with an empty business, fake vendors and a copy made by hand. Moving a live service to a restored database has never been tried.
+Follow [runbook section 8](runbook.md) for an export and an empty PostgreSQL 16 database. The replay command cannot use a populated point-in-time restore. The runbook lists the settings, database checks and outgoing email review before either program restarts. Steps 4 through the replay command in step 7 were run on one computer on December 26, 2026, with an empty business, fake vendors and a copy made by hand. The manual SQL checks were added later. Moving a live service to a restored database has never been tried.
 
 ## 10. Proof log
 

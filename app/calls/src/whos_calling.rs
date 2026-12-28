@@ -270,14 +270,32 @@ async fn send_in(
     Ok(outcome)
 }
 
-/// TXT-027: the line and release remain locked until the outbox insert commits.
-async fn queue_text(
+/// Show the same notice in a verified chat while the bound release and its line
+/// are current. The caller holds the transaction until it renders the page.
+/// This does not read a private phone number or enqueue a message.
+///
+/// # Errors
+/// A failed release, line, name or template read.
+pub async fn page_call_notice(
     db: &mut PgConnection,
-    secret: &SecretString,
+    call: &WhosCalling,
+    release: CallRelease,
+    language: (Language, bool),
+    now: Timestamp,
+) -> Result<Option<String>, CallsError> {
+    let NotificationLine::Open(number) = current_line(db, call, Some(release), now).await? else {
+        return Ok(None);
+    };
+    notice_body(db, call, language, &number).await.map(Some)
+}
+
+/// The business's public name and the current masked number, in her language.
+async fn notice_body(
+    db: &mut PgConnection,
     call: &WhosCalling,
     language: (Language, bool),
     number: &str,
-) -> Result<(), CallsError> {
+) -> Result<String, CallsError> {
     let name = public_names(db, &[call.business])
         .await
         .map_err(|_| CallsError::Database)?
@@ -294,6 +312,18 @@ async fn queue_text(
     let body = render(call.template(), language.0, language.1, &values)
         .map_err(|_| CallsError::Messaging)?
         .body;
+    Ok(body)
+}
+
+/// TXT-027: the line and release remain locked until the outbox insert commits.
+async fn queue_text(
+    db: &mut PgConnection,
+    secret: &SecretString,
+    call: &WhosCalling,
+    language: (Language, bool),
+    number: &str,
+) -> Result<(), CallsError> {
+    let body = notice_body(db, call, language, number).await?;
     let subject = [call.job, call.pick];
     let text = NewText {
         template_id: call.template(),

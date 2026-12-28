@@ -477,3 +477,30 @@ async fn delayed_optout_check_crosses_one_more_arizona_monday(pool: PgPool) {
 async fn retried_optout_check_catches_up_across_several_mondays_and_restart(pool: PgPool) {
     catch_up(&pool, 4, true).await;
 }
+
+/// TD-CON-09 (CON-024). Marked, unmarked and absent inboxes in one week. A number
+/// that starts and stops again still counts once in its audience.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn weekly_marks_are_matched_by_inbox_before_counting(pool: PgPool) {
+    let vault = vault();
+    let at = midweek(0);
+    for n in 100..112 {
+        business_stop(&pool, &digest(&vault, n), at).await;
+    }
+    let repeat = digest(&vault, 101);
+    event(&pool, "start", &repeat, None, at + DAY).await;
+    business_stop(&pool, &repeat, at + DAY + DAY).await;
+    event(
+        &pool,
+        "opt_out",
+        &digest(&vault, 112),
+        Some(Uuid::new_v4()),
+        at,
+    )
+    .await;
+    event(&pool, "opt_out", &digest(&vault, 113), None, at).await;
+    let mut db = pool.acquire().await.expect("connection");
+    let week = rates(&mut db, 0).await;
+    assert_eq!(week.businesses.opted_out, 12);
+    assert_eq!(week.homeowners.opted_out, 2);
+}

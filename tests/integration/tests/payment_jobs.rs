@@ -500,7 +500,7 @@ async fn td_fee_52_every_kind_is_registered_and_done_without_stripe(pool: PgPool
     run_due(&pool, &registry(clock.clone(), None), &clock).await;
     let done =
         "SELECT count(*) FROM core.task WHERE kind LIKE 'payments.%' AND done_at IS NOT NULL";
-    assert_eq!(count(&pool, done).await, 7);
+    assert_eq!(count(&pool, done).await, 8);
 }
 
 /// TD-FEE-52 (FEE-019, FEE-026, D-1753): the check round stores a current pick's success with

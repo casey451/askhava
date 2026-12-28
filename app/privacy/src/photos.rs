@@ -33,7 +33,8 @@ use sqlx::{Connection, PgConnection};
 use tokio::sync::Semaphore;
 
 use crate::models::PhotoError;
-use crate::purge::PHOTO_DELETE_KIND;
+use crate::photo_generation::{self, PhotoAdmission};
+use crate::purge::{PHOTO_DELETE_KIND, queue_object_delete};
 use crate::vault::in_transaction;
 
 /// The largest upload accepted, in bytes; the photo route's body limit is this too (PRIV-013).
@@ -371,6 +372,22 @@ pub async fn store_photo<S: StorageAdapter>(
     photo: &CleanPhoto,
     at: Timestamp,
 ) -> Result<Uuid, PhotoError> {
+    let admitted = photo_generation::snapshot(db, job).await?;
+    store_admitted(db, (seal, storage, id_secret), admitted, photo, at)
+        .await?
+        .ok_or(PhotoError::NotFound)
+}
+
+/// PRIV-009, PRIV-011: upload first, then check the deletion counter inside the insert
+/// transaction. A stale result commits only the durable removal of its uploaded object.
+pub(crate) async fn store_admitted<S: StorageAdapter>(
+    db: &mut PgConnection,
+    (seal, storage, id_secret): (&PhotoSeal, &S, &SecretString),
+    admitted: PhotoAdmission,
+    photo: &CleanPhoto,
+    at: Timestamp,
+) -> Result<Option<Uuid>, PhotoError> {
+    let job = admitted.job;
     let random = LinkSalt::generate().map_err(|_| PhotoError::Sealed)?;
     let id = Builder::from_random_bytes(*random.as_bytes()).into_uuid();
     let sealed = seal.seal(job, id, photo.as_bytes())?;
@@ -382,6 +399,13 @@ pub async fn store_photo<S: StorageAdapter>(
         .await
         .map_err(|_| PhotoError::Storage)?;
     let mut tx = db.begin().await.map_err(db_err)?;
+    if !photo_generation::current(&mut tx, admitted).await? {
+        queue_object_delete(&mut tx, &name, "stale", at)
+            .await
+            .map_err(db_err)?;
+        tx.commit().await.map_err(db_err)?;
+        return Ok(None);
+    }
     sqlx::query!(
         "INSERT INTO privacy.photo (id, job_id, key_version, storage_key, stored_at) \
          VALUES ($1, $2, $3, $4, $5)",
@@ -396,7 +420,7 @@ pub async fn store_photo<S: StorageAdapter>(
     .map_err(db_err)?;
     record(&mut tx, id, "privacy.photo_stored").await?;
     tx.commit().await.map_err(db_err)?;
-    Ok(id)
+    Ok(Some(id))
 }
 
 /// Issues a link token for `photo`, live for [`LINK_TTL_SECS`] from `at`.

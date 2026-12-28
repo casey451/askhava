@@ -23,10 +23,11 @@ pub use crate::alerts::{
     DELIVERY_ALERT, DaytimePush, DeliveryCounts, DeliveryOutcome, EMAIL_LIMIT_ALERT,
     FAILED_TEXT_CALL_BACK_ALERT, HEALTH_ALERT, HEALTH_PUSH_AFTER, LEDGER_ALERT,
     NUMBER_RESTORED_ALERT, NUMBER_SUSPENDED_ALERT, OWNER_RECOVERY_ALERT, OWNER_RESET_ALERT,
-    PUSH_AT_ONCE, PushAlert, PushItem, VENDOR_ALERT, VENDOR_QUIET, VOLUME_HIGH_ALERT,
-    acknowledge_cleared, add_push_item, alerts_to_push, away_until, daytime_push_due,
-    lock_coverage, mark_push_item_done, push_slot, record_business_counts, record_daytime_push,
-    record_delivery_counts, record_push, record_request_counts, set_away_until, vendor_quiet,
+    PUSH_AT_ONCE, PushAlert, PushItem, REFUND_SHORTFALL_ALERT, VENDOR_ALERT, VENDOR_QUIET,
+    VOLUME_HIGH_ALERT, acknowledge_cleared, add_push_item, alerts_to_push, away_until,
+    daytime_push_due, lock_coverage, mark_push_item_done, push_slot, record_business_counts,
+    record_daytime_push, record_delivery_counts, record_push, record_request_counts,
+    set_away_until, vendor_quiet,
 };
 pub use crate::audit_attempts::audit_attempt;
 pub use crate::audit_subjects::{AuditSubject, audit_count, audit_subjects, audited_ids};
@@ -477,4 +478,34 @@ pub async fn raise_alert_once_a_day(
         .await
         .map_err(database_failure(OpsError::Database))?;
     Ok(Some(id))
+}
+
+/// Subjects with an open alert of `kind` and no `action` audit mark.
+/// Read both facts in one snapshot so a retry can check its whole inbox batch
+/// without sending message text or sender details to ops.
+///
+/// # Errors
+///
+/// [`OpsError::Database`] if the read fails.
+pub async fn unmarked_open_alerts(
+    db: &mut PgConnection,
+    kind: &str,
+    action: &str,
+    subjects: (&str, &[Uuid]),
+) -> Result<Vec<Uuid>, OpsError> {
+    sqlx::query_scalar!(
+        r#"SELECT DISTINCT a.subject_id AS "subject_id!" FROM ops.alert a
+           WHERE a.kind = $1 AND a.resolved_at IS NULL
+             AND a.subject_kind = $2 AND a.subject_id = ANY($3)
+             AND NOT EXISTS (SELECT 1 FROM ops.audit_log m
+                             WHERE m.subject_kind = a.subject_kind
+                               AND m.subject_id = a.subject_id AND m.action = $4)"#,
+        kind,
+        subjects.0,
+        subjects.1,
+        action,
+    )
+    .fetch_all(db)
+    .await
+    .map_err(database_failure(OpsError::Database))
 }

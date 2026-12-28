@@ -226,7 +226,27 @@ where
         Ok(_) => open_intent(pool, stripe, secret, &press, now).await.is_ok(),
         Err(_) => false,
     };
-    Ok((if opened { None } else { Some(CARD_OFF_LINE) }, None))
+    let ended = laftly_picks::api::finish_confirm_open(pool, mine.pick, now)
+        .await
+        .map_err(|_| ConfirmFailure::Pick)?;
+    if ended {
+        // The transaction already committed a retry. Never hold its locks across a provider call.
+        let payload = serde_json::json!({"pick": mine.pick});
+        if laftly_picks::api::run_ended_open(pool, stripe, secret, &payload)
+            .await
+            .is_err()
+        {
+            tracing::warn!("ended Confirm payment awaits cleanup");
+        }
+    }
+    Ok((
+        if opened && !ended {
+            None
+        } else {
+            Some(CARD_OFF_LINE)
+        },
+        None,
+    ))
 }
 
 /// FEE-010, FEE-013: the waiver a press would record now, decided in a rolled-back transaction.

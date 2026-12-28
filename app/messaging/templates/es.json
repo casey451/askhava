@@ -143,6 +143,30 @@
     "segments": 3,
     "text": "{brand_short}: Ya llegaron todas las cotizaciones de la solicitud {job}: cotizaron {quoted} de {count} negocios. {link} Responda LISTA para verlas aquí, o CERRAR {job} si ya no la necesita."
   },
+  "details_ask": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 4,
+    "text": "{brand_short}: Responda con más detalles o una foto para la solicitud {job}. No incluya datos de contacto."
+  },
+  "details_wait": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 4,
+    "text": "{brand_short}: Seguiremos esperando cotizaciones para la solicitud {job}."
+  },
+  "details_added": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 4,
+    "text": "{brand_short}: Gracias, agregamos sus detalles a la solicitud {job}."
+  },
+  "job_details_notice": {
+    "audience": "business",
+    "draft": true,
+    "segments": 4,
+    "text": "{brand_short}: Se agregaron detalles al trabajo {job}. Vea el trabajo en su cuenta en {domain}/business."
+  },
   "no_quotes_yet": {
     "audience": "homeowner",
     "draft": true,
@@ -354,6 +378,18 @@
     "segments": 2,
     "text": "{brand_short}: Puede ver sus cotizaciones aquí: {link}"
   },
+  "web_help": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: Díganos en qué necesita ayuda. Si alguien está herido, atrapado o en peligro, llame al 911."
+  },
+  "web_help_sent": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 2,
+    "text": "{brand_short}: El dueño de {brand} tiene su mensaje. En una emergencia, llame al 911."
+  },
   "web_list_none": {
     "audience": "homeowner",
     "draft": true,
@@ -419,6 +455,18 @@
     "draft": true,
     "segments": 1,
     "text": "{brand_short}: Para cerrar la solicitud {job}, responda CERRAR {job}."
+  },
+  "card_approved_web": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: Gracias, recibimos su aprobación."
+  },
+  "request_withdrawn": {
+    "audience": "homeowner",
+    "draft": true,
+    "segments": 1,
+    "text": "{brand_short}: De acuerdo, cerramos su solicitud. Puede iniciar otra cuando quiera."
   },
   "job_closed": {
     "audience": "homeowner",
@@ -659,6 +707,12 @@
     "draft": true,
     "segments": 1,
     "text": "{brand_short}: No entendimos ese mensaje. Para cotizar, confirmar o cambiar ajustes, use su portal: https://{domain}/b. Escriba AYUDA para recibir ayuda."
+  },
+  "business_charge_reply": {
+    "audience": "business",
+    "draft": true,
+    "segments": 5,
+    "text": "{brand_short}: Trabajo {job}: {fee}. ¿Por qué me cobraron? {link} El dueño de {brand} recibe las preguntas sobre cargos de inmediato y suele responder en 2 días. Portal: https://{domain}/b. Escriba AYUDA para recibir ayuda."
   },
   "business_no_call_reminder_email": {
     "audience": "business",

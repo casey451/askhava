@@ -472,3 +472,35 @@ async fn td_card_15_an_emergency_without_its_words_sends_nothing(pool: PgPool) {
             .expect("task");
     assert_eq!(error.as_deref(), Some("business notice is malformed"));
 }
+
+/// L-2087, CARD-020. Neither an impossible duration nor an impossible deadline
+/// can reach the email queue, even for an otherwise valid emergency notice.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn invalid_quote_hours_fail_before_delivery(pool: PgPool) {
+    let clock = Arc::new(ManualClock::new(night()));
+    let registry = registry(Arc::clone(&clock) as Arc<dyn Clock>);
+    let b = after_hours_business(&pool, 0xf0).await;
+    let mut db = pool.acquire().await.expect("conn");
+    for hours in [i64::MAX, 100_000_000, 0, -1] {
+        let payload = serde_json::json!({
+            "template": "job_card_notice", "business": b, "job": EMERGENCY_JOB,
+            "to": [Uuid::from_u128(0xf0)], "texts": [], "emergency": true,
+            "subject": emergency_card_subject("HVAC", "Lake Havasu City"),
+            "first_line": EMERGENCY_FIRST_LINE,
+            "values": {"trade": "HVAC", "town": "Lake Havasu City", "job": 1042, "quote_hours": hours},
+        });
+        let task = NewTask::new(BUSINESS_NOTICE_KIND, payload, night());
+        enqueue(&mut db, &task).await.expect("queue");
+    }
+    drop(db);
+    run_due(&pool, &registry, &clock).await;
+    assert_eq!(email_rows(&pool, "job_card_notice").await, 0);
+    let refused: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM core.task WHERE kind = $1 AND last_error = 'business notice is malformed'",
+    )
+    .bind(BUSINESS_NOTICE_KIND)
+    .fetch_one(&pool)
+    .await
+    .expect("tasks");
+    assert_eq!(refused, 4);
+}

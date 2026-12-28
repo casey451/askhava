@@ -33,11 +33,6 @@ async fn step(db: &mut PgConnection, job: Uuid, arrow: (JobStatus, JobStatus), m
 
 /// A business with its owner and a job in Quotes ready with its one quote: the job.
 async fn quoted(db: &mut PgConnection) -> Uuid {
-    let business = laftly_businesses::api::create(db, false, at(0)).await;
-    let business = business.expect("business");
-    add_owner(db, business, Uuid::new_v4(), at(0))
-        .await
-        .expect("owner");
     let job = laftly_jobs::api::create(db, at(0), false, Actor::System).await;
     let job = job.expect("job");
     laftly_catalog::api::load_embedded(db)
@@ -49,6 +44,17 @@ async fn quoted(db: &mut PgConnection) -> Uuid {
         .expect("job facts");
     step(db, job, (JobStatus::Intake, JobStatus::Open), 0).await;
     step(db, job, (JobStatus::Open, JobStatus::QuotesReady), 0).await;
+    offer(db, job, 1).await;
+    job
+}
+
+/// One distinct business per quote, ordered by receipt on the page.
+async fn offer(db: &mut PgConnection, job: Uuid, minute: i64) {
+    let business = laftly_businesses::api::create(db, false, at(0)).await;
+    let business = business.expect("business");
+    add_owner(db, business, Uuid::new_v4(), at(0))
+        .await
+        .expect("owner");
     sqlx::query(
         "INSERT INTO quotes.quote (job_id, business_id, format, amount_cents, \
          confirm_on_site, notes, original, ai_read, confirmed, received_at) \
@@ -56,17 +62,16 @@ async fn quoted(db: &mut PgConnection) -> Uuid {
     )
     .bind(job)
     .bind(business)
-    .bind(at(1).to_sqlx())
+    .bind(at(minute).to_sqlx())
     .execute(&mut *db)
     .await
     .expect("quote");
-    job
 }
 
-/// Her page pick of the job's one quote at minute `minute`.
-async fn picked(db: &mut PgConnection, job: Uuid, minute: i64) -> Uuid {
+/// Her page pick of the numbered quote at minute `minute`.
+async fn picked(db: &mut PgConnection, job: Uuid, quote: usize, minute: i64) -> Uuid {
     let Ok(PagePick::Picked(pick)) =
-        page_pick(db, (job, false), 1, Actor::System, at(minute)).await
+        page_pick(db, (job, false), quote, Actor::System, at(minute)).await
     else {
         panic!("pick");
     };
@@ -78,7 +83,7 @@ async fn picked(db: &mut PgConnection, job: Uuid, minute: i64) -> Uuid {
 async fn cancelled(pool: &PgPool, pressed: bool) -> (Uuid, Uuid) {
     let mut db = pool.acquire().await.expect("db");
     let job = quoted(&mut db).await;
-    let pick = picked(&mut db, job, 3).await;
+    let pick = picked(&mut db, job, 1, 3).await;
     let mut from = JobStatus::AwaitingConfirm;
     if pressed {
         let moved = confirm_move(&mut db, (pick, job), at(5)).await;
@@ -130,7 +135,9 @@ async fn td_job_21_an_unpressed_pick_on_a_cancelled_job_is_expired(pool: PgPool)
 async fn td_job_21_an_earlier_picks_press_does_not_count_for_a_later_pick(pool: PgPool) {
     let mut db = pool.acquire().await.expect("db");
     let job = quoted(&mut db).await;
-    let first = picked(&mut db, job, 3).await;
+    // JOB-025 makes the first quote unavailable when its payment fails.
+    offer(&mut db, job, 2).await;
+    let first = picked(&mut db, job, 1, 3).await;
     let moved = confirm_move(&mut db, (first, job), at(4)).await;
     assert_eq!(moved.expect("confirm move"), ConfirmMove::Moved);
     let by = (Actor::System, at(4));
@@ -138,7 +145,9 @@ async fn td_job_21_an_earlier_picks_press_does_not_count_for_a_later_pick(pool: 
     ended.expect("first pick ends");
     let back = current(&mut db, job).await.expect("job").status.code();
     assert_eq!(back, "quotes_ready", "back to Quotes ready");
-    let second = picked(&mut db, job, 5).await;
+    let retry = page_pick(&mut db, (job, false), 1, Actor::System, at(5)).await;
+    assert!(matches!(retry, Ok(PagePick::Taken)));
+    let second = picked(&mut db, job, 2, 5).await;
     assert_ne!(first, second, "a new pick");
     step(
         &mut db,

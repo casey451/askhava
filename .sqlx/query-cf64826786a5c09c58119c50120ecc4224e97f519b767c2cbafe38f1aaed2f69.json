@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.contact_id FROM privacy.typed_contact t JOIN privacy.contact c ON c.id = t.contact_id WHERE t.contact_id > $1 AND GREATEST(c.created_at, t.web_verified_at) <= $2 AND t.last_found_at <= $3 ORDER BY t.contact_id LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "contact_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "privacy.typed_contact",
+            "name": "contact_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cf64826786a5c09c58119c50120ecc4224e97f519b767c2cbafe38f1aaed2f69"
+}

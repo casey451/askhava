@@ -355,9 +355,7 @@ async fn act(
 }
 
 /// PRIV-031, PRIV-011, R11: the act both the code path and the link path call on the caller's
-/// transaction: the confirmed audit row of `request` (one per request, `audit_once`), then for a
-/// delete [`delete_her_data`] of `contact`. `None` when the request was already acted on, so a
-/// code and a link together act once.
+/// transaction. The confirmation and [`delete_her_data`] act once, even when both arrive.
 ///
 /// # Errors
 /// [`RequestError::Database`].
@@ -366,6 +364,13 @@ pub(crate) async fn act_once(
     contact: Uuid,
     request: DataRequest,
 ) -> Result<Option<Acted>, RequestError> {
+    // Take retention and homeowner locks before the confirmation audit write.
+    if request.kind == DataRequestKind::Delete {
+        laftly_privacy::api::lock_retention_for_purge(db)
+            .await
+            .map_err(database)?;
+        lock_homeowner_of(db, contact).await.map_err(database)?;
+    }
     let subject = (REQUEST_SUBJECT, request_subject(request.id));
     let done = entry(contact, request.kind.actions().1, subject);
     if !audit_once(db, &done).await.map_err(database)? {
@@ -374,29 +379,35 @@ pub(crate) async fn act_once(
     Ok(Some(match request.kind {
         DataRequestKind::Copy => Acted::Copy,
         DataRequestKind::Delete => {
-            let deleted = delete_her_data(db, contact).await;
-            Acted::Deleted(deleted.map_err(database)?)
+            Acted::Deleted(delete_her_data(db, contact).await.map_err(database)?)
         }
     }))
 }
 
-/// PRIV-011, PRIV-008: "Delete my data" on the caller's transaction: the stored job text
-/// and cards of every request of hers (open or closed, `intake::api::conversations_of_contact`),
-/// then her feedback words on each of those jobs (`jobs::api::purge_feedback`, audited as
-/// her, JOB-017), then `privacy::api::delete_my_data` over her jobs
-/// (`intake::api::jobs_of_contact`) and every job those rows named, so a later job's photos go
-/// too. Her homeowner lock is taken first, so a turn in flight commits before the rows are read
-/// and what it stored goes too. Returns the confirmation sentence.
-///
+/// PRIV-011. Delete her intake rows, job text, feedback words, vault details and photos
+/// atomically. Take the retention key before the homeowner row and keep only the
+/// protected intake rows for a later check. Return the confirmation sentence.
 /// # Errors
 /// [`DeleteError`] naming the step that failed.
 pub async fn delete_her_data(
     db: &mut PgConnection,
     contact: Uuid,
 ) -> Result<&'static str, DeleteError> {
-    lock_homeowner_of(db, contact)
+    let mut tx = sqlx::Acquire::begin(db)
         .await
         .map_err(|_| DeleteError::Intake)?;
+    let db = &mut *tx;
+    laftly_privacy::api::lock_retention_for_purge(db)
+        .await
+        .map_err(|_| DeleteError::Privacy)?;
+    if let Some(owner) = lock_homeowner_of(db, contact)
+        .await
+        .map_err(|_| DeleteError::Intake)?
+    {
+        laftly_intake::api::delete_intake_rows(db, owner, Timestamp::now())
+            .await
+            .map_err(|_| DeleteError::Intake)?;
+    }
     let requests = conversations_of_contact(db, contact)
         .await
         .map_err(|_| DeleteError::Intake)?;
@@ -414,9 +425,11 @@ pub async fn delete_her_data(
             .await
             .map_err(|_| DeleteError::Jobs)?;
     }
-    delete_my_data(db, contact, &jobs)
+    let confirmation = delete_my_data(db, contact, &jobs)
         .await
-        .map_err(|_| DeleteError::Privacy)
+        .map_err(|_| DeleteError::Privacy)?;
+    tx.commit().await.map_err(|_| DeleteError::Intake)?;
+    Ok(confirmation)
 }
 
 /// Which step of [`delete_her_data`] failed; the transaction then commits nothing.

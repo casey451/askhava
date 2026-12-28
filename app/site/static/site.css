@@ -760,6 +760,10 @@ ol:has(> .said-ours, > .said-hers) { list-style: none; padding: 0; display: grid
   .chat-form:has(#chat-words) > p { margin-block: 0; }
   .chat-form > p:has(#chat-words) { grid-column: 1; margin-bottom: 0; }
   .chat-form > p:has(#chat-words) + p { grid-column: 2; align-self: end; }
+  /* A11Y-005: follow-ups omit the opening hint. Give the safety notice its usual
+     padding and spacing so Tab scrolls the whole answer box into view. */
+  .chat-form:has(#chat-words[aria-describedby~="chat-question"]) { row-gap: 20px; }
+  .chat-form:has(#chat-words[aria-describedby~="chat-question"]) .note-911 { padding-block: 20px; }
 }
 
 /* The Spanish pages, the legal pages and the data and help pages (WEB-027, WEB-029):

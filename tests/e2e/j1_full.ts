@@ -72,7 +72,7 @@ export const ENGLISH: Locale = {
   questions: [["2", /What kind of system/], ["1", /What's happening/], ["1", /About how old/],
     ["1", /error code or flashing light/], ["2", /Anything else/]], details: "Nothing else", photoAsk: /A photo or two/,
   photoCheck: /Reply YES/, photoYes: "YES", nameAddress: /first name.*address/is, contact: (j) => `${j.name} ${j.address}`,
-  card: /Here's request \d+ as businesses will see it: .+ It goes out in 30 minutes\. Reply EDIT to change it, or SEND to send it now\.$/s,
+  card: /Request \d+ is ready\. Take a look before it goes out: \S+ It goes out in 30 minutes\. Reply EDIT to change it, or SEND to send it now\.$/s,
   send: "SEND", cardsOut: /Request \d+ is out to 2 /, free: /Free for you\./, list: /Reply LIST/, done: "DONE", checkIn: /DONE/i, feedback: /private/i,
   quoteHeadings: ["Quote #1", "Quote #2"], quoteOrder: "Every eligible quote shown, in the order received.",
   pickButton: (n) => `Pick #${String(n)}`, terms: /^By picking, you agree to the Terms/, back: "Go back",
@@ -354,10 +354,18 @@ async function mediaStatus(media: string): Promise<number> {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- D-5979: every step takes a Driver; this one drives texts only.
 export async function step4Card(j: Journey, _drive: Driver = MOUSE, locale: Locale = ENGLISH): Promise<void> {
   await text(j, locale.contact(j));
-  // INT-041: a card that fits in 2 segments is shown by text itself (no link), never with a contact detail.
-  const card = await notice(j, "card_shown");
+  // INT-041: the complete trade answers exceed two segments. Verify the linked preview before SEND.
+  const card = await notice(j, "card_link");
   expect(card.body).toMatch(locale.card);
-  for (const detail of [j.name, j.address, j.from]) expect((card.body ?? "").includes(detail)).toBe(false);
+  const link = pathFrom(card.body ?? "", /\/q\/[a-zA-Z0-9_-]+/);
+  const response = await j.page.request.get(BASE + link);
+  expect(response.status()).toBe(200);
+  const preview = await response.text();
+  for (const answer of ["Central AC with an outside unit", "Not cooling", "Under 5 years"]) expect(preview.includes(answer)).toBe(true);
+  for (const detail of [j.name, j.address, j.from]) {
+    expect((card.body ?? "").includes(detail)).toBe(false);
+    expect(preview.includes(detail)).toBe(false);
+  }
   expect(psql(`SELECT count(*) FROM quotes.job_card WHERE job_id='${j.job}'`)).toBe("0");
   await text(j, locale.send);
   const ids = j.businesses.slice(0, 2).map((b) => b.id).sort();
@@ -366,7 +374,7 @@ export async function step4Card(j: Journey, _drive: Driver = MOUSE, locale: Loca
   expect((await notice(j, "request_out")).body).toMatch(locale.cardsOut);
   // No updates question (no `web_updates_*`) or any other text beside the card and cards-out.
   const extra = (await messages(j)).filter((m) => !j.seen.has(m.id));
-  expect(extra.map((m) => m.template), "only card_shown and request_out after the contact").toEqual([]);
+  expect(extra.map((m) => m.template), "only card_link and request_out after the contact").toEqual([]);
   expect(psql(`SELECT count(*) FROM privacy.contact WHERE id='${j.contact}' AND name IS NOT NULL AND address IS NOT NULL`)).toBe("1");
 }
 /** The queued-email drain's runs due at a given app time (messaging::email_due). */
@@ -454,7 +462,11 @@ export async function fillQuote(j: Journey, diagnostic: boolean, note: string, d
     await drive.choose(p.locator(`input[name="${name}"][value="${value}"]`));
   }
   await drive.type(p.getByLabel("Date", { exact: true }), new Date(Date.parse(await j.control.now()) + 86_400_000).toISOString().slice(0, 10));
-  await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  await drive.press(p.getByRole("button", { name: /^(?:Review fee|Send quote) for job \d+$/ }));
+  if (await p.locator("#fee-review").isVisible()) {
+    await expect(p.locator("#fee-lines")).toContainText("fee is $75 (price $");
+    await drive.press(p.getByRole("button", { name: /^Send quote for job \d+$/ }));
+  }
 }
 /**
  * Both diagnostic quotes through real card emails, no minted tokens. WORD-005: business 1 quotes
@@ -498,7 +510,7 @@ export async function step5Quotes(j: Journey, drive: Driver = MOUSE, locale: Loc
     const q = j.page.locator(`#quote-${String(i)}`);
     await expect(q).toContainText(`Diagnostic visit, example ${String(i)}`);
     // PICK-041: the licence number with its record line (LIC-026), the quoter's own fixture ROC number.
-    await expect(q).toContainText(locale.license(licences[i - 1] ?? ""));
+    await expect(q).toContainText(locale.license((licences[i - 1] ?? "").replace(/^ROC/, "")));
     await expect(q.getByRole("link", { name: /Google/i })).toBeVisible();
     await expect(q.getByRole("link", { name: /Yelp/i })).toBeVisible();
   }
@@ -956,7 +968,7 @@ export async function closingChecks(j: Journey, _drive: Driver = MOUSE): Promise
 /** TD-PRIV-02 (T970): the sentinel run's inventory; absent, every step runs exactly as before. */
 const sentinels = new WeakMap<Journey, Inventory>();
 /** Her texts up to the Confirm page (`start`, `say`, step 3's five answers and photo, `notice`, step 6's page pick). */
-const J1_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_many", ...Array<string>(5).fill("trade_question"), "photo_ask", "photo_check", "name_address", "card_shown", "request_out", "first_quote", "quote_update"];
+const J1_TEXTS = ["consent", "zip_question", "how_soon", "coverage_count_many", ...Array<string>(5).fill("trade_question"), "photo_ask", "photo_check", "name_address", "card_link", "request_out", "first_quote", "quote_update"];
 /** One business email `template` naming `subjects` (D-6967). */
 function mailTo(template: string, subjects: readonly string[]): Declared {
   return { surface: "email", template, subjects };

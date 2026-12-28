@@ -7,12 +7,14 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/action_links.rs`: Serves the buttons in business emails: `/b/a/{kind}/{object}/{token}`.
 - `src/address_changes.rs`: Serves the page where a business person changes their notice or backup email address.
 - `src/ai_client.rs`: Builds the web process's one AI client at start-up, from the settings.
+- `src/billing_text.rs`: Answers a business charge question with its latest receipt, only on a billing phone.
 - `src/bin/rules_bridge.rs`: Answers the simulator's questions about the app's pure rules, as JSON lines.
 - `src/bin/worker.rs`: The `worker` process: runs the background tasks in `core.task`.
 - `src/business_contacts.rs`: Keeps a business phone's two records in step, and forgets contacts nothing names any more.
 - `src/business_guarded_changes.rs`: Serves the business changes that need a fresh code: member roles, removals and the fee limit.
 - `src/business_leave_routes.rs`: Serves the "Leave" screen, and the question a paused business is asked about why.
 - `src/business_portal.rs`: Serves the signed-in business portal: home, jobs, billing, notices, complaints, job types.
+- `src/business_portal/home_retry.rs`: Shows just the refused form when the business dashboard cannot load
 - `src/business_settings_routes.rs`: Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
 - `src/business_signin.rs`: Serves the business sign-in pages: ask for an emailed link, then open it.
 - `src/business_signup/resume.rs`: Handles the sign-up form posted again by the browser that made the sign-up.

@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (SELECT count(*) FROM intake.intake_answer a JOIN intake.conversation c\n        ON c.id = a.conversation_id JOIN intake.homeowner h ON h.id = c.homeowner_id WHERE h.contact_id = $1) AS \"answers!\",\n        (SELECT count(*) FROM intake.property WHERE contact_id = $1) AS \"properties!\",\n        (SELECT count(*) FROM intake.consent_record c JOIN intake.homeowner h ON h.id = c.homeowner_id\n         WHERE h.contact_id = $1) AS \"consents!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "answers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "properties!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "consents!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "912fb0d671a0c09334cfd9490170bcc68712cd2cddb7978dc3625583142d8019"
+}

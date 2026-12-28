@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO privacy.photo_generation(job_id, generation) SELECT DISTINCT id, 1 FROM unnest($1::uuid[]) AS jobs(id) ORDER BY id ON CONFLICT (job_id) DO UPDATE SET generation = photo_generation.generation + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f4483a701fe799da38f963ff097b734788474161b1e42df1322561b3575e219"
+}

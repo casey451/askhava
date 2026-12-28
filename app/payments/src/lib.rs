@@ -15,6 +15,7 @@ pub mod api;
 mod card_list;
 mod charge;
 mod charge_rebuild;
+mod charge_time;
 mod dispute_http;
 mod disputes;
 mod fee_facts;

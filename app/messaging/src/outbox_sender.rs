@@ -11,22 +11,12 @@
 //! Requirements: BIZ-037, CON-009, CON-019, CON-030, INT-023, OPS-017, QH-001, QH-003, QH-004,
 //! QH-006, QH-007, QH-008, TXT-011, TXT-014, TXT-015, TXT-021, TXT-035.
 
-// Details for whoever changes this file.
-//
-// Business rows. The recipient is a phone's line ID. A line that is no longer in the
-// directory, a phone that may not be texted now and a number that can never be read each
-// expire the row. If we can't tell whether it may be texted, the row waits. The number is
-// read through `LinePhones` only after all of that.
-//
-// A batch. A row still `sending` 5 minutes after it was claimed means the worker died or
-// lost its lease, so its outcome is unknown and it becomes `unknown`. Only a queued row can
-// go to the carrier.
-//
-// Held or dropped. Quiet hours hold a row until the next moment both zones allow, unless the
-// row is exempt right now; that is read again for each row, never once per batch. A failed
-// time-zone lookup holds it for a retry. Only an area code outside the table, or a number
-// from outside North America, ends it. An opt-out confirmation older than 5 minutes is
-// expired.
+// Check the line, consent and any required role before reading the number.
+// A refusal expires the row. A failed check holds it for another attempt.
+// A row still sending after five minutes becomes unknown. Only queued rows can send.
+// Quiet hours are checked per row for both zones. A failed zone lookup holds the row
+// for retry. A number outside the table expires it, as does an opt-out confirmation
+// more than five minutes old.
 //
 // Giving up. When a homeowner's text fails for good and there is no email on file, the owner
 // gets a call-back to make. How soon depends on the job's urgency, which `server` supplies
@@ -395,7 +385,15 @@ async fn send_business<C: SmsAdapter + Sync, G: SendChecks, P: LinePhones>(
     let Some(business) = models::line_business(db, line).await? else {
         return expire(db, row.id).await;
     };
-    match s.gate.may_text(db, business, line).await {
+    let permission = match s.gate.may_text(db, business, line).await {
+        Ok(true) => {
+            s.gate
+                .queued_role(db, business, line, &row.template_id)
+                .await
+        }
+        other => other,
+    };
+    match permission {
         Ok(true) => {}
         Ok(false) => return expire(db, row.id).await,
         Err(_) => return models::hold(db, row.id, now + RETRY_LAST).await,

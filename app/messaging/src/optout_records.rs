@@ -65,3 +65,16 @@ pub async fn optout_records(
         })
         .collect())
 }
+
+/// Whether a known phone is absent from the current suppression list. Unlike
+/// the data export, this checks the number even if an earlier holder opted out.
+/// An absent phone never gives a page permission to promise a text.
+///
+/// # Errors
+/// [`OutboxError::Database`] when either index cannot be read.
+pub async fn contact_unlisted(db: &mut PgConnection, contact: Uuid) -> Result<bool, OutboxError> {
+    let digests = phone_digests(db, contact)
+        .await
+        .map_err(|_| OutboxError::Database)?;
+    Ok(!digests.is_empty() && crate::models::listing(db, &digests).await?.is_none())
+}

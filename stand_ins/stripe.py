@@ -108,7 +108,7 @@ class FakeStripe:
         self.webhook_secret = webhook_secret
         self.objects: dict[str, dict[str, Any]] = {}
         self.events: list[dict[str, Any]] = []
-        self._idem = IdempotencyStore()
+        self._idem = IdempotencyStore(ttl_seconds=24 * 60 * 60)
         self._n = 0
         self.attached: dict[str, str | None] = {}
         self.confirm_faults: set[str] = set()
@@ -292,6 +292,22 @@ class FakeStripe:
         body["error"]["payment_intent"] = dict(pi)
         return status, body
 
+    def cancel_intent(self, intent_id: str, key: str | None) -> Reply:
+        """A repeat of the same key returns the same cancellation."""
+        if not key:
+            return error("invalid_request_error", "idempotency_key_missing", "Key required.")
+        return self._once(key, {"cancel": intent_id}, lambda: self._cancel_intent(intent_id))
+
+    def _cancel_intent(self, intent_id: str) -> Reply:
+        if not self.is_payment_intent(intent_id):
+            return error("invalid_request_error", "resource_missing", "No such payment_intent", 404)
+        pi = self.objects[intent_id]
+        if pi["status"] not in ("requires_payment_method", "requires_confirmation"):
+            return error("invalid_request_error", "payment_intent_unexpected_state", "Not unconfirmed")
+        pi["status"] = "canceled"
+        self._event("payment_intent.canceled", pi)
+        return 200, dict(pi)
+
     def confirm_payment_intent(
         self, intent_id: str, params: dict[str, Any], idempotency_key: str | None = None
     ) -> Reply:
@@ -388,10 +404,20 @@ class FakeStripe:
     def create_refund(self, params: dict[str, Any], idempotency_key: str | None = None) -> Reply:
         return self._once(idempotency_key, params, lambda: self._refund(params))
 
+    def list_refunds(self, intent: str | None, limit: int) -> Reply:
+        """Newest first, filtered to the requested PaymentIntent."""
+        refunds = [
+            dict(row) for row in reversed(self.objects.values())
+            if row["object"] == "refund" and (intent is None or row["payment_intent"] == intent)
+        ]
+        return 200, {"object": "list", "url": "/v1/refunds", "data": refunds[:limit], "has_more": len(refunds) > limit}
+
     def _refund(self, params: dict[str, Any]) -> Reply:
         pi = self.objects.get(str(params.get("payment_intent")))
         if pi is None or pi.get("object") != "payment_intent":
             return error("invalid_request_error", "resource_missing", "No such payment_intent", 400, "payment_intent")
+        if self.objects.get(str(pi.get("latest_charge")), {}).get("disputed"):
+            return error("invalid_request_error", "charge_disputed", "Charge is disputed")
         left = pi["amount_received"] - pi["amount_refunded"]
         amount = params.get("amount", left)
         if not isinstance(amount, int) or amount <= 0 or amount > left:
@@ -407,12 +433,13 @@ class FakeStripe:
         if charge is not None:
             charge.update(amount_refunded=pi["amount_refunded"], refunded=pi["amount_refunded"] == charge["amount"])
         refund = self._new(
-            "re_", object="refund", payment_intent=pi["id"], amount=amount, currency="usd", status="succeeded"
+            "re_", object="refund", payment_intent=pi["id"], amount=amount, currency="usd", status="succeeded",
+            metadata=params.get("metadata", {}),
         )
         self._event("charge.refunded", pi)
         return 200, dict(refund)
 
-    def open_dispute(self, payment_intent: str) -> dict[str, Any]:
+    def open_dispute(self, payment_intent: str, inquiry: bool = False) -> dict[str, Any]:
         pi = self.objects[payment_intent]
         charge = self.objects.get(str(pi.get("latest_charge")))
         now = int(time.time())
@@ -424,15 +451,26 @@ class FakeStripe:
             amount=pi["amount"],
             currency=pi["currency"],
             reason="fraudulent",
-            status="needs_response",
+            status="warning_needs_response" if inquiry else "needs_response",
             created=now,
             evidence={},
             evidence_details={"due_by": now + DUE_SECONDS, "has_evidence": False, "submission_count": 0},
         )
-        if charge is not None:
+        if charge is not None and not inquiry:
             charge["disputed"] = True
         self._event("charge.dispute.created", dispute)
         return dict(dispute)
+
+    def escalate_inquiry(self, intent: str, dispute_id: str) -> Reply:
+        dispute = self.objects.get(dispute_id, {})
+        if dispute.get("payment_intent") != intent or dispute.get("status") != "warning_needs_response":
+            return error("invalid_request_error", "resource_missing", "No open inquiry", 404)
+        dispute["status"] = "needs_response"
+        if dispute["charge"] is not None:
+            self.objects[dispute["charge"]]["disputed"] = True
+        self._event("charge.dispute.updated", dispute)
+        self._event("charge.dispute.funds_withdrawn", dispute)
+        return 200, dict(dispute)
 
     def list_charges(self, created_gte: int, limit: int, starting_after: str | None, expand: bool) -> Reply:
         """Charges created at or after created_gte, newest first, one page after the cursor."""

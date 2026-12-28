@@ -160,3 +160,21 @@ def test_the_same_steps_over_http(base: str) -> None:
     assert "stripe-signature" in settled["headers"]
     fetched = call(base, "GET", f"/stripe/v1/{path}", authorization=AUTH)[1]
     assert fetched["status"] == "succeeded" and fetched["amount_received"] == 2500
+
+
+def test_abandoned_unconfirmed_intent_cancel_replays() -> None:
+    fake = stripe.FakeStripe()
+    intent = unconfirmed(fake)["id"]
+    first = fake.cancel_intent(intent, "cancel-picked")
+    assert first[0] == 200 and first[1]["status"] == "canceled"
+    assert first == fake.cancel_intent(intent, "cancel-picked")
+    assert fake.confirm_payment_intent(intent, {"payment_method": "pm_card_visa"}, FIRST_TRY)[0] == 400
+    assert [event["type"] for event in fake.events].count("payment_intent.canceled") == 1
+
+
+def test_charged_intent_cannot_be_cancelled() -> None:
+    fake = stripe.FakeStripe()
+    intent = unconfirmed(fake)["id"]
+    assert fake.confirm_payment_intent(intent, {"payment_method": "pm_card_visa"}, FIRST_TRY)[0] == 200
+    assert fake.cancel_intent(intent, "cancel-paid")[0] == 400
+    assert fake.objects[intent]["status"] == "succeeded"

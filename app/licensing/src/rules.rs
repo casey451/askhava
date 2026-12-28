@@ -179,10 +179,18 @@ pub fn inspection_fee(job: &Job, answer: SaleAnswer, job_type_fee_free: bool) ->
 /// join date, is `businesses`'.
 #[must_use]
 pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityListStanding {
-    let own = names(business);
-    let matched = list.iter().any(|row| {
-        numbers_agree(business, row) && names(row).iter().any(|name| own.contains(name))
-    });
+    standing_for(business, list)
+}
+
+/// Compare a business with candidate rows without copying the list.
+pub(crate) fn standing_for<'a>(
+    business: &CityRecord,
+    list: impl IntoIterator<Item = &'a CityRecord>,
+) -> CityListStanding {
+    let own = CityMatch::new(business);
+    let matched = list
+        .into_iter()
+        .any(|row| own.matches(&CityMatch::new(row)));
     if matched {
         CityListStanding::Matched
     } else {
@@ -190,19 +198,42 @@ pub fn city_list_standing(business: &CityRecord, list: &[CityRecord]) -> CityLis
     }
 }
 
-/// The non-empty compared forms of a record's names.
-fn names(record: &CityRecord) -> Vec<String> {
-    names_of(record)
-        .map(compared)
-        .filter(|name| !name.is_empty())
-        .collect()
+#[cfg(test)]
+thread_local! {
+    /// Requests for a record's comparison names on this test thread.
+    pub(crate) static NAME_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// A license number entered by the business must equal the list's, when the list has one.
-fn numbers_agree(business: &CityRecord, row: &CityRecord) -> bool {
-    match (&business.license_number, &row.license_number) {
-        (Some(own), Some(listed)) => city_number_key(own).is_some_and(|n| n == compared(listed)),
-        (Some(_) | None, None) | (None, Some(_)) => true,
+/// Compared names and number for one business or city entry. A page keeps
+/// these only for the current list, so the next import is visible immediately.
+pub(crate) struct CityMatch {
+    names: Vec<String>,
+    number: Option<String>,
+}
+
+impl CityMatch {
+    /// Discard empty names, but keep a supplied punctuation-only number
+    /// distinct from a missing number.
+    pub(crate) fn new(record: &CityRecord) -> Self {
+        #[cfg(test)]
+        NAME_READS.set(NAME_READS.get() + 1);
+        Self {
+            names: names_of(record)
+                .map(compared)
+                .filter(|name| !name.is_empty())
+                .collect(),
+            number: record.license_number.as_deref().map(compared),
+        }
+    }
+
+    /// LIC-011. Any shared name counts unless both sides give conflicting numbers.
+    pub(crate) fn matches(&self, other: &Self) -> bool {
+        if let (Some(own), Some(listed)) = (&self.number, &other.number)
+            && (own.is_empty() || own != listed)
+        {
+            return false;
+        }
+        self.names.iter().any(|name| other.names.contains(name))
     }
 }
 

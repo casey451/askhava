@@ -378,3 +378,38 @@ fn everyday_sentences_do_not_reach_the_wrong_trade() {
     }
     assert_eq!(trades("broken tiles on my roof"), ["roof_repair"]);
 }
+
+/// AI-011, INT-040. Adjacent matches must all be consumed so the shorter
+/// "heater" rule cannot claim a second, already named water heater.
+#[test]
+fn repeated_phrases_keep_their_first_position_and_own_the_overlap() {
+    let repeated = "water heater ".repeat(256);
+    let words = format!("{repeated}outlet");
+    assert_eq!(
+        keyword_reading(&words).trades,
+        ["plumbing_repair", "electrical"]
+    );
+    let hits = crate::matching::rule_hits(&words);
+    assert!(
+        hits.iter()
+            .any(|(at, rule)| *at == repeated.len() && rule.trade == "electrical")
+    );
+}
+
+/// AI-011. Only the second pump has a pool within four words. The same
+/// boundary applies when the pool is after the matched word.
+#[test]
+fn rejected_occurrences_do_not_hide_a_later_near_match() {
+    let first = "pump one two three four ";
+    let words = format!("{first}pump one two three pool");
+    let hits = crate::matching::rule_hits(&words);
+    assert!(
+        hits.iter()
+            .any(|(at, rule)| *at == first.len() && rule.trade == "pool_repair")
+    );
+    assert!(
+        keyword_reading("pump one two three four pool")
+            .trades
+            .is_empty()
+    );
+}

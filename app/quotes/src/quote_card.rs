@@ -28,7 +28,7 @@ pub enum TripFee {
     Counts,
     /// It does not.
     DoesNotCount,
-    /// There is no trip fee: the card adds the "Free estimate" definition.
+    /// The business charges no trip fee.
     None,
 }
 
@@ -302,6 +302,8 @@ pub struct QuoteCard {
     pub after_hours: bool,
     /// The quote's format (PICK-053).
     pub format: Format,
+    /// The business selected “Range to be confirmed on site”.
+    pub confirm_on_site: bool,
     /// The quote facts (PICK-040).
     pub facts: QuoteFacts,
     /// The business's original wording, always shown (PICK-003).
@@ -329,7 +331,10 @@ impl QuoteCard {
         }
         out.extend(fact_lines(w, &self.facts).into_iter().map(plain));
         out.push(plain(w.definition(self.format).to_owned()));
-        if self.facts.trip_fee == TripFee::None && self.format != Format::DiagnosticVisit {
+        if self.facts.trip_fee == TripFee::None
+            && self.format == Format::Range
+            && self.confirm_on_site
+        {
             out.push(plain(w.free_estimate.to_owned()));
         }
         out.push(plain(format!("{} {}", w.own_words, self.original)));
@@ -406,6 +411,7 @@ fn card_of(
         license_lines,
         after_hours,
         format: stored.format,
+        confirm_on_site: matches!(stored.price, Some(Price::Range { on_site: true, .. })),
         facts,
         original: stored.original,
         summary: None,

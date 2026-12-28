@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stripe_dispute_id, amount_cents, due_at, auto_submit, submitted_at\n           FROM payments.dispute\n          WHERE opened_at >= $1 OR (submitted_at IS NULL AND (due_at IS NULL OR due_at >= $1))\n          ORDER BY opened_at, stripe_dispute_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stripe_dispute_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "stripe_dispute_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "amount_cents",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "amount_cents"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "due_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "due_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "auto_submit",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "auto_submit"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "submitted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "payments.dispute",
+            "name": "submitted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "4ecd891ebaa92ebcd464318c3425a1d55003a21104f7e81b97c5a9a3ff90092e"
+}

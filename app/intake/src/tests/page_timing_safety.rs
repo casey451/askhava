@@ -631,3 +631,25 @@ async fn refused_warning_with_failed_alert_is_retried(pool: PgPool) {
             .expect("release")
     );
 }
+
+/// CON-005, CON-007: web consent allows a card but the first carrier text
+/// still needs its own record. An unrelated request has neither permission.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn web_consent_and_sms_consent_remain_distinct(mut db: Db) {
+    use crate::api::{card_allowed, may_text_request};
+    let (_, id, contact) = web_request(&mut db, 38, 0).await;
+    assert!(
+        !card_allowed(&mut db, Uuid::from_u128(0x3800))
+            .await
+            .expect("unknown")
+    );
+    assert!(card_allowed(&mut db, id).await.expect("web"));
+    assert!(!may_text_request(&mut db, id).await.expect("no sms yet"));
+    let msg = text(contact, 0x3801, DOOR, 5);
+    let first = receive_text(&mut db, &secret(), &msg, Settings::default())
+        .await
+        .expect("carrier");
+    assert_eq!(templates_of(&first.texts), [CONSENT_TEMPLATE]);
+    assert!(may_text_request(&mut db, id).await.expect("sms"));
+    assert!(card_allowed(&mut db, id).await.expect("both"));
+}

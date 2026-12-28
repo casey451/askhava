@@ -16,6 +16,7 @@ mod handlers;
 mod media_fetch;
 mod message_body;
 mod models;
+mod photo_generation;
 mod photos;
 mod purge;
 mod readback_reader;

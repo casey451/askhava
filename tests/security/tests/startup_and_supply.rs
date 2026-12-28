@@ -53,10 +53,12 @@ csrf-peek server/src/business_signin.rs has_code note_client
 names-refused server/src/business_signup.rs same_site
 names-refused server/src/homeowner_portal.rs upload_fields
 outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
+outbound-response adapters/src/payments/refund_recovery.rs send
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
 stored portals/src/owner_auth.rs readable passkey_registration_options
 stored portals/src/owner_factors.rs made_totp
 stored server/src/offdb_stream.rs verify_audit_chain
+stored intake/src/purge.rs recheck_delete
 stored messaging/src/help_requests.rs run_help_notice
 stored messaging/src/spanish_switch.rs latest
 stored payments/src/reconcile.rs run_reconcile

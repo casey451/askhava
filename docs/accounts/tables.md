@@ -1,6 +1,6 @@
 # Accounts and contact sharing: tables and functions
 
-**Not built yet.** Planned under D-7705 (migrations 0293 and 0294) and D-7706 (0295 to 0300). A task that names this page uses these names, columns and limits. Rules are in `docs/spec/`, reasons in [rulings.md](rulings.md), the task list in [README.md](README.md). When a table is built, `docs/architecture/03-tables.md` and `docs/architecture/08-contact-vault.md` become the record of it, in the same task.
+**Not built yet.** Planned under D-7705 (migrations 0294 and 0295) and D-7706 (0296 to 0301). A task that names this page uses these names, columns and limits. Rules are in `docs/spec/`, reasons in [rulings.md](rulings.md), the task list in [README.md](README.md). When a table is built, `docs/architecture/03-tables.md` and `docs/architecture/08-contact-vault.md` become the record of it, in the same task.
 
 ## The idea
 
@@ -12,16 +12,16 @@
 
 | File | Task | What it does |
 |---|---|---|
-| `0293_privacy_released_copy.sql` | T1031 | `privacy.released_copy` |
-| `0294_picks_contact_choice.sql` | T1032 | Two new choices; `picks.reach_note`; `picks.refund_hold` |
-| `0295_portals_factor.sql` | T1045 | `portals.factor`, `portals.factor_recovery_code`, `portals.factor_challenge` |
-| `0296_portals_business_proof.sql` | T1046 | Two columns on `portals.business_session` |
-| `0297_privacy_account.sql` | T1047 | `privacy.account_value`, `privacy.account_index` |
-| `0298_businesses_sign_in_phone.sql` | T1049 | One column on `businesses.staff_phone` |
-| `0299_portals_account.sql` | T1052 | `portals.account`, `portals.account_request`, `portals.account_session`, `portals.account_proof`; the `account` realm; six code purposes |
-| `0300_intake_web_chat_account.sql` | T1057 | One column on `intake.web_chat_session` |
+| `0294_privacy_released_copy.sql` | T1031 | `privacy.released_copy` |
+| `0295_picks_contact_choice.sql` | T1032 | Two new choices; `picks.reach_note`; `picks.refund_hold` |
+| `0296_portals_factor.sql` | T1045 | `portals.factor`, `portals.factor_recovery_code`, `portals.factor_challenge` |
+| `0297_portals_business_proof.sql` | T1046 | Two columns on `portals.business_session` |
+| `0298_privacy_account.sql` | T1047 | `privacy.account_value`, `privacy.account_index` |
+| `0299_businesses_sign_in_phone.sql` | T1049 | One column on `businesses.staff_phone` |
+| `0300_portals_account.sql` | T1052 | `portals.account`, `portals.account_request`, `portals.account_session`, `portals.account_proof`; the `account` realm; six code purposes |
+| `0301_intake_web_chat_account.sql` | T1057 | One column on `intake.web_chat_session` |
 
-One schema per migration. Queued tasks hold 0281 to 0292, and none of those numbers moves. IDs that point into another schema are plain `uuid` columns with no foreign key. Every table takes back the default rights the schema gives the app role and grants only what is listed here.
+One schema per migration. Migrations through 0286 are on disk. Queued tasks hold 0287 through 0293 (D-7708). IDs that point into another schema are plain `uuid` columns with no foreign key. Every table takes back the default rights the schema gives the app role and grants only what is listed here.
 
 ## `privacy`
 
@@ -202,7 +202,7 @@ New columns `proved_at` timestamptz and `proved_by` text: `sms`, `email`, `totp`
 
 ### `businesses.staff_phone` (changed by T1049)
 
-New column `sign_in_proved_at` timestamptz: set when a Verify code to that person's own mobile passed. Sign-in codes may go to such a phone without job-text consent. New column `sign_in_counts_from` timestamptz: now when added after a strong check or in the identity-check session, now + 72 hours when added on the strength of an emailed code, and emptied by a trigger in 0298 when `number_version` changes. `sign_in_lines` still returns every phone it returns today, plus proved mobiles, each with `counts`: true when `sign_in_counts_from` has passed, or, when it is empty, 72 hours after the later of `linked_at` and `number_set_at`. A code to a phone that doesn't count is stored as `proved_by = 'email'`, so it opens no details and a method added after it waits 72 hours.
+New column `sign_in_proved_at` timestamptz: set when a Verify code to that person's own mobile passed. Sign-in codes may go to such a phone without job-text consent. New column `sign_in_counts_from` timestamptz: now when added after a strong check or in the identity-check session, now + 72 hours when added on the strength of an emailed code, and emptied by a trigger in 0299 when `number_version` changes. `sign_in_lines` still returns every phone it returns today, plus proved mobiles, each with `counts`: true when `sign_in_counts_from` has passed, or, when it is empty, 72 hours after the later of `linked_at` and `number_set_at`. A code to a phone that doesn't count is stored as `proved_by = 'email'`, so it opens no details and a method added after it waits 72 hours.
 
 ## `portals`: accounts (T1052)
 
@@ -288,5 +288,5 @@ The same `message_id` always gives the same request.
 
 ## Settled while planning
 
-1. **Newest choice wins (T1032).** Migration 0294 gives `picks.contact_choice` its own ID as the key and an index on (`pick_id`, `id`). It stays append-only: a later choice is a new row, and the newest wins until payment.
-2. **Waiting account actions.** Migration 0299 (T1052) adds `portals.account_pending`: `id` PK, `account_id` (cascade), `kind` (`number_release` or `delete`), `phone_digest` (a release only), `asked_at`, `takes_effect_at`, `cancelled_at`, `done_at`. At most one open row per account and kind. T1060 uses it to free a number and T1061 to delete after 72 hours. A changed contact waits in `privacy.account_value` instead.
+1. **Newest choice wins (T1032).** Migration 0295 gives `picks.contact_choice` its own ID as the key and an index on (`pick_id`, `id`). It stays append-only: a later choice is a new row, and the newest wins until payment.
+2. **Waiting account actions.** Migration 0300 (T1052) adds `portals.account_pending`: `id` PK, `account_id` (cascade), `kind` (`number_release` or `delete`), `phone_digest` (a release only), `asked_at`, `takes_effect_at`, `cancelled_at`, `done_at`. At most one open row per account and kind. T1060 uses it to free a number and T1061 to delete after 72 hours. A changed contact waits in `privacy.account_value` instead.

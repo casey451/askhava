@@ -15,6 +15,7 @@
 {% block title %}{% if failed %}Error: {% endif %}Finish your pick for request {{ request }}{% endblock %}
 {% block main %}
 <h1{% if self.spanish() %} lang="es"{% endif %}>{% if self.spanish() %}Termine de elegir para la solicitud {{ request }}{% else %}Finish your pick for request {{ request }}{% endif %}</h1>
+{% if let Some(tier) = package %}<p>{{ tier.label }}</p>{% endif %}
 {% if self.spanish() %}<p lang="es">Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</p>{% endif %}
 <p{% if self.spanish() %} lang="es"{% endif %}>{% if self.spanish() %}Usted eligió la cotización #{{ quote }}.{% else %}You picked quote #{{ quote }}.{% endif %}</p>
 {% if failed %}<div id="error-summary" role="alert" tabindex="-1" autofocus>
@@ -28,11 +29,13 @@
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="quote" value="{{ quote }}">
 <input type="hidden" name="business" value="{{ bound }}">
+{% if let Some(tier) = package %}<input type="hidden" name="reviewed_package" value="{{ tier.value }}">{% endif %}
 <p><button type="submit" name="send" value="call"{% if self.spanish() %} lang="es"{% endif %}>{% if self.spanish() %}Llámenme con el código{% else %}Call me with the code instead{% endif %}</button></p>
 </form>{% endif %}{% if call_help %}<p><a href="https://{{ laftly_core::api::brand().domain() }}/help"{% if self.spanish() %} lang="es" hreflang="en"{% endif %}>{% if self.spanish() %}Pida ayuda (en inglés){% else %}Get help{% endif %}</a></p>{% endif %}{% if form %}<form method="post" action="/q/{{ token }}/code" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="quote" value="{{ quote }}">
 <input type="hidden" name="business" value="{{ bound }}">
+{% if let Some(tier) = package %}<input type="hidden" name="reviewed_package" value="{{ tier.value }}">{% endif %}
 <fieldset aria-describedby="reach-hint{% if reach_error.is_some() %} reach-error{% endif %}">
 <legend>How should the business reach you?</legend>
 <p id="reach-hint">If you choose a call, they may call from 8 a.m. to 8 p.m. Arizona time. On an emergency job, they may call at any hour.</p>

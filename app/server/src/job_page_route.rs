@@ -267,7 +267,9 @@ async fn shown(
         answers: crate::job_answers::pairs(db, job)
             .await
             .map_err(|_| "job answers")?,
-        later: Vec::new(),
+        later: laftly_intake::api::later_details(db, job)
+            .await
+            .map_err(|_| "job details")?,
     };
     let page = job_page(db, (job, business), &parts).await;
     let Some(page) = page.map_err(|_| "job page")? else {
@@ -280,6 +282,10 @@ async fn shown(
     } else {
         own_quote(standing)
     };
+    let photos = laftly_intake::api::later_photos(db, job)
+        .await
+        .map_err(|_| "job pictures")?;
+    let page = page.with_later_photos(photos);
     let links = photo_links(served, db, &page).await;
     let confirm = confirm_path(db, who, job).await?;
     let html = render(&page, (job, number), &links, (state, csrf, confirm))?;

@@ -420,6 +420,14 @@ async fn opted_out_with_an_update_address_gets_one_email_and_no_text(pool: PgPoo
     let j = Journey::new(&pool, false).await;
     j.pick(&pool, 0).await;
     opt_out(&pool, &j, true).await;
+    let (number, business) = j.choices[0];
+    let fields = format!("quote={number}&business={business}&share=yes");
+    let page = j.post("/pick", &fields).await;
+    assert!(
+        page.contains("You'll see on your page when they accept."),
+        "{page}"
+    );
+    assert!(!page.contains("We'll text you when they accept."));
     work(&pool, &j).await;
     assert!(texts(&pool, &j).await.is_empty());
     let emails = emails(&pool, &j).await;

@@ -261,7 +261,7 @@ pub(crate) async fn claim(
     let row = sqlx::query!(
         "UPDATE messaging.outbox o SET status = 'sending', attempts = attempts + 1, \
          sending_since = COALESCE($3, now()) \
-         WHERE o.id = $1 AND o.status = 'queued' AND o.recipient_kind = $2 \
+         WHERE o.id = $1 AND o.status = 'queued' AND NOT o.recovery_hold AND o.recipient_kind = $2 \
          AND (o.not_before IS NULL OR o.not_before <= COALESCE($3, now())) \
          AND NOT (o.recipient_kind = 'homeowner' AND o.template_id <> ALL($4::text[]) \
          AND EXISTS (SELECT 1 FROM messaging.outbox c WHERE c.recipient_id = o.recipient_id \
@@ -416,7 +416,7 @@ pub(crate) async fn due(
         "SELECT id, template_id, recipient_id, created_at, language, \
          recipient_kind = 'business' AS \"business!\", \
          COALESCE(quiet_exempt_until > $1, false) AS \"exempt!\" FROM messaging.outbox \
-         WHERE status = 'queued' AND (recipient_kind = 'homeowner' OR $3) \
+         WHERE status = 'queued' AND NOT recovery_hold AND (recipient_kind = 'homeowner' OR $3) \
          AND (not_before IS NULL OR not_before <= $1) \
          ORDER BY created_at, template_id NOT IN ('emergency_911', 'emergency_hurt'), template_id <> ALL($4::text[]), id \
          LIMIT $2",

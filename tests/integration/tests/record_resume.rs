@@ -17,8 +17,8 @@ use laftly_adapters::api::{
 };
 use laftly_businesses::api::{
     RESUME_BATCH, RESUME_BATCH_KEY, RESUME_KIND, RESUME_ONE_KIND, SignupRecord, create,
-    number_is_old, resume_batch, run_record_resume, run_resume_one, schedule_record_resume,
-    send_code_pooled, signup_record, waiting_on_record,
+    number_is_old, queue_resumes, resume_batch, run_record_resume, run_resume_one,
+    schedule_record_resume, send_code_pooled, signup_record, waiting_on_record,
 };
 use laftly_core::api::{Claimed, MIGRATOR, ManualClock};
 use laftly_licensing::api::{
@@ -1072,4 +1072,20 @@ async fn l2862_an_unknown_outcome_is_not_sent_again_and_strands_no_one(pool: PgP
     let sent = send_code_pooled(&pool, (&press, &s), business, found.seen(), day_time()).await;
     assert!(sent.expect("press").is_some());
     assert_eq!(press.calls(), only.calls(), "the same key");
+}
+
+/// A fresh run slot can still encounter a lookup already queued for this list.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn a_resume_batch_counts_only_new_lookups(pool: PgPool) {
+    parked(&pool, &Records::new(), 2).await;
+    let mut conn = pool.acquire().await.expect("connection");
+    let list = || ("2026-11-20".to_owned(), None);
+    let first = (at("2026-11-20T17:00:00Z"), lists(), 1);
+    let next = (at("2026-11-21T17:00:00Z"), lists(), 2);
+    let seed = queue_resumes(&mut conn, first, list()).await;
+    assert_eq!(seed.expect("seed one lookup"), 1);
+    let mixed = queue_resumes(&mut conn, next, list()).await;
+    assert_eq!(mixed.expect("one existing, one new"), 1);
+    let replay = queue_resumes(&mut conn, next, list()).await;
+    assert_eq!(replay.expect("same run slot"), 0);
 }

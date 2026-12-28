@@ -968,7 +968,7 @@ struct DisputeRow {
 }
 
 fn dispute_row(d: DisputeView) -> DisputeRow {
-    let standing = match (d.submitted_at, d.auto_submit) {
+    let standing = match (d.submitted_at, d.auto_submit && d.due_at.is_some()) {
         (Some(_), _) => "The evidence is in.",
         (None, true) => "We send the evidence 2 days before the due date.",
         (None, false) => "You need to counter or accept this one in Stripe.",
@@ -976,7 +976,9 @@ fn dispute_row(d: DisputeView) -> DisputeRow {
     DisputeRow {
         open: d.submitted_at.is_none(),
         amount: money(d.amount_cents.unsigned_abs()),
-        due: arizona(d.due_at),
+        due: d
+            .due_at
+            .map_or_else(|| "date not given by Stripe".to_owned(), arizona),
         fee: money(d.fee_at_stake_cents.unsigned_abs()),
         standing,
         id: d.dispute,

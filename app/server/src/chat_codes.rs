@@ -32,11 +32,11 @@ use laftly_core::api::{Clock, Environment, IdSecret, Settings, SystemClock};
 use laftly_intake::api::rules::{Inbound, Settings as IntakeSettings};
 use laftly_intake::api::{
     AiPick, ChatAnswer, ChatError, ChatIn, ChatSettings, Checked, CodeStep, HandOff, IntakeError,
-    PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply, SharedAi, TextIn,
-    WebTurn, apply_page, chat_contact, chat_raw_message, check_code, check_code_replay_pooled,
-    hides_as_address, list_ask, lock_chat_page, name_address_open, open_request_jobs, overdue_page,
-    page_handing_off, page_retry, read_page, send_code_pooled, web_dispatch_rendered_with_number,
-    web_dispatch_with_secret, web_photo_turn,
+    PAGE_APPROVED, PagePhotoAction, PagePhotoPost, PageReply, PageRetry, PageUpload, RawReply,
+    SharedAi, TextIn, WebTurn, apply_page, chat_contact, chat_raw_message, check_code,
+    check_code_replay_pooled, hides_as_address, list_ask, lock_chat_page, name_address_open,
+    open_request_jobs, overdue_page, page_handing_off, page_retry, read_page, send_code_pooled,
+    web_dispatch_rendered_with_number, web_dispatch_with_secret, web_photo_turn,
 };
 use laftly_messaging::api::{SendingNumber, detect_opt_out};
 use laftly_portals::api::{
@@ -341,14 +341,10 @@ impl ChatKeys for ChatParts {
         }
         let input = (&msg, RawReply { raw, vault }, &self.secret);
         let render_page = |page: &WebTurn| Ok((render(&read.words, page)?, self.clock.now()));
-        let turn = web_dispatch_rendered_with_number(
-            &mut tx,
-            (session, request),
-            input,
-            intake,
-            number.as_deref(),
-            render_page,
-        );
+        let ids = (session, request);
+        let number = number.as_deref();
+        let turn =
+            web_dispatch_rendered_with_number(&mut tx, ids, input, intake, number, render_page);
         let ai = self.ai.as_ref().filter(|_| retry == PageRetry::New);
         let (done, hand) = match ai {
             Some(_) => page_handing_off(turn).await,
@@ -357,6 +353,11 @@ impl ChatKeys for ChatParts {
         let (mut page, html) = done?;
         tx.commit().await.map_err(db_failure())?;
         drop(db);
+        if matches!(page.replies.as_slice(), [r] if r.template == PAGE_APPROVED) {
+            let ids = (session, request, contact);
+            let delivery = self.delivery_html(pool, ids, intake, |turn| render(&read.words, turn));
+            return Ok(Some(delivery.await.unwrap_or(html)));
+        }
         let (Some(ai), Some(hand)) = (ai, hand) else {
             return Ok(Some(html));
         };
@@ -382,6 +383,34 @@ impl ChatKeys for ChatParts {
 }
 
 impl ChatParts {
+    /// The worker sees approval only after commit. Wait with no connection held.
+    /// A slow worker leaves its notice pending and the homeowner sees the receipt.
+    async fn delivery_html(
+        &self,
+        pool: &PgPool,
+        ids: (Uuid, Uuid, Uuid),
+        intake: IntakeSettings,
+        mut render: impl FnMut(&WebTurn) -> Result<String, IntakeError> + Send,
+    ) -> Option<String> {
+        for delay in [100, 200, 400, 800, 1500] {
+            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+            let Some(mut db) = pool.try_acquire() else {
+                continue;
+            };
+            let args = (&self.secret, self.clock.now(), intake);
+            let checked = laftly_intake::api::render_page_notices(&mut db, ids, args, &mut render);
+            match checked.await {
+                Ok(Some(delivered)) => return Some(delivered),
+                Ok(None) => (),
+                Err(_) => {
+                    tracing::warn!("chat delivery notice unavailable after approval");
+                    break;
+                }
+            }
+        }
+        None
+    }
+
     /// The page reading of `hand`, awaited with no connection held (`read_page` takes its own short
     /// ones); `None`, the fixed bank question (INT-021), when it comes back stale, refused or
     /// failed (AI-004, AI-021, AI-028, AI-029, AI-023).

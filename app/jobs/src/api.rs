@@ -33,7 +33,9 @@ pub use crate::followups::{
     PROBLEM_ALERT, PROBLEM_REPLY, PROBLEM_SAFETY_ALERT, after_answer, answer_check_in,
     check_in_times, parse_answer, run_check_in, schedule_check_ins,
 };
-pub use crate::handlers::{TEXT_KIND, all_windows_ended, connected_reply, text_due};
+pub use crate::handlers::{
+    TEXT_KIND, all_windows_ended, close_after_lapse, connected_reply, text_due,
+};
 pub use crate::job_facts::{
     FactsError, JobFacts, Recorded, categories_of, job_facts, record_job_facts,
 };

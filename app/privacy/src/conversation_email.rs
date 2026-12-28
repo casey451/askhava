@@ -150,6 +150,35 @@ fn shaped(key: &str) -> Option<SecretString> {
     ok.then(|| SecretString::from(bare))
 }
 
+/// Snapshot before parsing or an audited read can yield to a delete (PRIV-007, PRIV-011).
+pub(crate) async fn generation(db: &mut PgConnection, contact: Uuid) -> Result<i64, VaultError> {
+    sqlx::query_scalar!(
+        "SELECT deletion_generation FROM privacy.contact WHERE id = $1",
+        contact
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(db_err)?
+    .ok_or(VaultError::NotFound)
+}
+
+/// Lock the contact before reading the old address, including when there is no address row yet.
+/// The caller's transaction must include all writes admitted by this check.
+pub(crate) async fn still_current(
+    db: &mut PgConnection,
+    contact: Uuid,
+    admitted: i64,
+) -> Result<bool, VaultError> {
+    let current = sqlx::query_scalar!(
+        "SELECT deletion_generation FROM privacy.contact WHERE id = $1 FOR NO KEY UPDATE",
+        contact
+    )
+    .fetch_optional(db)
+    .await
+    .map_err(db_err)?;
+    Ok(current == Some(admitted))
+}
+
 /// INT-012, PICK-029, PRIV-001, PRIV-002: keeps the cued address in her message
 /// `raw` as contact `contact`'s conversation address ([`typed_address`]); no clear cued address
 /// changes nothing. Runs as a savepoint inside `read_inbound_for`'s connection.
@@ -182,10 +211,23 @@ pub async fn keep_conversation_address(
     contact: Uuid,
     typed: &str,
 ) -> Result<bool, VaultError> {
+    let typed = typed.trim();
+    if typed.contains(['<', '>'])
+        || typed.contains(char::is_whitespace)
+        || typed.matches('@').count() != 1
+    {
+        return Ok(false);
+    }
+    let admitted = generation(db, contact).await?;
     let Some(address) = shaped(typed) else {
         return Ok(false);
     };
-    keep(db, vault, contact, &address).await?;
+    let mut tx = db.begin().await.map_err(db_err)?;
+    if !still_current(&mut tx, contact, admitted).await? {
+        return Ok(false);
+    }
+    keep(&mut tx, vault, contact, &address).await?;
+    tx.commit().await.map_err(db_err)?;
     Ok(true)
 }
 

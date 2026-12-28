@@ -111,7 +111,7 @@ pub use crate::optout_email::{
     WroteAgain, queue_optout_confirmation_email, queue_optout_wrote_again, render_wrote_again,
 };
 pub use crate::optout_link::{link_optout_events_batch, optout_event_backlog};
-pub use crate::optout_records::{OptOutRecord, optout_records};
+pub use crate::optout_records::{OptOutRecord, contact_unlisted, optout_records};
 pub use crate::outbox_sender::WindowCheck;
 pub use crate::outbox_sender::{
     CLOSE_TEXTS, EXPIRED_ACTION, LinePhones, NoBusiness,
@@ -128,12 +128,13 @@ pub use crate::purge::{
 pub use crate::quote_text_sent::{QUOTE_TEXT_TEMPLATES, QuoteTextSent, last_quote_text};
 pub use crate::quote_text_sent::{pending_job_text, untold_first_quote_email};
 pub use crate::receipt_email::{
-    RECEIPT_EMAIL_KIND, RECEIPT_TEMPLATE, ReceiptFacts, ReceiptSender, WHY_CHARGED_PREFIX,
-    render_receipt, run_receipt_email,
+    CHARGE_REPLY_TEMPLATE, RECEIPT_EMAIL_KIND, RECEIPT_TEMPLATE, ReceiptFacts, ReceiptSender,
+    WHY_CHARGED_PREFIX, render_receipt, run_receipt_email,
 };
 pub use crate::replay_sent::{
     CLOCK_SKEW, ListedText, NO_BODY_WINDOW, ReplayError, ReplayMatch, ReplayRefusal, ReplaySent,
-    ReplayWindow, mark_replayed_sent, replay_match, replay_window,
+    ReplayWindow, confirm_not_sent, hold_for_recovery, mark_replayed_sent, replay_match,
+    replay_window,
 };
 pub use crate::retention::{
     BODY_KEPT_FOR, CUT_KIND, LogEntry, cut_bodies, message_log, queued_consent_digest, run_cut,
@@ -160,7 +161,8 @@ pub use crate::sender_held::{sender_drop_held, sender_hold, sender_release};
 pub use crate::sender_pending::{sender_line, sender_put_pending};
 pub use crate::service::{
     ANY_HOUR_TEMPLATES, Exemption, NewText, Relation, SEND_ACTION, To, delivery_status, enqueue,
-    enqueue_exempt, may_text, send, sender_add, sender_business, sender_remove,
+    enqueue_exempt, latest_homeowner_prompt, may_text, send, sender_add, sender_business,
+    sender_remove,
 };
 pub use crate::signin_mail::{LINK_MARK, SIGNIN_LINK_TEMPLATE, SignInLinkSender};
 pub use crate::spanish_switch::{
@@ -466,3 +468,56 @@ pub async fn lock_inbound_sender(
 
 /// Recovery of a final callback received before its text was marked sent.
 pub use crate::handlers::{DELIVERY_REFRESH_KIND, run_delivery_refresh};
+
+/// The recorded state of a missed-call notice, including the email copy (BIZ-035).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoticeDelivery {
+    /// Neither channel has a notice for this pick.
+    Absent,
+    /// Waiting for a send or an answer from the provider.
+    Pending,
+    /// At least one channel sent it with no reported failure.
+    Sent,
+    /// All recorded attempts failed.
+    Failed,
+}
+
+/// BIZ-035, TXT-030. Check only the notice to this recipient for this pick.
+/// An email can replace the text directly or follow a failed outbox row.
+/// Return no message content, provider IDs or addresses.
+///
+/// # Errors
+/// [`OutboxError::Database`] when the delivery records cannot be read.
+pub async fn notice_delivery(
+    db: &mut sqlx::PgConnection,
+    recipient: sqlx::types::Uuid,
+    pick: sqlx::types::Uuid,
+    template: &str,
+) -> Result<NoticeDelivery, OutboxError> {
+    let rank = sqlx::query_scalar!(
+        r#"WITH texts AS (
+             SELECT id, status, provider_sid FROM messaging.outbox
+             WHERE recipient_id = $1 AND $2 = ANY(subject_ids) AND template_id = $3
+           ), attempts AS (
+             SELECT CASE WHEN status IN ('blocked','failed','expired') OR EXISTS (
+               SELECT 1 FROM messaging.delivery_event d WHERE d.provider_sid = t.provider_sid
+               AND d.status IN ('failed', 'undelivered')) THEN 1
+               WHEN status = 'sent' THEN 3 ELSE 2 END AS rank FROM texts t
+             UNION ALL
+             SELECT CASE WHEN status = 'dropped' OR EXISTS (
+               SELECT 1 FROM messaging.email_event v WHERE v.provider_id = e.provider_id
+               AND v.kind IN ('email.bounced','email.failed','email.suppressed')) THEN 1
+               WHEN status = 'sent' THEN 3 ELSE 2 END FROM messaging.email_outbox e
+             WHERE recipient_id = $1 AND (
+               ($2 = ANY(subject_ids) AND template_id IN ($3, 'update.' || $3))
+               OR (template_id = $4 AND EXISTS (SELECT 1 FROM texts t WHERE t.id = ANY(e.subject_ids))))
+           ) SELECT max(rank) AS "rank?" FROM attempts"#,
+        recipient, pick, template, crate::retries::TEXT_FAILED_EMAIL
+    ).fetch_one(db).await.map_err(database_failure(OutboxError::Database))?;
+    Ok(match rank {
+        Some(3) => NoticeDelivery::Sent,
+        Some(2) => NoticeDelivery::Pending,
+        Some(_) => NoticeDelivery::Failed,
+        None => NoticeDelivery::Absent,
+    })
+}

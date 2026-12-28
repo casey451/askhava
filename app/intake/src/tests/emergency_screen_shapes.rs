@@ -17,6 +17,7 @@ const SHORT_HAZARDS: &[(&str, Hazard)] = &[
     ("Sam 2 lines down", Hazard::PowerLine),
     ("Joe 400 smoke everywhere", Hazard::SmokeFire),
     ("Joe 400 smoke", Hazard::SmokeFire),
+    ("Ana 400 smoke kitchen dr", Hazard::SmokeFire),
     ("Ana 2150 smoky kitchen", Hazard::SmokeFire),
     ("Ana 1200 flame upstairs", Hazard::SmokeFire),
     ("Joe 400 smoke tree burning", Hazard::SmokeFire),
@@ -35,6 +36,9 @@ const COUNTED_HAZARDS: &[(&str, Hazard)] = &[
     ("2 smokn outlets elm st", Hazard::Electrical),
     ("the dryer smokeing 12 smokeing oak rd", Hazard::SmokeFire),
     ("3 flamez oak rd", Hazard::SmokeFire),
+    ("400 smoke kitchen dr", Hazard::SmokeFire),
+    ("212 garage smoke road", Hazard::SmokeFire),
+    ("340 smoke cocina ave", Hazard::SmokeFire),
     ("400 smoke everywhere elm st", Hazard::SmokeFire),
 ];
 

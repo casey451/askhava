@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 laftly-adapters = { workspace = true }
 laftly-core = { workspace = true }
+laftly-jobs = { workspace = true }
 laftly-messaging = { workspace = true }
 laftly-ops = { workspace = true }
 laftly-payments = { workspace = true }

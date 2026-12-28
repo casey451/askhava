@@ -3,7 +3,7 @@
 //! A job is linked to its request by `intake_answer` rows that hold IDs and codes only. The live
 //! path opens jobs in `order_dispatch`, not with `begin_job` here. A name and an address go to the
 //! vault and nowhere else, and nothing in this file touches the AI. The under-18 stop also reaches
-//! the sender's other requests, but leaves a job there that may already be paid.
+//! the sender's other requests. Only ages 13 to 17 leave other potentially paid jobs alone.
 //! Requirements: INT-007 to INT-012, INT-019, INT-027, INT-032, INT-038, INT-043, INT-044, INT-045,
 //! INT-046.
 
@@ -282,7 +282,7 @@ pub async fn record_answer(
 /// transaction it
 /// - closes the sender's open requests;
 /// - cancels this request's own jobs, and every unfinished job of the sender's other requests,
-///   except one in Payment pending or Connected: a business may already have paid for it;
+///   except other Payment pending or Connected jobs for ages 13 to 17.
 /// - under 13, deletes the content of all the sender's requests and clears the vault contact, but
 ///   keeps the phone, the consent record and any opt-out (PRIV-007, `age_purge`);
 /// - queues the one reply, once per inbound text.
@@ -425,7 +425,7 @@ async fn open_stop<'c>(
     models::lock_homeowner(&mut tx, homeowner).await?;
     authorize_page(&mut tx, (conversation, msg.contact), page).await?;
     close_requests(&mut tx, (conversation, msg.contact), msg.received_at).await?;
-    cancel_sender_jobs(&mut tx, (conversation, msg.contact), msg.received_at).await?;
+    cancel_sender_jobs(&mut tx, (conversation, msg.contact), msg.received_at, stop).await?;
     Ok(OpenStop {
         tx,
         stop,
@@ -450,14 +450,15 @@ async fn close_requests(
 }
 
 /// Cancels the stopped request's own jobs at any unfinished status, and the unfinished jobs of the
-/// sender's other requests, except those in Payment pending or Connected: a pick there may be
-/// paid, and nothing cancels or refunds those yet (see "Refund on cancel" in `docs/status.md`).
+/// sender's other requests. Ages 13 to 17 leave other requests' potentially paid jobs alone.
+/// Under 13 every unfinished job is cancelled, with a refund check when needed.
 /// The job list comes from `intake.request_job` and `conversation.job_id`, never from the `job.*`
 /// answers, which `close_request` deletes. The status is read through `jobs` (INT-038, SEC-029).
 async fn cancel_sender_jobs(
     tx: &mut PgConnection,
     (conversation, contact): (Uuid, Uuid),
     at: Timestamp,
+    stop: AgeStop,
 ) -> Result<(), IntakeError> {
     let own = crate::age_purge::own_jobs(tx, conversation).await?;
     for &job in &own {
@@ -467,7 +468,12 @@ async fn cancel_sender_jobs(
         if own.contains(&job) {
             continue;
         }
-        cancel_job(tx, job, at, JobOf::Other).await?;
+        let scope = if stop == AgeStop::Under13 {
+            JobOf::Stopped
+        } else {
+            JobOf::Other
+        };
+        cancel_job(tx, job, at, scope).await?;
     }
     Ok(())
 }
@@ -475,7 +481,7 @@ async fn cancel_sender_jobs(
 /// INT-038: the status codes of Payment pending and Connected, the stages where a pick on
 /// her other request may be paid, so the age stop leaves that job as it is (SEC-031: compared by
 /// code, as `jobs::status` owns the enum).
-const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
+pub(crate) const PAID_STAGES: [&str; 2] = ["payment_pending", "connected"];
 
 /// INT-038, PRIV-007: under 13 purge every request of the sender
 /// ([`crate::age_purge::purge_sender`]); then audit and commit the stop.
@@ -598,7 +604,7 @@ pub(crate) fn text_unless_refused(
 /// INT-038: alert when the age stop exhausts its cancellation retries.
 pub const AGE_STOP_JOB_OPEN: &str = "intake.age_stop_job_open";
 
-/// INT-038: only another request has the paid-stage exemption.
+/// INT-038: only a different request of someone aged 13 to 17 has the paid-stage exemption.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum JobOf {
     Stopped,
@@ -628,6 +634,7 @@ async fn cancel_job(
             .await
             .map_err(|_| IntakeError::Job)?;
         if let Guarded::Applied(()) = moved {
+            crate::closing::refund_on_cancel(db, job, status, at).await?;
             queue_line_close(db, job, LineCloseReason::Cancelled, at)
                 .await
                 .map_err(|_| IntakeError::Job)?;
