@@ -43,9 +43,9 @@ jobs:
   checks:
     name: "Checks"
     runs-on: ubuntu-24.04
-    # 90, not 60 (D-7590): green runs take 47 to 56 minutes, the spread being the runner's speed, and a change
-    # that touches many rule files adds its named mutants (D-1285, D-5519), so two green heads were cancelled at 60.
-    timeout-minutes: 90
+    # D-7713: changes to the mutation runner or list run every named mutant after the Rust tests.
+    # Three runs reached 90 minutes before the mutation suite finished.
+    timeout-minutes: 120
     # Postgres for the Rust integration tests (D-453), pinned by digest (SEC-021, SEC-045). Dependabot's
     # docker ecosystem opens a PR when the digest moves (.github/dependabot.yml, D-492).
     services:
