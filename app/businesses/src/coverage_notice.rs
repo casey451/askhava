@@ -66,14 +66,17 @@ fn is_code(code: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
-/// A trade label: letters, spaces, `&`, `/`, `-` and `,`, at most 64 characters, so no number,
-/// link or address can ride in it.
+/// A trade label, at most 64 characters, each one a space, `&`, `/`, `-`, `,` or a letter of any
+/// script that Unicode does not also count as a number. So no digit or numeral of any script
+/// (the Roman numerals from U+2160 are letters to `char::is_alphabetic` and are refused here)
+/// and no `.`, `@` or `:`. Words that spell a number, a place or a site name, in any script, are
+/// not screened: the label is the one `intake` writes.
 fn is_label(label: &str) -> bool {
     !label.trim().is_empty()
         && label.chars().count() <= 64
-        && label
-            .chars()
-            .all(|c| c.is_alphabetic() || matches!(c, ' ' | '&' | '/' | '-' | ','))
+        && label.chars().all(|c| {
+            (c.is_alphabetic() && !c.is_numeric()) || matches!(c, ' ' | '&' | '/' | '-' | ',')
+        })
 }
 
 /// OPS-041: reads the task payload; anything else is [`BAD_COVERAGE_PAYLOAD`].
@@ -138,5 +141,24 @@ pub async fn run_coverage_notice<E: EmailAdapter + Send + Sync>(
         Ok(EmailSent::Sent(_) | EmailSent::AlreadySent) => Ok(Ran::Done),
         Ok(EmailSent::Waiting(until)) => Ok(Ran::WaitUntil(until)),
         Err(_) => Err(FAILED),
+    }
+}
+
+#[cfg(test)]
+mod label_tests {
+    //! The trade label check: letters of any script pass, numerals of any script do not.
+
+    use super::is_label;
+
+    #[test]
+    fn label_with_letterlike_numerals_is_refused() {
+        assert!(!is_label("Plumbing \u{2160}\u{2161}"));
+        assert!(!is_label("Roofing \u{216B}"));
+        assert!(!is_label("Fencing \u{3007}"));
+        assert!(!is_label("Plumbing 2"));
+        assert!(!is_label("example.com"));
+        assert!(is_label("Heating & Cooling"));
+        assert!(is_label("Doors/Windows, Glass - Repair"));
+        assert!(is_label("Plomer\u{ed}a"));
     }
 }
