@@ -69,6 +69,7 @@
   "scripts/coverage_floor.py": "5696f17ac2d81e0038104c7c9209e52c683a8c42e709b4fdecf7d51276317cdb",
   "scripts/e2e_late.sh": "d46cd6fbb0de3dee30a7bf036ae3c0f7705623885164993885efbbf0696dcf56",
   "scripts/gen_prompts.py": "4cb13149ab8fd3feb6c768845975bfb21a5ae84b41c8531ecaec9160899a1005",
+  "scripts/lookup_decision.py": "fd8409464983c2d4b9ede89eabb470f4dc52f58aa602488fcef1210e6d230353",
   "scripts/npm_audit.py": "8a31f6985a5b3fe1e5fd833002c322b5fae394be8f10a51dfee8fd3978a6d25c",
   "scripts/old_brand_rename.py": "486fe41b2e1b62ce3e895553effb7a3e072a0ea78626cdb1791bffbad1445db4",
   "scripts/pacing.py": "64fbda8e50778f579a2772f19af510e9b9d9c7336904183675426ac3b81bdf03",
