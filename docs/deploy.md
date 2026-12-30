@@ -54,7 +54,7 @@ Set these as variables on each service, sealed where the host offers it. An unkn
 | `LAFTLY_ID_SECRET` | W K | yes | Makes private links and codes. At least 32 characters |
 | `LAFTLY_TWILIO_AUTH_TOKEN` | W K | yes | Signs in to Twilio and proves that a webhook came from it |
 | `LAFTLY_TWILIO_VERIFY_SERVICE_SID` | W K | no | The Verify service that sends codes (`VA...`) |
-| `LAFTLY_MASKED_NUMBERS` | W K | no | Exactly 10 different numbers for private calls, with commas, as `+1...`. `LAFTLY_MASKED_POOL_SIZE` changes the 10 |
+| `LAFTLY_MASKED_NUMBERS` | W K | no | One safety and owner number for the test setup (CALL-017, CALL-026). Set `LAFTLY_MASKED_POOL_SIZE=1` on both services. If unset, the default is 10. Supply exactly the configured number of distinct `+1...` numbers, separated by commas |
 | `LAFTLY_HOMEOWNER_NUMBER` | W K | no | The number homeowners text |
 | `LAFTLY_MAIN_NUMBER` | K (W) | no | The number calls read out as "call us back". At least one masked number must differ from it |
 | `LAFTLY_STRIPE_SECRET_KEY` | W K | yes | Stripe's secret or restricted key. Live accepts only a live key, and test only a test key |

@@ -17,15 +17,8 @@ below is in the key inventory.
 >   place to go and the live worker can't start.
 > - **Incoming email** at Resend, and its webhook signing secret: not built (T133, T659). The
 >   app has no setting for the secret yet.
-> - **UptimeRobot,** the outside monitor: no step below. Set it up as `docs/deploy.md`
->   section 7 says.
-> - **Lob,** mailed identity letters: the code is not connected (T133). Only its test key is
->   listed below.
 > - **Cloudflare DNS and the domain registrar:** the records are in `docs/dns-records.md`. The
 >   accounts have no steps here.
-> - **The AI account** (Claude Console): only its key and spend limit are mentioned.
-> - **Settings that come from no account,** such as the vault keys, the owner's phone and the
->   database size: `docs/deploy.md` section 3.
 
 ## Part 1: test accounts
 
@@ -59,9 +52,12 @@ project before Gate C (`BUILD_BRIEF.md:68`).
 - A Twilio sub-account for the test project. The app signs in with the Account SID and auth
   token. No setting takes a restricted API key yet, so don't make one for the app. The Account
   SID, auth token and Verify service SID are test-project variables.
-- Buy numbers: one for homeowners to text, one main number, and 10 for private (masked) calls.
-  The app refuses to start unless it has exactly the number of masked numbers set in
-  `LAFTLY_MASKED_POOL_SIZE` (10 when unset). On the test project a pool of 1 is enough.
+- Casey chooses the trial or paid account before any purchase. Check whether the account
+  supports the homeowner text number, main call-back number and safety and owner calls.
+  CALL-017 and CALL-026 start the masked pool with one number. Set `LAFTLY_MASKED_POOL_SIZE=1`
+  and put exactly one number in `LAFTLY_MASKED_NUMBERS`. Leaving the size unset defaults to
+  10 and a one-number pool then fails startup. The current app still opens masked calls for picks.
+  T1064 must disable those calls before using this pool under the new plan.
 - `LAFTLY_PUBLIC_BASE_URL` must be the exact address Twilio calls, or every text and call is
   refused. On the test project it is the host's own address for `web`.
 - On the homeowner number, set its incoming-message webhook to `/webhooks/twilio/sms` with a
@@ -142,6 +138,34 @@ channel:
 - AI provider: `LAFTLY_AI_API_KEY`, test-project variable on `web`, with
   `LAFTLY_ADAPTER_MODE_AI=api`; fake data only (AI-008).
 
+### Test host checks before the first start
+
+Use the service and sealing columns in [the deployment guide](deploy.md) section 3.
+Check names on the host. Keep values out of the walkthrough.
+
+- On migrate, web and worker, check `LAFTLY_APP_ENV=test` and `LAFTLY_ALLOW_LIST_TEST`.
+  Match `LAFTLY_TWILIO_ACCOUNT_SID`, `LAFTLY_STRIPE_ACCOUNT_ID` and `LAFTLY_RESEND_DOMAIN`
+  to the test list. Check the database roles and backup settings above.
+- On web and worker, check `VAULT_KEY`, `VAULT_INDEX_KEY`, `LAFTLY_ID_SECRET`,
+  `LAFTLY_TWILIO_AUTH_TOKEN`, `LAFTLY_TWILIO_VERIFY_SERVICE_SID`, `LAFTLY_PUBLIC_BASE_URL`,
+  `LAFTLY_HOMEOWNER_NUMBER`, `LAFTLY_POSTAL_ADDRESS` and `LAFTLY_LICENSE_BASE_URL`.
+  For sandbox checks set `LAFTLY_ADAPTER_MODE_TWILIO=sandbox` and
+  `LAFTLY_ADAPTER_MODE_STRIPE=sandbox`. Follow the separate Resend steps above.
+- Check `LAFTLY_LAUNCH_DATE` on web. On worker verify `LAFTLY_MAIN_NUMBER`,
+  `LAFTLY_OWNER_PHONE`, `LAFTLY_ALERT_EMAIL`, `LAFTLY_OWNER_INBOX_EMAIL`,
+  `LAFTLY_DB_VOLUME_BYTES`, `LAFTLY_STORAGE_BASE_URL` and `LAFTLY_EXPORT_RECIPIENT`.
+  The export recipient is the public key. Keep the recovery key offline.
+
+### Services for the test project
+
+- Lob. Casey opens a test project for the letter checks and supplies the test key as
+  described under T133 above. Wait for the adapter before checking delivery with fake data.
+- Claude Console. Casey sets the project spend limit before enabling the AI adapter above.
+  Keep the app key separate from the build account. Check usage after a fake request.
+- UptimeRobot. Once the test host is reachable, monitor its `/healthz` every five minutes
+  from outside the host. Configure a phone alert for failures or any response other than
+  200. Arrange a test with Casey before sending any alert (deployment guide section 7).
+
 ## Part 2: business accounts
 
 Needed only for Gate C (`BUILD_BRIEF.md:182`): LLC with a Maricopa County registered agent,
@@ -200,7 +224,8 @@ Rehearsed once before Gate C, date written here:
 
 - Live sub-account; its SID and auth token are sealed live-project variables. See Part 1 on
   restricted keys, which the app can't use yet.
-- Buy a homeowner number, a main number and 10 masked numbers, as in Part 1. Set
+- Confirm the homeowner number, main number and one safety and owner pool number as in
+  Part 1. Set `LAFTLY_MASKED_POOL_SIZE=1` and check `LAFTLY_MASKED_NUMBERS`. Set
   `LAFTLY_PUBLIC_BASE_URL` to exactly `https://hooks.laftly.com`, and use that address in
   every webhook below.
 - The live number's incoming-message webhook is `/webhooks/twilio/sms` with the same
