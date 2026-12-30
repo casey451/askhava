@@ -4,6 +4,8 @@ For whoever restarts or runs the automated build. If you want to know what the p
 
 ## 1. Where the build stands (December 25, 2026)
 
+**December 29 local review. Keep paused.** Snapshot b809a9cc7 (updated Dec 28 15:06 UTC) has 915 done, 111 queued, one skipped, one blocked and one owner wait. Against 1,059 plan entries there are 49 plan-only and 19 state-only IDs. T1011 is absent from state and must pass independent review and be recorded DONE before T127. T1020 is queued with intake off, so skip the requeue advice. Ignore retired T1023. T511 still lacks stage 6 proof. T507 and T625 now fit locally. Recheck at claim. See [draft gates](gap-amendment.md). The following counts and instructions are historical.
+
 - **The build is paused, and only the owner restarts it**, in their own words or with their own click in GitHub Actions. It has been paused since December 20, 2026, so that reported bugs could be fixed first. That fix phase finished on December 25 with #2445.
 - 915 tasks are done, 112 are queued, 1 is blocked (T511) and 1 waits for the owner (T127, the accounts). The last build task to merge was T1000 (#2234, December 20). On December 27, 40 tasks for contact sharing and customer accounts (T1031 to T1070) joined stage 6 and T403 was retired (D-7705, D-7706; start at `docs/accounts/README.md`).
 - Work since then is ordinary pull requests, each merged with its checks green: first the fixes, now making the repository readable for an outside engineer.

@@ -97,7 +97,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - Web chat records SEND immediately. The page waits about three seconds for a business count before falling back to an acknowledgment. A later count can appear on the next turn.
 - For web-only picks, the private chat shows the caller and callback number on the next turn while the masked line is active. The number stays out of conversation history.
 - If several jobs could match a no-quote reply, a single digit cannot select one. A homeowner can still close a specific request with CLOSE and its number.
-- A handyman must check the full-job certification on the quote form. A construction quote of $1,000 or more comes back with the limit by the price. The current license map lists R-61 and R-62 only under handyman work, where D-035 already sets the lower limit. T687 needs a decision before its higher thresholds can apply.
+- A handyman must check the full-job certification on the quote form. A construction quote of $1,000 or more comes back with the limit by the price. The current license map lists R-61 and R-62 only under handyman work, where D-035 already sets the lower limit. The T687 draft tests higher class caps independently. They cannot override D-035.
 - A business reviews a price-dependent fee before sending a quote. A change to the displayed fee or its basis requires another review. A firm price with no trip fee no longer implies an on-site estimate.
 - A later request in the same trade can open a second job. At the two-hour mark, Laftly checks how many words match the earlier description. Fewer than half starts a new job, even if the homeowner meant the same problem (INT-009, INT-010).
 - If a business enters a texting number already in use, the general error protects the other business’s privacy (D-7682).
@@ -126,7 +126,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 ## Engineering debt
 
 - Many functions report a database failure without logging the cause.
-- About 50 product source files are over the project's own limit of 800 lines. `scripts/check_file_size.py` lists them and stops them growing.
+- On local e9be3ba66, all 908 files checked by `scripts/check_file_size.py` fit the 800-line limit. Recheck on merge.
 - Code comments carry build task and decision numbers that mean nothing to a newcomer.
 - Test fakes and helpers are copied between files, and a few browser tests sometimes fail by chance.
 - Build history sits beside the product. The [README](../README.md) says which folders to ignore.
@@ -136,7 +136,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
 
 - **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. The timing calculation and the full overload exercise then became separate tasks (T297 and T1071, D-7709). Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
-- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 7 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
+- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 6 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
 - **Test site.** The owner opens test accounts (T127). Connect vendors in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1070), and test the main journeys and a restore on the hosted site (T135 to T139).
 - **Simulated failures.** After the readiness review (T242), the owner decides whether to proceed (T243). Build the simulation tools and test payments (T234 and T235), then run three rounds of simulated failures (T237 to T239).
