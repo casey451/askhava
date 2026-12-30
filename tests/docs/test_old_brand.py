@@ -1,10 +1,6 @@
-"""The old brand ("Ask Hava") stays out of the docs already switched to Laftly.
-
-Each file in CLEAN holds no "Ask Hava", no askhava.com and no "Hava" on its own. The list only grows:
-a file joins it when the switch plan (docs/reviews/old-brand-switch-plan.md) cleans it. The rest of
-the repository is counted, not guarded, by tests/docs/old_brand_inventory.py until the build queue is
-drained; then the switch plan turns this into a repo-wide guard. The planted cases check the
-scanner on a temporary tree. Fake data only.
+"""Guard tracked paths and text with the same rules as the old-brand rename.
+The original prose checks also reject the standalone name in selected documents.
+Planted cases use fake data only.
 
 Run: python3 -m pytest tests/docs/test_old_brand.py -q -p no:cacheprovider
 """
@@ -19,11 +15,12 @@ from types import ModuleType
 
 import pytest
 
+import old_brand_rename as rename
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(__file__).resolve().parent / "old_brand_inventory.py"
 
-# docs/archive/CC_START.md is not listed: it keeps the routine's real name, "Ask Hava build runner", until step 4.
-CLEAN = [
+STRICT_PROSE = [
     "README.md",
     "docs/archive/PHONE_SETUP.md",
     "docs/risk-register.md",
@@ -48,7 +45,50 @@ def load_script() -> ModuleType:
 inv = load_script()
 
 
-@pytest.mark.parametrize("path", CLEAN)
+def old_brand_counts(root: Path) -> dict[str, int]:
+    result = rename.run(root, [])
+    counts = {rel: 1 for rel in result.paths}
+    for rel in result.changed:
+        records = inv.area_of(rel) == "docs" or rel == rename.TASK_LIST
+        _, forms, _ = rename.rewrite_text((root / rel).read_text(encoding="utf-8"), records)
+        counts[rel] = counts.get(rel, 0) + sum(
+            n for form, n in forms.items() if not form.endswith(("(kept)", "(reported only)"))
+        )
+    return counts
+
+
+def test_no_old_brand_in_tracked_files() -> None:
+    found = old_brand_counts(REPO_ROOT)
+    if found:
+        pytest.fail("\n".join(f"{rel}: {found[rel]}" for rel in sorted(found)), pytrace=False)
+
+
+def test_tracked_files_and_paths_respect_rename_exceptions(tmp_path: Path) -> None:
+    root = _planted_repo(tmp_path)
+    files = {
+        "app/demo/src/lib.rs": "use askhava_core::api;",
+        "docs/guide.md": "Visit askhava.com or ASKHaVa.com",
+        "app/askhava-demo/notes.txt": "Laftly",
+        "kit/prompts/TEMPLATE.md": "Ask Hava",
+        "kit/prompts/T001.md": "Ask Hava",
+        "sources/01_spec/Ask_Hava_Test.md": "Ask Hava",
+        "docs/reference.md": "See casey451/askhava",
+        "docs/record.md": "Laftly (formerly Ask Hava)",
+    }
+    for rel, body in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    assert old_brand_counts(root) == {
+        "app/demo/src/lib.rs": 1,
+        "docs/guide.md": 2,
+        "app/askhava-demo/notes.txt": 1,
+        "kit/prompts/TEMPLATE.md": 1,
+    }
+
+
+@pytest.mark.parametrize("path", STRICT_PROSE)
 def test_clean_file_has_no_old_brand(path: str) -> None:
     counts = inv.count_text((REPO_ROOT / path).read_text(encoding="utf-8"))
     found = {k: v for k, v in counts.items() if k in PROSE}

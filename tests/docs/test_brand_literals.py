@@ -61,6 +61,8 @@ def brand_pattern(data: dict[str, Any]) -> re.Pattern[str]:
         data["domain"],
         data["statement_prefix"],
         *data["forbidden_alone"],
+        "askhava.com",
+        "ask hava",
     }
     alternatives = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
     return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)", re.IGNORECASE)
@@ -231,6 +233,8 @@ def planted(text: str) -> str:
         "<p>laftly-approved pros</p>",
         "<p>laftly-core-approved pros</p>",
         "<p>visit laftly.today</p>",
+        "<p>Visit AsKhAvA.CoM</p>",
+        "<p>Welcome to AsK HaVa</p>",
     ],
 )
 def test_td_word_34_a_new_file_with_a_brand_word_fails(tmp_path: Path, line: str) -> None:
