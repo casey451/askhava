@@ -1146,7 +1146,7 @@ def _main_with(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, result: str, lan
     cfg = dataclasses.replace(config([], tmp_path, "s1"), lanes=lanes_setting, lane_hint="1")
     monkeypatch.setattr(entry, "build", lambda args, outbox: (cfg, type("E", (), fake)()))
     monkeypatch.setattr(entry, "run", lambda args, c, e: result)
-    monkeypatch.setattr(entry, "refill", lambda c, e: ["2"])
+    monkeypatch.setattr("runner.cli_operations.refill", lambda c, e: ["2"])
     monkeypatch.setattr(entry, "write_handoff", lambda c, e: {})
     monkeypatch.setattr(entry, "close_handoff", lambda r: None)
     assert entry.main(argv) == 0

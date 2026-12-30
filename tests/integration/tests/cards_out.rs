@@ -1017,3 +1017,6 @@ async fn a_send_reads_its_businesses_and_its_job_types_once(pool: PgPool) {
     let job_types = r"%starts\_with(a.question\_id, $2)%AND NOT EXISTS%";
     assert_eq!(executed(&one, job_types).await, 1, "the job types");
 }
+
+#[path = "cards_out/callback.rs"]
+mod callback;

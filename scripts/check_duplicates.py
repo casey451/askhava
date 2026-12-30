@@ -50,8 +50,12 @@ KEEP: tuple[tuple[frozenset[str], str], ...] = (
         "two named rules that today give the same answer (FEE-022 unreachable steps, FEE-052 settle)",
     ),
     (
-        frozenset({"app/portals/src/address_changes.rs from", "app/portals/src/guarded_changes.rs from"}),
-        "From<StepUpError> for two different error types (AddressChangeError, GuardedChangeError)",
+        frozenset({
+            "app/portals/src/address_changes.rs from",
+            "app/portals/src/business_left.rs from",
+            "app/portals/src/guarded_changes.rs from",
+        }),
+        "From<StepUpError> maps to three separate types (AddressChangeError, LeaveError, GuardedChangeError)",
     ),
     (
         frozenset({"app/portals/src/business_auth.rs new", "app/portals/src/step_up_page.rs new"}),
@@ -223,6 +227,8 @@ def groups(root: Path) -> list[list[tuple[str, int, str]]]:
 def kept_reason(places: list[tuple[str, int, str]]) -> str | None:
     """The KEEP reason for this group, or None when it is a finding."""
     names = frozenset(f"{rel} {name}" for rel, _, name in places)
+    if len(names) != len(places):
+        return None  # A second method at the same path needs its own review.
     return next((reason for keep, reason in KEEP if keep == names), None)
 
 

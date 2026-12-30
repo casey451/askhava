@@ -1,8 +1,6 @@
-//! Lists everything other crates may call in `laftly-businesses`.
-//! Other crates never reach past this file. In order of a business's life: sign-up and the identity
-//! check; its towns, job types and license; the team, phones and notice addresses; consent and how
-//! notices reach it; the emergency, away and pause switches; complaints; and leaving. The readers
-//! for the owner's pages are here too.
+//! Public operations for business sign-up, identity checks, service areas and licenses.
+//! This module also exposes team and contact settings, consent, alerts, emergency coverage,
+//! pauses, complaints, account closure and the queries used by the owner's pages.
 //! Each name is explained where it is defined. Items marked "Not connected yet" there have no
 //! caller in the running product (see `docs/status.md`).
 //! Requirements: BIZ-001, BIZ-002, BIZ-003, BIZ-004, BIZ-005 to BIZ-007, BIZ-008, BIZ-009, BIZ-010,
@@ -70,9 +68,10 @@ pub use crate::coverage_notice::{
 };
 pub use crate::current_member::current_member;
 pub use crate::deliverability_check::{
-    EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, SAMPLE_CARD_KIND, SAMPLE_PICK_KIND, email_check,
-    offer_sample_pick, queue_pick_retests, record_inbox_answer, record_ok_reply, record_pick_alert,
-    sample_card_words, sample_pick_words, send_sample_card, send_sample_pick,
+    EmailCheck, InboxAnswer, PICK_ALERT_YES_LIFE, SAMPLE_CARD_KIND, SAMPLE_PICK_KIND,
+    answer_sample_pick, email_check, offer_sample_pick, queue_pick_retests, record_inbox_answer,
+    record_ok_reply, record_pick_alert, sample_card_words, sample_pick_words, send_sample_card,
+    send_sample_pick,
 };
 pub use crate::digest_counts::{LeavingAnswer, leaving_answers, license_paused};
 pub use crate::email_verification::{
@@ -97,6 +96,7 @@ pub use crate::identity::{
     episode_letter_code, letter_code, next_step, record_match, send_code, send_code_pooled,
     send_code_seen, settle,
 };
+pub use crate::job_type_offer::{JobTypeOffer, save_current_job_types};
 pub use crate::join_date::{JoinFacts, join_facts};
 pub use crate::leaving::{
     AskedBy, LeaveReason, OTHER_MAX, PAUSE_ASK_AFTER_DAYS, ReasonAnswer, leave, pause_ask_due,

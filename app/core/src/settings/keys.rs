@@ -236,6 +236,8 @@ pub(super) const KEYS: &[&str] = &[
     "LAFTLY_FLAG_LAPSED_PICKS",
     "LAFTLY_FLAG_REPEAT_REQUESTS",
     "LAFTLY_FLAG_WINDOW_DAYS",
+    "LAFTLY_FLAG_EDGE_PERCENT",
+    "LAFTLY_FLAG_EDGE_COUNT",
 ];
 
 /// Key prefixes that only a live vendor account issues (SEC-002).

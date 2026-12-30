@@ -170,6 +170,18 @@ fn register_late_cards(registry: &mut Registry, clock: Arc<dyn Clock>) {
 /// `intake`'s homeowner job texts (`jobs.homeowner_text`) and quote-count update
 /// texts (`quotes.count_update`, TXT-017) on the worker's clock.
 fn register_job_texts(registry: &mut Registry, keys: &Arc<JobTextKeys>, clock: &Arc<dyn Clock>) {
+    let (check_keys, check_clock) = (Arc::clone(keys), Arc::clone(clock));
+    registry.register(
+        laftly_intake::api::CALLBACK_CHECK_KIND,
+        move |pool, task| {
+            laftly_intake::api::run_callback_check(
+                pool,
+                Arc::clone(&check_keys),
+                task,
+                check_clock.now(),
+            )
+        },
+    );
     let (text_keys, text_clock) = (Arc::clone(keys), Arc::clone(clock));
     registry.register(laftly_jobs::api::TEXT_KIND, move |pool, task| {
         let now = text_clock.now();

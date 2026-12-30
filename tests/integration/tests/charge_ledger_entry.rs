@@ -51,6 +51,7 @@ struct FakeStripe {
     with_charge: bool,
     odd_charge: Option<String>,
     charges: Mutex<Vec<StripeCharge>>,
+    simultaneous_fetch: Option<tokio::sync::Barrier>,
 }
 
 fn fake(confirm: &'static str, fetch: &'static str) -> FakeStripe {
@@ -60,6 +61,7 @@ fn fake(confirm: &'static str, fetch: &'static str) -> FakeStripe {
         with_charge: true,
         odd_charge: None,
         charges: Mutex::new(Vec::new()),
+        simultaneous_fetch: None,
     }
 }
 
@@ -108,6 +110,9 @@ impl PaymentsAdapter for FakeStripe {
     }
 
     async fn fetch_payment_intent(&self, id: &str) -> Answer {
+        if let Some(barrier) = &self.simultaneous_fetch {
+            barrier.wait().await;
+        }
         self.answer(id, self.fetch)
     }
 
@@ -613,4 +618,75 @@ async fn td_fee_64_a_fee_mismatch_books_the_intent_amount_and_alerts(pool: PgPoo
     assert_eq!(alerts(&pool, CHARGE_FEE_MISMATCH_ALERT).await, 1);
     let subject = "SELECT count(*) FROM ops.alert WHERE subject_id::text = $1";
     assert_eq!(count(&pool, subject, &pick(1).to_string()).await, 1);
+}
+
+/// FEE-028, FEE-031, FEE-042: failing the last write must leave a retryable
+/// attempt, without a charge or evidence that could suppress the next receipt.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn receipt_queue_failure_rolls_back_the_booking(pool: PgPool) {
+    with_customer(&pool).await;
+    let stripe = fake("processing", "succeeded");
+    let id = pick(1);
+    assert_eq!(
+        press(&pool, &stripe, (id, job(1))).await,
+        ChargeOutcome::Pending
+    );
+    let status = "SELECT status FROM payments.charge_attempt WHERE pick_id = $1";
+    sqlx::query(
+        "ALTER TABLE core.task ADD CONSTRAINT refuse_receipt CHECK (kind <> 'payments.receipt')",
+    )
+    .execute(&pool)
+    .await
+    .expect("refuse receipt");
+    assert_eq!(
+        webhook(&pool, &stripe, id).await,
+        Err(ReleaseError::Database)
+    );
+    let after = sqlx::query_scalar::<_, String>(status)
+        .bind(id)
+        .fetch_all(&pool)
+        .await
+        .expect("attempt");
+    assert_eq!(after, ["processing"]);
+    assert_eq!(booked(&pool, id).await, (vec![], None, 0));
+    assert_eq!(ledger_rows(&pool).await, 0);
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM payments.charge_evidence WHERE pick_id::text = $1",
+            &id.to_string()
+        )
+        .await,
+        0
+    );
+    sqlx::query("ALTER TABLE core.task DROP CONSTRAINT refuse_receipt")
+        .execute(&pool)
+        .await
+        .expect("allow receipt");
+    assert_eq!(webhook(&pool, &stripe, id).await, Ok(id));
+    check_round(&pool, &stripe, id).await;
+    assert_eq!(booked(&pool, id).await, one_charge(id));
+    assert_eq!(ledger_rows(&pool).await, 1);
+}
+
+/// FEE-019, FEE-031, FEE-042: the scheduled check and webhook both observe
+/// the same pending attempt before either gets the provider's success.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn concurrent_success_writers_book_one_receipt(pool: PgPool) {
+    with_customer(&pool).await;
+    let mut stripe = fake("processing", "succeeded");
+    let id = pick(1);
+    assert_eq!(
+        press(&pool, &stripe, (id, job(1))).await,
+        ChargeOutcome::Pending
+    );
+    stripe.simultaneous_fetch = Some(tokio::sync::Barrier::new(2));
+    let (cleared, ()) = tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        tokio::join!(webhook(&pool, &stripe, id), check_round(&pool, &stripe, id))
+    })
+    .await
+    .expect("webhook and scheduled check must both finish");
+    assert_eq!(cleared, Ok(id));
+    assert_eq!(booked(&pool, id).await, one_charge(id));
+    assert_eq!(ledger_rows(&pool).await, 1);
 }

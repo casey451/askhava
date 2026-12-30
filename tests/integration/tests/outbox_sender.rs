@@ -612,21 +612,60 @@ async fn td_qh_05_a_timeout_gives_unknown_the_email_copy_and_one_alert(pool: PgP
     run_due(&w).await;
     w.clock.set(az(15, 10, 10));
     run_due(&w).await;
+    assert_unknown_fallback(&w, &carrier, id).await;
+}
+
+/// TXT-011: a carrier acceptance can outlive the transaction saving its receipt.
+/// A failed receipt must never put that text back in the sender queue.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn accepted_text_survives_a_failed_receipt_write(pool: PgPool) {
+    let carrier = fake(Mode::Accept);
+    let w = world(&pool, carrier.clone(), az(15, 10, 0)).await;
+    let id = queue(&w, "caller_missed", 11, w.clock.now()).await;
+    sqlx::query("ALTER TABLE messaging.outbox ADD CONSTRAINT refuse_sent CHECK (status <> 'sent')")
+        .execute(&pool)
+        .await
+        .expect("reject receipt");
+    run_due(&w).await;
+    assert_eq!(carrier.calls(), 1);
+    assert_eq!(status(&w, id).await, "sending");
+    assert_eq!(attempts(&w, id).await, 1);
+    let saved = "SELECT count(*) FROM messaging.outbox WHERE provider_sid IS NOT NULL OR sent_at IS NOT NULL";
+    assert_eq!(count(&w, saved).await, 0);
+    sqlx::query("ALTER TABLE messaging.outbox DROP CONSTRAINT refuse_sent")
+        .execute(&pool)
+        .await
+        .expect("restore receipt writes");
+    w.clock.set(az(15, 10, 4));
+    run_due(&w).await;
+    assert_eq!(status(&w, id).await, "sending");
+    assert_eq!(carrier.calls(), 1);
+    w.clock.set(az(15, 10, 6));
+    run_due(&w).await;
     assert_eq!(status(&w, id).await, "unknown");
+    w.clock.set(az(15, 10, 12));
+    run_due(&w).await;
+    assert_eq!(attempts(&w, id).await, 1);
+    assert_unknown_fallback(&w, &carrier, id).await;
+}
+
+/// A timeout and an accepted text with no durable receipt need the same fallback.
+async fn assert_unknown_fallback(w: &World, carrier: &Fake, id: Uuid) {
+    assert_eq!(status(w, id).await, "unknown");
     assert_eq!(carrier.calls(), 1, "never resent blind");
     let body = count(
-        &w,
+        w,
         "SELECT count(*) FROM messaging.outbox WHERE body IS NOT NULL",
     )
     .await;
     assert_eq!(body, 0, "the unknown row keeps no body");
     let emails = count(
-        &w,
+        w,
         "SELECT count(*) FROM messaging.email_outbox WHERE template_id = 'text_failed'",
     )
     .await;
     assert_eq!(emails, 1, "the important text's email copy");
-    let portal = count(&w, "SELECT count(*) FROM messaging.portal_notice").await;
+    let portal = count(w, "SELECT count(*) FROM messaging.portal_notice").await;
     assert_eq!(portal, 1);
     let alerts: Vec<(String, String)> =
         sqlx::query_as("SELECT kind, severity FROM ops.alert ORDER BY kind")

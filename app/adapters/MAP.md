@@ -15,11 +15,14 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/payments.rs`: The payments adapter: every call the app makes to Stripe, behind one trait.
 - `src/payments/cancel.rs`: Cancels an unconfirmed Stripe payment under its retry key.
 - `src/payments/refund_recovery.rs`: Recovers a lost refund answer after the provider forgets a request key.
+- `src/payments/stripe_adapter.rs`: Implements the Stripe payment adapter and reads dispute evidence status.
+- `src/tests/payments.rs`: Tests the payments module.
 - `src/payments/tests/reconciliation.rs`: Checks charge, dispute and refund reconciliation against a local scripted vendor.
 - `src/refusal.rs`: Says which adapter errors prove that a message never left, so sending again is safe.
 - `src/resend_config.rs`: Reads the Resend email settings once, when a program starts.
 - `src/signatures.rs`: Checks the signature of every incoming webhook before any other code sees it.
 - `src/sms.rs`: The texting adapter: sends one finished text through Twilio.
+- `src/sms/tests.rs`: Tests the sms module.
 - `src/sms_list.rs`: Lists the texts Twilio has already sent, for the replay after a restore.
 - `src/storage.rs`: The storage adapter: write-once files behind one trait.
 - `src/verify.rs`: The codes adapter: sends a one-time code through Twilio Verify and checks it.

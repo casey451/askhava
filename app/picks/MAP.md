@@ -21,6 +21,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/dispute_steps.rs`: Decides whether a bank dispute's evidence may be sent without the owner.
 - `src/email_code.rs`: Sends the pick code by email when texting is off, and reads "<number> YES" after an opt-out.
 - `src/emergency_emails.rs`: Decides who gets an emergency pick's email, and when.
+- `src/fee_review.rs`: Counts confirmed quotes near a fee threshold for the owner.
 - `src/fee_shown.rs`: Works out what a page may say about a fee: how it was set, and the package chosen.
 - `src/final_status_end.rs`: Ends a job's waiting picks when the job reaches a final status.
 - `src/flag_inputs.rs`: Reads the pick counts behind the owner's flags.
@@ -42,6 +43,8 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/rules.rs`: Holds the pure pick rules: code tries and send caps, and how a "<number> YES" text is read.
 - `src/scorecard_inputs.rs`: Reads the pick shares on the owner's pilot scorecard.
 - `src/service.rs`: Takes a homeowner's pick, on the quote page or by text, and fixes the fee.
+- `src/service/fees.rs`: Reads pick prices and stores the applicable fee tier.
+- `src/service/verification.rs`: Sends and checks pick codes and queues the completion notice.
 - `src/settle.rs`: Marks a pick paid or free, and opens the masked line again when it failed.
 - `src/settled_pick.rs`: Finds the business that had a job at a given time, for a homeowner's problem report.
 - `src/share_consent.rs`: Logs the homeowner's consent to share their first name and job address with a business.

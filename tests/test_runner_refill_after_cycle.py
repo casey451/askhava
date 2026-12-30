@@ -71,7 +71,7 @@ def _main(monkeypatch: pytest.MonkeyPatch, cfg: cycle.Config, env: _Env, result:
     """`entry.main` with the run stubbed to `result` and the real `refill` over `env.last_state` at NOW."""
     monkeypatch.setattr(entry, "build", lambda args, outbox: (cfg, env))
     monkeypatch.setattr(entry, "run", lambda args, c, e: result)
-    monkeypatch.setattr(entry, "now_utc", lambda: NOW)
+    monkeypatch.setattr("runner.cli_operations.now_utc", lambda: NOW)
     monkeypatch.setattr(entry, "write_handoff", lambda c, e: {})
     monkeypatch.setattr(entry, "close_handoff", lambda r: None)
     assert entry.main(argv or []) == (2 if result == "state_invalid" else 0)

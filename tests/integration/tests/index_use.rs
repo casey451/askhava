@@ -1,11 +1,11 @@
 //! D-7670 (L-2658, L-3040, L-3107, L-3311, L-1277, SEC-048): each index of migration 0274
-//! (its index) and 0275 to 0280 serves the statement it was made for.
+//! (its index), 0275 to 0280 and 0288 serves the statement it was made for.
 //!
 //! Each test fills the table with fake rows, takes the app's own statement from `.sqlx/` and asks
 //! PostgreSQL for the plan it would keep for any arguments (`EXPLAIN (GENERIC_PLAN)`: a partial
 //! index is used only when the statement's own words prove its condition). The plan must search the
 //! index and never read the whole table, and with the index dropped it must do what it did before
-//! (nearly always read the whole table), so the filled table is big enough to tell. The last test pins that `unfinished` and
+//! (nearly always read the whole table), so the filled table is big enough to tell. Another test pins that `unfinished` and
 //! `due_or_running` still answer as plain "starts with".
 
 use std::path::Path;
@@ -303,5 +303,30 @@ async fn l2658_a_prefix_is_still_plain_text(pool: PgPool) {
         assert_eq!(live.expect("read"), found, "due {prefix}");
         let other = unfinished(&mut db, "fake.other", prefix).await;
         assert!(!other.expect("read"), "another kind, {prefix}");
+    }
+}
+
+/// FEE-029, FEE-030: both per-charge reconciliation and page totals should find
+/// matching Stripe IDs without scanning the ledger for every charge.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn reconciliation_finds_ledger_entries_by_stripe_id(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("connection");
+    let rows = "INSERT INTO payments.ledger_entry
+        (kind, business_id, job_id, amount_cents, stripe_id, idempotency_key)
+        SELECT 'charge', gen_random_uuid(), gen_random_uuid(), 7500,
+          'ch_Fake' || n, 'test.charge.' || n FROM generate_series(1, 20000) n";
+    fill(&mut db, &[rows]).await;
+    for statement in [
+        "FROM payments.ledger_entry WHERE stripe_id IN ($1, $2)",
+        "SELECT kind, amount_cents, stripe_id FROM payments.ledger_entry",
+    ] {
+        let case = Case {
+            statement,
+            table: "ledger_entry",
+            index: "payments.ledger_entry_stripe_idx",
+            by: "Index Cond: (stripe_id = ANY",
+            without: "Seq Scan on ledger_entry ",
+        };
+        searches(&mut db, &case).await;
     }
 }

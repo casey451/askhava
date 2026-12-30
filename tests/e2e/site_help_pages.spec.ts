@@ -82,7 +82,8 @@ test("TD-WEB-06 WEB-025 WEB-008: the help page's WEB-025 answer in English and S
   await page.goto("/help");
   const main = page.locator("main");
   await expect(main).toContainText(`${BRAND} isn't connected to any business with "${HAVA}" in its name.`);
-  await expect(main.locator("p[lang='es']")).toHaveText(`${BRAND} no tiene ninguna relación con negocios que lleven "${HAVA}" en su nombre.`);
+  const answer = main.locator("h2[lang='es'] + p[lang='es']");
+  await expect(answer).toHaveText(`${BRAND} no tiene ninguna relación con negocios que lleven "${HAVA}" en su nombre.`);
 });
 
 test("TD-WEB-01 WEB-011: the ROC complaint page links on to the ROC", async ({ page }) => {

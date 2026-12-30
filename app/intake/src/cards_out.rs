@@ -674,13 +674,16 @@ async fn cards_out(
     let Some((contact, language)) = models::recipient(db, conversation).await? else {
         return Err(IntakeError::UnknownRequest);
     };
-    if count == 0 || !may_text_request(db, conversation).await? {
+    if !may_text_request(db, conversation).await? {
         return Ok(None);
     }
     let window = send_window(db, &keys.vault, contact, now)
         .await
         .map_err(|_| IntakeError::Outbox)?;
-    if !matches!(window, SendWindow::Now | SendWindow::Hold { .. }) {
+    if window == SendWindow::NotTextable {
+        crate::quote_callback::check(db, &keys.vault, (conversation, contact), now).await?;
+    }
+    if count == 0 || !matches!(window, SendWindow::Now | SendWindow::Hold { .. }) {
         return Ok(None);
     }
     let number = job_number(db, stored.job)

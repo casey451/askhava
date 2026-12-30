@@ -270,6 +270,19 @@ async fn tasks(db: &mut PgConnection, kind: &str) -> usize {
         .expect("tasks")
 }
 
+/// PICK-045: read the actual pick IDs in the queued completion messages for this job.
+async fn completions(db: &mut PgConnection, job: Uuid) -> Vec<Uuid> {
+    sqlx::query_scalar(
+        "SELECT (payload->'values'->>'pick')::uuid FROM core.task \
+         WHERE kind = $1 AND payload->>'job' = $2 AND payload->>'template' = 'page_pick_done'",
+    )
+    .bind(laftly_jobs::api::TEXT_KIND)
+    .bind(job.to_string())
+    .fetch_all(db)
+    .await
+    .expect("completion notices")
+}
+
 async fn status(db: &mut PgConnection, job: Uuid) -> &'static str {
     current(db, job).await.expect("job").status.code()
 }
@@ -416,7 +429,25 @@ async fn con_029_a_cancel_committing_during_the_store_blocks_the_pick(pool: PgPo
     .expect("pause");
     let finishing = Arc::clone(&page);
     let finish = tokio::spawn(async move { finishing.finish("1", CODE).await });
-    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    // Observe the lock wait itself. An unscheduled handler also looks unfinished.
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let blocked = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted
+            AND locktype IN ('tuple', 'transactionid')
+            AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))";
+        while !sqlx::query_scalar::<_, bool>(blocked)
+            .fetch_one(&mut *cancel)
+            .await
+            .expect("observe homeowner lock")
+        {
+            assert!(
+                !finish.is_finished(),
+                "finish returned before the pause committed"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("finish must wait on the cancellation transaction");
     assert!(
         !finish.is_finished(),
         "the store waits for the homeowner lock"
@@ -465,6 +496,7 @@ async fn td_pick_30_one_acceptance_with_the_pick_or_neither(pool: PgPool) {
         "no pick without its acceptance"
     );
     assert_eq!(status(&mut db, job).await, "quotes_ready");
+    assert!(completions(&mut db, job).await.is_empty());
     sqlx::query("DROP TRIGGER fail_once ON intake.terms_acceptance")
         .execute(&mut *db)
         .await
@@ -481,4 +513,42 @@ async fn td_pick_30_one_acceptance_with_the_pick_or_neither(pool: PgPool) {
         "By picking, you agree to the Terms"
     );
     assert_eq!(picks(&mut db, job).await.len(), 1);
+}
+
+/// PICK-016, PICK-018, PICK-045: two submissions from the same review produce
+/// a single committed pick with its own acceptance, contact choice and notice.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn simultaneous_finishes_keep_one_pick(pool: PgPool) {
+    let mut db = pool.acquire().await.expect("db");
+    let (conversation, job, token) = ready(&mut db, 2).await;
+    drop(db);
+    let page = Page::new(&pool, token);
+    page.pick("1").await;
+    let (first, second) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(page.finish("1", CODE), page.finish("1", CODE))
+    })
+    .await
+    .expect("both finishes return");
+    assert_eq!((first.0, second.0), (StatusCode::OK, StatusCode::OK));
+    assert!(first.1.contains(DONE) || second.1.contains(DONE));
+    let mut db = pool.acquire().await.expect("db");
+    let saved = picks(&mut db, job).await;
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].0, business(1));
+    let accepted = terms_acceptances(&mut db, conversation)
+        .await
+        .expect("terms");
+    assert_eq!(accepted.len(), 1);
+    let pick = accepted[0].pick_id;
+    assert_eq!(completions(&mut db, job).await, [pick]);
+    // The public reader also returns Call for a missing choice. Require the row itself.
+    let choices = sqlx::query_scalar::<_, String>(
+        "SELECT choice FROM picks.contact_choice WHERE pick_id = $1",
+    )
+    .bind(pick)
+    .fetch_all(&mut *db)
+    .await
+    .expect("stored choice");
+    assert_eq!(choices, ["call"]);
+    assert_eq!(tasks(&mut db, PICK_MADE_KIND).await, 1);
 }

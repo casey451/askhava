@@ -9,7 +9,7 @@
 //! SEC-019, SEC-024, SEC-034, SEC-042, SEC-048, TXT-035.
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 use std::{io, net::IpAddr};
 
 use axum::Router;
@@ -23,18 +23,15 @@ use jiff::Timestamp;
 use laftly_adapters::api::PoolNumber;
 use laftly_businesses::api::{
     Acting, BusinessesError, Complaint, ComplaintError, EMERGENCY_YES_LIFE, GuardedOpener,
-    JobTypeChoice, Known, LinkRefusal, NoticeChannel, NoticePurpose, SwitchError, TradeOffer,
-    after_hours_box, business, business_names, capabilities, complaints, job_types,
-    may_get_notices, notice_addresses, notice_channel, offer_for, open_cards_times,
-    returned_mailboxes, review_links, save_job_types, sign_in_lines, switch_off_warns,
-    switch_state,
+    LinkRefusal, NoticeChannel, NoticePurpose, SwitchError, after_hours_box, complaints,
+    may_get_notices, notice_addresses, notice_channel, open_cards_times, returned_mailboxes,
+    review_links, sign_in_lines, switch_off_warns, switch_state,
 };
-use laftly_catalog::api::{Catalog, category_names, parse as parse_catalog};
+use laftly_catalog::api::category_names;
 use laftly_core::api::{Clock, Settings, SystemClock, arizona_time};
 use laftly_jobs::api::{JobsError, finished_counts, job_number, job_numbers, left_connected};
-use laftly_licensing::api::{CityRecord, ClassMap};
 use laftly_messaging::api::{NoticeEntry, SendingNumber, load_lines, still_away};
-use laftly_ops::api::{Actor, away_until};
+use laftly_ops::api::away_until;
 use laftly_payments::api::{
     BusinessId, Statement, StoredPickFee, business_statement, fee_limit, pick_fee, receipt_for,
     saved_cards,
@@ -44,17 +41,17 @@ use laftly_portals::api::{
     ACTION_ROUTE, ActionKind, AfterHoursBox, BILLING_ROUTE, BUSINESS_HOME_ROUTE, Basis,
     BusinessPrincipal, COMPLAINT_REPLY_ROUTE, COMPLAINTS_ROUTE, CONFIRM_ROUTE, ChannelChangeError,
     ChannelFacts, CookieJar, CsrfField, CsrfForm, EMERGENCY_SWITCH_ROUTE, HomeExtras, InboxSwitch,
-    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobNumbers, JobTypesOutcome, JobTypesPage,
-    LinksChangeError, NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome,
-    NotAFitState, NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal,
-    RefusedReply, SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep,
-    WHY_CHARGED_ROUTE, WebSecurity, WhyCharged, YourNumbers, answer_not_a_fit, billing_page,
-    business_home_page_with, business_principal, change_channel, complaints_page, csrf_token,
-    emergency_switch_page_with_box, inbox_shared, job_release_page, job_types_page, no_store,
-    not_a_fit_action, not_a_fit_page, notice_log_entries, notice_log_view, notice_settings_page,
-    parse_reason, post_step, posted_choice, record_refusal, refuse_cross_site, reply_to_complaint,
-    save_home_links, save_open_cards_times, security_event_client, shown_offer, signed_out,
-    statement_csv, why_charged_page, why_charged_page_without_basis, within,
+    JOB_RELEASE_ROUTE, JOB_TYPES_ROUTE, JobNumbers, LinksChangeError, MONTHLY_EMAIL_ROUTE,
+    NOT_A_FIT_ROUTE, NOTICE_SETTINGS_ROUTE, Need, NotAFitChoice, NotAFitOutcome, NotAFitState,
+    NoticeAddress, OPEN_CARDS_ROUTE, PaymentMethod, REVIEW_LINKS_ROUTE, Refusal, RefusedReply,
+    SESSION_COOKIE, STATEMENT_ROUTE, SecurityEventKind, SwitchStep, WHY_CHARGED_ROUTE, WebSecurity,
+    WhyCharged, YourNumbers, answer_not_a_fit, billing_page, business_home_page_with,
+    business_principal, change_channel, complaints_page, csrf_token,
+    emergency_switch_page_with_box, inbox_shared, job_release_page, no_store, not_a_fit_action,
+    not_a_fit_page, notice_log_entries, notice_log_view, notice_settings_page, parse_reason,
+    post_step, record_refusal, refuse_cross_site, reply_to_complaint, save_home_links,
+    save_open_cards_times, security_event_client, signed_out, statement_csv, why_charged_page,
+    why_charged_page_without_basis,
 };
 use laftly_privacy::api::{BusinessContactError, BusinessPurpose, Vault, read_business_mailbox};
 use laftly_quotes::api::{accepted_quote, card_holders, quote_numbers};
@@ -66,6 +63,8 @@ use crate::inbound_voice::VoiceHooks;
 use crate::job_page_route::{JOB_PAGE_ROUTE, JOB_PAGE_TOKEN};
 
 mod home_retry;
+mod job_types;
+use job_types::{job_types_get, job_types_post};
 
 /// BIZ-045: the job page's notice log, under the caller's own pick (the pick gives the job
 /// and its number, since the door probe fills `{pick}` and no `{job}`).
@@ -153,6 +152,7 @@ pub fn routes(
     Router::new()
         .route(BUSINESS_HOME_ROUTE, get(home))
         .route(OPEN_CARDS_ROUTE, post(save_times))
+        .route(MONTHLY_EMAIL_ROUTE, post(save_monthly_email))
         .route(REVIEW_LINKS_ROUTE, post(save_links))
         .route(JOB_RELEASE_ROUTE, get(job_page))
         .route(BILLING_ROUTE, get(billing))
@@ -392,6 +392,16 @@ async fn home_html(
     let waiting = waiting_links(&mut db, who).await?;
     let extras = HomeExtras {
         retry_only: None,
+        monthly_email: if who.is_owner() {
+            Some(
+                laftly_businesses::api::missed_cards_email_on(&mut db, who.business())
+                    .await
+                    .ok()?,
+            )
+        } else {
+            None
+        },
+        may_edit_job_types: who.may(who.business(), Need::ConfirmAndBilling),
         away_until: still_away(away_until(&mut db).await.ok()?, now),
         google: refused.map_or(saved.google(), |(f, _)| Some(f.google.as_str())),
         yelp: refused.map_or(saved.yelp(), |(f, _)| Some(f.yelp.as_str())),
@@ -532,937 +542,13 @@ async fn save_links(
     }
 }
 
-/// `GET` [`JOB_RELEASE_ROUTE`] (PICK-022 to PICK-024, BIZ-013): the released job's page,
-/// read through `released_view` with `who`'s session proof on every load; another business's
-/// pick, a member without "Confirm and billing" and an unknown or malformed ID are the one
-/// not-found answer, with nothing read from the vault: [`released_number`] checks the pick's
-/// business and role before reading the job number, and `released_view` checks again. The page
-/// shows the real job number; one that does not read back is the failure answer, never job 0.
-/// The call log is read only for a released pick (BIZ-035).
-async fn job_page(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    Path(pick): Path<String>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let Ok(pick) = Uuid::try_parse(&pick) else {
-        return denied(&portal, &site, &who).await;
-    };
-    let job_number = match released_number(&portal, &who, pick).await {
-        Ok(Some(number)) => number,
-        Ok(None) => return denied(&portal, &site, &who).await,
-        Err(what) => return failed(what),
-    };
-    let Some(vault) = portal.vault.get() else {
-        return failed("no vault");
-    };
-    let keys = (&portal.pool, vault, crate::session_minter());
-    match job_release_page(keys, &who, (job_number, pick)).await {
-        Ok(Some(html)) => Html(html).into_response(),
-        Ok(None) => denied(&portal, &site, &who).await,
-        Err(_) => failed("job release page"),
-    }
-}
+mod account;
+use account::{
+    billing, complaint_reply, complaints_get, job_page, notices, save_channel, statement,
+};
 
-/// The job number of `pick` when it is a pick of a business `who` may act for with "Confirm and
-/// billing" (or as its owner), read through `own_pick_job`'s `pick_fee` read; `None` for another
-/// business's pick, a cards-only member or an unknown pick, with no job or number read. A number
-/// that does not read back is an error (PICK-024, BIZ-013, SEC-019).
-async fn released_number(
-    portal: &Portal,
-    who: &BusinessPrincipal,
-    pick: Uuid,
-) -> Result<Option<i64>, &'static str> {
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return Err("connection");
-    };
-    let fee = pick_fee(&mut db, pick).await.map_err(|_| "pick fee")?;
-    let Some(fee) = fee.filter(|f| who.may(f.business.0, Need::ConfirmAndBilling)) else {
-        return Ok(None);
-    };
-    let number = job_number(&mut db, fee.job).await;
-    number.map(Some).map_err(|_| "job number")
-}
-
-/// `who` with the "Confirm and billing" role (or the owner) and this month's statement, else the
-/// answer to send (BIZ-015, BIZ-023).
-async fn billing_facts(
-    portal: &Portal,
-    site: &Site,
-    jar: &CookieJar,
-) -> Result<(Statement, Uuid), Box<Response>> {
-    let who = signed_in(portal, site, jar).await?;
-    if !who.may(who.business(), Need::ConfirmAndBilling) {
-        return Err(Box::new(denied(portal, site, &who).await));
-    }
-    month_statement(portal, who.business(), this_month(portal.clock.now()))
-        .await
-        .map(|statement| (statement, who.business()))
-        .ok_or_else(|| Box::new(failed("statement")))
-}
-
-/// `business`'s saved cards not removed, brand and last four only (FEE-014, BIZ-015).
-async fn card_methods(portal: &Portal, business: Uuid) -> Option<Vec<PaymentMethod>> {
-    let mut db = portal.pool.acquire().await.ok()?;
-    let cards = saved_cards(&mut db, business).await.ok()?;
-    let methods = cards.into_iter().map(|c| PaymentMethod {
-        brand: c.brand,
-        last4: c.last4,
-    });
-    Some(methods.collect())
-}
-
-/// The numbers of the statement's jobs, for the "Ask about" links (BIZ-032). Empty when one of
-/// them has no number: the page then keeps its general link, rather than failing.
-async fn charged_jobs(db: &mut PgConnection, statement: &Statement) -> Option<JobNumbers> {
-    let jobs: BTreeSet<Uuid> = statement.lines.iter().filter_map(|l| l.job).collect();
-    let jobs: Vec<Uuid> = jobs.into_iter().collect();
-    match job_numbers(db, &jobs).await {
-        Ok(numbers) => Some(numbers),
-        Err(JobsError::NotFound) => Some(JobNumbers::new()),
-        Err(_) => None,
-    }
-}
-
-/// `GET` [`BILLING_ROUTE`]: this month's charges, refunds and credits from the ledger, the saved
-/// cards' brand and last four, and the monthly limit the business set (BIZ-015, FEE-014, FEE-041).
-async fn billing(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let (statement, business) = match billing_facts(&portal, &site, &jar).await {
-        Ok(facts) => facts,
-        Err(answer) => return *answer,
-    };
-    let Some(cards) = card_methods(&portal, business).await else {
-        return failed("saved cards");
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let Ok(limit) = fee_limit(&mut db, BusinessId(business)).await else {
-        return failed("monthly limit");
-    };
-    let Some(numbers) = charged_jobs(&mut db, &statement).await else {
-        return failed("job numbers");
-    };
-    match billing_page(&statement, &cards, limit, &numbers) {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("billing page"),
-    }
-}
-
-/// `GET` [`STATEMENT_ROUTE`] (BIZ-015): this month's statement as a CSV download.
-async fn statement(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let statement = match billing_facts(&portal, &site, &jar).await {
-        Ok((statement, _)) => statement,
-        Err(answer) => return *answer,
-    };
-    let headers = [
-        (
-            CONTENT_TYPE,
-            HeaderValue::from_static("text/csv; charset=utf-8"),
-        ),
-        (
-            CONTENT_DISPOSITION,
-            HeaderValue::from_static("attachment; filename=\"statement.csv\""),
-        ),
-    ];
-    (headers, statement_csv(&statement)).into_response()
-}
-
-/// The business's notice addresses (each person's, then any returned one), each opened from the
-/// vault under `AccountEmail` with its verified and returned state; an address the vault no longer
-/// holds is left out (BIZ-036, BIZ-040, SEC-024).
-async fn notice_list(portal: &Portal, vault: &Vault, business: Uuid) -> Option<Vec<NoticeAddress>> {
-    let mut db = portal.pool.acquire().await.ok()?;
-    let purpose = NoticePurpose::PicksAndRelease;
-    let ids = notice_addresses(&mut db, business, purpose).await.ok()?;
-    let returned = returned_mailboxes(&mut db, business).await.ok()?;
-    let mut list = Vec::with_capacity(ids.len());
-    for (id, returned) in notice_ids(ids, returned) {
-        let verified = may_get_notices(&mut db, business, id).await.ok()?;
-        let shown = read_business_mailbox(&mut db, vault, BusinessPurpose::AccountEmail, id);
-        let shown = match shown.await {
-            Ok(address) => address.expose_secret().to_owned(),
-            Err(BusinessContactError::NotFound) => continue,
-            Err(_) => return None,
-        };
-        list.push(NoticeAddress {
-            shown,
-            verified,
-            returned,
-        });
-    }
-    Some(list)
-}
-
-/// `GET` [`NOTICE_SETTINGS_ROUTE`] (BIZ-036, BIZ-040, SEC-024): the notice addresses
-/// and the channel, the form for the owner alone. Changes nothing.
-async fn notices(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let (Some(vault), Some(csrf)) = (portal.vault.get(), csrf_token(&jar)) else {
-        return failed("no vault or csrf token");
-    };
-    let Some(addresses) = notice_list(&portal, vault, who.business()).await else {
-        return failed("notice addresses");
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let Ok(channel) = notice_channel(&mut db, who.business()).await else {
-        return failed("notice channel");
-    };
-    let facts = ChannelFacts {
-        channel,
-        texting_on: business_texting_on(&mut db, portal.business_number.as_ref()).await,
-    };
-    match notice_settings_page(&who, &addresses, facts, &csrf) {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("notice settings page"),
-    }
-}
-
-/// The channel form: its CSRF token and the chosen channel (BIZ-036). An unknown field or
-/// channel value fails the parse, a 422 that stores nothing (SEC-010); a missing channel parses,
-/// so the door's own answer comes first, and is then refused with 422 too.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChannelForm {
-    #[serde(default)]
-    csrf: String,
-    #[serde(default)]
-    channel: Option<ChannelChoice>,
-}
-
-/// The three channel values the form offers; any other value is refused (SEC-010).
-#[derive(Debug, Clone, Copy, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum ChannelChoice {
-    Email,
-    Text,
-    Both,
-}
-
-impl CsrfField for ChannelForm {
-    fn csrf(&self) -> &str {
-        &self.csrf
-    }
-}
-
-/// `POST` [`NOTICE_SETTINGS_ROUTE`] (BIZ-036, TXT-035, SEC-024, SEC-042): the owner's channel
-/// change, stored with its audit row; anyone else is refused, changes nothing and gets the
-/// not-found answer with a security event; text or both while texting is off stores nothing.
-async fn save_channel(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    CsrfForm(form): CsrfForm<ChannelForm>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let channel = match form.channel {
-        Some(ChannelChoice::Email) => NoticeChannel::Email,
-        Some(ChannelChoice::Text) => NoticeChannel::Text,
-        Some(ChannelChoice::Both) => NoticeChannel::Both,
-        None => return StatusCode::UNPROCESSABLE_ENTITY.into_response(),
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let facts = ChannelFacts {
-        channel,
-        texting_on: business_texting_on(&mut db, portal.business_number.as_ref()).await,
-    };
-    match change_channel(&mut db, &who, facts, portal.clock.now()).await {
-        Ok(()) | Err(ChannelChangeError::TextingOff) => see_other(NOTICE_SETTINGS_ROUTE),
-        Err(ChannelChangeError::NotOwner) => {
-            drop(db);
-            denied(&portal, &site, &who).await
-        }
-        Err(ChannelChangeError::Database) => failed("notice channel"),
-    }
-}
-
-/// `who`, with the owner or "Confirm and billing" role, and the business's own complaints, else the
-/// answer to send (BIZ-029, SEC-019).
-async fn complaint_facts(
-    portal: &Portal,
-    site: &Site,
-    jar: &CookieJar,
-) -> Result<(BusinessPrincipal, Vec<Complaint>), Box<Response>> {
-    let who = signed_in(portal, site, jar).await?;
-    if !who.may(who.business(), Need::ConfirmAndBilling) {
-        return Err(Box::new(denied(portal, site, &who).await));
-    }
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return Err(Box::new(failed("connection")));
-    };
-    match complaints(&mut db, who.business()).await {
-        Ok(list) => Ok((who, list)),
-        Err(_) => Err(Box::new(failed("complaints"))),
-    }
-}
-
-/// `GET` [`COMPLAINTS_ROUTE`] (BIZ-029): each complaint's kind and date, no homeowner
-/// detail, the reply box while it is open. Changes nothing.
-async fn complaints_get(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let list = match complaint_facts(&portal, &site, &jar).await {
-        Ok((_, list)) => list,
-        Err(answer) => return *answer,
-    };
-    let Some(csrf) = csrf_token(&jar) else {
-        return failed("csrf token");
-    };
-    match complaints_page(&list, (portal.clock.now(), None), &csrf) {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("complaints page"),
-    }
-}
-
-/// The reply form: its CSRF token and the reply's words (BIZ-029); any other field is refused
-/// (SEC-010). No `Debug`: the words are the business's own.
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ReplyForm {
-    #[serde(default)]
-    csrf: String,
-    #[serde(default)]
-    reply: String,
-}
-
-impl CsrfField for ReplyForm {
-    fn csrf(&self) -> &str {
-        &self.csrf
-    }
-}
-
-/// `POST` [`COMPLAINT_REPLY_ROUTE`] (BIZ-029, SEC-009, SEC-042, SEC-019): the business's one
-/// reply, stored before the box closes at exactly 5 days; a complaint not on its own list is the
-/// not-found answer; an empty, too long or late reply stores nothing and shows why (422).
-async fn complaint_reply(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    Path(complaint): Path<String>,
-    CsrfForm(form): CsrfForm<ReplyForm>,
-) -> Response {
-    let (who, list) = match complaint_facts(&portal, &site, &jar).await {
-        Ok(facts) => facts,
-        Err(answer) => return *answer,
-    };
-    let id = Uuid::try_parse(&complaint).ok();
-    let Some(id) = id.filter(|id| list.iter().any(|c| c.id == *id)) else {
-        return denied(&portal, &site, &who).await;
-    };
-    let (now, Ok(mut db)) = (portal.clock.now(), portal.pool.acquire().await) else {
-        return failed("connection");
-    };
-    let error = match reply_to_complaint(&mut db, &who, (id, &form.reply), now).await {
-        Ok(()) => return see_other(COMPLAINTS_ROUTE),
-        Err(ComplaintError::Database | ComplaintError::Audit) => return failed("complaint reply"),
-        Err(error) => error,
-    };
-    let refused = RefusedReply {
-        complaint: id,
-        error,
-        words: &form.reply,
-    };
-    let csrf = csrf_token(&jar).unwrap_or_default();
-    match complaints_page(&list, (now, Some(refused)), &csrf) {
-        Ok(html) => (StatusCode::UNPROCESSABLE_ENTITY, Html(html)).into_response(),
-        Err(_) => failed("complaints page"),
-    }
-}
-
-/// The signed-in person as `businesses` names who acts: never a person from the browser.
-fn acting(who: &BusinessPrincipal) -> Acting {
-    Acting {
-        business: who.business(),
-        member: who.member(),
-    }
-}
-
-/// The switch page for `by` now, with the after-hours box for the owner or a "Confirm and billing"
-/// member (BIZ-007, BIZ-042).
-async fn switch_html(
-    db: &mut PgConnection,
-    by: Acting,
-    csrf: &str,
-    now: Timestamp,
-) -> Result<String, SwitchError> {
-    let state = switch_state(db, by, (now, EMERGENCY_YES_LIFE)).await?;
-    let warns = state.on && switch_off_warns(db, by).await?;
-    let after_hours = after_hours_box(db, by).await?.map(|t| AfterHoursBox {
-        ticked: t.ticked,
-        refused: false,
-        suspended: t.suspended,
-    });
-    emergency_switch_page_with_box(state, (warns, false), after_hours, csrf)
-        .map_err(|_| SwitchError::Database)
-}
-
-/// `GET` [`EMERGENCY_SWITCH_ROUTE`] (BIZ-007, BIZ-037, BIZ-042): the caller's own switch. Changes
-/// nothing.
-async fn switch_get(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let (Some(csrf), Ok(mut db)) = (csrf_token(&jar), portal.pool.acquire().await) else {
-        return failed("csrf token or connection");
-    };
-    match switch_html(&mut db, acting(&who), &csrf, portal.clock.now()).await {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("emergency switch page"),
-    }
-}
-
-/// The switch form: its CSRF token and the step (BIZ-007, BIZ-042); any other field is refused
-/// (SEC-010).
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StepForm {
-    #[serde(default)]
-    csrf: String,
-    #[serde(default)]
-    step: String,
-}
-
-impl CsrfField for StepForm {
-    fn csrf(&self) -> &str {
-        &self.csrf
-    }
-}
-
-/// `POST` [`EMERGENCY_SWITCH_ROUTE`] (BIZ-007, BIZ-037, BIZ-042, SEC-042): one step for the
-/// caller's own person (`Acting` from the session); the after-hours step by anyone but the owner
-/// or a "Confirm and billing" member is the not-found answer; an unknown step is a 422; a Yes
-/// before a test changes nothing and shows the page again.
-async fn switch_post(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    CsrfForm(form): CsrfForm<StepForm>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let Some(step) = SwitchStep::from_form(&form.step) else {
-        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let csrf = csrf_token(&jar).unwrap_or_default();
-    match post_step(&mut db, acting(&who), (step, &csrf), portal.clock.now()).await {
-        Ok(html) => Html(html).into_response(),
-        Err(SwitchError::NotAllowed | SwitchError::UnknownMember) => {
-            drop(db);
-            denied(&portal, &site, &who).await
-        }
-        Err(SwitchError::NoTest | SwitchError::NoCover) => see_other(EMERGENCY_SWITCH_ROUTE),
-        Err(SwitchError::Database) => failed("emergency switch"),
-    }
-}
-
-/// `raw`'s job when it is a pick of `who`'s business (`pick_fee`, as the Confirm page reads it),
-/// else `None`; read before anything from the vault (BIZ-045, SEC-019).
-async fn own_pick_job(
-    db: &mut PgConnection,
-    who: &BusinessPrincipal,
-    raw: &str,
-) -> Result<Option<Uuid>, ()> {
-    let Ok(pick) = Uuid::try_parse(raw) else {
-        return Ok(None);
-    };
-    let fee = pick_fee(db, pick).await.map_err(|_| ())?;
-    Ok(fee
-        .filter(|f| who.may(f.business.0, Need::Member))
-        .map(|f| f.job))
-}
-
-/// The notice addresses of `business` (each purpose's and any returned one) that `entries` name,
-/// and no other, by mailbox ID, opened from the vault on the route's own connection `db`, so the
-/// notice log never holds one connection while it waits for another; an address the vault no longer
-/// holds is left out (BIZ-045, SEC-024, SEC-047).
-async fn log_addresses(
-    db: &mut PgConnection,
-    vault: &Vault,
-    (business, entries): (Uuid, &[NoticeEntry]),
-) -> Option<Vec<(Uuid, String)>> {
-    let mut ids: Vec<Uuid> = returned_mailboxes(db, business).await.ok()?;
-    for purpose in [
-        NoticePurpose::Cards,
-        NoticePurpose::PicksAndRelease,
-        NoticePurpose::Account,
-        NoticePurpose::Money,
-    ] {
-        ids.extend(notice_addresses(db, business, purpose).await.ok()?);
-    }
-    ids.sort_unstable();
-    ids.dedup();
-    ids.retain(|id| entries.iter().any(|e| e.mailbox == *id));
-    let mut list = Vec::with_capacity(ids.len());
-    for id in ids {
-        match read_business_mailbox(db, vault, BusinessPurpose::AccountEmail, id).await {
-            Ok(address) => list.push((id, address.expose_secret().to_owned())),
-            Err(BusinessContactError::NotFound) => {}
-            Err(_) => return None,
-        }
-    }
-    Some(list)
-}
-
-/// `GET` [`NOTICE_LOG_ROUTE`] (BIZ-045, OPS-037, SEC-019): the notice log of the job of
-/// the caller's own pick; another business's or an unknown pick is the not-found answer with
-/// nothing read from the vault. Changes nothing but the vault's read audit.
-async fn notice_log(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    Path(pick): Path<String>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let job = match own_pick_job(&mut db, &who, &pick).await {
-        Ok(Some(job)) => job,
-        Ok(None) => {
-            drop(db);
-            return denied(&portal, &site, &who).await;
-        }
-        Err(()) => return failed("pick fee"),
-    };
-    let (Some(vault), Ok(number)) = (portal.vault.get(), job_number(&mut db, job).await) else {
-        return failed("no vault or job number");
-    };
-    let entries = match notice_log_entries(&mut db, who.business(), job).await {
-        Ok(Some(entries)) => entries,
-        Ok(None) => {
-            drop(db);
-            return denied(&portal, &site, &who).await;
-        }
-        Err(_) => return failed("notice log"),
-    };
-    let own = (who.business(), entries.as_slice());
-    let Some(addresses) = log_addresses(&mut db, vault, own).await else {
-        return failed("notice addresses");
-    };
-    let number = u32::try_from(number).unwrap_or(0);
-    match notice_log_view(number, &entries, &addresses) {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("notice log page"),
-    }
-}
-
-/// How the fee `fixed` at `pick` was set, as [`fee_shown`] works it out, in this page's words;
-/// `None` when that is unknown (FEE-031, FEE-003, FEE-004, FEE-044).
-async fn shown_basis(
-    db: &mut PgConnection,
-    pick: Uuid,
-    fixed: &StoredPickFee,
-) -> Result<Option<Basis>, &'static str> {
-    let shown = fee_shown(db, pick, fixed).await.map_err(|_| "fee basis")?;
-    Ok(shown.set_by.and_then(|by| match by {
-        FeeSetBy::VisitFee => Some(Basis::OnSite),
-        FeeSetBy::Price(cents) | FeeSetBy::Midpoint(cents) => Some(Basis::Quote(cents)),
-        FeeSetBy::FourMonths(b) => u64::try_from(b.basis_cents).ok().map(Basis::FourMonths),
-    }))
-}
-
-/// The page facts of `raw` when it is a charged pick of `who`'s business and `who` is its owner or
-/// a "Confirm and billing" member, with whether the basis line shows; `None` for any other pick or
-/// a quote that no longer reads back (FEE-031, SEC-019).
-async fn charge_facts(
-    db: &mut PgConnection,
-    who: &BusinessPrincipal,
-    raw: &str,
-) -> Result<Option<(WhyCharged, bool)>, &'static str> {
-    let Ok(pick) = Uuid::try_parse(raw) else {
-        return Ok(None);
-    };
-    let fixed = pick_fee(db, pick).await.map_err(|_| "pick fee")?;
-    let Some(fixed) = fixed.filter(|f| who.may(f.business.0, Need::ConfirmAndBilling)) else {
-        return Ok(None);
-    };
-    let receipt = receipt_for(db, pick, who.business()).await;
-    let Some(receipt) = receipt.map_err(|_| "receipt")? else {
-        return Ok(None);
-    };
-    let job = receipt.job;
-    let job_number = job_number(db, job).await.map_err(|_| "job number")?;
-    let accepted = accepted_quote(db, (job, who.business())).await;
-    let Some(quote) = accepted.map_err(|_| "accepted quote")? else {
-        return Ok(None);
-    };
-    let basis = shown_basis(db, pick, &fixed).await?;
-    let facts = WhyCharged {
-        receipt,
-        job_number,
-        quote: format!(
-            "{}, {}",
-            quote.amount(false),
-            quote.kind(false).to_lowercase()
-        ),
-        basis: basis.unwrap_or(Basis::OnSite),
-    };
-    Ok(Some((facts, basis.is_some())))
-}
-
-/// `GET` [`WHY_CHARGED_ROUTE`] (FEE-031, SEC-019, SEC-034): "Why was I charged?"
-/// for the caller's own charged pick; another business's pick, an uncharged or unknown one, a
-/// missing role or a quote that no longer reads back is the not-found answer. Changes nothing.
-async fn why_charged(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    Path(pick): Path<String>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let (facts, with_basis) = match charge_facts(&mut db, &who, &pick).await {
-        Ok(Some(found)) => found,
-        Ok(None) => {
-            drop(db);
-            return denied(&portal, &site, &who).await;
-        }
-        Err(what) => return failed(what),
-    };
-    let page = if with_basis {
-        why_charged_page(&facts)
-    } else {
-        why_charged_page_without_basis(&facts)
-    };
-    page.map_or_else(
-        |_| failed("why charged page"),
-        |html| Html(html).into_response(),
-    )
-}
-
-/// The "Not a fit for us" form: its CSRF token and the tapped reason (PICK-057); any other field
-/// is refused (SEC-010); a missing or unknown reason shows the reasons again.
-#[derive(Debug, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FitForm {
-    #[serde(default)]
-    csrf: String,
-    #[serde(default)]
-    reason: Option<String>,
-}
-
-impl CsrfField for FitForm {
-    fn csrf(&self) -> &str {
-        &self.csrf
-    }
-}
-
-/// PICK-057: the page after a tap on `job` (number `number`), linking back to the business
-/// job page when `token` is [`JOB_PAGE_TOKEN`] (the tap came from there), else to its Quote link
-/// page.
-fn fit_page(state: NotAFitState<'_>, number: i64, (job, token): (Uuid, &str)) -> Response {
-    let back = if token == JOB_PAGE_TOKEN {
-        JOB_PAGE_ROUTE.replace("{j}", &number.to_string())
-    } else {
-        (ACTION_ROUTE.replace("{kind}", ActionKind::Quote.slug()))
-            .replace("{object}", &job.to_string())
-            .replace("{token}", token)
-    };
-    let status = match state {
-        NotAFitState::Refused(_) => StatusCode::UNPROCESSABLE_ENTITY,
-        NotAFitState::Saved(_) | NotAFitState::AlreadyAnswered => StatusCode::OK,
-    };
-    match not_a_fit_page(state, &number.to_string(), &back) {
-        Ok(html) => (status, Html(html)).into_response(),
-        Err(_) => failed("not a fit page"),
-    }
-}
-
-/// `POST` [`NOT_A_FIT_ROUTE`] (PICK-057, OPS-039, SEC-004, SEC-019, SEC-042): the signed-in
-/// owner or "Cards and quotes" member's answer for a job its business holds a card for, stored
-/// through `answer_not_a_fit` (no routing or fee change); any other job is the not-found answer.
-async fn not_a_fit(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    Path((object, token)): Path<(String, String)>,
-    CsrfForm(form): CsrfForm<FitForm>,
-) -> Response {
-    let who = match signed_in(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let (job, Ok(mut db)) = (Uuid::try_parse(&object).ok(), portal.pool.acquire().await) else {
-        return failed("connection");
-    };
-    let holds = match job {
-        Some(job) => card_holders(&mut db, job)
-            .await
-            .map(|h| h.contains(&who.business())),
-        None => Ok(false),
-    };
-    let (Some(job), Ok(true)) = (
-        job.filter(|_| who.may(who.business(), Need::CardsAndQuotes)),
-        holds,
-    ) else {
-        drop(db);
-        return denied(&portal, &site, &who).await;
-    };
-    let Ok(number) = job_number(&mut db, job).await else {
-        return failed("job number");
-    };
-    let Some(reason) = parse_reason(form.reason.as_deref()) else {
-        let (action, csrf) = (
-            not_a_fit_action(job, &token),
-            csrf_token(&jar).unwrap_or_default(),
-        );
-        let choice = NotAFitChoice {
-            action: &action,
-            csrf: &csrf,
-        };
-        return fit_page(NotAFitState::Refused(choice), number, (job, &token));
-    };
-    let state =
-        match answer_not_a_fit(&mut db, (job, who.business()), reason, portal.clock.now()).await {
-            Ok(NotAFitOutcome::Saved) => NotAFitState::Saved(reason),
-            Ok(NotAFitOutcome::AlreadyAnswered) => NotAFitState::AlreadyAnswered,
-            Ok(NotAFitOutcome::NoCard) => {
-                drop(db);
-                return denied(&portal, &site, &who).await;
-            }
-            Err(_) => return failed("not a fit"),
-        };
-    fit_page(state, number, (job, &token))
-}
-
-/// The catalog file, compiled in and parsed once (LIC-001); `None` if it breaks a rule.
-static CATALOG: LazyLock<Option<Catalog>> =
-    LazyLock::new(|| parse_catalog(include_str!("../../../docs/catalog/categories.yaml")).ok());
-
-/// `who` when the owner or a "Confirm and billing" member, else the answer to send (the one
-/// not-found answer for a "Cards and quotes" member, a security event) (BIZ-004, SEC-019).
-async fn job_types_who(
-    portal: &Portal,
-    site: &Site,
-    jar: &CookieJar,
-) -> Result<BusinessPrincipal, Box<Response>> {
-    let who = signed_in(portal, site, jar).await?;
-    if !who.may(who.business(), Need::ConfirmAndBilling) {
-        return Err(Box::new(denied(portal, site, &who).await));
-    }
-    Ok(who)
-}
-
-/// `business`'s own stored names for the city-list match, as the sign-up's capability step reads
-/// them; the outer `None` is a failed read. No name is logged or stored (LIC-006, LIC-011).
-async fn city_names(db: &mut PgConnection, business: Uuid) -> Option<Option<CityRecord>> {
-    let names = business_names(db, business).await.ok()?;
-    Some(names.map(|n| CityRecord {
-        business_name: n.business_name,
-        trade_name: n.trade_name,
-        owner_name: None,
-        license_number: n.city_license_number,
-    }))
-}
-
-/// The offer `business`'s page shows (the offer from what it holds now, so a job type a license
-/// change removed is not in it, its recurring rows left out after a recurring "no") and its stored
-/// ticks; `None` when a read fails. Only `business` is read (BIZ-004, BIZ-049, BIZ-050, LIC-043).
-async fn job_types_view(
-    db: &mut PgConnection,
-    business: Uuid,
-) -> Option<(Vec<TradeOffer>, BTreeSet<JobTypeChoice>)> {
-    let city = city_names(db, business).await?;
-    let known = Known {
-        roc_license: None,
-        city_names: city.as_ref(),
-    };
-    let (map, catalog) = (ClassMap::shipped().ok()?, CATALOG.as_ref()?);
-    let offer = offer_for(db, business, known, (map, catalog)).await.ok()?;
-    let answers = capabilities(db, &[business]).await.ok()?;
-    let recurring = answers.get(&business).is_none_or(|c| c.recurring);
-    let ticked = job_types(db, business).await.ok()?.into_iter().collect();
-    Some((shown_offer(offer, recurring), ticked))
-}
-
-/// The Job types page's answer over [`job_types_page`].
-fn job_types_html(
-    (offer, ticked): (&[TradeOffer], &BTreeSet<JobTypeChoice>),
-    outcome: Option<JobTypesOutcome>,
-    csrf: &str,
-) -> Response {
-    let page = JobTypesPage {
-        offer,
-        ticked,
-        outcome,
-        csrf,
-    };
-    match job_types_page(&page) {
-        Ok(html) => Html(html).into_response(),
-        Err(_) => failed("job types page"),
-    }
-}
-
-/// `GET` [`JOB_TYPES_ROUTE`] (BIZ-004, BIZ-049, BIZ-050, SEC-004, SEC-019): the caller's own
-/// business's checklist with its stored ticks. Changes nothing.
-async fn job_types_get(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-) -> Response {
-    let who = match job_types_who(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let (Some(csrf), Ok(mut db)) = (csrf_token(&jar), portal.pool.acquire().await) else {
-        return failed("csrf token or connection");
-    };
-    match job_types_view(&mut db, who.business()).await {
-        Some((offer, ticked)) => job_types_html((&offer, &ticked), None, &csrf),
-        None => failed("job types"),
-    }
-}
-
-/// The Job types form: its CSRF token and the ticked job types (BIZ-004).
-#[derive(Debug, serde::Deserialize)]
-#[serde(try_from = "Vec<(String, String)>")]
-struct JobTypesForm {
-    csrf: String,
-    ticks: Vec<JobTypeChoice>,
-}
-
-impl TryFrom<Vec<(String, String)>> for JobTypesForm {
-    type Error = String;
-
-    /// Splits the posted pairs into the token and the ticks; refuses an unknown field name or a
-    /// tick with no category (SEC-010).
-    fn try_from(pairs: Vec<(String, String)>) -> Result<Self, String> {
-        let mut form = Self {
-            csrf: String::new(),
-            ticks: Vec::new(),
-        };
-        for (name, value) in pairs {
-            match name.as_str() {
-                "csrf" => form.csrf = value,
-                "job_type" => form
-                    .ticks
-                    .push(posted_choice(&value).ok_or("a job type with no category")?),
-                _ => return Err(format!("unknown field `{name}`")),
-            }
-        }
-        Ok(form)
-    }
-}
-
-impl CsrfField for JobTypesForm {
-    fn csrf(&self) -> &str {
-        &self.csrf
-    }
-}
-
-/// Stores `ticks` for `business` through `save_job_types` (the offer rebuilt server-side, a
-/// `no_covered_job_type` pause lifted in the same transaction when the rules allow); `NotCovered`
-/// stores nothing. `None` on any other failure (BIZ-004, BIZ-050).
-async fn save_ticks(
-    db: &mut PgConnection,
-    business: Uuid,
-    ticks: &[JobTypeChoice],
-    now: Timestamp,
-) -> Option<JobTypesOutcome> {
-    let was_off = !self::business(db, business)
-        .await
-        .ok()?
-        .status
-        .receives_cards();
-    let city = city_names(db, business).await?;
-    let known = Known {
-        roc_license: None,
-        city_names: city.as_ref(),
-    };
-    let maps = (ClassMap::shipped().ok()?, CATALOG.as_ref()?);
-    let by = (Actor::Business(business), now);
-    match save_job_types(db, business, known, maps, ticks, by).await {
-        Ok(status) if was_off && status.receives_cards() => Some(JobTypesOutcome::Resumed),
-        Ok(_) => Some(JobTypesOutcome::Saved),
-        Err(BusinessesError::NotCovered) => Some(JobTypesOutcome::NotSaved),
-        Err(_) => None,
-    }
-}
-
-/// `POST` [`JOB_TYPES_ROUTE`] (BIZ-004, BIZ-049, BIZ-050, SEC-004, SEC-019, SEC-042): the
-/// owner's or a "Confirm and billing" member's ticks for their own business; a tick outside the
-/// shown offer stores nothing. Shows the page again with the result.
-async fn job_types_post(
-    State(portal): State<Portal>,
-    Extension(site): Extension<Site>,
-    jar: CookieJar,
-    CsrfForm(form): CsrfForm<JobTypesForm>,
-) -> Response {
-    let who = match job_types_who(&portal, &site, &jar).await {
-        Ok(who) => who,
-        Err(answer) => return *answer,
-    };
-    let Ok(mut db) = portal.pool.acquire().await else {
-        return failed("connection");
-    };
-    let id = who.business();
-    let Some((offer, _)) = job_types_view(&mut db, id).await else {
-        return failed("job types");
-    };
-    let outcome = if within(&offer, &form.ticks) {
-        save_ticks(&mut db, id, &form.ticks, portal.clock.now()).await
-    } else {
-        Some(JobTypesOutcome::NotSaved)
-    };
-    let (Some(outcome), Some((offer, stored))) = (outcome, job_types_view(&mut db, id).await)
-    else {
-        return failed("job types save");
-    };
-    let posted: BTreeSet<JobTypeChoice> = form.ticks.into_iter().collect();
-    let shown = if outcome == JobTypesOutcome::NotSaved {
-        &posted
-    } else {
-        &stored
-    };
-    let csrf = csrf_token(&jar).unwrap_or_default();
-    job_types_html((&offer, shown), Some(outcome), &csrf)
-}
+mod history;
+use history::{not_a_fit, notice_log, switch_get, switch_post, why_charged};
 
 /// Keep each address at its first position, in team order followed by
 /// returned-only addresses. Even an earlier team entry can be returned.
@@ -1513,3 +599,48 @@ mod money_review_edges {
 #[cfg(test)]
 #[path = "tests/month_end.rs"]
 mod month_end_tests;
+
+/// BIZ-044: each submit sets the desired state, so a repeated click cannot reverse it.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MonthlyEmailForm {
+    #[serde(default)]
+    csrf: String,
+    enabled: Option<bool>,
+}
+
+impl CsrfField for MonthlyEmailForm {
+    fn csrf(&self) -> &str {
+        &self.csrf
+    }
+}
+
+/// BIZ-044, BIZ-051: the current owner controls only their own business's monthly summary.
+async fn save_monthly_email(
+    State(portal): State<Portal>,
+    Extension(site): Extension<Site>,
+    jar: CookieJar,
+    CsrfForm(form): CsrfForm<MonthlyEmailForm>,
+) -> Response {
+    let who = match signed_in(&portal, &site, &jar).await {
+        Ok(who) => who,
+        Err(answer) => return *answer,
+    };
+    if !who.is_owner() {
+        return denied(&portal, &site, &who).await;
+    }
+    let Some(enabled) = form.enabled else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
+    let result = {
+        let Ok(mut db) = portal.pool.acquire().await else {
+            return failed("connection");
+        };
+        laftly_businesses::api::set_missed_cards_email(&mut db, who.acting(), enabled).await
+    };
+    match result {
+        Ok(()) => see_other(BUSINESS_HOME_ROUTE),
+        Err(BusinessesError::Refused) => denied(&portal, &site, &who).await,
+        Err(_) => failed("monthly email setting"),
+    }
+}

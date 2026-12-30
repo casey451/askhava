@@ -199,9 +199,24 @@ proptest! {
         for notes in NOTES {
             prop_assert_eq!(&quote(notes, low, low + extra), &clean);
         }
-        for (i, line) in injections(&FACTS).iter().enumerate() {
-            let notes = with(NOTES[i % NOTES.len()], line);
-            prop_assert_eq!(&quote(&notes, low, low + extra), &clean, "{}", line);
+        // Each price pair exercises the entire corpus. Parse in bounded batches, then
+        // compare in input order so shrinking still reports the first failing line.
+        let lines = injections(&FACTS);
+        let cases: Vec<_> = lines.iter().enumerate().collect();
+        let quotes = std::thread::scope(|scope| {
+            let workers: Vec<_> = cases.chunks(cases.len().div_ceil(3)).map(|batch| {
+                scope.spawn(move || {
+                    batch.iter().map(|&(i, line)| {
+                        let notes = with(NOTES[i % NOTES.len()], line);
+                        quote(&notes, low, low + extra)
+                    }).collect::<Vec<_>>()
+                })
+            }).collect();
+            workers.into_iter().flat_map(|w| w.join().expect("quote worker")).collect::<Vec<_>>()
+        });
+        prop_assert_eq!(quotes.len(), lines.len());
+        for (actual, line) in quotes.iter().zip(&lines) {
+            prop_assert_eq!(actual, &clean, "{}", line);
         }
     }
 }

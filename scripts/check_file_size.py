@@ -2,12 +2,8 @@
 
 Counts lines in every tracked product or tooling code file: `app/*/src/**/*.rs`, `app/*/static/**/*.ts`
 and the Python in `runner/`, `scripts/`, `stand_ins/`, `twin/`, `perf/` and `dev/`. A file may hold LIMIT lines.
-The files already over it are listed in CEILINGS with the most lines each may reach: its length when
-listed, rounded up to the next 50 with at least 20 to spare, so a line of wiring or a small fix still
-fits and a new feature goes into a new module. Test files are left out: a long list of cases reads
-top to bottom and has no parts to find.
-
-A file split below LIMIT leaves the list; the check fails until its entry goes, so it cannot grow back.
+Test files are left out: a long list of cases reads top to bottom and has no parts to find.
+All production and tooling modules now meet the same limit. CEILINGS stays empty (D-7726).
 This script is locked (kit/plan.lock), so raising a ceiling takes a plan change and a decision.
 Usage: python3 scripts/check_file_size.py [--root .] [--print-ceilings]
 """
@@ -24,65 +20,7 @@ LIMIT = 800
 STEP, SPARE = 50, 20
 CHECKED = re.compile(r"^(?:app/[^/]+/src/.+\.rs|app/[^/]+/static/.+\.ts|(?:runner|scripts|stand_ins|twin|dev|perf)/.+\.py)$")
 TESTS = re.compile(r"/tests/|/tests\.rs$|(?:^|/)test_[^/]+\.py$")
-CEILINGS: dict[str, int] = {
-    "app/adapters/src/payments.rs": 1550,
-    "app/adapters/src/sms.rs": 900,
-    "app/businesses/src/capability.rs": 900,
-    "app/businesses/src/notice_emails.rs": 900,
-    "app/businesses/src/signup.rs": 1050,
-    "app/calls/src/voice.rs": 900,
-    "app/core/src/tasks.rs": 850,
-    "app/intake/src/conversation.rs": 1050,
-    "app/intake/src/handlers.rs": 1150,
-    "app/intake/src/job_texts.rs": 1150,
-    "app/intake/src/matching.rs": 900,
-    "app/intake/src/models.rs": 1200,
-    "app/intake/src/replies.rs": 900,
-    "app/intake/src/routing.rs": 850,
-    "app/intake/src/rules.rs": 1050,
-    "app/intake/src/service.rs": 2050,
-    "app/intake/src/trade_rules.rs": 1850,
-    "app/intake/src/web_chat.rs": 2200,
-    "app/intake/src/web_dispatch.rs": 1450,
-    "app/messaging/src/business_notices.rs": 1000,
-    "app/messaging/src/models.rs": 1550,
-    "app/messaging/src/optout.rs": 1000,
-    "app/messaging/src/outbox_sender.rs": 850,
-    "app/payments/src/charge.rs": 900,
-    "app/payments/src/models.rs": 1000,
-    "app/payments/src/reconcile.rs": 1150,
-    "app/payments/src/refunds.rs": 900,
-    "app/payments/src/routes.rs": 1050,
-    "app/picks/src/service.rs": 1550,
-    "app/portals/src/business_actions.rs": 1450,
-    "app/portals/src/business_auth.rs": 1550,
-    "app/portals/src/business_portal.rs": 1250,
-    "app/portals/src/business_signup.rs": 1900,
-    "app/portals/src/data_download.rs": 1400,
-    "app/portals/src/help.rs": 850,
-    "app/portals/src/owner_auth.rs": 1050,
-    "app/portals/src/owner_portal.rs": 2000,
-    "app/portals/src/pick_flow.rs": 2150,
-    "app/privacy/src/business_contacts.rs": 900,
-    "app/recovery/src/backup.rs": 900,
-    "app/server/src/action_links.rs": 1750,
-    "app/server/src/business_portal.rs": 1600,
-    "app/server/src/business_signup.rs": 2550,
-    "app/server/src/chat_codes.rs": 1050,
-    "app/server/src/homeowner_portal.rs": 1600,
-    "app/server/src/inbound_text.rs": 1550,
-    "app/server/src/owner_portal.rs": 950,
-    "app/site/src/chat.rs": 1950,
-    "app/site/src/pages.rs": 1500,
-    "runner/__main__.py": 1550,
-    "runner/cycle.py": 3550,
-    "runner/github_env.py": 3500,
-    "scripts/check_catalog.py": 1150,
-    "scripts/gen_prompts.py": 850,
-    "scripts/validate_tasks.py": 1300,
-    "twin/app.py": 2000,
-    "twin/twin.py": 1300,
-}
+CEILINGS: dict[str, int] = {}
 
 
 def overflow_folders(owns: list[str]) -> dict[str, str]:
@@ -133,7 +71,9 @@ def main(argv: list[str] | None = None) -> int:
     found = problems(sizes, CEILINGS)
     for line in found:
         print(f"ERROR {line}")
-    print(f"file size: {len(sizes)} files checked, {len(CEILINGS)} over {LIMIT} lines, {len(found)} errors")
+    oversized = sum(lines > LIMIT for lines in sizes.values())
+    errors = "error" if len(found) == 1 else "errors"
+    print(f"file size: {len(sizes)} files checked, {oversized} over {LIMIT} lines, {len(found)} {errors}")
     return 1 if found else 0
 
 

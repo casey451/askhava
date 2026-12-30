@@ -15,9 +15,7 @@ use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use laftly_adapters::api::{IdempotencyKey, StorageDelete};
 use laftly_core::api::{Claimed, Clock, HandlerError, NewTask, Registry, enqueue};
-use laftly_ops::api::{
-    Actor, AuditEntry, Change, NewAlert, Severity, audit, help_requests_of_homeowner, raise_alert,
-};
+use laftly_ops::api::{Actor, AuditEntry, Change, DeleteAlert, audit, help_requests_of_homeowner};
 use secrecy::SecretString;
 use serde_json::json;
 use sqlx::types::Uuid;
@@ -47,6 +45,12 @@ const ALERT_FAILED: HandlerError =
     HandlerError("photo object delete failed and its alert was not stored");
 /// The High alert a photo object delete's last failed attempt raises (PRIV-009).
 pub const PHOTO_DELETE_FAILED_ALERT: &str = "privacy.photo_delete_failed";
+const DELETE_ALERT: DeleteAlert = DeleteAlert {
+    task_kind: PHOTO_DELETE_KIND,
+    alert_kind: PHOTO_DELETE_FAILED_ALERT,
+    attempts: DELETE_ATTEMPTS,
+    failure: ALERT_FAILED,
+};
 
 fn db_err(error: sqlx::Error) -> VaultError {
     laftly_core::api::database_failure(VaultError::Database)(error)
@@ -342,8 +346,9 @@ pub fn register_photo_deletes<S>(
     registry.register(PHOTO_DELETE_KIND, move |pool, task| {
         let (store, secret) = (Arc::clone(&store), secret.clone());
         async move {
-            let outcome = run_photo_delete(pool.clone(), (&*store, &secret), task.clone()).await;
-            alert_if_last(&pool, &task, outcome).await
+            let attempt = (task.id, task.attempts);
+            let outcome = run_photo_delete(pool.clone(), (&*store, &secret), task).await;
+            DELETE_ALERT.finish(&pool, attempt, outcome).await
         }
     });
     registry.register(ORPHAN_SWEEP_KIND, move |pool, task| {
@@ -357,32 +362,6 @@ pub fn register_photo_deletes<S>(
             sweep_orphans(&pool, &*store, &key, now).await.map(drop)
         }
     });
-}
-
-/// PRIV-009, OPS-001: store the terminal marker and High alert together.
-/// The task ID is the only recovery key. The object name never enters the alert.
-/// A competing delivery or sweep that finds a committed mark does nothing.
-///
-/// # Errors
-/// `ALERT_FAILED` leaves an unmarked dead task eligible for the next check.
-async fn store_delete_alert(db: &mut PgConnection, id: i64) -> Result<(), HandlerError> {
-    let mut tx = sqlx::Acquire::begin(db).await.map_err(|_| ALERT_FAILED)?;
-    let claimed = laftly_core::api::claim_task_alert(&mut tx, id, PHOTO_DELETE_KIND)
-        .await
-        .map_err(|_| ALERT_FAILED)?;
-    if !claimed {
-        return Ok(());
-    }
-    let alert = NewAlert {
-        kind: PHOTO_DELETE_FAILED_ALERT,
-        severity: Severity::High,
-        subject: None,
-    };
-    raise_alert(&mut tx, &alert)
-        .await
-        .map_err(|_| ALERT_FAILED)?;
-    // A failed alert rolls back the claim so the hourly check can retry it.
-    tx.commit().await.map_err(|_| ALERT_FAILED)
 }
 
 /// PRIV-007: clears contact `id`'s name, email, address and on-site contact, its email
@@ -483,38 +462,13 @@ pub async fn delete_my_data(
     Ok(DELETE_CONFIRMATION)
 }
 
-/// PRIV-009, OPS-001: a delete task that failed on its last attempt is dead-lettered and,
-/// its dedupe key kept, never queued again, so it raises one High [`PHOTO_DELETE_FAILED_ALERT`]
-/// (no subject: the payload names no job); `outcome` is returned unchanged.
-///
-/// # Errors
-/// `outcome`'s own error, or `ALERT_FAILED` when the alert could not be stored.
-async fn alert_if_last(
-    pool: &PgPool,
-    task: &Claimed,
-    outcome: Result<(), HandlerError>,
-) -> Result<(), HandlerError> {
-    if outcome.is_ok() || task.attempts < DELETE_ATTEMPTS {
-        return outcome;
-    }
-    let mut conn = pool.acquire().await.map_err(|_| ALERT_FAILED)?;
-    store_delete_alert(&mut conn, task.id).await?;
-    outcome
-}
-
 /// PRIV-009, OPS-004: retry only the High alert for unmarked dead photo deletes.
 /// The queue supplies task IDs, without reading any object names or retrying storage.
 ///
 /// # Errors
 /// A fixed handler error when the queue or alert store cannot be reached.
 pub async fn recover_photo_delete_alerts(db: &mut PgConnection) -> Result<(), HandlerError> {
-    let pending = laftly_core::api::pending_task_alerts(db, PHOTO_DELETE_KIND)
-        .await
-        .map_err(|_| ALERT_FAILED)?;
-    for (id, _) in pending {
-        store_delete_alert(db, id).await?;
-    }
-    Ok(())
+    DELETE_ALERT.recover(db).await
 }
 
 /// PRIV-009: one bounded lookup per page, then expected constant-time membership

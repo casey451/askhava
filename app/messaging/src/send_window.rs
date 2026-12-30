@@ -78,19 +78,44 @@ pub async fn send_window(
     contact: Uuid,
     now: Timestamp,
 ) -> Result<SendWindow, OutboxError> {
+    Ok(checked_window(db, vault, contact, now)
+        .await?
+        .unwrap_or(SendWindow::NotTextable))
+}
+
+/// INT-023: true only for a normalized number outside the area table with no suppression.
+/// A malformed number can never qualify. Like send_window, call outside a transaction.
+///
+/// # Errors
+/// [`OutboxError`] if the vault, listing or area table cannot be read.
+pub async fn outside_text_area(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    now: Timestamp,
+) -> Result<bool, OutboxError> {
+    Ok(checked_window(db, vault, contact, now).await? == Some(SendWindow::NotTextable))
+}
+
+async fn checked_window(
+    db: &mut PgConnection,
+    vault: &Vault,
+    contact: Uuid,
+    now: Timestamp,
+) -> Result<Option<SendWindow>, OutboxError> {
     let phone = phone_of(db, vault, contact).await?;
     let Ok(phone) = normalize_phone(phone.expose_secret()) else {
-        return Ok(SendWindow::NotTextable);
+        return Ok(None);
     };
     let digests = vault.blind_index(IndexPurpose::HomeownerPhone, &phone);
     if digests.is_empty() {
         return Err(OutboxError::Database);
     }
     if models::listing(db, &digests).await?.is_some() {
-        return Ok(SendWindow::OptedOut);
+        return Ok(Some(SendWindow::OptedOut));
     }
     let table = AreaCodes::embedded().map_err(|_| OutboxError::Template)?;
-    window(&table, &phone, now)
+    window(&table, &phone, now).map(Some)
 }
 
 /// Her phone from the vault under `messaging`'s send grant (PRIV-003, PRIV-004).

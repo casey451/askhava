@@ -214,6 +214,10 @@ pub struct Settings {
 /// a flag changes nothing. Each `LAFTLY_FLAG_*` key's default is its field's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OwnerFlagLimits {
+    /// FEE-033: percent below a fee step to review, 1 to 50.
+    pub edge_percent: u8,
+    /// FEE-033: minimum count among the last ten quotes, 1 to 10.
+    pub edge_count: u8,
     /// OPS-027: the active businesses a crowded trade has at least (5).
     pub crowded_businesses: u32,
     /// OPS-027: the median quotes per job a crowded trade reaches in a month (4).
@@ -233,6 +237,8 @@ pub struct OwnerFlagLimits {
 impl Default for OwnerFlagLimits {
     fn default() -> Self {
         Self {
+            edge_percent: 5,
+            edge_count: 3,
             crowded_businesses: 5,
             crowded_median_quotes: 4,
             no_or_other_percent: 30,

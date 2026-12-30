@@ -411,8 +411,19 @@ pub(super) fn owner_flags(
     raw: &mut HashMap<&'static str, String>,
 ) -> Result<OwnerFlagLimits, SettingsError> {
     let d = OwnerFlagLimits::default();
+    let mut bounded = |name, default: u8, max| {
+        let value = above_zero(raw, name, default.into())?;
+        u8::try_from(value)
+            .ok()
+            .filter(|n| *n <= max)
+            .ok_or(SettingsError::Invalid(name))
+    };
+    let edge_percent = bounded("LAFTLY_FLAG_EDGE_PERCENT", d.edge_percent, 50)?;
+    let edge_count = bounded("LAFTLY_FLAG_EDGE_COUNT", d.edge_count, 10)?;
     let mut key = |k: &'static str, default: u32| above_zero(raw, k, default);
     let limits = OwnerFlagLimits {
+        edge_percent,
+        edge_count,
         crowded_businesses: key("LAFTLY_FLAG_CROWDED_BUSINESSES", d.crowded_businesses)?,
         crowded_median_quotes: key("LAFTLY_FLAG_CROWDED_MEDIAN_QUOTES", d.crowded_median_quotes)?,
         no_or_other_percent: key("LAFTLY_FLAG_NO_OR_OTHER_PERCENT", d.no_or_other_percent)?,

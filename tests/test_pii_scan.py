@@ -229,13 +229,14 @@ def test_skipped_file_fails_unless_allow_listed(
 
 def test_twin_generator_literals_pass_only_in_their_own_file() -> None:
     line = "text += f\" I'm at 412 Palo Verde " + "Dr\"; phone = \"+1928" + "0000000\""
-    assert pii_scan.scan_text("twin/twin.py", line) == []
+    assert pii_scan.scan_text("twin/sim_people.py", line) == []
+    assert {rule for _, _, rule in pii_scan.scan_text("twin/twin.py", line)} == {"address", "phone"}
     assert {rule for _, _, rule in pii_scan.scan_text("twin/app.py", line)} == {"address", "phone"}
 
 
 def test_twin_file_still_flags_other_real_looking_data() -> None:
     line = "contact_phone = \"+1928" + "7001234\""
-    assert [rule for _, _, rule in pii_scan.scan_text("twin/twin.py", line)] == ["phone"]
+    assert [rule for _, _, rule in pii_scan.scan_text("twin/sim_people.py", line)] == ["phone"]
 
 
 def test_growing_log_stops_a_plan_change_past_nine_tenths_of_the_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

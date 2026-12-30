@@ -249,6 +249,7 @@ def test_every_merge_line_fixture_gives_the_same_state_and_outcomes_at_depth_1_a
         return real(state, env, cfg, now, open_only)
 
     monkeypatch.setattr(cycle, "_resolve_merges", twin)
+    monkeypatch.setattr("runner.cycle_train._resolve_merges", twin)
     params = inspect.signature(fn).parameters
     kwargs = {"tmp_path": tmp_path, "monkeypatch": monkeypatch, arg: value}
     fn(**{k: v for k, v in kwargs.items() if k in params})

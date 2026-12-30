@@ -23,7 +23,7 @@ struct Listed {
 }
 
 impl RefundList {
-    /// A partial page or an unknown state could hide a second live refund.
+    /// An incomplete page or an unknown state could hide a second live refund.
     fn one(self, intent: &str, (pick, cents): (&str, i64)) -> Result<StripeRefund, AdapterError> {
         if self.has_more || cents <= 0 {
             return Err(AdapterError::Decode);

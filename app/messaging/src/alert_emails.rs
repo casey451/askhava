@@ -233,9 +233,16 @@ pub fn alert_lines(alert: &PushAlert, percent: Option<i64>) -> (String, Vec<Stri
 pub fn daytime_lines(push: &DaytimePush) -> (String, Vec<String>) {
     let brand = short_name(Language::En);
     let mut lines = vec!["Still open, oldest first:".to_owned()];
-    lines.extend(push.alerts.iter().map(|a| match a.subject_id {
-        Some(id) => format!("{} (record {id})", a.kind),
-        None => a.kind.clone(),
+    lines.extend(push.alerts.iter().map(|a| {
+        let label = if a.kind == laftly_ops::api::NUMBER_RESTORED_ALERT {
+            "Twilio restored a suspended number. Check the texting switch on the owner home page."
+        } else {
+            a.kind.as_str()
+        };
+        match a.subject_id {
+            Some(id) => format!("{label} (record {id})"),
+            None => label.to_owned(),
+        }
     }));
     lines.extend(
         push.items

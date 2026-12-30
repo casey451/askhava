@@ -7,6 +7,8 @@
 //! Requirements: BIZ-038, CARD-019, CARD-020, CARD-023, PICK-024, PICK-033, PICK-040, PICK-051, PICK-057,
 //! PRIV-006, PRIV-014, PRIV-028, SEC-019, SEC-026, SEC-034, SEC-048.
 
+mod sample;
+
 use std::sync::Arc;
 
 use crate::business_portal::not_found;
@@ -40,6 +42,9 @@ use sqlx::{PgConnection, PgPool};
 
 /// The business job page of one job, by its number (or its UUID) (CARD-023, BIZ-038).
 pub const JOB_PAGE_ROUTE: &str = "/b/jobs/{j}";
+
+/// The sample pick page and its form submission for the same job.
+const SAMPLE_PICK_ROUTE: &str = "/b/jobs/{j}/sample-pick";
 
 /// PICK-051: the job page's "Withdraw your quote" form posts here, `{j}` the job number.
 pub const WITHDRAW_ROUTE: &str = "/b/jobs/{j}/withdraw";
@@ -109,6 +114,7 @@ pub fn routes(pool: PgPool, id_secret: Option<&SecretString>) -> Router {
     };
     Router::new()
         .route(JOB_PAGE_ROUTE, get(page))
+        .route(SAMPLE_PICK_ROUTE, get(sample::page).post(sample::submit))
         .route(WITHDRAW_ROUTE, post(withdraw))
         .route(QUOTE_ROUTE, post(open_quote_form))
         .route_layer(from_fn(note_request_site))
@@ -201,7 +207,7 @@ async fn find(
 }
 
 /// `GET` [`JOB_PAGE_ROUTE`] (CARD-023, PICK-024, SEC-019, SEC-026): the job page, or the 303 to
-/// the number's page or to the release view; it changes nothing but issuing photo links.
+/// the number's page or to the release view; it may issue photo links and note the sample offer.
 async fn page(
     State(served): State<Served>,
     Extension(site): Extension<Site>,
@@ -288,10 +294,15 @@ async fn shown(
     let page = page.with_later_photos(photos);
     let links = photo_links(served, db, &page).await;
     let confirm = confirm_path(db, who, job).await?;
-    let html = render(&page, (job, number), &links, (state, csrf, confirm))?;
+    let card = |sample| render(&page, (job, number), &links, (state, csrf, confirm, sample));
     Ok(Some(match notice {
-        None => Html(html).into_response(),
-        Some(line) => (StatusCode::CONFLICT, Html(with_notice(&html, line))).into_response(),
+        None => {
+            Html(laftly_portals::api::with_sample_offer(db, who, served.clock.now(), card).await?)
+                .into_response()
+        }
+        Some(line) => {
+            (StatusCode::CONFLICT, Html(with_notice(&card(false)?, line))).into_response()
+        }
     }))
 }
 
@@ -353,7 +364,7 @@ fn render(
     page: &JobPage,
     (job, number): (Uuid, i64),
     (photos, concept): &(Vec<String>, Option<String>),
-    (state, csrf, confirm): (OwnQuote, &str, Option<String>),
+    (state, csrf, confirm, sample): (OwnQuote, &str, Option<String>, bool),
 ) -> Result<String, &'static str> {
     let job_number = number.to_string();
     let quote = QUOTE_ROUTE.replace("{j}", &job_number);
@@ -369,6 +380,7 @@ fn render(
         withdraw_action: &withdraw,
         csrf,
         confirm: confirm.as_deref(),
+        sample,
     };
     let action = not_a_fit_action(job, JOB_PAGE_TOKEN);
     let choice = NotAFitChoice {

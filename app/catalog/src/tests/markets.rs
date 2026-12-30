@@ -92,6 +92,42 @@ fn td_int_37_phoenix_fixture_maps_its_towns() {
     assert_eq!(markets.towns().len(), 3);
 }
 
+/// INT-048: file order and ZIP order can differ, including across markets.
+#[test]
+fn zip_lookup_keeps_leading_zeros_and_the_market_of_each_town() {
+    let towns = "
+      - {code: west, name: West, zips: ['01234']}
+      - {code: east, name: East, zips: ['00002'], extra_zips: ['00001']}";
+    let second = market("second", "AZ", "America/Phoenix", towns);
+    let markets = parse_markets(&file(&[phoenix(), second])).expect("two markets");
+    let ordered = markets.towns();
+    assert_eq!(ordered.len(), 5);
+    assert_eq!(ordered[3].code, "west");
+    assert_eq!(ordered[4].code, "east");
+    assert_eq!(ordered[4].market, "second");
+    for (zip, position) in [("85257", 1), ("01234", 3), ("00002", 4), (" 00001\n", 4)] {
+        assert_eq!(markets.town_for_zip(zip).as_ref(), Some(&ordered[position]));
+    }
+    for missing in ["1234", "001234", "00003", "000 1", ""] {
+        assert_eq!(markets.town_for_zip(missing), None);
+    }
+}
+
+/// INT-048: a reviewed extra ZIP cannot repeat a regular ZIP in any market.
+#[test]
+fn extra_zips_share_the_same_uniqueness_check() {
+    for duplicate in ["01234", "85257"] {
+        let towns = format!(
+            "\n      - {{code: east, name: East, zips: ['01234'], extra_zips: ['{duplicate}']}}"
+        );
+        let second = market("second", "AZ", "America/Phoenix", &towns);
+        assert_eq!(
+            parse_markets(&file(&[phoenix(), second])),
+            Err(MarketRefused::ZipInTwoTowns)
+        );
+    }
+}
+
 /// TD-INT-37: the loader's refusals, each for its own reason.
 #[test]
 fn td_int_37_the_loader_refuses_bad_markets() {

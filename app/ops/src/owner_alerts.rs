@@ -3,7 +3,7 @@
 //! [`acknowledge_pushed_alert`] closes an alert and stops its clock toward safe mode. It refuses
 //! the text-delivery alert, which only better delivery closes. [`waiting_alerts`] lists the open
 //! ones that were never pushed. IDs, code names and times only, never a contact detail.
-//! Requirements: OPS-001, OPS-025, OPS-029, OPS-035, OPS-052, PRIV-006.
+//! Requirements: INT-023, OPS-032, OPS-001, OPS-025, OPS-029, OPS-035, OPS-052, PRIV-006.
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -208,4 +208,42 @@ pub async fn acknowledge_pushed_alert(
         .await
         .map_err(database_failure(OpsError::Database))?;
     Ok(true)
+}
+
+/// INT-023, OPS-032: put an existing open call-back in the daytime summary without
+/// opening a second alert or reopening a completed one. Keep the original alert ID.
+///
+/// # Errors
+/// [`OpsError::Database`] if either the change or its audit fails.
+pub async fn promote_call_back(db: &mut PgConnection, request: Uuid) -> Result<bool, OpsError> {
+    let mut tx = db
+        .begin()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
+    let id = sqlx::query_scalar!(
+        "UPDATE ops.alert SET kind = 'intake.call_back_urgent'
+         WHERE kind = 'intake.call_back' AND subject_kind = 'intake.conversation'
+         AND subject_id = $1 AND resolved_at IS NULL RETURNING id",
+        request
+    )
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(database_failure(OpsError::Database))?;
+    if let Some(id) = id {
+        crate::api::audit(
+            &mut tx,
+            &AuditEntry {
+                actor: Actor::System,
+                action: "ops.call_back_urgent",
+                subject_kind: "ops.alert",
+                subject_id: id,
+                change: Change::Action,
+            },
+        )
+        .await?;
+    }
+    tx.commit()
+        .await
+        .map_err(database_failure(OpsError::Database))?;
+    Ok(id.is_some())
 }

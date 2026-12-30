@@ -459,7 +459,7 @@ def test_keeper_armed_writes_through_update_state(monkeypatch: Any) -> None:
             seen.append(transform(state()))
             return seen[-1]
 
-    monkeypatch.setattr(entry, "now_utc", lambda: NOW)
+    monkeypatch.setattr("runner.cli_operations.now_utc", lambda: NOW)
     assert entry.keeper_armed(65, Env()) == "keeper_armed: 65 minutes"  # type: ignore[arg-type]  # reason: a fake env
     assert seen[0]["keeper"]["next_wake_at"] == at(65)
     assert entry.parse_args(["--keeper-armed", "20"]).keeper_armed == 20
@@ -544,7 +544,7 @@ def test_the_warm_up_prepares_the_smoke_tree_as_the_smoke_does_and_only_compiles
     assert env.warm_smoke().endswith(", nothing new to cache"), "an instant build (a head already built) is not saved"
     assert not (tmp_path / "target" / ge.SMOKE_RAN).exists(), "no fresh multi-GB entry from an idle job (D-2007 review)"
     calls.clear(), built.clear(), env.log.clear()
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     line = env.warm_smoke()
     assert line.endswith(", cache marked for saving")
     assert line.startswith(f"smoke warm-up on {'e' * 12}: toolchain exit 0, clippy exit 1, build exit 0, test exit 0; ")
@@ -564,7 +564,7 @@ def test_a_warm_up_whose_cargo_commands_all_fail_leaves_no_marker(monkeypatch: A
     from runner import github_env as ge
 
     env, _, built = _warm_env(tmp_path, monkeypatch, red=("clippy", "build", "test"))
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     assert env.warm_smoke().endswith(", nothing new to cache") and len(built) == 4
     assert not (tmp_path / "target" / ge.SMOKE_RAN).exists()
 
@@ -573,7 +573,7 @@ def test_a_warm_up_that_outruns_its_budget_stops_and_still_cleans_up(monkeypatch
     from runner import github_env as ge
 
     env, _, built = _warm_env(tmp_path, monkeypatch, fail_at="build", red=("clippy", "test"))
-    monkeypatch.setattr(ge, "WARM_SAVE_SECONDS", 0)
+    monkeypatch.setattr("runner.github_smoke.WARM_SAVE_SECONDS", 0)
     line = env.warm_smoke()
     assert f"clippy exit 1, build timed out (budget {ge.WARM_TIMEOUT} s);" in line
     assert [b[0][1] for b in built] == ["toolchain", "clippy", "build"], "no command after the one that timed out"

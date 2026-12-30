@@ -36,7 +36,9 @@ function siteRoutes(text: string): string[] {
     .flatMap(([path, rest]) => (path.startsWith("unread") || /\bget\(/.test(rest) ? [path] : []));
   return [...new Set([...read, ...(missed === 0 ? [] : [`unread: ${String(missed)} .route( calls missed`])])];
 }
-const SITE_ROUTES = siteRoutes(readdirSync(SITE_SRC).filter((f) => f.endsWith(".rs")).map((f) => readFileSync(join(SITE_SRC, f), "utf8")).join("\n"));
+const SITE_ROUTES = siteRoutes(readdirSync(SITE_SRC, { recursive: true, encoding: "utf8" })
+  .filter((f) => f.endsWith(".rs"))
+  .map((f) => readFileSync(join(SITE_SRC, f), "utf8")).join("\n"));
 
 /** Runs before the page's own code (D-5864): records each CSS animation and transition as it starts. */
 function recordMotion(): void {

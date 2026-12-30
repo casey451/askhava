@@ -1,6 +1,6 @@
-//! Not connected yet: flags a business whose prices often sit just under a fee step.
+//! Flags a business whose prices often sit just under a fee step.
 //!
-//! Nothing calls [`tier_edge_flag`] (see `docs/status.md`). It is a pure rule over the business's
+//! The owner review uses [`tier_edge_flag`], a pure rule over the business's
 //! recent fee bases, newest first, and a [`TierEdgeRule`]. A flag is for the owner's eyes only: it
 //! must never change a fee, a pick or a business, or be sent to the business.
 //! Requirements: FEE-005, FEE-033.
@@ -78,7 +78,7 @@ pub enum TierEdgeFlag {
     },
 }
 
-/// Not connected yet (see `docs/status.md`). The flag for a business whose bases, newest first, are
+/// The flag for a business whose bases, newest first, are
 /// `bases`; only the first [`LAST_BASES`] count. A flag only: no automatic action and nothing sent
 /// to the business (FEE-033).
 #[must_use]

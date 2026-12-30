@@ -32,6 +32,7 @@ pub use crate::alerts::{
 pub use crate::audit_attempts::audit_attempt;
 pub use crate::audit_subjects::{AuditSubject, audit_count, audit_subjects, audited_ids};
 pub use crate::contact_records::contact_has_help_or_alert;
+pub use crate::delete_alert::DeleteAlert;
 pub use crate::digest_rows::{
     DigestAlert, DigestRow, StatusChangeRow, TradeActive, digest_alerts, digest_opened,
     digest_reminded, digest_sent, latest_digest, system_moved_to, system_status_changes,
@@ -50,7 +51,7 @@ pub use crate::models::{
 };
 pub use crate::owner_alerts::{
     AlertSubject, OWNER_ACK_ACTION, PushedAlert, acknowledge_pushed_alert, alert_raised_at,
-    alert_subject, pushed_alerts,
+    alert_subject, promote_call_back, pushed_alerts,
 };
 pub use crate::owner_alerts::{WAITING_ALERTS_MAX, WaitingAlert, waiting_alerts};
 pub use crate::safe_mode::{

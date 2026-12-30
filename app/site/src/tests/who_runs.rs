@@ -132,3 +132,39 @@ async fn td_web_10_record_link_and_license_follow_their_settings(pool: PgPool) {
         }
     }
 }
+
+/// WEB-022: both languages on Help use the same optional public facts as the home pages.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn bilingual_help_uses_the_configured_business_facts(pool: PgPool) {
+    use crate::pages::help_routes_with;
+    use laftly_core::api::Environment;
+    for set in [true, false] {
+        let app = help_routes_with(pool.clone(), Environment::Dev, &pages(set));
+        let request = Request::get("/help").body(Body::empty()).expect("request");
+        let reply = app.oneshot(request).await.expect("help");
+        assert_eq!(reply.status(), StatusCode::OK);
+        let body = to_bytes(reply.into_body(), 1 << 21).await.expect("body");
+        let html = String::from_utf8(body.to_vec()).expect("utf-8");
+        assert!(html.contains("no es contratista"));
+        assert!(html.contains("ha revisado esta traducción"));
+        assert!(html.contains(r#"class="section who" lang="es""#));
+        for (heading, work, warning) in [
+            (
+                "Who runs ",
+                "full-time day job",
+                "or someone hurt or trapped",
+            ),
+            (
+                "Quién opera ",
+                "trabajo de tiempo completo",
+                "o a alguien herido o atrapado",
+            ),
+        ] {
+            let section = block(&html, heading).split("</section>").next().unwrap();
+            assert!(section.contains(work) && section.contains(warning));
+            assert_eq!(section.contains(RECORD_URL), set);
+            assert_eq!(section.contains(LICENSE), set);
+            assert_no_personal_line(section, "/help");
+        }
+    }
+}

@@ -727,7 +727,7 @@ pub async fn mark_push_item_done(
 /// The audit action of a change to the owner's away date (OPS-026).
 pub const AWAY_SET_ACTION: &str = "ops.away_set";
 
-/// Not connected yet: no page sets this date (see `docs/status.md`). Stores the date the owner is
+/// The settings page stores the date the owner is
 /// away until (`None` when they are back) at `at`, with one audit row, in one transaction; it
 /// changes no timer. The HELP reply already reads it (OPS-026).
 ///

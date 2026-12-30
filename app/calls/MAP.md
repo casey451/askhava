@@ -26,3 +26,4 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/voice/placement.rs`: Records that a safety call was dialed, and repairs a missing audit row without calling again.
 - `src/whos_calling.rs`: Texts the homeowner which business will call, and from what number.
 - `src/tests/`: unit tests (2 files).
+- `src/voice/safety_calls.rs`: Places safety calls and records their outcomes.

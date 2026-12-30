@@ -74,7 +74,7 @@ const ALLOWED: &[Allowed] = &[
         "a stored job ID that does not parse as a UUID is skipped; no read fails there",
     ),
     (
-        "portals/src/pick_flow.rs",
+        "portals/src/pick_flow/codes.rs",
         "unwrap-or-none",
         1,
         "worded: which channel her last code took only chooses the page's words; a failed read is \
@@ -88,7 +88,7 @@ const ALLOWED: &[Allowed] = &[
          the read of the keys itself returns its error",
     ),
     (
-        "server/src/business_signup.rs",
+        "server/src/business_signup/identity.rs",
         "ok-question-question",
         2,
         "the sign-up done page's facts: None (a failed read or no row) shows the failure page, \

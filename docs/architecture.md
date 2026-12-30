@@ -65,7 +65,7 @@ Dockerfile           builds the browser scripts, then both binaries; the final i
                      and adds PostgreSQL 16's client tools for the nightly export; no compiler, Node or source code
 .sqlx/               generated query data, so a build needs no database; `Ci` fails when it is stale
 rust-toolchain.toml  the pinned Rust release (section 11)
-clippy.toml          the lint limits: 50 lines a function, 4 levels of nesting
+clippy.toml          50 lines per function, 4 levels of nesting. scripts/check_file_size.py limits modules to 800 lines (D-7726). A floored file and its total with production submodules must both meet the threshold (D-7727).
 deny.toml            library policy: allowed licenses, crates.io only, known advisories (SEC-021, SEC-045)
 app/
   server/            the web layer: joins every module; the only crate that may depend on all of them
@@ -305,6 +305,7 @@ Every HTTP route the `web` process serves or plans to serve, one row per method 
 | GET | /healthz | server | yes |
 | GET | /b | portals | yes |
 | POST | /b/open-cards | portals | yes |
+| POST | /b/missed-cards-email | portals | yes |
 | POST | /b/review-links | portals | yes |
 | GET | /b/picks/{pick} | portals | yes |
 | GET | /b/billing | portals | yes |
@@ -322,6 +323,8 @@ Every HTTP route the `web` process serves or plans to serve, one row per method 
 | GET | /b/picks/{pick}/cant-take | portals | yes |
 | POST | /b/picks/{pick}/cant-take | portals | yes |
 | GET | /b/jobs/{j} | portals | yes |
+| GET | /b/jobs/{j}/sample-pick | portals | yes |
+| POST | /b/jobs/{j}/sample-pick | portals | yes |
 | GET | /b/sign-in | portals | yes |
 | POST | /b/sign-in | portals | yes |
 | GET | /b/sign-in/{token} | portals | yes |
@@ -363,6 +366,7 @@ Every HTTP route the `web` process serves or plans to serve, one row per method 
 | POST | /owner/sign-out-everywhere | portals | yes |
 | GET | /owner/home | server | yes |
 | GET | /owner/settings | server | yes |
+| POST | /owner/away | server | yes |
 | POST | /owner/pause | server | yes |
 | POST | /owner/fee-mode | server | yes |
 | POST | /owner/category | server | yes |

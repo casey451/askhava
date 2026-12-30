@@ -497,3 +497,80 @@ async fn heard_and_timers(db: &mut Db, inbox: Uuid, job: Uuid) -> (i64, i64) {
     .bind(job.to_string())
     .fetch_one(&mut **db).await.expect("heard markers and job timers")
 }
+
+/// INT-023: a change in urgency keeps the alert ID and the original start for the deadline.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn today_promotes_one_existing_callback(mut db: Db) {
+    use laftly_intake::api::{Trade, answer_how_soon};
+    let at = az("02T10:00:00");
+    let (id, _) = request(&mut db, 0x8909, at).await;
+    let first = queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+        .await
+        .unwrap();
+    assert!(first.raised && !first.urgent);
+    let sql = "SELECT id FROM ops.alert WHERE subject_id=$1 AND resolved_at IS NULL";
+    let before: Uuid = sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_one(&mut *db)
+        .await
+        .unwrap();
+    let msg = text(0x8909, "1", az("02T11:00:00"));
+    let trade = Trade {
+        category: "plumbing_repair",
+        town: "lake_havasu_city",
+        label: "Plumbing",
+    };
+    answer_how_soon(&mut db, &secret(), (&msg, id), &trade, Settings::default())
+        .await
+        .unwrap();
+    let again = queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+        .await
+        .unwrap();
+    assert!(!again.raised && again.urgent);
+    assert_eq!(again.due, az("03T10:00:00"));
+    let after: Vec<Uuid> = sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_all(&mut *db)
+        .await
+        .unwrap();
+    assert_eq!(after, [before]);
+    assert_eq!(alerts(&mut db, id).await, [CALL_BACK_URGENT_ALERT]);
+}
+
+/// INT-023: a later emergency keyword promotes only a still-open alert, once.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn later_hazard_preserves_the_callback_id_and_resolution(mut db: Db) {
+    for (contact, resolved) in [(0x8940, false), (0x8941, true)] {
+        let at = az("02T10:00:00");
+        let (id, _) = request(&mut db, contact, at).await;
+        queue_call_back(&mut db, id, at, CALL_BACK_DAYS)
+            .await
+            .unwrap();
+        let original: Uuid = sqlx::query_scalar("SELECT id FROM ops.alert WHERE subject_id=$1")
+            .bind(id)
+            .fetch_one(&mut *db)
+            .await
+            .unwrap();
+        if resolved {
+            sqlx::query("UPDATE ops.alert SET resolved_at=now() WHERE id=$1")
+                .bind(original)
+                .execute(&mut *db)
+                .await
+                .unwrap();
+        }
+        for t in ["02T10:05:00", "02T10:06:00"] {
+            let gas = text(contact, "now I smell gas", az(t));
+            receive_text(&mut db, &secret(), &gas, Settings::default())
+                .await
+                .unwrap();
+        }
+        let rows:Vec<(Uuid,String,bool)> = sqlx::query_as("SELECT id,kind,resolved_at IS NOT NULL FROM ops.alert WHERE subject_id=$1 AND kind LIKE 'intake.call_back%'")
+            .bind(id).fetch_all(&mut *db).await.unwrap();
+        let kind = if resolved {
+            CALL_BACK_ALERT
+        } else {
+            CALL_BACK_URGENT_ALERT
+        };
+        assert_eq!(rows, [(original, kind.to_owned(), resolved)]);
+    }
+}

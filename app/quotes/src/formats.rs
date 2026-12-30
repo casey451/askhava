@@ -126,6 +126,13 @@ impl std::fmt::Debug for PriceFields {
 /// A price field the form names when it is missing or unreadable (A11Y-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PriceProblem {
+    /// LIC-025: the business has to certify the entire job.
+    Certification,
+    /// LIC-019: the top of the price reaches the handyman limit.
+    HandymanLimit {
+        /// A range points to its high end, a firm price to its amount.
+        range: bool,
+    },
     /// The price (or visit fee) is missing or not an amount.
     Amount,
     /// A range's low or high is missing or not an amount; which end the form points at.
@@ -179,9 +186,10 @@ impl PriceProblem {
     #[must_use]
     pub const fn field(self) -> &'static str {
         match self {
-            Self::Amount => "amount",
+            Self::Certification => "certified",
+            Self::HandymanLimit { range: false } | Self::Amount => "amount",
             Self::Range(RangeEnd::Low) => "low",
-            Self::Range(RangeEnd::High) => "high",
+            Self::HandymanLimit { range: true } | Self::Range(RangeEnd::High) => "high",
             Self::Per => "per",
             Self::Schedule => "schedule",
             Self::Tiers { package, part } => {
@@ -203,6 +211,8 @@ impl PriceProblem {
     #[must_use]
     pub const fn message(self) -> &'static str {
         match self {
+            Self::Certification => crate::intake::HANDYMAN_CERTIFY,
+            Self::HandymanLimit { .. } => crate::intake::HANDYMAN_LIMIT,
             Self::Amount => "Enter your price in dollars, like 250 or 250.00.",
             Self::Range(_) => "Enter a low and a high price in dollars.",
             Self::Per => {

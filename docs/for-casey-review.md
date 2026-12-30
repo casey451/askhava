@@ -2181,7 +2181,7 @@ One thing for you: the test branch, `claude/spike-rust-ci`, couldn't be deleted 
 - **Receipts.** Every charge gets an Ask Hava receipt email: "Ask Hava introduction service, job 1042: $25.00.", "Tax included.", a line saying Stripe also emails its own receipt, and a "Why was I charged?" link. It goes to the business owner and every "Confirm and billing" member. If a business has nobody to send it to, you get one alert instead of a lost receipt.
 - **The page.** It shows the job number, the quote, the fee and its job size, how the fee basis was set and the refund rules. For a repeating job it says the basis is 4 months of the regular price, and when the $75 cap set the fee it says so instead of claiming the bigger job size.
 - **Not connected yet (later tasks).** The parts are built and tested, but nothing sends a receipt yet: the step that queues it after a successful charge belongs in the payments charge code (T132 or T191), and the email step needs Ask Hava LLC's postal-address setting before it can be switched on. Until then no receipt goes. The page also waits on business sign-in.
-- **Just-under-a-tier flag (FEE-033).** The rule is built: at least 3 of a business's last 10 quotes within 5% under $500 or $1,500 flags it for your monthly review, with no automatic action and nothing sent to the business. It is not connected yet: the fee basis of each pick isn't stored, and the owner-portal line, its two settings and the step that runs it are a later task's. Until then nothing is flagged.
+- **Just-under-a-tier flag (FEE-033).** The monthly review on `/owner/digest` flags a business when at least 3 of its last 10 confirmed quotes are within 5% below $500 or $1,500. It shows how many prices could be checked. An unchosen package or a visit with no fee basis takes one of the ten places without adding to the count. Nothing changes a charge or notifies the business. The two settings are `LAFTLY_FLAG_EDGE_COUNT` and `LAFTLY_FLAG_EDGE_PERCENT`.
 - **Not tested here.** That Stripe's own receipt also goes out is a Stripe Dashboard setting, so this build checks only that our receipt says it comes; the Stripe test is a later task's (T132).
 - **You can veto** the "one alert, no email" choice for a business with no billing contact. Reply on an owner issue.
 
@@ -4263,3 +4263,20 @@ A Google or Yelp link with more than three layers of encoding is refused even if
 ## Interrupted payment checks and quote updates (D-7715, December 28, 2026)
 
 The nightly comparison can resume after a long listing without starting over. The prices and refund rules stay the same. The quote page now announces edits and explains that customers choose a package on the page after getting a link by text.
+
+- D-7718 (December 29, 2026). Please review the full-job certification beside the handyman price. The existing under-$1,000 rule still applies to the entire handyman category. T687 expects higher limits for licensed businesses in that category. Should the category rule change?
+- D-7720. The away setting accepts today or later in Arizona. Clear the field and save to end the notice early. The page still shows the last saved date after it expires.
+
+## File limits and reconciliation (D-7726)
+
+All checked modules now have the same 800-line limit. Only queued migration numbers moved. The ledger index allows refunds and reversals to share a Stripe ID. Its two-second timeout limits how long it waits for the lock. Once it holds that lock, writes wait until the index finishes. Check the write window on a representative ledger before deploying.
+
+## Pre-build review (D-7727)
+
+The three missing documents were already in the archive. The checks now follow the moves. Each file with a coverage minimum must still meet it on its own. Its combined coverage with extracted production code must meet the same minimum. The four moved mutation targets are located again. Their actual mutation runs and instrumented coverage measurements remain for CI.
+
+The local PostgreSQL 16 test runtime lacked LLVM 19. The role-query test passed with JIT disabled for that connection. The test environment maintainer should provide the matching LLVM runtime or document JIT-off connections for that fixture. No shared database settings changed.
+
+## Lint tools (D-7729, December 29, 2026)
+
+The four integration drafts now use minimatch 11.0.25 for linting. The earlier version failed the npm check. The update keeps the existing packages, licenses and audit rules. It does not affect customer requests or the production image.

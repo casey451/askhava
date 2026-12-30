@@ -1,6 +1,6 @@
 # Where Laftly stands
 
-December 27, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
+December 29, 2026. For an engineer who has never seen this project. This page says what works, what does not, and what nobody has tried. It is updated when one of those changes.
 
 **In one paragraph.** Laftly is unfinished and has never been live. There are no customers, no vendor accounts and no server. The code runs on one computer against fake versions of every outside service (`make demo` shows it with fake people in it; see "See it running" in the [README](../README.md)). The main journeys work there from start to finish and are covered by automated tests. Some finished parts are not connected to anything yet, a few promises on the pages are ahead of the code, and nothing has met a real vendor.
 
@@ -12,13 +12,13 @@ Each line is covered by automated tests on a real PostgreSQL database. The six a
 - **Matching and quoting †.** Businesses that do the work, serve the town and hold a suitable license get a job card by email. Their quotes appear on the homeowner's private page in the order they arrive.
 - **Picking and paying †.** The homeowner picks with a code. The business confirms and pays $25, $75 or $199 by card, or nothing where a rule makes the job free. Only then does it get the homeowner's first name and job address.
 - **After the pick.** Masked calls, reminders, a backup pick when a business does not answer, a check-in, private feedback, disputes, and automatic refunds when a homeowner can't be reached or cancels before talking to the business. When texting is unavailable, the check-in can go by email if the homeowner provided a contact email and Laftly has a checked mailing address.
-- **Business sign-up and portal †.** License check against the state list, identity code, terms, job types, billing and statements. The team page can change or remove a member, but nothing can add one, so today a team is the business's owner alone.
-- **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
+- **Business sign-up and portal †.** License check against the state list, identity code, terms, job types, billing and statements. Owners and billing members can change job types from the business home page. The owner can also stop and restart the monthly email about missed jobs. The team page can change or remove a member, but nothing can add one, so today a team is the business's owner alone.
+- **Owner portal †.** Two-step sign-in, passkeys, alerts, pause switches, refunds, help requests, money, scorecard, audit log. The owner can set or clear a return date for HELP replies and the business portal without moving deadlines. Recording a number restoration adds a notice to the daytime summary. Texting stays off until the owner switches it on. The monthly review shows businesses with repeated prices just below a fee step and how many quotes could be checked. The figures for how fast businesses respond stay empty, and delivered and bounced email counts stay at zero.
 - **When things break †.** Laftly can retry a failed text by email. It checks for an earlier charge before trying a payment again. Safe mode pauses charges until the owner looks.
 - **Texting rules.** Consent text first, opt-out words in English and Spanish, and quiet hours in both Arizona time and the phone's own time zone.
 - **Safety replies.** A message about gas, smoke or fire, a carbon monoxide or smoke alarm, or an electrical danger gets safety advice before anything else. A message that says a person or pet is hurt or trapped gets a "call 911" reply, whatever the trade. It reads for known ways to say it, so it can miss an unusual one. Sudden illness, such as a heart attack, is not covered. While texting is paused, the owner gets an alert, and the person gets the message by email when one is on file; otherwise they go on the owner's call list. A 911 text sent more than 5 minutes late also alerts the owner.
 - **Backup and restore.** An encrypted nightly export and a restore, proven by an automated test on one computer.
-- **The site.** Public, legal and help pages. Automated accessibility checks open every page address at three widths.
+- **The site.** Public, legal and help pages. Help shows who runs the service in English and Spanish. Automated accessibility checks open every page address at three widths.
 
 ## Built and tested, but not connected yet
 
@@ -45,7 +45,6 @@ Nothing in the running product calls these. The last column is the queued build 
 | Marking a business email address that bounces, and an extra hour to confirm when every pick email bounced | `receive_email_event` in `app/messaging/src/email/webhooks.rs`, `mark_returned` in `app/businesses/src/email_verification.rs`, `bounce_grace` in `app/picks/src/confirm.rs` | T659, not the extra hour |
 | Stopping after-hours emergency cards to a business that ignores them, and its sign-up link to turn them on | `suspend_after_hours` in `app/businesses/src/emergency_switch.rs`, `held_back_link` in `app/portals/src/emergency_switch_page.rs` | T678, not the link |
 | A business's own quiet times | `set_own_hours` in `app/businesses/src/service.rs` | T735 |
-| Changing job types after sign-up (the page works at `/b/job-types`, but no page links to it) | `app/portals/src/job_types_page.rs` | none yet |
 | Telling a business that its sign-up is still under review | `review_due`, `review_told` in `app/businesses/src/signup.rs` | none yet |
 | Codes that show which flyer or partner sent someone (every link counts as "web") | `register_source_code` in `app/businesses/src/source_codes.rs` | T981, T569 |
 | Mailed letters with an identity code | `LobLetters` in `app/adapters/src/letters.rs` | T133, the vendor link only |
@@ -98,6 +97,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 - Web chat records SEND immediately. The page waits about three seconds for a business count before falling back to an acknowledgment. A later count can appear on the next turn.
 - For web-only picks, the private chat shows the caller and callback number on the next turn while the masked line is active. The number stays out of conversation history.
 - If several jobs could match a no-quote reply, a single digit cannot select one. A homeowner can still close a specific request with CLOSE and its number.
+- A handyman must check the full-job certification on the quote form. A construction quote of $1,000 or more comes back with the limit by the price. The current license map lists R-61 and R-62 only under handyman work, where D-035 already sets the lower limit. T687 needs a decision before its higher thresholds can apply.
 - A business reviews a price-dependent fee before sending a quote. A change to the displayed fee or its basis requires another review. A firm price with no trip fee no longer implies an on-site estimate.
 - A later request in the same trade can open a second job. At the two-hour mark, Laftly checks how many words match the earlier description. Fewer than half starts a new job, even if the homeowner meant the same problem (INT-009, INT-010).
 - If a business enters a texting number already in use, the general error protects the other business’s privacy (D-7682).
@@ -136,7 +136,7 @@ The words below are on draft pages. Each must be made true, or changed, before a
 Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, December 25, 2026. The build is paused, and only the owner restarts it.
 
 - **118 of the 1,019 tasks in `kit/tasks.json` were not done on that date.** On December 27, 40 more were added for contact sharing and accounts (D-7705, D-7706) and one (T403) was retired. The timing calculation and the full overload exercise then became separate tasks (T297 and T1071, D-7709). Of the 118, 51 build or connect parts of the product. The rest are tests and tools, documents, clean-up and approvals.
-- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 11 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
+- **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 7 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
 - **Test site.** The owner opens test accounts (T127). Connect vendors in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1070), and test the main journeys and a restore on the hosted site (T135 to T139).
 - **Simulated failures.** After the readiness review (T242), the owner decides whether to proceed (T243). Build the simulation tools and test payments (T234 and T235), then run three rounds of simulated failures (T237 to T239).
@@ -145,18 +145,13 @@ Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, Dec
 
 The cost of finishing is not recorded anywhere here.
 
-These 11 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: many "none yet" rows above belong to other requirements, and nobody has matched them to the count.
+These 6 requirements count as complete, but part of each is missing from the running product. No unfinished task names any of them yet. There may be more: many "none yet" rows above belong to other requirements, and nobody has matched them to the count.
 
 | Requirement | What is missing |
 |---|---|
-| INT-023 | A call-back alert for a homeowner who can't be texted at all and left no email, for example after opting out (`queue_call_back`). A text that fails three times with no email on file does raise one. |
-| OPS-026 | A way for the owner to set the "away until" date (`set_away_until`). The HELP reply and the business portal would show it. |
-| OPS-032 | The line in the owner's daily push that says Twilio restored a suspended number. Nothing raises that alert. |
-| FEE-033 | The owner's flag for a business whose prices often sit just under a fee step (`tier_edge_flag`). |
+| INT-023 | A new text request outside the area table now queues a check at once. With consent, no opt-out and no email, it raises one call-back alert. Card approval and the first quote check again. A later urgent answer moves an open alert into the daytime summary. The 24-hour guarantee across all delivery failures still needs a hosted drill. |
 | BIZ-026 | The "We see your updated record" message. The sign-up does restart when the license record changes. |
 | BIZ-031 | The one email saying requests in a trade have started (`claim_launch_notice`). The sign-up page promises it. |
-| BIZ-042 | The "Send a sample pick" step and its question "Did your phone alert you?", and noticing an emailed OK (`sample_pick_on_open`, `record_ok_reply`). |
-| BIZ-044 | A switch in the portal to turn the monthly missed-jobs email off (`set_missed_cards_email`). |
+| BIZ-042 | Noticing an emailed OK (`record_ok_reply`). The sample pick step is on the first real job card. |
 | BIZ-048 | Sending the advertising email to businesses that asked, and the link that stops it (`recruiting_email`, `stop_recruiting`). |
 | CALL-012 | A way for a business to unlink one phone (`unlink_phone`). Removing a team member does unlink theirs. |
-| WEB-022 | The full "Who runs Laftly" section in English and Spanish on the help page. The page has a shorter note in English. |

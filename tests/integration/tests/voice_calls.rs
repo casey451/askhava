@@ -268,7 +268,7 @@ fn td_call_06_no_route_lets_a_business_text_a_homeowner() {
     }
     let route = read("app/server/src/inbound_text.rs");
     assert!(route.contains("Some(id) => Ok((id, Relation::Business))"));
-    for file in ["service.rs", "optout.rs", "api.rs"] {
+    for file in ["service.rs", "optout.rs", "optout/followup.rs", "api.rs"] {
         assert!(!read(&format!("app/messaging/src/{file}")).contains("PoolNumber"));
     }
 }

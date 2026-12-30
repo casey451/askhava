@@ -247,9 +247,9 @@ impl Kit {
 
 /// The task's stand-in keys; `broken` storage cannot write, so every store fails.
 fn picture_keys(test: &str, broken: bool) -> Arc<PictureKeys<StandIn>> {
-    let root = std::env::temp_dir().join(format!("laftly-t675-{test}-{}", std::process::id()));
-    let _fresh = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).expect("temporary directory");
+    // Parallel journeys can reuse the same phone suffix in this process.
+    let root = std::env::temp_dir().join(format!("laftly-t675-{test}-{}", Uuid::new_v4()));
+    std::fs::create_dir(&root).expect("unique temporary directory");
     let store = if broken {
         std::fs::write(root.join("file"), b"x").expect("a file");
         root.join("file").join("under")
@@ -268,6 +268,20 @@ fn picture_keys(test: &str, broken: bool) -> Arc<PictureKeys<StandIn>> {
         source,
         secret: secret(),
     })
+}
+
+/// Multiple no-quote journeys reuse the same phone suffix in one process.
+#[test]
+fn same_suffix_keeps_each_picture_store_alive() {
+    let first = picture_keys("shared", false);
+    let marker = first.source._dir.0.join("marker");
+    std::fs::write(&marker, b"first").expect("first store");
+    let other = picture_keys("shared", false);
+    assert!(marker.is_file(), "creating another store erased the first");
+    drop(other);
+    assert!(marker.is_file(), "dropping another store erased the first");
+    drop(first);
+    assert!(!marker.exists(), "the owner must remove its own store");
 }
 
 /// An active, welcomed fake business serving the town and ticking `trade`'s `job_type`.

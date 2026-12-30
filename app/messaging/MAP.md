@@ -8,6 +8,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/api.rs`: Lists everything other crates may call in `laftly-messaging`.
 - `src/business_eligibility.rs`: Stores the texting provider's written answer on whether businesses may be texted.
 - `src/business_notices.rs`: Sends a business its notices, by email or text as each person chose.
+- `src/business_notices/render.rs`: Renders business notices and their subject lines.
 - `src/checkin_email.rs`: Not connected yet: writes the day-3 and day-14 check-ins as an email with answer buttons.
 - `src/consent_alerts.rs`: Measures each week's opt-out rate and alerts the owner when it is high.
 - `src/consent_purge.rs`: Deletes a number's old opt-out events and message logs 5 years after its last message.
@@ -32,12 +33,16 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/mode.rs`: Decides whether each line may text now, and what happens when it may not.
 - `src/mode_state.rs`: Stores whether each texting line is on, and follows up emergencies while texting is off.
 - `src/models.rs`: Defines the `messaging` rows for texts, senders and opt-outs, and their queries.
+- `src/models/email.rs`: Stores email, coordinates producer and drain leases, and records provider events.
+- `src/models/suppression.rs`: Expires text rows and stores sender and suppression changes.
 - `src/open_cards_digest.rs`: Decides when a person gets the open-cards email, and which cards it lists.
 - `src/optout.rs`: Keeps the one suppression list, and runs what happens when someone opts out.
+- `src/optout/followup.rs`: Queues follow-up work for opted-out numbers.
 - `src/optout_email.rs`: Emails an opted-out homeowner when a text may not go.
 - `src/optout_link.rs`: Files old opt-out events under the current index key, so they can still be found.
 - `src/optout_records.rs`: Lists a homeowner's own opt-outs and restarts, for "Download my data".
 - `src/outbox_sender.rs`: Sends the queued texts, once each, and checks every rule again at that moment.
+- `src/outbox_sender/fallback.rs`: Settles uncertain deliveries and sends the email fallback.
 - `src/purge.rs`: Deletes message bodies at Twilio 31 days after they were sent or received.
 - `src/quote_text_sent.rs`: Finds the last quote update a homeowner really got, and the count it told them.
 - `src/receipt_email.rs`: Emails a business the receipt for each introduction fee, beside Stripe's own.

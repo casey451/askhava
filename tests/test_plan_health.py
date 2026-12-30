@@ -426,3 +426,22 @@ def test_f_four_digit_task_ids_are_read(tmp_path: Path) -> None:
     root = pages_repo(tmp_path, [plan_task("T1000", goal="It serves `GET /terms` from `site`.")])
     found = plan_pages.warnings(root, ["T1000"])
     assert len(found) == 1 and "T1000: serves `GET /terms` (its goal)" in found[0]
+
+
+def test_archived_reviews_resolve_only_in_pasted_decisions(tmp_path: Path) -> None:
+    name = "2026-11-10-model-tiering.md"
+    old = f"docs/reviews/{name}"
+    moved = f"docs/archive/reviews/{name}"
+    log = f"- **D-2506** Review `{old}` and `{old}:1`.\n"
+    tasks = [plan_task("T001", decisions=["D-2506"]), plan_task("T002", reads=[old])]
+    root = make_repo(tmp_path, tasks, log)
+    assert problems(root, st.new_state(), "T001") == [
+        f"T001: {moved} is named by D-2506, but no task owns it and it does not exist"
+    ]
+    (root / moved).parent.mkdir(parents=True)
+    (root / moved).write_text("original review\n", encoding="utf-8")
+    assert problems(root, st.new_state(), "T001") == []
+    assert old in problems(root, st.new_state(), "T002")[0]
+    sources = ph.gen_prompts.load_sources(root)
+    assert f"`{moved}:1`" in ph.gen_prompts.decision_line(sources, "D-2506", "T001")
+    assert (root / "docs/decisions.md").read_text(encoding="utf-8") == log

@@ -172,7 +172,7 @@ def _report(monkeypatch: pytest.MonkeyPatch, cfg: cycle.Config, env: _Log, resul
         asked.append(own)
         return ["1", "3"]
 
-    monkeypatch.setattr(entry, "refill", refill)
+    monkeypatch.setattr("runner.cli_operations.refill", refill)
     report: dict[str, Any] = {}
     entry.lane_report(SimpleNamespace(dry_run=dry), cfg, env, result, report)  # type: ignore[arg-type]
     return report, asked

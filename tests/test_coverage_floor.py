@@ -120,6 +120,7 @@ def test_an_only_run_fails_when_a_selected_prefix_is_absent(tree: str) -> None:
 
 def test_the_real_floor_file_has_no_missing_path_and_a_measured_total() -> None:
     floors = json.loads((ROOT / cf.FLOOR_FILE).read_text(encoding="utf-8"))
+    assert all(p.endswith(("/", ".rs")) for p in floors["floors"])
     assert "app/catalog/src/rules.rs" not in floors["floors"], "the fee rules are app/payments/src/rules.rs (D-1759)"
     assert (ROOT / "app" / "payments" / "src" / "rules.rs").exists()
     assert cf.future(floors, f"{ROOT}/") == [] and floors["future"] == [], "every floored path is built"
@@ -149,6 +150,34 @@ def test_a_per_file_floor_is_judged_on_that_files_branches_alone(tree: str) -> N
     assert cf.judge(FILE_FLOORS, _report(rows), tree) == low, "its lines, not a missing branch figure, decide"
 
 
+def test_module_floor_counts_extracted_production_branches_by_weight(tree: str) -> None:
+    prefix = "app/web/src/release.rs"
+    module = f"{tree}app/web/src/release"
+    rows = [_row(f"{module}.rs", (80, 80)), _row(f"{module}/send.rs", (5, 10)),
+            _row(f"{module}/send/retry.rs", (5, 10)), _row(f"{module}/tests.rs", (1000, 1000)),
+            _row(f"{module}/tests/examples.rs", (1000, 1000)), _row(f"{module}_other/a.rs", (0, 10)),
+            _row(f"{module}.rs.bak", (0, 10))]
+    assert cf.judge(FILE_FLOORS, _report(rows), tree, [prefix]) == [
+        f"{prefix} including submodules 90.00 is below the floor 95.0"]
+    rows[1] = _row(f"{module}/send.rs", (10, 10))
+    assert cf.judge(FILE_FLOORS, _report(rows), tree, [prefix]) == []
+
+
+def test_a_well_covered_child_cannot_hide_a_low_parent(tree: str) -> None:
+    prefix = "app/web/src/release.rs"
+    rows = [_row(f"{tree}{prefix}", (1, 10)), _row(f"{tree}app/web/src/release/send.rs", (1000, 1000))]
+    assert cf.judge(FILE_FLOORS, _report(rows), tree, [prefix]) == [f"{prefix} 10.00 is below the floor 95.0"]
+
+
+def test_a_child_measurement_cannot_hide_a_missing_or_empty_parent(tree: str) -> None:
+    prefix = "app/web/src/release.rs"
+    rows = [_row(f"{tree}app/web/src/release/send.rs", (20, 20))]
+    missing = [f"{prefix} is not measured by the report (no lines under {tree}{prefix})"]
+    assert cf.judge(FILE_FLOORS, _report(rows), tree, [prefix]) == missing
+    rows.append(_row(f"{tree}{prefix}", (0, 0), (0, 0)))
+    assert cf.judge(FILE_FLOORS, _report(rows), tree, [prefix]) == missing
+
+
 def test_a_report_measuring_a_floored_file_below_its_floor_fails(tree: str) -> None:
     (Path(tree) / "app" / "web" / "src").mkdir(parents=True)
     rows = [_row(f"{tree}app/pay/src/a.rs", (60, 100)), _row(f"{tree}app/web/src/release.rs", (18, 20))]
@@ -175,6 +204,7 @@ def test_select_maps_a_floored_file_to_its_crate_and_its_dependents(tmp_path: Pa
     _workspace(tmp_path)
     picked = (["laftly-site", "laftly-web"], ["app/web/src/release.rs"])
     assert cf.select(tmp_path, ["app/web/src/release.rs"]) == picked
+    assert cf.select(tmp_path, ["app/web/src/release/send.rs"]) == picked
     assert cf.select(tmp_path, ["app/web/src/page.rs"]) == picked, "a change elsewhere in the crate measures it too"
     assert cf.select(tmp_path, [cf.FLOOR_FILE]) == picked
     assert cf.select(tmp_path, ["app/pay/src/a.rs", "app/other/src/b.rs"]) == ([], [])

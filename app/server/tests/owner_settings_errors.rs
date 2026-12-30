@@ -457,3 +457,39 @@ async fn td_sec_81_a_failed_audit_insert_leaves_no_record(pool: PgPool) {
         assert_eq!(count(&w, table).await, 0, "{table} is empty");
     }
 }
+
+/// OPS-026: show the recorded date, reject invalid dates without changing it and clear it explicitly.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn owner_sets_and_clears_the_away_date(pool: PgPool) {
+    use laftly_ops::api::{AWAY_SET_ACTION, away_until};
+    let w = world(&pool).await;
+    let jar = owner(&w).await;
+    let path = "/owner/away";
+    let (code, page) = post(&w, path, &jar, "&until=2099-04-15").await;
+    assert_eq!(code, 200);
+    assert!(page.contains("value=\"2099-04-15\""));
+    assert!(page.contains("id=\"settings-done\""));
+    for bad in [
+        "2099-02-29",
+        "2000-01-01",
+        "tomorrow",
+        "2099-04-15T10:15:00",
+    ] {
+        let (code, page) = post(&w, path, &jar, &format!("&until={bad}")).await;
+        assert_eq!(code, 400);
+        assert!(page.contains("href=\"#away-until\""));
+        assert!(page.contains("id=\"away-error\""));
+    }
+    assert_eq!(post(&w, path, &jar, "").await.0, 422);
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(
+        away_until(&mut db).await.expect("date"),
+        Some(jiff::civil::date(2099, 4, 15))
+    );
+    assert_eq!(audit_rows(&w, AWAY_SET_ACTION).await.len(), 1);
+    let (code, page) = post(&w, path, &jar, "&until=").await;
+    assert_eq!(code, 200);
+    assert!(!page.contains("2099-04-15"));
+    assert_eq!(away_until(&mut db).await.expect("back"), None);
+    assert_eq!(audit_rows(&w, AWAY_SET_ACTION).await.len(), 2);
+}

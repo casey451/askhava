@@ -380,3 +380,56 @@ async fn td_biz_61_contact_card_holds_the_pool_numbers_only(pool: PgPool) {
     assert_eq!(out.0, 401);
     assert!(!out.2.contains(POOL_NUMBER));
 }
+
+/// TD-BIZ-57: the owner can stop and resume the monthly email independently of daily reminders.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn monthly_email_is_an_owner_setting(pool: PgPool) {
+    use laftly_businesses::api::{leave, missed_cards_email_on};
+    let (app, t) = (app(&pool), team(&pool).await);
+    let ((by, owner), member) = (&t.owner, &t.member.1);
+    let path = "/b/missed-cards-email";
+    let guest = ensure_pre_session(CookieJar::new()).expect("pre-session");
+    assert_eq!(send(&app, (Method::POST, path), &guest, "").await.0, 401);
+    assert_eq!(send(&app, (Method::POST, path), member, "").await.0, 404);
+    let home = send(&app, (Method::GET, "/b"), owner, "").await;
+    assert_eq!(home.0, 200);
+    assert!(home.2.contains(&format!("action=\"{path}\"")));
+    assert!(home.2.contains("Turn off monthly emails"));
+    let other = send(&app, (Method::GET, "/b"), member, "").await;
+    assert_eq!(other.0, 200);
+    assert!(!other.2.contains(path));
+    let refused = send(&app, (Method::POST, path), member, "&enabled=false").await;
+    assert_eq!(refused.0, 404);
+    for invalid in [
+        "",
+        "&enabled=maybe",
+        "&enabled=false&business=other",
+        "&enabled=false&enabled=true",
+    ] {
+        assert_eq!(
+            send(&app, (Method::POST, path), owner, invalid).await.0,
+            422
+        );
+    }
+    let mut db = pool.acquire().await.expect("connection");
+    assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(true));
+    for on in [false, false, true] {
+        let body = format!("&enabled={on}");
+        let saved = send(&app, (Method::POST, path), owner, &body).await;
+        assert_eq!((saved.0, saved.1.as_str()), (303, "/b"));
+        assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(on));
+        let home = send(&app, (Method::GET, "/b"), owner, "").await;
+        let action = if on {
+            "Turn off monthly emails"
+        } else {
+            "Turn on monthly emails"
+        };
+        assert!(home.2.contains(action));
+    }
+    leave(&mut db, by.business, Timestamp::now())
+        .await
+        .expect("left");
+    let home = send(&app, (Method::GET, "/b"), owner, "").await;
+    assert!(!home.2.contains(path));
+    assert_eq!(missed_cards_email_on(&mut db, by.business).await, Ok(false));
+}

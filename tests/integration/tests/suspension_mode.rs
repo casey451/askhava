@@ -561,3 +561,48 @@ async fn td_txt_33_an_opted_out_homeowner_still_gets_the_follow_up(pool: PgPool)
         .expect("calls");
     assert_eq!(calls, 0, "never a call to a number that opted out");
 }
+
+/// OPS-032, TXT-024: a recorded restoration enters the next daytime digest exactly once.
+/// A repeated report is a no-op. Texting remains off until the owner switches it on.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn restored_number_enters_the_daytime_push_once(pool: PgPool) {
+    use laftly_messaging::api::daytime_lines;
+    use laftly_ops::api::{NUMBER_RESTORED_ALERT, daytime_push_due, push_slot};
+    let mut db = pool.acquire().await.expect("connection");
+    set_app_role(&mut db).await.expect("role");
+    let by = (CASEY, at());
+    let line = Audience::Homeowner;
+    assert!(!record_restore(&mut db, line, by).await.expect("working"));
+    assert!(
+        record_suspension(&mut db, line, at(), by)
+            .await
+            .expect("suspend")
+    );
+    assert!(record_restore(&mut db, line, by).await.expect("restore"));
+    assert!(!record_restore(&mut db, line, by).await.expect("repeat"));
+    let slot = push_slot(Timestamp::now() + SignedDuration::from_hours(24));
+    let push = daytime_push_due(&mut db, slot)
+        .await
+        .expect("read")
+        .expect("daytime alert");
+    let mut restored = push
+        .alerts
+        .iter()
+        .filter(|a| a.kind == NUMBER_RESTORED_ALERT);
+    let alert = restored.next().expect("restoration notice");
+    assert!(restored.next().is_none());
+    assert!(alert.subject_id.is_some());
+    let (_, lines) = daytime_lines(&push);
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|s| s.contains("Twilio restored"))
+            .count(),
+        1
+    );
+    let lines = load_lines(&mut db, (None, None)).await.expect("paused");
+    assert!(matches!(
+        lines.homeowner.state,
+        NumberState::Restored { .. }
+    ));
+}

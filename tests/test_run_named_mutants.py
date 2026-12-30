@@ -1,6 +1,7 @@
 """Check the named mutation runner with captured-style libtest output, without invoking Cargo."""
 
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,25 @@ import run_named_mutants as runner
 
 FAILURE = "test tests::fees::tier ... FAILED\n"
 SUMMARY = "test result: FAILED. 0 passed; 1 failed; 0 ignored\n"
+
+
+def test_extracted_consent_rules_still_select_their_mutants(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A change confined to an extracted module must exercise its own opt-out rules."""
+    monkeypatch.chdir(Path(__file__).resolve().parent.parent)
+    mutants = runner.load(runner.MANIFEST)
+    dirs = runner.crate_dirs()
+    reading = "app/intake/src/rules/reading.rs"
+    files = tomllib.loads(runner.MANIFEST.read_text(encoding="utf-8"))["cargo_mutants_files"]
+    assert {"app/intake/src/rules.rs", reading} <= set(files)
+    expected = {
+        reading: {'bare "cancel" closing a job', "an opt-out closing a job (D-005)"},
+        "app/intake/src/service/active_jobs.rs": {"a sole-word CANCEL with a live job not pausing the job"},
+        "app/messaging/src/optout/followup.rs": {"a 21610 failure retried"},
+    }
+    for path, names in expected.items():
+        selected = [m for m in mutants if runner.touched(m, {path}, dirs)]
+        assert names <= {m.name for m in selected}
+        assert runner.problems_in_texts([m for m in selected if m.name in names]) == ([], {})
 
 
 @pytest.mark.parametrize(("code", "output", "expected"), [
