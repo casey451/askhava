@@ -4,6 +4,8 @@ New here? Look at the [four pictures](architecture/pictures.md) first. They take
 
 ## 1. Shape at a glance
 
+[Local planning proposal](gap-amendment.md) covers recovery across provider acceptance, eligibility at delivery and account retention. Existing module boundaries remain in force.
+
 One web program, one worker program and one PostgreSQL database do all the work. Both programs are built from the same code: 18 modules, and `server`, which joins them. Every outside service sits behind an adapter, which can be the real service or a fake one (`BUILD_BRIEF.md:146`).
 
 How a request flows:

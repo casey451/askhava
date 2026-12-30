@@ -247,6 +247,940 @@
  ],
  "tasks": [
   {
+   "id": "T1072",
+   "slug": "gap-mail-restore",
+   "title": "Email after a restore",
+   "goal": "Gap 6. Match by stable logical send key across recreated tasks. Restore before acceptance, suppress known deliveries, quarantine unmatched rows across two restarts. Record disposition without recipient data. Keep delivery evidence outside the restored transaction. Compare provider accepts and actual send attempts. Use synthetic data only. Add mail_restore in tests/integration/tests/mail_restore.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "recovery",
+   "deps": [
+    "T949"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "recovery"
+   ],
+   "owns": [
+    "app/recovery/src/replay.rs",
+    "app/messaging/src/replay_sent.rs",
+    "tests/integration/tests/mail_restore.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/ops-recovery.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "OPS-015",
+    "OPS-017",
+    "SEC-018"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 9
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1072-gap-mail-restore",
+   "prompt": "kit/prompts/T1072.md",
+   "acceptance": "mail_restore passes against the integrated path. Restore an older snapshot after an accepted send. Include tasks that recreate mail. Prove zero duplicates and hold unknown deliveries for review. Require independent review and record redacted evidence before T139."
+  },
+  {
+   "id": "T1073",
+   "slug": "gap-release-hold",
+   "title": "Held texts and job numbers",
+   "goal": "Gap 7. Require reviewed release or discard with reason, time and opaque key. Missing business history or unknown high-water mark keeps sending and allocation stopped. Advance past all issued numbers, allocate concurrently, restart and assert disjoint sets. Recheck after a second restart. Reject unauthorized clearance and log the reviewing operator. Use synthetic data only. Add release_hold in tests/integration/tests/release_hold.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "recovery",
+   "deps": [
+    "T952"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "recovery"
+   ],
+   "owns": [
+    "app/recovery/src/restore.rs",
+    "app/jobs/src/job_lookup.rs",
+    "tests/integration/tests/release_hold.rs",
+    "app/recovery/src/restore/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/ops-recovery.md"
+   ],
+   "requirements": [
+    "OPS-016",
+    "OPS-019",
+    "OPS-010"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 8
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1073-gap-release-hold",
+   "prompt": "kit/prompts/T1073.md",
+   "acceptance": "release_hold passes against the integrated path. Rehearse missing history, business recipients and restart. Provide an audited decision to release or discard holds and prove numbers stay unique before reopening. Require independent review and record redacted evidence before T139."
+  },
+  {
+   "id": "T1074",
+   "slug": "gap-pest-pause",
+   "title": "Pest license complaints",
+   "goal": "Gap 8. An authenticated homeowner report pauses pest routing immediately, including queued offers and old picks. Duplicate reports stay paused. Clear only with a searchable replacement record and documented review. Permit only the affected homeowner to report. Check the unchanged control trade and refuse unverified clearance. Use synthetic data only. Add pest_pause in tests/integration/tests/pest_pause.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T713"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "licensing",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/homeowner_portal.rs",
+    "app/businesses/src/pest_identity.rs",
+    "app/portals/src/owner_complaint.rs",
+    "tests/integration/tests/pest_pause.rs",
+    "app/server/src/homeowner_portal/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/licensing.md"
+   ],
+   "requirements": [
+    "LIC-047",
+    "LIC-048"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 580,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1074-gap-pest-pause",
+   "prompt": "kit/prompts/T1074.md",
+   "acceptance": "pest_pause passes against the integrated path. Connect reporting to the pause and owner review. Prove new offers and picks stop until cleared, or keep this category closed. Require independent review and record redacted evidence before pest opening and T942 rehearsal.",
+   "copy": true
+  },
+  {
+   "id": "T1075",
+   "slug": "gap-all-failed",
+   "title": "Missed pick emails",
+   "goal": "Gap 11. PICK-019 requires every send to every recipient to fail, including repeated sends. All failed on non-emergency adds one business hour once with no homeowner text. Mixed, spam delivery, emergency and replay add none. Race last bounce with expiry and check the page. Use verified events and configured business hours. Reject forged events and preserve the emergency path. Use synthetic data only. Add all_failed in tests/integration/tests/all_failed.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T784",
+    "T943"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/resend_webhook.rs",
+    "app/picks/src/confirm.rs",
+    "tests/integration/tests/all_failed.rs",
+    "app/picks/src/confirm/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "PICK-019",
+    "SEC-051"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 8
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1075-gap-all-failed",
+   "prompt": "kit/prompts/T1075.md",
+   "acceptance": "all_failed passes against the integrated path. Exercise all, some and repeated bounces at the deadline. Extend once only when eligible and show the correct deadline. Require independent review and record redacted evidence before pick release.",
+   "copy": true
+  },
+  {
+   "id": "T1076",
+   "slug": "gap-charge-reply",
+   "title": "Billing replies by email",
+   "goal": "Gap 12. Bind sender, role and single charge reference. Deny stale, forged or cross-business references. Keep opt-outs separate. Replay produces one thread and one authorized reply. For a general billing question use the latest authorized charge, with job, amount, tier and receipt explanation link. Notify the owner immediately. A valid sample OK takes precedence. Never interpret email as a command. Route unauthorized or unresolved cases to support without charge details. Use synthetic data only. Add charge_reply in tests/integration/tests/charge_reply.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "intake",
+   "deps": [
+    "T986"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/intake/src/handlers.rs",
+    "app/portals/src/owner_help.rs",
+    "tests/integration/tests/charge_reply.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/fees.md",
+    "docs/spec/messaging.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "BIZ-047",
+    "SEC-025",
+    "BIZ-032",
+    "TXT-037",
+    "FEE-031"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1076-gap-charge-reply",
+   "prompt": "kit/prompts/T1076.md",
+   "acceptance": "charge_reply passes against the integrated path. Prove a permitted billing question reaches the right charge and gets a reply. Route other requests to support without charge details. Require independent review and record redacted evidence before billing release.",
+   "copy": true
+  },
+  {
+   "id": "T1077",
+   "slug": "gap-lease-expiry",
+   "title": "Repeated work during provider calls",
+   "goal": "Gap 15. Inventory each outbound effect including SMS, email, letter, verification, storage and payments. Expire the claim between acceptance and persistence, start a second worker and replay. Record one effect or durable stop per adapter. Split any adapter fix by owner. Use deterministic stand-ins and a barrier immediately after acceptance. Count requests separately from accepted effects. Use synthetic data only. Add lease_expiry in tests/integration/tests/lease_expiry.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "core",
+   "deps": [
+    "T1072"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "recovery",
+    "security"
+   ],
+   "owns": [
+    "app/core/src/tasks.rs",
+    "app/adapters/src/base.rs",
+    "tests/integration/tests/lease_expiry.rs",
+    "app/adapters/src/base/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/integration-closure.md"
+   ],
+   "requirements": [
+    "SEC-018",
+    "SEC-020"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 11
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1077-gap-lease-expiry",
+   "prompt": "kit/prompts/T1077.md",
+   "acceptance": "lease_expiry passes against the integrated path. Simulate expiry between acceptance and recording the result. Confirm one intended effect or a held item for each provider and a clear owner record. Require independent review and record redacted evidence before T237 and T140."
+  },
+  {
+   "id": "T1078",
+   "slug": "gap-member-lifecycle",
+   "title": "Team invitations and attribution",
+   "goal": "Gap 17. Test role limits on served pages, second factor before Confirm, attribution in owner history, removal invalidating sessions, phone links and further notices. Start from an owner invite, verify the member email and compare Confirm attribution before and after removal. Use synthetic data only. Add member_lifecycle in tests/integration/tests/member_lifecycle.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T1051"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/business_contacts.rs",
+    "app/portals/src/business_auth.rs",
+    "app/businesses/src/team.rs",
+    "tests/integration/tests/member_lifecycle.rs",
+    "app/portals/src/business_auth/",
+    "app/businesses/src/team/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/quotes-pick.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "BIZ-023",
+    "SEC-038",
+    "PICK-033"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 580,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1078-gap-member-lifecycle",
+   "prompt": "kit/prompts/T1078.md",
+   "acceptance": "member_lifecycle passes against the integrated path. Invite, verify, confirm and remove a member through real pages. Verify the owner sees the correct person and removed members lose access. Require independent review and record redacted evidence before business access.",
+   "copy": true
+  },
+  {
+   "id": "T1079",
+   "slug": "gap-reply-matrix",
+   "title": "Text commands and pick questions",
+   "goal": "Gap 18. Test YES, CONFIRM, SÍ and CONFIRMAR, sole-pending YES and own-phone proof or valid 30-minute session under PICK-033. Confirm replies return fee and link without charging. Cover HOLD, AWAY and questions independently of clicks. Reject wrong sender and ambiguous jobs. Route unsupported help to support and withdraw unsupported promises. In email-only mode or with business texting off, never parse a business text as a command or homeowner request. Preserve required carrier replies and Verify exceptions. Exercise valid, stale and ambiguous numbers when enabled. Use synthetic data only. Add reply_matrix in tests/integration/tests/reply_matrix.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T960"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "money",
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/server/src/inbound_text.rs",
+    "app/picks/src/text_confirm.rs",
+    "tests/integration/tests/reply_matrix.rs",
+    "app/server/src/inbound_text/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/messaging.md",
+    "docs/spec/quotes-pick.md"
+   ],
+   "requirements": [
+    "PICK-033",
+    "PICK-043",
+    "TXT-037",
+    "BIZ-032"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 8
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1079-gap-reply-matrix",
+   "prompt": "kit/prompts/T1079.md",
+   "acceptance": "reply_matrix passes against the integrated path. Exercise each advertised command through inbound text with valid, stale and ambiguous job numbers. Remove unsupported wording. Require independent review and record redacted evidence before advertised commands.",
+   "copy": true
+  },
+  {
+   "id": "T1080",
+   "slug": "gap-mail-actions",
+   "title": "Missing email links",
+   "goal": "Gap 19. Extract charge-question and after-hours links from recipient mail, verify correct job and role without JavaScript. Deny replay, expiry and wrong business. No phone-link action. A scanner GET must be inert. Test the authenticated action separately. Use synthetic data only. Add mail_actions in tests/integration/tests/mail_actions.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "messaging",
+   "deps": [
+    "T1051"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "accessibility",
+    "security"
+   ],
+   "owns": [
+    "app/messaging/src/business_notices.rs",
+    "app/server/src/action_links.rs",
+    "tests/integration/tests/mail_actions.rs",
+    "app/messaging/src/business_notices/",
+    "app/server/src/action_links/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "BIZ-038",
+    "SEC-026",
+    "BIZ-007"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1080-gap-mail-actions",
+   "prompt": "kit/prompts/T1080.md",
+   "acceptance": "mail_actions passes against the integrated path. Click links in delivered test mail. Confirm each opens the intended action. Keep masked-line actions dormant under CALL-026. Require independent review and record redacted evidence before notice release.",
+   "copy": true
+  },
+  {
+   "id": "T1081",
+   "slug": "gap-notice-history",
+   "title": "Notice history · BIZ-045",
+   "goal": "Gap 20. BIZ-045 covers card, open cards, pick, reminder, correction, release and account events. Compare hold, send, per-address status, first open and action times through duplicate and reordered events. Verify quiet hours, per-address failure history and authorization across businesses. Use synthetic data only. Add notice_history in tests/integration/tests/notice_history.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "messaging",
+   "deps": [
+    "T659",
+    "T1080"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "security"
+   ],
+   "owns": [
+    "app/messaging/src/business_notices.rs",
+    "app/portals/src/business_portal.rs",
+    "tests/integration/tests/notice_history.rs",
+    "app/messaging/src/business_notices/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md",
+    "docs/spec/security.md"
+   ],
+   "requirements": [
+    "BIZ-045",
+    "SEC-051"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 11
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1081-gap-notice-history",
+   "prompt": "kit/prompts/T1081.md",
+   "acceptance": "notice_history passes against the integrated path. Send, open and act on each supported notice. Compare the business log with the recorded events, including failures. Require independent review and record redacted evidence before business history.",
+   "copy": true
+  },
+  {
+   "id": "T1082",
+   "slug": "gap-report-totals",
+   "title": "Reporting and job preferences",
+   "goal": "Gap 21. Distinguish jobs from addresses. Include duplicate events and never-answered jobs. Compare known elapsed times, saved preferences and opt-out at dispatch. Seed sent, delivered, bounced and quoted fixtures. Check the next eligible job after changing preferences. Use synthetic data only. Add report_totals in tests/integration/tests/report_totals.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T784",
+    "T1081"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/server/src/owner_reports.rs",
+    "app/businesses/src/channel_preference.rs",
+    "tests/integration/tests/report_totals.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-036",
+    "BIZ-045"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 7
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1082-gap-report-totals",
+   "prompt": "kit/prompts/T1082.md",
+   "acceptance": "report_totals passes against the integrated path. Use known sent, delivered, bounced and quoted jobs. Reconcile counts and response times. Verify saved preferences affect the next eligible job. Require independent review and record redacted evidence before owner reporting.",
+   "copy": true
+  },
+  {
+   "id": "T1083",
+   "slug": "gap-review-due",
+   "title": "Signup still under review",
+   "goal": "Gap 22. BIZ-020 calls review_due and review_told. Notify both record and signup addresses within 24 hours and every seven days until decision. Text only eligible consented numbers. Never include a code. Retry without duplication. Recheck eligibility at send time. Suppress reminders after approval or refusal. Use synthetic data only. Add review_due in tests/integration/tests/review_due.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T1041"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/businesses/src/signup.rs",
+    "app/server/src/registry_emails.rs",
+    "tests/integration/tests/review_due.rs",
+    "app/businesses/src/signup/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-020",
+    "BIZ-036"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1083-gap-review-due",
+   "prompt": "kit/prompts/T1083.md",
+   "acceptance": "review_due passes against the integrated path. Show a waiting applicant receives one update at the promised time and approval stops reminders. Require independent review and record redacted evidence before signup.",
+   "copy": true
+  },
+  {
+   "id": "T1084",
+   "slug": "gap-record-changed",
+   "title": "Changed license record · BIZ-026",
+   "goal": "Gap 23. Exercise unchanged, changed and repeated record through signup. Show the updated-record acknowledgement only on change and restart the checks. Require a fresh license record comparison and the existing acknowledgement template. Use synthetic data only. Add record_changed in tests/integration/tests/record_changed.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T1050",
+    "T1083"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "licensing",
+    "security"
+   ],
+   "owns": [
+    "app/businesses/src/signup.rs",
+    "app/portals/src/business_signup.rs",
+    "tests/integration/tests/record_changed.rs",
+    "app/businesses/src/signup/",
+    "app/portals/src/business_signup/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-026"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 12
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1084-gap-record-changed",
+   "prompt": "kit/prompts/T1084.md",
+   "acceptance": "record_changed passes against the integrated path. Change a test record, sign up again and verify the acknowledgement appears only for the updated record. Require independent review and record redacted evidence before signup.",
+   "copy": true
+  },
+  {
+   "id": "T1085",
+   "slug": "gap-trade-open",
+   "title": "Trade opening · BIZ-031",
+   "goal": "Gap 24. BIZ-031 couples claim_launch_notice to durable dispatch. Repeat opening after interruption. Suppress ineligible and opted-out addresses. Exercise failure after claim and before dispatch. Reopen twice and count actual deliveries. Use synthetic data only. Add trade_open in tests/integration/tests/trade_open.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T1084"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy"
+   ],
+   "owns": [
+    "app/businesses/src/signup.rs",
+    "app/server/src/registry_emails.rs",
+    "tests/integration/tests/trade_open.rs",
+    "app/businesses/src/signup/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-031"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1085-gap-trade-open",
+   "prompt": "kit/prompts/T1085.md",
+   "acceptance": "trade_open passes against the integrated path. Open a trade twice and prove one notice per eligible business, or remove the promise. Require independent review and record redacted evidence before trade opening.",
+   "copy": true
+  },
+  {
+   "id": "T1086",
+   "slug": "gap-sample-ok",
+   "title": "Sample email reply · BIZ-042",
+   "goal": "Gap 25. Bind record_ok_reply to verified sender and current sample. Duplicate OK advances once. Keep stale, billing, stop and support replies in their own paths. Verify the inbound event, sender and sample identity before advancing signup once. Use synthetic data only. Add sample_ok in tests/integration/tests/sample_ok.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "businesses",
+   "deps": [
+    "T1076"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "app/businesses/src/deliverability_check.rs",
+    "app/intake/src/handlers.rs",
+    "tests/integration/tests/sample_ok.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/businesses.md"
+   ],
+   "requirements": [
+    "BIZ-042"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 3,
+    "lines": 580,
+    "context_pct": 9
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1086-gap-sample-ok",
+   "prompt": "kit/prompts/T1086.md",
+   "acceptance": "sample_ok passes against the integrated path. Reply OK to the sample, verify the correct signup advances once and unrelated replies stay separate. Require independent review and record redacted evidence before signup.",
+   "copy": true
+  },
+  {
+   "id": "T1087",
+   "slug": "gap-ack-one",
+   "title": "Owner controls",
+   "goal": "Gap 31. Acknowledge one alert twice with unrelated work still open. Reject non-owner access. Keep town editing absent pending a separate invalid-town rejection test. Require recorded owner authorization. Preserve automatic alert rules and audit the acting owner. Use synthetic data only. Add ack_one in tests/integration/tests/ack_one.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "server",
+   "deps": [
+    "T135",
+    "T1069"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "security"
+   ],
+   "owns": [
+    "app/server/src/owner_tools.rs",
+    "tests/integration/tests/ack_one.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/ops-recovery.md"
+   ],
+   "requirements": [
+    "OPS-008",
+    "OPS-010"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 580,
+    "context_pct": 7
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1087-gap-ack-one",
+   "prompt": "kit/prompts/T1087.md",
+   "acceptance": "ack_one passes against the integrated path. Test acknowledgement without closing unrelated work. Require town validation before enabling edits. Require independent review and record redacted evidence before owner rollout."
+  },
+  {
+   "id": "T1088",
+   "slug": "gap-body-limit",
+   "title": "Provider response handling",
+   "goal": "Gap 38. Approve byte limit per service before T131 through T134 exercises. Test exact limit, one over, chunked, truncated and invalid bodies. Bound reads, classify retries and log only safe metadata. Record the approved byte caps by service before coding. Reject oversized responses while streaming, even without Content-Length. Use synthetic data only. Add body_limit in tests/integration/tests/body_limit.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "adapters",
+   "deps": [
+    "T127"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "recovery",
+    "security"
+   ],
+   "owns": [
+    "app/adapters/src/base.rs",
+    "tests/integration/tests/body_limit.rs",
+    "app/adapters/src/base/"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/security.md",
+    "docs/integration-closure.md"
+   ],
+   "requirements": [
+    "SEC-032"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 2,
+    "lines": 580,
+    "context_pct": 8
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1088-gap-body-limit",
+   "prompt": "kit/prompts/T1088.md",
+   "acceptance": "body_limit passes against the integrated path. Agree expected response limits per service. Use synthetic fixtures to prove predictable failure and retry behavior. Require independent review and record redacted evidence before provider rehearsal."
+  },
+  {
+   "id": "T1089",
+   "slug": "gap-account-expiry",
+   "title": "Warn and remove inactive accounts under PRIV-036",
+   "goal": "Gap D01. Casey records first live account UTC and exact merge-by date (+12 calendar months) in R-53 at creation. Daily scan rechecks inactivity and open requests under lock. Send once at minus 60 and 7 days when email exists, retry transient failure, alert on missed run or failed delivery. Keep one minute before 18 months, delete at boundary, cancel stale reminders on activity, protect open requests, verify no-email and separate 90-day phone rule. Review monthly until merged. Track the first live account in R-53. Keep the guest retention policy separate and test activity concurrent with purge. Use synthetic data only. Add account_expiry in tests/integration/tests/account_expiry.rs. Preserve the existing ownership boundaries. Report any missing schema, registry or unrelated file as a plan gap before expanding scope.",
+   "type": "build",
+   "phase": 2,
+   "stage": "6",
+   "module": "portals",
+   "deps": [
+    "T1062"
+   ],
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "reviewer_model": "claude-opus-5-5",
+   "review_areas": [
+    "privacy",
+    "recovery",
+    "security"
+   ],
+   "owns": [
+    "app/portals/src/account.rs",
+    "app/server/src/registry_purges.rs",
+    "app/messaging/src/update_emails.rs",
+    "tests/integration/tests/account_expiry.rs"
+   ],
+   "reads": [
+    "docs/code-docs.md",
+    "docs/spec/privacy.md",
+    "docs/accounts/tables.md"
+   ],
+   "requirements": [
+    "PRIV-036"
+   ],
+   "tests": [],
+   "decisions": [],
+   "cites": [],
+   "budget": {
+    "files": 4,
+    "lines": 580,
+    "context_pct": 10
+   },
+   "checks": [
+    "Ci",
+    "Twin",
+    "Ally"
+   ],
+   "branch": "claude/task/T1089-gap-account-expiry",
+   "prompt": "kit/prompts/T1089.md",
+   "acceptance": "account_expiry passes against the integrated path. Attach clock-boundary cases and deadline monitoring evidence for R-53. Require independent review and record redacted evidence before R-53.",
+   "copy": true
+  },
+  {
    "id": "T002",
    "slug": "catalog-license-scope",
    "title": "Per-job-type license scope in the catalog (R-37R drains only, R-39R cooling only)",
@@ -37254,7 +38188,8 @@
     "T414",
     "T751",
     "T129",
-    "T928"
+    "T928",
+    "T1088"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37354,7 +38289,8 @@
     "T928",
     "T929",
     "T936",
-    "T567"
+    "T567",
+    "T1088"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -37460,7 +38396,8 @@
     "T542",
     "T812",
     "T928",
-    "T1030"
+    "T1030",
+    "T1088"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37546,7 +38483,8 @@
     "Ally"
    ],
    "branch": "claude/task/T133-sandbox-resend-lob",
-   "prompt": "kit/prompts/T133.md"
+   "prompt": "kit/prompts/T133.md",
+   "acceptance": "In the sandbox letter fixture record request, simulated delivery, expiry, successful fresh redemption and refusal on reuse."
   },
   {
    "id": "T134",
@@ -37564,7 +38502,8 @@
     "T385",
     "T751",
     "T779",
-    "T928"
+    "T928",
+    "T1088"
    ],
    "model": "claude-opus-5-5",
    "effort": "medium",
@@ -37706,7 +38645,8 @@
     "Ally"
    ],
    "branch": "claude/task/T135-deploy-test-project",
-   "prompt": "kit/prompts/T135.md"
+   "prompt": "kit/prompts/T135.md",
+   "acceptance": "Record image digest, restricted role, settings inventory without values, migration order, worker startup with remote storage, photo round trip and rollback. Record ledger size, write pause and elapsed upgrade time."
   },
   {
    "id": "T136",
@@ -37776,7 +38716,7 @@
    ],
    "branch": "claude/task/T136-e2e-test-site",
    "prompt": "kit/prompts/T136.md",
-   "acceptance": "`docs/phase2/e2e-test-site.md` records, for each of J1 to J3, the test-site variant that was run: the release binary has no test-control router, so no clock is advanced (timers shortened only through settings), delivered messages and charges are read from the vendors' sandbox records (their IDs recorded), and steps that need the stand-ins are marked as covered by the `Ci` run instead; J4 is recorded from its stand-in run; every failure is filed, none fixed here (D-491, D-493)."
+   "acceptance": "`docs/phase2/e2e-test-site.md` records, for each of J1 to J3, the test-site variant that was run: the release binary has no test-control router, so no clock is advanced (timers shortened only through settings), delivered messages and charges are read from the vendors' sandbox records (their IDs recorded), and steps that need the stand-ins are marked as covered by the `Ci` run instead; J4 is recorded from its stand-in run; every failure is filed, none fixed here (D-491, D-493). Record INT-023 with texting unavailable, bounced mail and no reachable channel. Prove a response or one callback alert within 24 hours, escalation and actual follow-up within 24 hours for urgent or emergency cases (including an early keyword), otherwise within the configured four days. Document failed contact separately. Gate C requires a linked fix and passing repeat or an approved scope reduction for every failed journey."
   },
   {
    "id": "T137",
@@ -37918,14 +38858,17 @@
    "id": "T139",
    "slug": "restore-drill-railway",
    "title": "Restore drill on Railway, including the switch to the restored database",
-   "goal": "Phase 2 step 7: restore drill with replay and the switch to the restored database; a step that needs Casey's hands becomes a hands-on stop (BUILD_BRIEF.md:548). The drill follows OPS-051: role bootstrap first, `pg_restore --single-transaction`, the ownership check (OPS-014, D-492). Its record in `docs/phase2/restore-drill.md` states, measured on this drill (amendment A-01, D-3080; `docs/compliance/reconciliation.md` TECH-05 and F-03): the snapshot or point in time restored (its time, never its contents); the restore time, from the start of the restore to the app serving from the restored database; the data-loss window, measured with fake marker rows written up to the cutover (the newest committed marker missing from the restored database); and that the replay after the switch sent no text twice and charged nothing twice (by outbox and Stripe test-mode IDs). Each figure is set against Casey's recovery targets (RTO and RPO, owner action 3 in `docs/compliance/owner-actions.md`) once they are recorded in `docs/compliance/evidence-register.md`, and marked met or missed; with no targets recorded the record says \"targets not set\" and the task lists that for Casey in `docs/for-casey-review.md`, never inventing a target. A missed target is a finding for Casey, not a failed task, and Gate C (T145) refuses until it is met or Casey accepts it in writing. `tests/recovery/tests/railway_drill.rs` checks that the record holds every measured field.",
+   "goal": "Phase 2 step 7: restore drill with replay and the switch to the restored database; a step that needs Casey's hands becomes a hands-on stop (BUILD_BRIEF.md:548). The drill follows OPS-051: role bootstrap first, `pg_restore --single-transaction`, the ownership check (OPS-014, D-492). Its record in `docs/phase2/restore-drill.md` states, measured on this drill (amendment A-01, D-3080; `docs/compliance/reconciliation.md` TECH-05 and F-03): the snapshot or point in time restored (its time, never its contents); the restore time, from the start of the restore to the app serving from the restored database; the data-loss window, measured with fake marker rows written up to the cutover (the newest committed marker missing from the restored database); and that the replay after the switch sent no text twice and charged nothing twice (by outbox and Stripe test-mode IDs). Each figure is set against Casey's recovery targets (RTO and RPO, owner action 3 in `docs/compliance/owner-actions.md`) once they are recorded in `docs/compliance/evidence-register.md`, and marked met or missed. Stop before the drill until Casey records both targets. A missed target is a finding for Casey, not a failed task, and Gate C (T145) refuses until it is met or Casey accepts it in writing. `tests/recovery/tests/railway_drill.rs` checks that the record holds every measured field.",
    "type": "build",
    "phase": 2,
    "stage": "6",
    "module": "recovery",
    "deps": [
     "T138",
-    "T137"
+    "T137",
+    "T1072",
+    "T1073",
+    "T136"
    ],
    "model": "claude-sonnet-5-5",
    "effort": "medium",
@@ -37978,7 +38921,7 @@
    ],
    "branch": "claude/task/T139-restore-drill-railway",
    "prompt": "kit/prompts/T139.md",
-   "acceptance": "TD-OPS-05 passes on the Railway test project; `docs/phase2/restore-drill.md` records the snapshot time, the measured restore time and data-loss window, the no-double-send and no-double-charge result, and each figure met, missed or \"targets not set\" against Casey's RTO and RPO (A-01, D-3080)."
+   "acceptance": "TD-OPS-05 passes on the Railway test project; `docs/phase2/restore-drill.md` records the snapshot time, the measured restore time and data-loss window, the no-double-send and no-double-charge result, and each figure met or missed against Casey's RTO and RPO (A-01, D-3080). Restore before an accepted email, recreate its source task and retry after restart. Reconcile vendor IDs, prove zero duplicate mail, texts or charges and keep unknowns held. Verify file hashes, rollback and handover."
   },
   {
    "id": "T983",
@@ -38860,7 +39803,11 @@
    "module": null,
    "deps": [
     "T234",
-    "T680"
+    "T680",
+    "T132",
+    "T953",
+    "T795",
+    "T796"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -38918,7 +39865,7 @@
    ],
    "branch": "claude/task/T235-wargames-money",
    "prompt": "kit/prompts/T235.md",
-   "acceptance": "At least 60 jobs run to a confirmed pick and charge in Stripe test mode, covering every tier edge, a free first win, a $0 repeat customer, each refund path and a dispute; `python3 -m wargames.reconcile` reports zero differences between the ledger, Stripe test mode, the owner portal's money view and every statement CSV, to the cent, and `tests/wargames/test_reconcile.py` proves it reports a planted one-cent difference, a missing refund and a charge with no ledger row; the counts and totals are in `docs/phase2/money-war-game.md`."
+   "acceptance": "At least 60 jobs run to a confirmed pick and charge in Stripe test mode, covering every tier edge, a free first win, a $0 repeat customer, each refund path and a dispute; `python3 -m wargames.reconcile` reports zero differences between the ledger, Stripe test mode, the owner portal's money view and every statement CSV, to the cent, and `tests/wargames/test_reconcile.py` proves it reports a planted one-cent difference, a missing refund and a charge with no ledger row; the counts and totals are in `docs/phase2/money-war-game.md`. Reconcile cancellation, delayed success, partial refund and dispute by attempt against test ledger and provider totals, including replay. No second fee or inappropriate release."
   },
   {
    "id": "T236",
@@ -41979,7 +42926,21 @@
     "T1000",
     "T1004",
     "T1029",
-    "T1071"
+    "T1071",
+    "T1077",
+    "T1075",
+    "T1076",
+    "T1078",
+    "T1079",
+    "T1080",
+    "T1081",
+    "T1082",
+    "T1083",
+    "T1084",
+    "T1085",
+    "T1086",
+    "T1087",
+    "T1089"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -42350,7 +43311,8 @@
    "module": null,
    "deps": [
     "T239",
-    "T392"
+    "T392",
+    "T1077"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -42874,7 +43836,25 @@
     "T142",
     "T761",
     "T1024",
-    "T511"
+    "T511",
+    "T1072",
+    "T1073",
+    "T1074",
+    "T1075",
+    "T1076",
+    "T1077",
+    "T1078",
+    "T1079",
+    "T1080",
+    "T1081",
+    "T1082",
+    "T1083",
+    "T1084",
+    "T1085",
+    "T1086",
+    "T1087",
+    "T1088",
+    "T1089"
    ],
    "model": null,
    "effort": null,
@@ -51536,7 +52516,7 @@
    "id": "T687",
    "slug": "project-limit-quotes",
    "title": "quotes: a quote above the business's only class's project limit is refused with an explanation",
-   "goal": "Plan change D-4361 (unwired sweep orphan 10 and its second pass, `main` 77a49d7cc; round-1 review; LIC-045, LIC-019; D-392, D-985). `licensing::ClassMap::check_project_limit` (`app/licensing/src/class_map.rs:343`) and `OverProjectLimit` are used nowhere outside `licensing`, and the quote form checks only the handyman limit, so an R-62-only business's $7,500 quote is accepted. `QuoteRules` (`app/quotes/src/intake.rs:257`) and `parse_quote` stay unchanged: about 18 test files build `QuoteRules` field by field. (1) The new `app/quotes/src/project_limit.rs` (exported through the shared `quotes::api`): `project_limit_check(conn, (job, business), price)` reads the business's latest Active classes (T654's shared read) and the job's category and type, and calls `ClassMap::shipped().check_project_limit` on the price's top (labor and materials, a range judged on its top); `NotCovered` passes here (card eligibility owns it). (2) The quote submit path (`app/server/src/action_links.rs`, after `parse_quote` at `:709` and before `submit_quote_with_facts` at `:650` (`submit_quote_with_schedule` once D-4338 lands)) calls it and, on `OverProjectLimit`, stores nothing and shows the form again with an explanation of the limit on the price field, as the handyman bounce is shown (LIC-019; marked as T657 marks it). LIC-046's active-business minimum (1 since D-4421) is D-4360's and T710's. Tests (TD-LIC-35), fake data only: `app/quotes/src/tests/project_limit.rs` for the rule (R-62 at $5,000.00 accepted and $5,000.01 refused, R-61 at $50,000, a range on its top, a business also holding an unlimited covering class never refused) and `app/server/tests/project_limit_route.rs` through the assembled router (an over-limit quote stores nothing and shows the explanation). Update `app/quotes/NOTES.md`, `app/server/NOTES.md` and `docs/decisions.md`. Plan change D-4338, moved from T588 (D-5534) (night spot review of the business side and quotes on `main` d662af7e5, confirmed in a second pass and re-verified on `main` 9aeca6f95): (quotes 1, money; REC-010, PICK-053, D-2333) the served Quote form drops the parsed visit schedule: `checked` binds `(price, _schedule)` (`app/server/src/action_links/submission.rs:184`) and the quote is stored with `submit_quote_with_facts` (`:650`, `app/quotes/src/quote_facts.rs:33`), which never writes `quotes.quote.visit_schedule`; `store_schedule` (`app/quotes/src/formats.rs:269`) is reached only from `save_quote`, which has no production caller (D-3877). So a per-visit price (\"$40 per visit, every 2 weeks\") is stored with no schedule, and every pick of it is refused (`fee_period(Period::Visit, None)` is `None`, `app/picks/src/service/fees.rs:360`, giving `PicksError::Quotes`; `:580` to `:582`). This task now owns `app/quotes/src/quote_facts.rs`: a new `submit_quote_with_schedule(db, (job, business), quote, facts, schedule: Option<VisitSchedule>, now)` (exported through the shared `quotes::api`) does what `submit_quote_with_facts` does and, when the quote is `Saved` and `schedule` is some, always calls `store_schedule` with it in the same transaction (none clears an old schedule, `app/quotes/src/formats.rs:268`, so an edit away from a per-visit price leaves none behind); `submit_quote_with_facts` becomes that call with `None`, so its callers and T406's tests (`tests/integration/tests/quote_facts_store.rs`, `quote_page_cards.rs`) are unchanged; the served POST passes the schedule `parse_price` returned. Tests in the new `app/server/tests/per_visit_quote_route.rs` (TD-PICK-66), fake data only, through the assembled router, on a job of the recurring category `pool_cleaning` (`recurring: true`, `docs/catalog/categories.yaml:194`, `:203`) whose recorded job type is \"weekly pool service\" (not its one-time \"green pool cleanup\", `:207`, so the job is a recurring job type and the $75 recurring cap applies): a business sends \"$40 per visit, every 2 weeks\" through its Quote link, the stored quote has `visit_schedule` `every_two_weeks`, and the homeowner's pick of it is stored with the $25 fee (the tier of 4 months of the monthly price, `payments::rules::period_fee_for`, `app/payments/src/rules.rs:349` to `:373`; refused with `PicksError::Quotes` on `main` before the change); \"$150 per visit, every 2 weeks\" picks with the $75 fee; a weekly price and \"Other: monthly amount\" store no schedule and still pick; an edit from a per-visit price to a monthly one clears the schedule; a refused form stores nothing; every new branch is covered (money path). Ordered, as already, after every other queued owner of `app/server/src/action_links.rs` (T399, T306, T456, T543, T463, T457, T458, through T121). Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\".",
+   "goal": "D-4361, LIC-045, LIC-019. Preserve D-035 and the QuoteRules and parse_quote interfaces. (1) The new `app/quotes/src/project_limit.rs` (exported through the shared `quotes::api`): `project_limit_check(conn, (job, business), price)` reads the business's latest Active classes (T654's shared read) and the job's category and type, and calls `ClassMap::shipped().check_project_limit` on the price's top (labor and materials, a range judged on its top); `NotCovered` passes here (card eligibility owns it). (2) The quote submit path (`app/server/src/action_links.rs`, after `parse_quote` and before `submit_scheduled_quote_with_facts` in `app/server/src/action_links/actions.rs`) calls it and, on `OverProjectLimit`, stores nothing and shows the form again with an explanation of the limit on the price field, as the handyman bounce is shown (LIC-019; marked as T657 marks it). LIC-046's active-business minimum (1 since D-4421) is D-4360's and T710's. Tests (TD-LIC-35), fake data only: `app/quotes/src/tests/project_limit.rs` for the rule (class rule alone: accept R-62 at $5,000 and R-61 at $50,000, reject one cent above each, use range tops and exempt an unlimited covering class only from this check) and `app/server/tests/project_limit_route.rs` through the assembled router (an over-limit quote stores nothing and shows the explanation). Update `app/quotes/NOTES.md`, `app/server/NOTES.md` and `docs/decisions.md`. D-4338, D-5534, REC-010, PICK-053. Preserve the existing scheduled submission and storage transaction. No second API. Regression tests in the new `app/server/tests/per_visit_quote_route.rs` (TD-PICK-66), fake data only, through the assembled router, on a job of the recurring category `pool_cleaning` (`recurring: true`, `docs/catalog/categories.yaml:194`, `:203`) whose recorded job type is \"weekly pool service\" (not its one-time \"green pool cleanup\", `:207`, so the job is a recurring job type and the $75 recurring cap applies): a business sends \"$40 per visit, every 2 weeks\" through its Quote link, the stored quote has `visit_schedule` `every_two_weeks`, and the homeowner's pick of it is stored with the $25 fee (the tier of 4 months of the monthly price, `payments::rules::period_fee_for`, `app/payments/src/rules.rs:349` to `:373`; refused with `PicksError::Quotes` on `main` before the change); \"$150 per visit, every 2 weeks\" picks with the $75 fee; a weekly price and \"Other: monthly amount\" store no schedule and still pick; an edit from a per-visit price to a monthly one clears the schedule; a refused form stores nothing; every new branch is covered (money path). Ordered, as already, after every other queued owner of `app/server/src/action_links.rs` (T399, T306, T456, T543, T463, T457, T458, through T121). Plan change D-5568 (Grok pre-flight finding, verified on main bd3e4e9c): this task writes words a homeowner or business reads, so it is flagged `copy` and its prompt carries the copy steps (`scripts/check_copy.py`, `scripts/check_ai_smell.py`, the cold read and the copy panel) instead of \"Customer copy: none changed ... stop and report\".",
    "type": "build",
    "phase": 2,
    "stage": "6",
@@ -51560,7 +52540,6 @@
     "app/server/src/action_links.rs",
     "app/quotes/src/tests/project_limit.rs",
     "app/server/tests/project_limit_route.rs",
-    "app/quotes/src/quote_facts.rs",
     "app/server/tests/per_visit_quote_route.rs",
     "app/quotes/src/formats.rs",
     "app/server/src/action_links/"
@@ -51599,7 +52578,7 @@
    ],
    "cites": [],
    "budget": {
-    "files": 7,
+    "files": 6,
     "lines": 560,
     "context_pct": 19
    },
@@ -51610,7 +52589,7 @@
    ],
    "branch": "claude/task/T687-project-limit-quotes",
    "prompt": "kit/prompts/T687.md",
-   "acceptance": "TD-LIC-35 passes; `QuoteRules` and `parse_quote` are unchanged; every quote form and handyman test passes unchanged. D-4338: TD-PICK-66 passes through the assembled router, a per-visit quote sent through the served form being picked; `quote_facts_store.rs` and `quote_page_cards.rs` pass unchanged. D-6693 (GROK-PF2): the price field shows only `PriceProblem::message()` (`app/quotes/src/formats.rs:128-147`), so TD-LIC-35's explanation on the price field needs a new variant. T687 also owns `app/quotes/src/formats.rs` solely to add `PriceProblem::OverProjectLimit`, with a message that states the limit. Check every `PriceProblem` match before landing.",
+   "acceptance": "TD-LIC-35 passes; `QuoteRules` and `parse_quote` are unchanged; every quote form and handyman test passes unchanged. D-4338: TD-PICK-66 passes through the assembled router, a per-visit quote sent through the served form being picked; `quote_facts_store.rs` and `quote_page_cards.rs` pass unchanged. D-6693 (GROK-PF2): the price field shows only `PriceProblem::message()` (`app/quotes/src/formats.rs:128-147`), so TD-LIC-35's explanation on the price field needs a new variant. T687 also owns `app/quotes/src/formats.rs` solely to add `PriceProblem::OverProjectLimit`, with a message that states the limit. Check every `PriceProblem` match before landing. TD-LIC-35 also proves on the certified handyman form that $999.99 passes with other conditions met and $1,000 or more stores nothing regardless of class.",
    "copy": true
   },
   {
@@ -52028,7 +53007,7 @@
    ],
    "branch": "claude/task/T689-auto-confirm-wiring",
    "prompt": "kit/prompts/T689.md",
-   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged. D-7655, each with a case in `tests/integration/tests/auto_confirm_wiring.rs` that fails before its fix: (a) L-3098, L-3099 (`void`, `app/picks/src/auto_confirm.rs`; `app/quotes/src/auto_confirm_box.rs`): the void ends only the tick whose facts were read, by its row ID (`quotes.auto_confirm.id`), through a read and a void added beside `auto_confirm_of` and `untick_auto_confirm`. Those two and `AutoConfirmTick` stay as they are: the portal and the existing tests use them, and the business's own untick must still end a replacement (L-2916). When that tick had already ended, no `picks.auto_confirm_voided` event is queued, no notice goes out, `auto_confirm` answers `Skipped`, not `Voided`, and a tick made in between stays live; when it ends that tick, exactly one event is queued and the answer is `Voided`. Two cases, each with the business acting between the read and the void: it unticks; it saves a new card and ticks again. (b) L-0681 (`app/picks/src/auto_confirm.rs`, with T1027's read of the recorded attempt): a second run of the task for a pick that already has an off-session attempt reads that attempt before the waiting-pick, written-answer, tick, card, waiver and PICK-020 checks. After a recorded success or decline it gives the recorded outcome, also when the saved card has changed, the tick is gone, Stripe's answer was replaced by a no, or the pick has left Awaiting confirm; it voids no tick, ends no pick for a failed PICK-020 check, sends no second confirm to Stripe, and still does D-5664's end of the intent of a pick that has ended. One case is the attempt a crash left `sent` after the confirm, with the card changed and the tick gone: the run asks Stripe, sends no confirm, and answers `Charged` when Stripe says it succeeded and `Undecided` when Stripe can't be reached. Another is a pick that ended with an open intent and no attempt: the run ends the intent and charges nothing. (c) PICK-020: an ineligible business with an unticked quote keeps its waiting pick, and so does one whose pick would be free; with a ticked quote and a fee due, nothing is charged and the pick ends once through `refuse_confirm`; when the business's own press is charging, or the job has left Awaiting confirm, the refusal changes nothing; an unknown license class is refused, and `auto_confirm` itself passes \"needed\". Two cases run through the registered `picks.auto_confirm` handler, with the server reading the category: a trade that needs an ROC class, whose license check is stale or inactive, is not charged and its pick ends once; a trade that needs none, with no license check stored, is charged once. (d) An earlier paid attempt: when the business pays for the pick by its own Confirm press after the run read the job, the run sends nothing, voids no tick and ends nothing, and the pick is released once by that press's own path. Two cases: the press paid with the saved card (`charge_off_session` answers `FellBack`); the press paid with another card and saved it, which the run reads as a changed card. For the second, `void` first reads, under the pick's row lock that the press's `confirm_move` takes, that the pick still waits and its job is still in Awaiting confirm, else it answers `Skipped`; the `picks.auto_confirm_voided` handler reads the same before it queues the notice, so a void followed by a paid press sends nothing either.",
+   "acceptance": "TD-PICK-70 passes (with its D-4763 cases: zero Stripe calls for a free-win-eligible business with an auto-confirm tick, and none for one failing PICK-020) against PostgreSQL and the Stripe stand-in, failing on `main`; `auto_confirm.rs` stays at or above 83% and `app/payments/` at 95%; TD-FEE-30 passes unchanged; every pick flow and auto-confirm test passes unchanged. D-7655, each with a case in `tests/integration/tests/auto_confirm_wiring.rs` that fails before its fix: (a) L-3098, L-3099 (`void`, `app/picks/src/auto_confirm.rs`; `app/quotes/src/auto_confirm_box.rs`): the void ends only the tick whose facts were read, by its row ID (`quotes.auto_confirm.id`), through a read and a void added beside `auto_confirm_of` and `untick_auto_confirm`. Those two and `AutoConfirmTick` stay as they are: the portal and the existing tests use them, and the business's own untick must still end a replacement (L-2916). When that tick had already ended, no `picks.auto_confirm_voided` event is queued, no notice goes out, `auto_confirm` answers `Skipped`, not `Voided`, and a tick made in between stays live; when it ends that tick, exactly one event is queued and the answer is `Voided`. Two cases, each with the business acting between the read and the void: it unticks; it saves a new card and ticks again. (b) L-0681 (`app/picks/src/auto_confirm.rs`, with T1027's read of the recorded attempt): a second run of the task for a pick that already has an off-session attempt reads that attempt before the waiting-pick, written-answer, tick, card, waiver and PICK-020 checks. After a recorded success or decline it gives the recorded outcome, also when the saved card has changed, the tick is gone, Stripe's answer was replaced by a no, or the pick has left Awaiting confirm; it voids no tick, ends no pick for a failed PICK-020 check, sends no second confirm to Stripe, and still does D-5664's end of the intent of a pick that has ended. One case is the attempt a crash left `sent` after the confirm, with the card changed and the tick gone: the run asks Stripe, sends no confirm, and answers `Charged` when Stripe says it succeeded and `Undecided` when Stripe can't be reached. Another is a pick that ended with an open intent and no attempt: the run ends the intent and charges nothing. (c) PICK-020: an ineligible business with an unticked quote keeps its waiting pick, and so does one whose pick would be free; with a ticked quote and a fee due, nothing is charged and the pick ends once through `refuse_confirm`; when the business's own press is charging, or the job has left Awaiting confirm, the refusal changes nothing; an unknown license class is refused, and `auto_confirm` itself passes \"needed\". Two cases run through the registered `picks.auto_confirm` handler, with the server reading the category: a trade that needs an ROC class, whose license check is stale or inactive, is not charged and its pick ends once; a trade that needs none, with no license check stored, is charged once. (d) An earlier paid attempt: when the business pays for the pick by its own Confirm press after the run read the job, the run sends nothing, voids no tick and ends nothing, and the pick is released once by that press's own path. Two cases: the press paid with the saved card (`charge_off_session` answers `FellBack`); the press paid with another card and saved it, which the run reads as a changed card. For the second, `void` first reads, under the pick's row lock that the press's `confirm_move` takes, that the pick still waits and its job is still in Awaiting confirm, else it answers `Skipped`; the `picks.auto_confirm_voided` handler reads the same before it queues the notice, so a void followed by a paid press sends nothing either. For a still-waiting eligible pick, void a tick through the served action, retry and observe exactly one notice. Require separate harness registration and deferred-list review before release.",
    "copy": true
   },
   {
@@ -67065,7 +68044,8 @@
     "T927",
     "T568",
     "T631",
-    "T636"
+    "T636",
+    "T1074"
    ],
    "model": "claude-opus-5-5",
    "effort": "high",
@@ -67145,7 +68125,7 @@
    ],
    "branch": "claude/task/T942-current-quote-eligibility",
    "prompt": "kit/prompts/T942.md",
-   "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. q02's only source is ChatGPT's corrected `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: the paused-pest and removed-class vectors fail on their assertions, both controls pass). Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-GATEC2/run-results-on-main.txt`, `docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6753: `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` is the only q02 source (its covered control passes on 739961b; the TESTS-QJCL q02 copy and its d808b92 result are history); q03 stays the TESTS-QJCL copy. No test file outside `owns` changes. Auto-confirm with stored contrary evidence charges nothing."
+   "acceptance": "Paused pest and removed-class submit/Confirm refuse without a new quote, charge, release or notice; unaffected eligible trade and valid handyman Confirm succeed; all $1,000, missing certification, city mismatch, gas and permit controls refuse. q02's only source is ChatGPT's corrected `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` (run on main, `TESTS-GATEC2/run-results-on-main.txt`: the paused-pest and removed-class vectors fail on their assertions, both controls pass). Exercise page/text/backup/auto-confirm through common admission, not just the helper. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `app/server/tests/qjcl_q02_current_eligibility.rs`, `app/server/tests/qjcl_q03_handyman_confirm.rs` pass. ChatGPT wrote this task's test files (`docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt`, `docs/handoff/drafts/TESTS-QJCL/qjcl_q03_handyman_confirm.rs.txt`), and the overseer ran them on main (`docs/handoff/drafts/TESTS-GATEC2/run-results-on-main.txt`, `docs/handoff/drafts/TESTS-QJCL/run-results-on-main.txt`). Copy them to their owned paths, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. D-6753: `docs/handoff/drafts/TESTS-GATEC2/qjcl_q02_current_eligibility.rs.txt` is the only q02 source (its covered control passes on 739961b; the TESTS-QJCL q02 copy and its d808b92 result are history); q03 stays the TESTS-QJCL copy. No test file outside `owns` changes. Auto-confirm with stored contrary evidence charges nothing. Change or suspend a license between quote and pick. Assert refusal through each pick path and no release."
   },
   {
    "id": "T943",
@@ -67908,7 +68888,7 @@
    ],
    "branch": "claude/task/T949-ambiguous-replay-hold",
    "prompt": "kit/prompts/T949.md",
-   "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. Plan change D-6325: the migration is `migrations/0233_messaging_replay_hold.sql` (T863 takes `0222`); any other migration number in this entry is history. Plan change D-6333: the migration is `migrations/0234_messaging_replay_hold.sql`; any other migration number in this entry is history. D-6342: wait for stage-6 web-chat migration reservations before applying this migration; preserve original proof. D-6342: authoritative migration filename is `migrations/0237_messaging_replay_hold.sql`; any other number in this entry is history. Never rename an applied migration. D-6404: authoritative migration filename is `migrations/0282_messaging_replay_hold.sql` (moved up one from 0237 so migration numbers keep rising in serial order after T796 took 0234; never applied, so any earlier note naming 0237 means this file)."
+   "acceptance": "Both ambiguous IDs reported and zero actual carrier attempts after replay and pause lift, direct claim refuses, durable across reopen/replay; uniquely matched marked sent and independently unmatched eligible row sends. Pin refused match and no false sent marker. Count attempts rather than deduplicated acceptances. Full Ci, Twin and Ally green. A fix that needs a file outside `owns` is a `PLAN GAP:` naming it. `tests/integration/tests/bsac_b01_replay_hold.rs` pass. ChatGPT wrote this task's test file (`docs/handoff/drafts/TESTS-BSAC/bsac_b01_replay_hold.rs.txt`), and the overseer ran it on main (`docs/handoff/drafts/TESTS-BSAC/run-results-on-main.txt`). Copy it to its owned path, check every assertion against the goal, spec and TD rows, correct a test only toward the spec (never to let a defect pass), then fix the code until all pass. The goal, acceptance and TD rows win over the draft. D-6239: lines copied unchanged from this task's ahead-written test drafts don't count toward `budget.lines`; the worker's corrections to them and every product, doc and other test line do. Plan change D-6325: the migration is `migrations/0233_messaging_replay_hold.sql` (T863 takes `0222`); any other migration number in this entry is history. Plan change D-6333: the migration is `migrations/0234_messaging_replay_hold.sql`; any other migration number in this entry is history. D-6342: wait for stage-6 web-chat migration reservations before applying this migration; preserve original proof. D-6342: authoritative migration filename is `migrations/0237_messaging_replay_hold.sql`; any other number in this entry is history. Never rename an applied migration. D-6404: authoritative migration filename is `migrations/0282_messaging_replay_hold.sql` (moved up one from 0237 so migration numbers keep rising in serial order after T796 took 0234; already present, preserve unchanged). Replay with incomplete business recipient history twice across restart. Missing proof stays durably held pending audited review. Leave number clearance to the separate recovery review."
   },
   {
    "id": "T950",
