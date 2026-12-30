@@ -23,6 +23,7 @@ cargo_mutants_files = [
   "app/quotes/src/rules.rs",
   "app/messaging/src/rules.rs",
   "app/intake/src/rules.rs",
+  "app/intake/src/rules/reading.rs",
 ]
 
 # ---------------------------------------------------------------------------------------------
@@ -215,7 +216,7 @@ tests = ["td_con_05", "td_con_20", "td_con_13"]
 mutants = [
   { name = "send path skips the opt-out check", find = "if !rules::may_send_to(listing, &template, &subject, now) {", replace = "if false && !rules::may_send_to(listing, &template, &subject, now) {" },
   { name = "a second opt-out confirmation", find = "let answered = (by_provider, listed || !added);", replace = "let answered = (by_provider, false);" },
-  { name = "a 21610 failure retried", find = "    models::block(&mut tx, id).await?;\n", replace = "" },
+  { name = "a 21610 failure retried", file = "app/messaging/src/optout/followup.rs", find = "    models::block(&mut tx, id).await?;\n", replace = "" },
 ]
 
 [[group]]
@@ -228,8 +229,8 @@ mutants = [
   { name = "the consent text sent twice for one request", find = "    if consent_sent {", replace = "    if false {" },
   { name = "STOP answered with the consent text", find = "if msg.opt_out || msg.help {", replace = "if msg.help {" },
   { name = "bare HELP answered with the consent text", find = "if msg.opt_out || msg.help {", replace = "if msg.opt_out {" },
-  { name = "an opt-out closing a job (D-005)", find = "const INTENT_WHOLE: &[&str] = &[\"ya no\", \"close\", \"cerrar\"];", replace = "const INTENT_WHOLE: &[&str] = &[\"ya no\", \"close\", \"cerrar\", \"stop\", \"cancel\"];" },
-  { name = "bare \"cancel\" closing a job", find = "(polite && CANCEL_ALONE.contains(", replace = "(true && CANCEL_ALONE.contains(" },
+  { name = "an opt-out closing a job (D-005)", file = "app/intake/src/rules/reading.rs", find = "const INTENT_WHOLE: &[&str] = &[\"ya no\", \"close\", \"cerrar\"];", replace = "const INTENT_WHOLE: &[&str] = &[\"ya no\", \"close\", \"cerrar\", \"stop\", \"cancel\"];" },
+  { name = "bare \"cancel\" closing a job", file = "app/intake/src/rules/reading.rs", find = "(polite && CANCEL_ALONE.contains(", replace = "(true && CANCEL_ALONE.contains(" },
 ]
 
 [[group]]
@@ -238,7 +239,7 @@ file = "app/intake/src/service.rs"
 package = "laftly-intake"
 tests = ["tests::prop_optout_no_close", "tests::prop_optout_no_close::td_con_06_an_opt_out_changes_no_job_status"]
 mutants = [
-  { name = "a sole-word CANCEL with a live job not pausing the job", find = "Some(Detected::Word(\"cancel\" | \"cancelar\"))", replace = "Some(Detected::Word(\"cancel-x\" | \"cancelar-x\"))" },
+  { name = "a sole-word CANCEL with a live job not pausing the job", file = "app/intake/src/service/active_jobs.rs", find = "Some(Detected::Word(\"cancel\" | \"cancelar\"))", replace = "Some(Detected::Word(\"cancel-x\" | \"cancelar-x\"))" },
   { name = "a job card sent before consent", find = "Ok(!models::consent_records(db, conversation).await?.is_empty())", replace = "Ok(models::consent_records(db, conversation).await.is_ok())", package = "laftly-integration", target = "--test consent_records", tests = ["td_con_03"] },
 ]
 

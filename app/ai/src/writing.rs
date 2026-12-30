@@ -344,9 +344,9 @@ async fn send_writing<'c, T: Transport>(
         tokio::time::timeout(call.time, sending)
             .await
             .unwrap_or((Err(CallEnd::TimedOut), 1, None));
-    row.request_id = id.filter(|id| is_request_id(id));
+    row.request_id = id.filter(|id| service::is_request_id(id));
     let result = sent.and_then(|reply| {
-        row.request_id = reply.request_id.filter(|id| is_request_id(id));
+        row.request_id = reply.request_id.filter(|id| service::is_request_id(id));
         text_from_reply(&reply.body, &call.kind)
     });
     row.attempts = i32::try_from(attempts).unwrap_or(i32::MAX);
@@ -370,12 +370,4 @@ fn outcome(end: CallEnd) -> &'static str {
         CallEnd::OtherStop => "other_stop",
         CallEnd::Discarded(why) => why.code(),
     }
-}
-
-/// A request ID safe to store: 1 to 128 ASCII letters, digits, `_` or `-` (AI-024).
-fn is_request_id(id: &str) -> bool {
-    (1..=128).contains(&id.len())
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
 }

@@ -7,6 +7,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/audit_attempts.rs`: Counts tries at an outside effect in the audit log, so a retried task stops at a limit.
 - `src/audit_subjects.rs`: Lists the records one kind of audit row is about, over a period.
 - `src/contact_records.rs`: Says whether `ops` still holds a contact, asked before that contact is deleted.
+- `src/delete_alert.rs`: Records failed deletion alerts once, including recovery after a failed alert write.
 - `src/digest_rows.rs`: Reads and writes what the owner's weekly digest needs from `ops`.
 - `src/help_keyword_of.rs`: Reads when a homeowner last sent HELP and when their contact was made, for their data file.
 - `src/help_request_keys.rs`: Lists the help requests one homeowner asked, for "Delete my data".

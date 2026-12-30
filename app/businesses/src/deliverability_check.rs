@@ -5,8 +5,7 @@
 //! [`queue_pick_retests`] tests again when a Yes is older than [`PICK_ALERT_YES_LIFE`]. Nothing
 //! here blocks activation, and samples never count as job cards.
 //!
-//! Not connected yet: the sample pick and its question ([`send_sample_pick`],
-//! [`record_pick_alert`]), and noticing an emailed OK ([`record_ok_reply`]). See
+//! Not connected yet: noticing an emailed OK ([`record_ok_reply`]). See
 //! `docs/status.md`.
 //!
 //! Requirements: BIZ-042, SEC-025.
@@ -142,6 +141,11 @@ fn db<T>(r: Result<T, sqlx::Error>) -> Result<T, EmailCheckError> {
     ))
 }
 
+/// The queue and the answer check must identify the same member and send (BIZ-042).
+fn sample_key(kind: &str, by: Acting, second: i64) -> String {
+    format!("{kind}.{}.{second}", by.member)
+}
+
 /// Queues one `kind` task to the person's main address (IDs and a time only, PRIV-001).
 async fn queue(
     conn: &mut PgConnection,
@@ -159,7 +163,7 @@ async fn queue(
     let payload = json!({"business": by.business, "member": by.member, "to": [main],
         "confirm_by": confirm_by});
     let mut task = NewTask::new(kind, payload, now);
-    task.dedupe_key = Some(format!("{kind}.{}.{}", by.member, now.as_second()));
+    task.dedupe_key = Some(sample_key(kind, by, now.as_second()));
     enqueue(conn, &task)
         .await
         .map(|_| ())
@@ -280,8 +284,8 @@ pub async fn offer_sample_pick(
     Ok(db(q.fetch_optional(conn).await)?.is_some())
 }
 
-/// Not connected yet: no page offers it (see `docs/status.md`). Queues the sample pick (or its
-/// resend) to `by`'s main address, "Confirm by" 4 business hours on (BIZ-042).
+/// BIZ-042: queue a sample to the member's main address with a four-business-hour deadline.
+/// Return the queue timestamp for the alert answer form.
 ///
 /// # Errors
 /// [`EmailCheckError::UnknownMember`] or `Database`.
@@ -289,12 +293,39 @@ pub async fn send_sample_pick(
     conn: &mut PgConnection,
     by: Acting,
     now: Timestamp,
-) -> Result<(), EmailCheckError> {
+) -> Result<i64, EmailCheckError> {
     let by_time = add_business_minutes(now, SAMPLE_CONFIRM_MINUTES).as_second();
-    queue(conn, by, (SAMPLE_PICK_KIND, Some(by_time)), now).await
+    queue(conn, by, (SAMPLE_PICK_KIND, Some(by_time)), now).await?;
+    Ok(now.as_second())
 }
 
-/// Not connected yet: no page asks (see `docs/status.md`). Stores the answer to "Did your phone
+/// BIZ-042: record a submitted answer only for a recent sample queued for this member.
+/// Return false for a missing or expired receipt without changing an earlier answer.
+///
+/// # Errors
+/// [`EmailCheckError::Database`] if the check or write fails.
+pub async fn answer_sample_pick(
+    conn: &mut PgConnection,
+    by: Acting,
+    (second, yes): (i64, bool),
+    now: Timestamp,
+) -> Result<bool, EmailCheckError> {
+    let age = now.as_second().saturating_sub(second);
+    if !(0..PICK_ALERT_YES_LIFE.as_secs()).contains(&age) {
+        return Ok(false);
+    }
+    let key = sample_key(SAMPLE_PICK_KIND, by, second);
+    let missing = laftly_core::api::keys_not_queued(conn, &[key])
+        .await
+        .map_err(|_| EmailCheckError::Database)?;
+    if !missing.is_empty() {
+        return Ok(false);
+    }
+    record_pick_alert(conn, by, yes, now).await?;
+    Ok(true)
+}
+
+/// Stores the answer to "Did your phone
 /// alert you?" (BIZ-042); a No clears an earlier Yes so the steps show again. Only for a current
 /// member of `by.business`.
 ///

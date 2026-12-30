@@ -449,6 +449,13 @@ fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
+/// The messaging crate and both the inbound route and its child modules.
+fn is_texting_source(name: &str) -> bool {
+    name.contains("/messaging/src/")
+        || name.ends_with("server/src/inbound_text.rs")
+        || name.contains("/server/src/inbound_text/")
+}
+
 /// TD-OPS-01 property (OPS-001, OPS-003, D-133, D-4026): every action gate on `main` reads the
 /// `all` switch with its own (texts: `texting`; charges: `charging`; cards: `trade`), and only the
 /// charge and release gates read safe mode (the release gate in `server`'s `release_sink.rs` and
@@ -465,7 +472,7 @@ fn td_ops_01_every_action_checks_its_switches_and_only_charges_and_releases_read
         ("messaging/src/mode.rs", "[Switch::Texting, Switch::All]"),
         ("messaging/src/optout.rs", "[Switch::Texting, Switch::All]"),
         (
-            "server/src/inbound_text.rs",
+            "server/src/inbound_text/processing.rs",
             "[Switch::Texting, Switch::All]",
         ),
         (
@@ -490,7 +497,7 @@ fn td_ops_01_every_action_checks_its_switches_and_only_charges_and_releases_read
                 "only charges and releases read safe mode: {name}"
             );
         }
-        if name.contains("/messaging/src/") || name.ends_with("server/src/inbound_text.rs") {
+        if is_texting_source(&name) {
             assert!(
                 !text.contains("release_sink") && !text.contains("release_hold"),
                 "a texting gate names a release file: {name}"

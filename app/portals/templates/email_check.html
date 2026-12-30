@@ -21,18 +21,22 @@
 <input type="hidden" name="app" value="{{ app.code() }}">
 <button type="submit" name="step" value="send_pick">Send a sample pick</button>
 </form>
+{% if sent %}<p role="status">Your sample pick is queued. Check your email.</p>{% endif %}
 <p id="pick-skip">{{ self.line("pick_skip") }}</p>
+{% if job.is_none() || queued.is_some() %}
 <form method="post" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="app" value="{{ app.code() }}">
+{% if let Some(second) = queued %}<input type="hidden" name="queued" value="{{ second }}">{% endif %}
 <fieldset><legend>{{ self.line("pick_alert") }}</legend>
 <button type="submit" name="alert" value="yes">Yes</button>
 <button type="submit" name="alert" value="no">No</button>
 </fieldset>
 </form>
+{% endif %}
 {% if !help.is_empty() %}<h2>Give our emails their own alert</h2>
 {% call step_list(help) %}{% endcall %}{% endif %}
-<p><a href="/b">Skip for now</a></p>
+{% if let Some(number) = job %}<p><a href="/b/jobs/{{ number }}">Back to job {{ number }}</a></p>{% else %}<p><a href="/b">Skip for now</a></p>{% endif %}
 {% else %}
 <h1>Check that our emails reach you</h1>
 <p id="no-email">{{ self.line("no_email") }}</p>

@@ -387,7 +387,7 @@ def test_a_session_refused_its_model_is_found_only_when_it_used_no_tool() -> Non
 
 def test_the_refused_command_records_the_window_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     env, cfg = FakeEnv(), windowed([make_task("T001")], tmp_path, window())
-    monkeypatch.setattr(entry, "now_utc", lambda: NOW)
+    monkeypatch.setattr("runner.cli_operations.now_utc", lambda: NOW)
     execution = tmp_path / "execution.json"
     execution.write_text(json.dumps([{"type": "result", "is_error": True, "result": REFUSAL}]))
     assert entry.model_refused(execution, cfg, env) == f"model_window_refused: {FABLE}"  # type: ignore[arg-type]  # reason: FakeEnv

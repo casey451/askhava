@@ -263,8 +263,12 @@ async fn stored(pool: &PgPool, id: Uuid) -> Vec<JobTypeChoice> {
 /// member gets the not-found page and its post stores nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn td_biz_51_only_the_owner_or_billing_reaches_the_page(pool: PgPool) {
-    let (by, _) = owner(&pool, covered(&["R-37"], "plumbing_repair")).await;
+    let (by, owner_jar) = owner(&pool, covered(&["R-37"], "plumbing_repair")).await;
     let app = app(&pool);
+    let link = format!(r#"href="{JOB_TYPES_ROUTE}""#);
+    let (status, _, home) = answer(&app, request(&Method::GET, "/b", &owner_jar, "")).await;
+    assert_eq!(status, 200);
+    assert!(home.contains(&link));
     let out = ensure_pre_session(CookieJar::new()).expect("pre-session");
     let (code, _, text) = answer(&app, request(&Method::GET, JOB_TYPES_ROUTE, &out, "")).await;
     assert!(
@@ -285,6 +289,9 @@ async fn td_biz_51_only_the_owner_or_billing_reaches_the_page(pool: PgPool) {
         mailbox,
     };
     let jar = signed_in(&pool, to).await;
+    let (status, _, home) = answer(&app, request(&Method::GET, "/b", &jar, "")).await;
+    assert_eq!(status, 200);
+    assert!(!home.contains(&link));
     let (code, _, text) = answer(&app, request(&Method::GET, JOB_TYPES_ROUTE, &jar, "")).await;
     assert!(
         code == 404 && text.contains("We can't find that page"),
@@ -355,4 +362,39 @@ async fn td_biz_51_a_covered_tick_resumes_a_no_cover_pause(pool: PgPool) {
     let (code, _, page) = answer(&app, request(&Method::POST, JOB_TYPES_ROUTE, &jar, &form)).await;
     assert!(code == 200 && page.contains("back on"), "{code}");
     assert_eq!(status(&pool, by.business).await, "active");
+}
+
+/// BIZ-049, BIZ-050: signup cannot reuse an old offer after the license list changes.
+/// A business with no city names still gets the choices its ROC license covers.
+#[sqlx::test(migrator = "MIGRATOR")]
+async fn signup_and_portal_recheck_a_removed_class(pool: PgPool) {
+    use laftly_businesses::api::{BusinessesError, JobTypeOffer, save_current_job_types};
+    let plumbing = covered(&["R-37"], "plumbing_repair");
+    let electrical = covered(&["R-11"], "electrical");
+    let (by, _) = owner(&pool, electrical.clone()).await;
+    let mut db = pool.acquire().await.expect("db");
+    let offer = JobTypeOffer::load(&mut db, by.business)
+        .await
+        .expect("initial offer");
+    assert!(pre_ticked(&offer.trades).contains(&plumbing[0]));
+    record(&mut db, 2, &["R-11"]).await;
+    let now = Timestamp::now();
+    apply_lists(&mut db, (map(), &catalog()), now)
+        .await
+        .expect("changed list");
+    let answers = CapabilityAnswers {
+        ticked: plumbing,
+        towns: vec!["lake_havasu_city".to_owned()],
+        capability: Capability {
+            largest: LargestJob::NoLimit,
+            recurring: true,
+        },
+        after_hours: false,
+    };
+    let signup = offer.save_signup(&mut db, &answers, now).await;
+    assert!(matches!(signup, Err(BusinessesError::NotCovered)));
+    let portal = save_current_job_types(&mut db, by.business, &answers.ticked, now).await;
+    assert!(matches!(portal, Err(BusinessesError::NotCovered)));
+    drop(db);
+    assert_eq!(stored(&pool, by.business).await, sorted(electrical));
 }

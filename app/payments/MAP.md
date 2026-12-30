@@ -5,12 +5,13 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/api.rs`: Lists everything other crates may call in `laftly-payments`.
 - `src/card_list.rs`: Lists one business's saved cards for the billing page in its portal.
 - `src/charge.rs`: Charges the business when it presses "Confirm and pay": one PaymentIntent per pick.
+- `src/charge/booking.rs`: Books a successful charge, its evidence and its receipt in one transaction.
 - `src/charge_rebuild.rs`: Books a charge that Stripe has and a restored database lost.
 - `src/charge_time.rs`: Reads the time of a successful charge.
 - `src/dispute_http.rs`: Sends dispute evidence to Stripe over the one HTTP Stripe client.
 - `src/disputes.rs`: Records bank disputes, tells the owner, and sends the evidence before the due date.
 - `src/fee_facts.rs`: Looks up the job facts that the introduction fee depends on.
-- `src/flags.rs`: Not connected yet: flags a business whose prices often sit just under a fee step.
+- `src/flags.rs`: Flags a business whose prices often sit just under a fee step.
 - `src/free_wins.rs`: Decides which introductions are free: fee-free jobs, repeat customers and a first win.
 - `src/handlers.rs`: Acts on each charge answer, and runs the payment timers and checks that follow.
 - `src/health_figures.rs`: Counts payment and refund errors for the owner's health page.
@@ -20,6 +21,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/ledger.rs`: Writes the money ledger, which only ever grows.
 - `src/lib.rs`: Holds the introduction fee, every Stripe charge and refund, and the money ledger.
 - `src/models.rs`: Defines the checked types for customers, cards, charges, refunds, disputes and money totals.
+- `src/models/reporting.rs`: Defines ledger entries, refund reasons and money reports.
 - `src/money_view.rs`: Builds the owner's monthly money page: collected, set aside for tax, expenses and what is left.
 - `src/off_session.rs`: Not connected yet: charges a saved card without a press, for a business that agreed in advance.
 - `src/payment_hold.rs`: Says whether `payments` still holds a pick whose job waits in Payment pending.
@@ -29,15 +31,19 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/reclear.rs`: Clears a pick again when an emergency job's missing address arrives.
 - `src/reconcile/dashboard.rs`: Books refund increases, alerts for dashboard shortfalls and rechecks reversals.
 - `src/reconcile.rs`: Compares every Stripe charge with the ledger each night, and repairs what is missing.
+- `src/reconcile/charges.rs`: Matches charges to ledger rows and retries incomplete reconciliation.
+- `src/reconcile/reporting.rs`: Reads owner totals and business statements from the ledger alone.
 - `src/reconcile/progress.rs`: Lets the nightly reconcile carry on where it stopped, across several worker runs.
 - `src/reconcile_http.rs`: Reads Stripe's list of charges over the one HTTP Stripe client.
 - `src/refund_rules.rs`: Decides from the call log whether a business gets its fee back.
 - `src/refund_state.rs`: Says where a pick's refund really stands.
 - `src/refund_stripe.rs`: Reads a refund as Stripe reports it, and never treats a plain 200 as done.
 - `src/refunds.rs`: Refunds each pick at most once, tries again hourly, and never refunds a disputed charge.
+- `src/refunds/updates.rs`: Records refund outcomes and schedules checks for pending refunds.
 - `src/release_proof.rs`: Makes the proof that lets `picks` show a homeowner's details, and only after payment.
 - `src/routes/inquiry.rs`: Audits card inquiries separately from chargebacks.
 - `src/routes.rs`: Receives Stripe's webhook: the main way a paid pick is released.
+- `src/routes/tests.rs`: Tests the routes module.
 - `src/rules.rs`: Works out the introduction fee from the size of the job.
 - `src/scorecard_inputs.rs`: Reads the money figures on the owner's pilot scorecard.
 - `src/service.rs`: Creates Stripe customers, saves cards, and checks the authorization before a Confirm.

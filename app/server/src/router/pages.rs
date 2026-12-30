@@ -260,6 +260,7 @@ pub(super) fn link_and_site_pages(
         quote_keys: _,
         clock,
     } = site;
+    let help = laftly_site::api::help_routes_with(pool.clone(), environment, &site);
     let not_found = laftly_site::api::not_found(pool.clone());
     let chat = laftly_site::api::chat_routes(
         pool.clone(),
@@ -282,10 +283,7 @@ pub(super) fn link_and_site_pages(
             site,
         )))
         .merge(laftly_site::api::legal_routes(pool.clone(), environment))
-        .merge(help_forms::guard(laftly_site::api::help_routes(
-            pool.clone(),
-            environment,
-        )))
+        .merge(help_forms::guard(help))
         .merge(chat_codes::guard(chat, pool.clone()))
         .fallback(not_found)
 }

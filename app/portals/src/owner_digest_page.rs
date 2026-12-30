@@ -217,6 +217,12 @@ fn flag_lines(flags: OwnerFlags) -> Vec<String> {
     for (business, picks) in flags.lapsed {
         out.push(format!("Business {business} let {picks} picks lapse."));
     }
+    for review in flags.edges {
+        out.push(format!(
+            "Business {} priced {} quotes just below a fee step. We could check {} of its last {} quotes.",
+            review.business, review.near, review.known, review.total
+        ));
+    }
     for n in flags.repeat_requests {
         out.push(format!("A homeowner made {n} requests with no pick."));
     }
@@ -327,11 +333,20 @@ mod tests {
                 quotes_per_win_tenths: None,
             }],
             no_or_other: vec!["other-trade".to_owned()],
+            edges: vec![laftly_picks::api::EdgeReview {
+                business: sqlx::types::Uuid::nil(),
+                near: 3,
+                known: 8,
+                total: 10,
+            }],
             lapsed: Vec::new(),
             repeat_requests: vec![3],
         };
         let lines = flag_lines(flags);
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), 4);
+        assert!(
+            lines[2].contains("3 quotes just below a fee step. We could check 8 of its last 10")
+        );
         assert!(lines[0].contains("4.5 quotes per job and no jobs won yet"));
         assert_eq!(lines[1], "Many other-trade jobs end with NO or OTHER.");
         assert_eq!(tenths(12), "1.2");

@@ -7,7 +7,7 @@
 //! While texting is off, an emergency queues [`run_paused_safety`]: it emails the safety text when
 //! an email is on file, else puts the homeowner on the owner's call list. It is a separate task
 //! because the vault refuses a read inside the webhook's transaction.
-//! Requirements: INT-004, PRIV-003, PRIV-006, TXT-021 to TXT-023, TXT-024, TXT-035.
+//! Requirements: OPS-032, INT-004, PRIV-003, PRIV-006, TXT-021 to TXT-023, TXT-024, TXT-035.
 
 use std::sync::Arc;
 
@@ -247,6 +247,20 @@ async fn change(
         return Ok(false);
     }
     let id = insert(&mut tx, audience, next, (owner, now)).await?;
+    // OPS-032: only a new restoration belongs in the daytime push. The mode lock
+    // serializes reports, and a failed alert rolls back the state change with it.
+    if matches!(now_stored.state, NumberState::Suspended { .. })
+        && matches!(next.state, NumberState::Restored { .. })
+    {
+        let alert = NewAlert {
+            kind: laftly_ops::api::NUMBER_RESTORED_ALERT,
+            severity: Severity::Normal,
+            subject: Some(("messaging.mode_state", id)),
+        };
+        raise_alert(&mut tx, &alert)
+            .await
+            .map_err(|_| ModeStateError::Database)?;
+    }
     let entry = AuditEntry {
         actor: Actor::Owner(owner),
         action: CHANGED_ACTION,

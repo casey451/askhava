@@ -297,7 +297,7 @@ pub(crate) async fn call<'a, T: Transport>(
 }
 
 /// A request ID safe to store: 1 to 128 ASCII letters, digits, `_` or `-`.
-fn is_request_id(id: &str) -> bool {
+pub(crate) fn is_request_id(id: &str) -> bool {
     (1..=128).contains(&id.len())
         && id
             .bytes()

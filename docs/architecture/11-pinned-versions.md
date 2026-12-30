@@ -64,7 +64,7 @@ Moved here verbatim from `docs/architecture.md` (D-6022), whose index lists ever
 | typescript | 6.0.3 (2026-04-16) | Apache-2.0 | `tsc --strict` for the browser extras (7.0.2 is the native compiler and typescript-eslint 8.71.2 requires `>=4.8.4 <6.1.0`; checked on npm, D-481) |
 | @playwright/test | 1.64.1 (2026-10-14) | Apache-2.0 | e2e and accessibility journeys |
 | @axe-core/playwright | 4.13.0 (2026-08-11) | MPL-2.0 | axe in Playwright; 4.14.0 is past the cutoff |
-| eslint / typescript-eslint | 10.12.0 / 8.71.2 | MIT | TypeScript lint |
+| eslint / typescript-eslint | 10.12.0 / 8.71.2 | MIT | TypeScript lint. The shared minimatch override is 11.0.25 (BlueOak-1.0.0, D-7729). |
 | gitleaks | 8.28.0 (pinned with its SHA-256 in `ci.yml` and `backup-runner.yml`, run with `--redact --verbose`, D-582) | MIT | Secret scan |
 | stripe/stripe-mock image, OWASP ZAP image, Docker base image | `rust:1.100.1-trixie`, `debian:trixie-slim` and `node:26.15.1-trixie-slim` (the browser-script stage; digests in `Dockerfile`, D-652, D-1281); stripe-mock `v0.206.0` (digest in `ci.yml`'s `E2e` job, D-1282); the ZAP image **verify at T009** | — | Pinned by digest (SEC-021); the runtime is a Debian slim image with `libssl3t64`, CA certificates and PostgreSQL 16's client tools (`postgresql-client-16` from the PostgreSQL apt repository, its signing key pinned by fingerprint in the `pgdg` stage, `/usr/lib/postgresql/16/bin` first on `PATH`; T109, D-4708) |
 

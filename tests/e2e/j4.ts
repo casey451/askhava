@@ -380,6 +380,11 @@ async function unreachableConfirm(j: J4, seeded: Seeded): Promise<string> {
   expect(armed.status()).toBe(200);
   expect(await press(j, seeded, "pm_card_visa", 2), "a 503 is never a decline").toMatch(/^(sent|unreachable)$/);
   await j.control.setFaults({ stripe: "unavailable" });
+  // The stand-in can record the 503 while the attempt is still sent. The server
+  // commits its answer and the release timer together before we can inspect them.
+  await expect.poll(() => stripeDown(seeded.pick), {
+    message: "FEE-018: the outage timer was committed", timeout: 30_000,
+  }).not.toBe("");
   const attempts = await confirmAttempts(j.page, intent);
   expect(attempts.map((a) => a.idempotency_key_digest), "FEE-016: one key per attempt").toEqual([1, 2].map((n) => sha256(attemptKey(seeded.pick, n))));
   expect(attempts[1]?.outcome).toBe("unavailable");

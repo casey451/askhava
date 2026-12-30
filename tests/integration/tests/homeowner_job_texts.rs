@@ -65,10 +65,18 @@ fn keys() -> JobTextKeys {
 /// A homeowner with `phone` texts in, gets the consent text and a plumbing job, which walks to
 /// Quotes ready; returns her contact and the job.
 async fn quotes_ready(db: &mut PgConnection, phone: &str) -> (Uuid, Uuid) {
+    ready_with_email(db, phone, None).await
+}
+
+async fn ready_with_email(
+    db: &mut PgConnection,
+    phone: &str,
+    email: Option<SecretString>,
+) -> (Uuid, Uuid) {
     let new = NewContact {
         name: None,
         phone: Some(SecretString::from(phone.to_owned())),
-        email: None,
+        email,
         address: None,
         onsite_contact: None,
     };
@@ -350,4 +358,98 @@ async fn linked_job_notices_wait_for_dispatch_and_share_one_link(pool: PgPool) {
         .expect("second body");
     assert_eq!(resolve(&mut db, &original).await, Ok(Some(job)));
     assert_eq!(queued_token(&body), original);
+}
+
+/// INT-023: unknown area, consent present and no email. Replaying the event does not duplicate
+/// the request's internal alert. Opt-outs and missing consent never trigger a call-back.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn first_quote_callback_only_when_unreachable(pool: PgPool) {
+    let mut db = pool.acquire().await.unwrap();
+    for n in 0..5 {
+        let phone = format!("+1999555015{n}");
+        let email = (n == 1).then(|| SecretString::from("fake@example.test".to_owned()));
+        let (her, job) = ready_with_email(&mut db, &phone, email).await;
+        let all = all_quotes_in(&mut db, job).await;
+        let first = JobText {
+            job,
+            version: all.version,
+            template: "first_quote",
+            values: serde_json::json!({"job":all.values["job"]}),
+        };
+        let id: Uuid = sqlx::query_scalar("SELECT id FROM intake.conversation WHERE job_id=$1")
+            .bind(job)
+            .fetch_one(&mut *db)
+            .await
+            .unwrap();
+        let expected = set_reachability(&mut db, n, &phone, id).await;
+        for _ in 0..2 {
+            assert_eq!(
+                step(&mut db, &first, DAY).await,
+                JobTextStep::Skipped(expected)
+            );
+        }
+        let alerts: Vec<String> = sqlx::query_scalar(
+            "SELECT kind FROM ops.alert WHERE subject_id=$1 AND kind LIKE 'intake.call_back%'",
+        )
+        .bind(id)
+        .fetch_all(&mut *db)
+        .await
+        .unwrap();
+        match n {
+            0 => assert_eq!(alerts, ["intake.call_back"]),
+            4 => assert_eq!(alerts, ["intake.call_back_urgent"]),
+            _ => assert!(alerts.is_empty()),
+        }
+        assert!(bodies(&mut db, her).await.is_empty());
+    }
+    assert_urgent_push(&mut db).await;
+}
+
+async fn set_reachability(db: &mut PgConnection, n: u8, phone: &str, id: Uuid) -> JobTextSkip {
+    let mut expected = JobTextSkip::NotTextable;
+    if n == 2 {
+        suppress(
+            db,
+            &vault(),
+            phone,
+            (RevokeChannel::Portal, "portal"),
+            ts(DAY),
+        )
+        .await
+        .unwrap();
+        expected = JobTextSkip::OptedOut;
+    } else if n == 3 {
+        sqlx::query("DELETE FROM intake.consent_record")
+            .execute(&mut *db)
+            .await
+            .unwrap();
+        expected = JobTextSkip::NoConsent;
+    } else if n == 4 {
+        sqlx::query(
+            "INSERT INTO intake.intake_answer (conversation_id,question_id,choice,answered_at)
+                VALUES ($1,'how_soon','today',now())",
+        )
+        .bind(id)
+        .execute(&mut *db)
+        .await
+        .unwrap();
+    }
+
+    expected
+}
+
+async fn assert_urgent_push(db: &mut PgConnection) {
+    let slot = laftly_ops::api::push_slot(Timestamp::now() + SignedDuration::from_hours(24));
+    let push = laftly_ops::api::daytime_push_due(db, slot)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        push.alerts
+            .iter()
+            .filter(|a| a.kind.starts_with("intake.call_back"))
+            .map(|a| a.kind.as_str())
+            .collect::<Vec<_>>(),
+        ["intake.call_back_urgent"]
+    );
 }

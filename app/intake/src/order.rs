@@ -176,7 +176,7 @@ pub async fn keep_words(
 }
 
 /// `words` through the scrubber with the default common words and no known name (AI-002).
-fn scrubbed(words: &str) -> ScrubbedText {
+pub(crate) fn scrubbed(words: &str) -> ScrubbedText {
     let common = CommonWords::default();
     let known = Known {
         common: &common,
@@ -580,12 +580,7 @@ pub(crate) async fn bank_words(
     let kept = description(db, job).await;
     let words = kept.map_err(|_| IntakeError::Quotes)?;
     let words = words.map(|w| w.text()).unwrap_or_default();
-    let common = CommonWords::default();
-    let known = Known {
-        common: &common,
-        vault_name: None,
-    };
-    let scrubbed = scrub(&words, &known, &mut NameMemory::default());
+    let scrubbed = scrubbed(&words);
     Ok((words, scrubbed))
 }
 

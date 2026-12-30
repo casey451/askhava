@@ -57,3 +57,10 @@ def test_tests_docs_and_generated_scripts_are_left_out(tmp_path: Path) -> None:
     kept = ["app/x/src/deep/a.rs", "app/x/static/a.ts", "runner/a.py", "stand_ins/a.py", "scripts/a.py", "dev/a.py"]
     root = repo(tmp_path, dict.fromkeys(left_out + kept, 1))
     assert cs.checked_files(root) == sorted(kept)
+
+
+def test_summary_counts_oversized_files_independently_of_exceptions(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    root = repo(tmp_path, {"app/x/src/a.rs": 801, "app/x/src/b.rs": 900, "app/x/src/c.rs": 800})
+    monkeypatch.setattr(cs, "CEILINGS", {"app/x/src/a.rs": 850})
+    assert cs.main(["--root", str(root)]) == 1
+    assert "3 files checked, 2 over 800 lines, 1 error" in capsys.readouterr().out

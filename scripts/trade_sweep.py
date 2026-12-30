@@ -100,7 +100,11 @@ class Keywords:
         table = matching[matching.index("const RULES") :]
         table = table[: table.index("\n];")]
         more = (root / TRADE_RULES).read_text(encoding="utf-8")
-        table += more[more.index("const TRADE_RULES") :]
+        entries = more[more.index("const TRADE_RULES") :]
+        table += entries
+        for group in re.findall(r"(\w+)::RULES", entries):
+            part = TRADE_RULES.with_suffix("") / f"{group}.rs"
+            table += (root / part).read_text(encoding="utf-8")
         garage = (root / GARAGE_RULES).read_text(encoding="utf-8")
         table += garage[garage.index("const GARAGE_RULES") :]
         names = dict(re.findall(r'const (\w+): &str = "(\w+)";', matching))

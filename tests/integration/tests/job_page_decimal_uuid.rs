@@ -341,3 +341,6 @@ async fn td_card_16_a_decimal_compact_uuid_redirects(pool: PgPool) {
     );
     shows_none_of_her(&overflow.text);
 }
+
+#[path = "job_page_decimal_uuid/sample_pick.rs"]
+mod sample_pick;

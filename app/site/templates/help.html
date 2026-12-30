@@ -38,4 +38,9 @@
 <p><input id="help-mobile" name="mobile" type="tel" autocomplete="tel" aria-describedby="help-mobile-hint"></p>
 <p><button class="button" type="submit">Send message</button></p>
 </form>
+{% include "who_runs.html" %}
+{# Spanish excerpt from the home page, pending native-speaker review (WEB-019). #}
+<p lang="es">Nadie que tenga el español como lengua materna ha revisado esta traducción todavía.</p>
+<p lang="es">{{ laftly_core::api::brand().es().display_name() }} no es contratista y no realiza, cotiza ni supervisa trabajos.</p>
+{% include "partials/es_who_runs.html" %}
 {% endblock %}

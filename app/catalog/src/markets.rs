@@ -98,6 +98,8 @@ pub struct MarketDef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Markets {
     markets: Vec<MarketDef>,
+    /// ZIP digits to market and town positions in the immutable file order.
+    by_zip: BTreeMap<[u8; 5], (usize, usize)>,
 }
 
 /// A service-area town with its market and state (INT-022, INT-048).
@@ -145,10 +147,9 @@ impl Markets {
     /// The town a ZIP or reviewed extra ZIP belongs to, or none (INT-048).
     #[must_use]
     pub fn town_for_zip(&self, zip: &str) -> Option<MarketTown> {
-        let zip = zip.trim();
-        self.pairs()
-            .find(|(_, t)| t.zips.iter().chain(&t.extra_zips).any(|z| z == zip))
-            .map(|(m, t)| MarketTown::of(m, t))
+        let &(market, town) = self.by_zip.get(zip.trim().as_bytes())?;
+        let market = self.markets.get(market)?;
+        Some(MarketTown::of(market, market.towns.get(town)?))
     }
 
     /// Every (market, town) in file order.
@@ -191,30 +192,43 @@ fn is_code(code: &str) -> bool {
 /// The first [`MarketRefused`] found.
 pub fn parse_markets(text: &str) -> Result<Markets, MarketRefused> {
     let file: File = serde_saphyr::from_str(text).map_err(|_| MarketRefused::Malformed)?;
-    let (mut ids, mut towns, mut zips) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for m in &file.markets {
+    let (mut ids, mut towns) = (BTreeSet::new(), BTreeSet::new());
+    let mut by_zip = BTreeMap::new();
+    for (market, m) in file.markets.iter().enumerate() {
         check_market(m)?;
         if !ids.insert(m.id.as_str()) {
             return Err(MarketRefused::DuplicateId);
         }
-        for t in &m.towns {
+        for (town, t) in m.towns.iter().enumerate() {
             check_town(t)?;
             if !towns.insert(t.code.as_str()) {
                 return Err(MarketRefused::TownInTwoMarkets);
             }
-            if !t
-                .zips
-                .iter()
-                .chain(&t.extra_zips)
-                .all(|z| zips.insert(z.as_str()))
-            {
-                return Err(MarketRefused::ZipInTwoTowns);
-            }
+            index_town(&mut by_zip, t, (market, town))?;
         }
     }
     Ok(Markets {
         markets: file.markets,
+        by_zip,
     })
+}
+
+/// Regular and reviewed extra ZIPs must be unique across the entire file.
+fn index_town(
+    by_zip: &mut BTreeMap<[u8; 5], (usize, usize)>,
+    town: &TownDef,
+    position: (usize, usize),
+) -> Result<(), MarketRefused> {
+    for zip in town.zips.iter().chain(&town.extra_zips) {
+        let digits = zip
+            .as_bytes()
+            .try_into()
+            .map_err(|_| MarketRefused::Malformed)?;
+        if by_zip.insert(digits, position).is_some() {
+            return Err(MarketRefused::ZipInTwoTowns);
+        }
+    }
+    Ok(())
 }
 
 /// One market's own rules.

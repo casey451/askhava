@@ -329,6 +329,9 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
     ];
     for (step, own) in screens {
         let html = page(step, &offer, &v);
+        if step == CapabilityStep::AfterHours {
+            assert!(html.contains(r#"action="/b/signup/capability?step=check""#));
+        }
         let questions = ["job-types", "towns", "largest", "recurring", "after_hours"];
         let asked = questions
             .iter()
@@ -345,6 +348,9 @@ fn td_biz_29_guided_flow_gives_the_same_answers() {
 /// The check screen reads the answers back, panel upgrade unticked.
 fn assert_check_screen(offer: &[TradeOffer], v: &CapabilityValues) {
     let check = page(CapabilityStep::Check, offer, v);
+    assert!(check.contains(r#"action="/b/signup/capability?step=save""#));
+    let all = page(CapabilityStep::All, offer, v);
+    assert!(all.contains(r#"action="/b/signup/capability?step=check""#));
     assert!(
         check.contains("Largest job you&#x27;ll quote: $2,500")
             || check.contains("Largest job you&#39;ll quote: $2,500")
@@ -395,6 +401,7 @@ fn td_biz_29_incomplete_check_screen_offers_no_save() {
     let offer = r11_offer();
     let v = CapabilityValues::from_pairs(&[("largest".into(), "none".into())]);
     let html = page(CapabilityStep::Check, &offer, &v);
+    assert!(html.contains(r#"action="/b/signup/capability?step=check""#));
     assert!(!html.contains("Save and continue"));
     assert!(!html.contains(r#"id="capability-summary""#));
     assert!(html.contains("<title>Error: ") && html.contains(r#"id="error-summary""#));

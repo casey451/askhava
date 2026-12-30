@@ -286,6 +286,10 @@ pub enum Bounce {
     Handyman(QuoteRefusal),
 }
 
+pub(crate) const HANDYMAN_CERTIFY: &str =
+    "Please check the handyman certification box before you send this quote.";
+pub(crate) const HANDYMAN_LIMIT: &str = "Under Arizona's handyman rule, this job has to stay under $1,000, parts and labor together, including the top of your price range. Please bring your quote under $1,000 to send it.";
+
 impl Bounce {
     /// The line the business reads on the quote form; the contact line names the brand's display
     /// name (WORD-001).
@@ -310,12 +314,8 @@ impl Bounce {
             Self::Amounts => {
                 "Please check the amounts. Each price must be more than $0, and the low price less than the high one."
             }
-            Self::Handyman(QuoteRefusal::NotCertified) => {
-                "Please check the handyman certification box before you send this quote."
-            }
-            Self::Handyman(_) => {
-                "Under Arizona's handyman rule, this job has to stay under $1,000, parts and labor together, including the top of your price range. Please bring your quote under $1,000 to send it."
-            }
+            Self::Handyman(QuoteRefusal::NotCertified) => HANDYMAN_CERTIFY,
+            Self::Handyman(_) => HANDYMAN_LIMIT,
         };
         line.to_owned()
     }

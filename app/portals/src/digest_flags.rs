@@ -78,6 +78,8 @@ pub struct CrowdedTrade {
 /// The owner flags for the owner's monthly review; none acts on anything (OPS-027, OPS-031, OPS-034).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OwnerFlags {
+    /// FEE-033: businesses with repeated quotes just below fee steps.
+    pub edges: Vec<laftly_picks::api::EdgeReview>,
     /// OPS-027: crowded trades.
     pub crowded: Vec<CrowdedTrade>,
     /// OPS-031: trades over the NO-or-OTHER share in each of the last months.
@@ -482,7 +484,13 @@ pub async fn owner_flags(
     let lapsed = read(lapsed.await)?;
     let min = i64::from(limits.repeat_requests);
     let repeat = read(laftly_intake::api::repeat_requesters(conn, window, min).await)?;
+    let rule = read(laftly_payments::api::TierEdgeRule::new(
+        limits.edge_percent,
+        limits.edge_count,
+    ))?;
+    let edges = read(laftly_picks::api::edge_reviews(conn, rule).await)?;
     Ok(OwnerFlags {
+        edges,
         crowded: crowded(conn, now, limits).await?,
         no_or_other: no_or_other(conn, now, limits).await?,
         lapsed,

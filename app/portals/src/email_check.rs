@@ -4,11 +4,14 @@
 //! the business's own mail app. The steps come from `docs/copy/mail-app-steps.md`, never from this
 //! file.
 //! Nothing here holds up a sign-up: every screen offers "Skip for now".
-//! [`sample_pick_page`] is not connected yet (see `docs/status.md`).
+//! [`sample_pick_for_job`] returns the member to the same card.
 //! Requirements: BIZ-042, BIZ-043.
 
 use askama::Template;
-use laftly_businesses::api::{EmailCheck, InboxAnswer};
+use laftly_businesses::api::{EmailCheck, InboxAnswer, offer_sample_pick};
+use sqlx::{Connection, PgConnection};
+
+use crate::business_auth::{BusinessPrincipal, Need};
 
 /// The mail-app steps, their help pages and check dates (BIZ-042).
 const MAIL_APP_STEPS: &str = include_str!("../../../docs/copy/mail-app-steps.md");
@@ -169,6 +172,8 @@ const fn answer_label(a: InboxAnswer) -> &'static str {
 #[template(path = "email_check.html")]
 struct EmailCheckView<'a> {
     pick: bool,
+    job: Option<i64>,
+    queued: Option<i64>,
     app: MailApp,
     apps: [MailApp; 5],
     sent: bool,
@@ -206,6 +211,8 @@ pub fn email_check_page(
     let shows = check.answer.is_some_and(InboxAnswer::shows_steps);
     let view = EmailCheckView {
         pick: false,
+        job: None,
+        queued: None,
         app,
         apps: MailApp::ALL,
         sent: check.sample_sent,
@@ -238,11 +245,36 @@ pub fn sample_pick_page(
     show_steps: bool,
     csrf: &str,
 ) -> Result<String, askama::Error> {
+    pick_view(app, show_steps, csrf, None, None)
+}
+
+/// BIZ-042: keep the return link on the same job after a sample or a change of mail app.
+///
+/// # Errors
+/// Returns the template error if the page cannot be rendered.
+pub fn sample_pick_for_job(
+    app: MailApp,
+    show_steps: bool,
+    csrf: &str,
+    (number, sent): (i64, Option<i64>),
+) -> Result<String, askama::Error> {
+    pick_view(app, show_steps, csrf, Some(number), sent)
+}
+
+fn pick_view(
+    app: MailApp,
+    show_steps: bool,
+    csrf: &str,
+    job: Option<i64>,
+    queued: Option<i64>,
+) -> Result<String, askama::Error> {
     let view = EmailCheckView {
         pick: true,
+        job,
+        queued,
         app,
         apps: MailApp::ALL,
-        sent: false,
+        sent: queued.is_some(),
         answers: Vec::new(),
         help: if show_steps {
             steps(StepList::PickAlert, app)
@@ -254,4 +286,33 @@ pub fn sample_pick_page(
         csrf,
     };
     view.render()
+}
+
+/// BIZ-042: commit the first offer only after the card renders. If the offer is unavailable,
+/// still render the job and its quote controls.
+///
+/// # Errors
+/// Returns the card renderer's error, leaving the offer available for a later visit.
+pub async fn with_sample_offer(
+    db: &mut PgConnection,
+    who: &BusinessPrincipal,
+    now: jiff::Timestamp,
+    render: impl FnOnce(bool) -> Result<String, &'static str>,
+) -> Result<String, &'static str> {
+    if !who.may(who.business(), Need::ConfirmAndBilling) {
+        return render(false);
+    }
+    let Ok(mut tx) = db.begin().await else {
+        tracing::warn!("could not start sample pick offer");
+        return render(false);
+    };
+    let Ok(first) = offer_sample_pick(&mut tx, who.acting(), now).await else {
+        tracing::warn!("could not record sample pick offer");
+        return render(false);
+    };
+    let html = render(first)?;
+    if tx.commit().await.is_err() {
+        tracing::warn!("could not commit sample pick offer");
+    }
+    Ok(html)
 }

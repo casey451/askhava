@@ -34,6 +34,7 @@ mod email_verification;
 mod emergency_switch;
 mod holding;
 mod identity;
+mod job_type_offer;
 mod join_date;
 mod leaving;
 mod license_reapply;

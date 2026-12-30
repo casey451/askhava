@@ -116,6 +116,7 @@ fn td_pick_35_a_range_form_offers_no_visit_fee() {
     let fields = PriceFields::default();
     let page = |format| {
         let price = PriceForm {
+            certification: None,
             format,
             fields: &fields,
             note: "",
@@ -229,6 +230,7 @@ fn td_pick_57_no_schedule_is_refused_with_the_reason() {
     }
     let fields = per_visit("");
     let price = PriceForm {
+        certification: None,
         format: Format::Monthly,
         fields: &fields,
         note: "",

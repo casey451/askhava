@@ -127,9 +127,14 @@ class GateError(Exception):
     """A setup or waiver-file error: the gate exits 2."""
 
 
+# Keep the oracle independent of every module implementing the service it checks.
+SIMULATION_FILES = ("twin.py", "sim_people.py")
+SERVICE_FILES = ("app.py", "app_rules.py", "app_intake.py", "app_picks.py")
+
+
 def declared_checks(twin_dir: Path) -> set[str]:
     """Check keys the twin's source declares (`bad("key", ...)` and the app's inline violations)."""
-    text = "".join((twin_dir / name).read_text(encoding="utf-8") for name in ("twin.py", "app.py"))
+    text = "".join((twin_dir / name).read_text(encoding="utf-8") for name in SIMULATION_FILES + SERVICE_FILES)
     return set(DECLARED.findall(text))
 
 
@@ -380,8 +385,9 @@ def oracle_problems(text: str, root: Path) -> list[str]:
     gen = load_generator(root)
     if text != gen.render(gen.generate(root)):  # type: ignore[attr-defined]
         problems.append("license_scope.json is stale or hand-edited: run python3 twin/oracle/gen_license_scope.py")
-    if "CLASS_ALLOWS" in (root / "twin" / "twin.py").read_text(encoding="utf-8"):
-        problems.append("twin.py reads the app's license table CLASS_ALLOWS; its checks must use the oracle")
+    for name in SIMULATION_FILES:
+        if "CLASS_ALLOWS" in (root / "twin" / name).read_text(encoding="utf-8"):
+            problems.append(f"{name} reads the app's license table CLASS_ALLOWS; its checks must use the oracle")
     return problems
 
 

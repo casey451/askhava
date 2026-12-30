@@ -4,6 +4,7 @@ One line per source file: the first sentence of its header. If a file is missing
 
 - `src/api.rs`: The public face of `laftly-privacy`: the contact vault and the few ways to open it.
 - `src/business_contacts.rs`: Keeps business members' sign-in addresses and texting phones, sealed apart from homeowners'.
+- `src/business_contacts/tests.rs`: Tests the business contacts module.
 - `src/consent_phone.rs`: Clears a phone number from the vault once the records that needed it are gone.
 - `src/contact_fields.rs`: Puts the homeowner's name and address on the contact that already holds their phone.
 - `src/conversation_email.rs`: Keeps the email address a homeowner typed in their own conversation.

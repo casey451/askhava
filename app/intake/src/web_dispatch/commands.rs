@@ -8,7 +8,7 @@ use super::{
 };
 use crate::closing::{Closing, answer_close_for_page, still_waiting};
 use crate::handlers::help_follow_up;
-use crate::replies::{auto_answer_for_page, command, rescrubbed};
+use crate::replies::{auto_answer_for_page, command};
 use crate::rules::{CloseReading, close_reading};
 use laftly_messaging::api::{ANSWER_WINDOW, Keyword, Language, help_question, keyword};
 
@@ -94,7 +94,7 @@ pub(super) async fn answer(
         lines.push(reply);
     } else {
         let pair = (msg.inbox_id, msg.contact);
-        help_follow_up(db, pair, &rescrubbed(words), msg.received_at).await?;
+        help_follow_up(db, pair, &crate::order::scrubbed(words), msg.received_at).await?;
         let lang = request_language(db, id).await?;
         lines.push(line(db, (id, session), "web_help_sent", lang, on).await?);
     }

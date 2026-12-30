@@ -5,6 +5,8 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/account_directory.rs`: Opens a business sign-in address from the vault for the account emails.
 - `src/action_links/fresh_code.rs`: Checks for a fresh code before an email link approves or links a phone.
 - `src/action_links.rs`: Serves the buttons in business emails: `/b/a/{kind}/{object}/{token}`.
+- `src/action_links/actions.rs`: Handles signed actions for availability, charges and phones.
+- `src/action_links/submission.rs`: Handles quote and payment submissions from action links.
 - `src/address_changes.rs`: Serves the page where a business person changes their notice or backup email address.
 - `src/ai_client.rs`: Builds the web process's one AI client at start-up, from the settings.
 - `src/billing_text.rs`: Answers a business charge question with its latest receipt, only on a billing phone.
@@ -14,11 +16,18 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/business_guarded_changes.rs`: Serves the business changes that need a fresh code: member roles, removals and the fee limit.
 - `src/business_leave_routes.rs`: Serves the "Leave" screen, and the question a paused business is asked about why.
 - `src/business_portal.rs`: Serves the signed-in business portal: home, jobs, billing, notices, complaints, job types.
+- `src/business_portal/account.rs`: Serves job, billing, notice and complaint pages.
+- `src/business_portal/history.rs`: Serves inbox settings, notice history and fee explanations.
+- `src/business_portal/job_types.rs`: Serves the signed-in job-type checklist and validates submitted choices.
 - `src/business_portal/home_retry.rs`: Shows just the refused form when the business dashboard cannot load
 - `src/business_settings_routes.rs`: Serves the service-area settings, the shared-inbox switch and the homeowner-calls contact card.
 - `src/business_signin.rs`: Serves the business sign-in pages: ask for an emailed link, then open it.
 - `src/business_signup/resume.rs`: Handles the sign-up form posted again by the browser that made the sign-up.
 - `src/business_signup.rs`: Serves business sign-up: the form, the identity code, the service area and the email check.
+- `src/business_signup/capability.rs`: Serves the business owner's job checklist and saves only the final review.
+- `src/business_signup/identity.rs`: Checks identity and builds the next sign-up screen.
+- `src/business_signup/inbox.rs`: Handles the inbox check and prepares signed-in sign-up steps.
+- `src/business_signup/registration.rs`: Validates sign-up submissions and handles repeat visits.
 - `src/business_step_up.rs`: Serves the page that asks a signed-in business person for a fresh code, and the team page.
 - `src/business_text_phone.rs`: Opens a business phone's number for a text that is about to be sent.
 - `src/call_status.rs`: Takes Twilio's reports on the second leg of a masked call: when it started and how it ended.
@@ -26,6 +35,7 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/catalog_start.rs`: Stores the built-in trade catalog in the database when the web process starts.
 - `src/chat_code_limits.rs`: Counts the web chat's code sends for one visitor's address.
 - `src/chat_codes.rs`: Connects the web chat to the texted code, the vault and the request checks.
+- `src/chat_codes/photos.rs`: Validates chat photo uploads and prepares the page response.
 - `src/checkin.rs`: Serves the page behind the emailed check-in's buttons: "is the job done?"
 - `src/code_provider_log.rs`: Writes one log line when Twilio Verify fails behind a homeowner page.
 - `src/code_reply_floor.rs`: The least time a homeowner's sign-in code check takes to answer when it signs no one in.
@@ -38,11 +48,16 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/healthz.rs`: Answers `GET /healthz`, the page the uptime monitor reads.
 - `src/help_forms.rs`: Serves the two help forms: the business one behind sign-in, and the public one on the site.
 - `src/homeowner_portal.rs`: Serves the homeowner's pages: sign-in by texted code, home, their data and their photos.
+- `src/homeowner_portal/requests.rs`: Serves homeowner data requests and help links.
+- `src/homeowner_portal/uploads.rs`: Accepts files through homeowner photo links.
 - `src/inbound_retry.rs`: Runs an inbound text again after a module error stopped it.
 - `src/inbound_text.rs`: Takes Twilio's inbound texts and delivery reports, and hands each to the right module.
+- `src/inbound_text/dispatch.rs`: Dispatches intake turns, media messages and help requests.
+- `src/inbound_text/processing.rs`: Processes inbound events, retries and emergency messages.
 - `src/inbound_voice.rs`: Answers calls to the masked numbers and connects each to the right person.
 - `src/job_answers.rs`: Turns a job's stored intake answers into the question and answer lines on a business's page.
 - `src/job_page_route.rs`: Serves a business's page for one job, `/b/jobs/{j}`, with its quote buttons.
+- `src/job_page_route/sample.rs`: Optional pick alert check on a business's own card (BIZ-042, SEC-019, SEC-026).
 - `src/lib.rs`: The composition root: what both binaries share, and where the other crates are joined.
 - `src/liveness.rs`: Ends a process whose database or task loop has stopped, so the host restarts it.
 - `src/main.rs`: The `web` process: serves the site and portals, and runs the operator's one-off commands.
@@ -51,6 +66,7 @@ One line per file, taken from the first line of its header comment. Change both 
 - `src/owner_ai_routes.rs`: Serves the owner's page for turning AI on, with the records that must come first.
 - `src/owner_factors.rs`: Serves the owner's "Sign-in methods" page: passkeys, authenticator apps and the password.
 - `src/owner_portal.rs`: Serves the owner's home and settings pages, and the switches that run the service.
+- `src/owner_portal/controls.rs`: Serves owner settings, bridge controls and payment decisions.
 - `src/owner_reports.rs`: Serves the owner's reports: the weekly scorecard, the monthly intake report and the money view.
 - `src/owner_signin.rs`: Serves the owner's sign-in, fresh-code and sign-out pages.
 - `src/owner_tools.rs`: Serves the owner's refund review, dispute evidence, audit log and health page.

@@ -6,10 +6,19 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/address_changes.rs`: Changing the notice address or the backup address, behind a fresh code.
 - `src/api.rs`: Everything other crates may use from `laftly-portals`.
 - `src/business_actions.rs`: The pages a business acts on: the email link pages, the job page and the quote form.
+- `src/business_actions/quotes.rs`: Validates quote terms and prepares the quote form.
+- `src/business_actions/settings.rs`: Handles auto-confirm and service-area settings.
 - `src/business_auth.rs`: Business sign-in by a single-use emailed link, and who the signed-in person is.
+- `src/business_auth/signin.rs`: Handles sign-in links and verification on a new device.
+- `src/business_auth/verification.rs`: Renders code challenges and schedules sign-in replies.
 - `src/business_left.rs`: Leaving the service from the portal, and the optional reason a business gives.
 - `src/business_portal.rs`: The business portal's home, billing and complaints pages, and the fresh-code gate.
+- `src/business_portal/billing.rs`: Renders billing and complaint pages and applies their changes.
+- `src/business_portal/tests.rs`: Tests the business portal module.
 - `src/business_signup.rs`: The business sign-up screens: the form, the code steps, what the business does, and done.
+- `src/business_signup/capability.rs`: Renders job choices, checks the answers and selects the next sign-up screen.
+- `src/business_signup/render.rs`: Builds the sign-up views in English and Spanish.
+- `src/business_signup/submission.rs`: Checks the submitted channels and saves the team and review links.
 - `src/business_signup/words.rs`: Sign-up messages kept apart from `business_signup.rs`, each beside its Spanish draft.
 - `src/challenge_purge.rs`: Deletes old code challenges once a day.
 - `src/checkin.rs`: The page a homeowner lands on from a button in the emailed check-in.
@@ -35,6 +44,8 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/confirm_waiver.rs`: Decides whether a Confirm is free, and releases a free one.
 - `src/contact_records.rs`: What `portals` still holds for a homeowner's contact, asked before that contact is deleted.
 - `src/data_download.rs`: A homeowner's own data: the download, and the delete or copy request behind a code.
+- `src/data_download/masking.rs`: Masks contact details in records held for a data request.
+- `src/data_download/tests.rs`: Tests the data download module.
 - `src/data_request_link.rs`: The emailed link that confirms a delete or copy request when the number can't be texted.
 - `src/digest_flags.rs`: The owner's weekly digest, and the flags that ask for a second look.
 - `src/email_check.rs`: The screens that help a business make sure our emails reach its inbox.
@@ -43,6 +54,8 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/guarded_changes.rs`: Role changes, removals and the monthly fee limit, each behind a fresh code.
 - `src/health_page.rs`: The owner's health page: sending, errors, secrets, backups and a monthly spot-check.
 - `src/help.rs`: Asking for help: the business portal's form, and the message form on the public help page.
+- `src/help/db_tests.rs`: Tests the help module.
+- `src/help/tests.rs`: Tests the help module.
 - `src/homeowner_portal.rs`: The homeowner portal: sign-in by a texted code, their own record, and "stop texting me".
 - `src/intake_report.rs`: The owner's monthly report on how well the intake questions work.
 - `src/job_release.rs`: The business's page for a job it won: the homeowner's details and the call log.
@@ -58,12 +71,16 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/notice_settings.rs`: Where a business gets its notices, and whether by email, text or both.
 - `src/owner_ai_switch.rs`: The owner's page for the AI switch and the records it needs first.
 - `src/owner_auth.rs`: How the owner signs in: a password plus a passkey, an authenticator code or a paper code.
+- `src/owner_auth/passkeys.rs`: Handles sign-out and owner passkey registration.
 - `src/owner_complaint.rs`: Lets the owner count a homeowner's problem report as a complaint against the business.
 - `src/owner_digest_page.rs`: The owner's digest page: the last week in counts, flags and requests due soon.
 - `src/owner_factors.rs`: The owner's "Sign-in methods" page: adding and removing passkeys and authenticator apps.
 - `src/owner_help.rs`: The owner's help page: open requests, their messages, and a reply box.
 - `src/owner_password.rs`: The owner's "Change your password" page.
 - `src/owner_portal.rs`: The owner portal: home, settings, refunds, disputes, the audit log and the switches.
+- `src/owner_portal/controls.rs`: Applies owner controls for language, texting, calls and opt-outs.
+- `src/owner_portal/reports.rs`: Renders ledger, dispute and audit views for the owner.
+- `src/owner_portal/settings.rs`: Builds owner settings, alert summaries and pause controls.
 - `src/owner_portal/switch_input.rs`: Keep a refused settings form on the response without saving its values.
 - `src/owner_recovery.rs`: For an owner who lost every sign-in method: adding one new method with a paper code.
 - `src/owner_release.rs`: The owner's button that sends a release notice again when a business didn't get it.
@@ -74,7 +91,11 @@ One line per source file: the first sentence of the file's own header. Regenerat
 - `src/photo_upload.rs`: The homeowner's page for adding a photo to a request.
 - `src/pick_code_words.rs`: The lines at the top of the quote page's code step, in English and Spanish.
 - `src/pick_flow.rs`: Picking a quote: the review step, the code, and the page shown once it is picked.
+- `src/pick_flow/codes.rs`: Checks pick codes and completes the selected contact choice.
+- `src/pick_flow/delivery.rs`: Chooses delivery and validates the requested quote and backups.
 - `src/pick_flow/package.rs`: Keeps a package choice with the review and code forms that displayed it.
+- `src/pick_flow/review.rs`: Renders the pick review and starts verification.
+- `src/pick_flow/submission.rs`: Saves a reviewed quote, its contact choice, terms acceptance and completion notice together.
 - `src/quote_cards.rs`: Builds the card shown with each quote: name, license lines, review links and facts.
 - `src/quote_page.rs`: The homeowner's quote page: every quote in the order it came, each with a Pick button.
 - `src/receipts_page.rs`: The business's "Why was I charged?" page for one charge.

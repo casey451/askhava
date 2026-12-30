@@ -26,6 +26,16 @@
 <p><a href="{{ home_route }}">Owner home</a></p>
 <p><a href="{{ crate::owner_factors::OWNER_SECURITY_ROUTE }}">Sign-in methods</a></p>
 <p>Each change needs a code from your authenticator app in the last 5 minutes. If yours is older, <a href="{{ step_up_route }}">get a new code</a> first. Every change is logged.</p>
+<h2>Time away</h2>
+<form method="post" action="{{ crate::owner_portal::OWNER_AWAY_ROUTE }}" novalidate>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<p id="away-hint">Your return date appears in HELP replies and on the business page for reviews and disputes. Deadlines stay the same. A past date has no effect. Clear the date and save when you’re back.</p>
+<label for="away-until">Away until (Arizona date)</label>
+{% if let Some(("away-until", message)) = error %}<p id="away-error" class="field-error">Error: {{ message }}</p>
+{% endif %}<input type="date" id="away-until" name="until" value="{{ away_date }}" aria-describedby="away-hint{% if let Some(("away-until", _)) = error %} away-error" aria-invalid="true{% endif %}">
+<button type="submit">Save away setting</button>
+</form>
+<h2>Job categories</h2>
 <ul id="categories">
 {% for c in categories %}<li><form method="post" action="{{ category_route }}" novalidate>
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="change" value="{{ c.change }}"><input type="hidden" name="target" value="{{ c.target }}"><input type="hidden" name="to" value="{% if c.on %}off{% else %}on{% endif %}">

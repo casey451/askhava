@@ -497,3 +497,55 @@ fn the_public_base_url_setting() {
         Err(SettingsError::StandInInLive("LAFTLY_PUBLIC_BASE_URL"))
     );
 }
+
+/// INT-023: a new carrier request outside the area table is checked before any quote.
+/// The worker sees opt-outs made after webhook commit. Its task carries only the request ID.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn unreachable_request_is_checked_after_commit(pool: PgPool) {
+    use laftly_core::api::{Claimed, IdSecret};
+    use laftly_intake::api::{CALLBACK_CHECK_KIND, JobTextKeys, run_callback_check};
+    let h = hooks(&pool);
+    let keys = Arc::new(JobTextKeys::new(
+        IdSecret::new(1, h.id_secret.clone()).unwrap(),
+        h.id_secret.clone(),
+        vault(),
+    ));
+    let incoming = "my kitchen sink is leaking";
+    assert_eq!(text(&h, 30, HOME, incoming).await, StatusCode::OK);
+    for (n, phone) in [(31, "+19995550161"), (32, "+19995550162")] {
+        for _ in 0..2 {
+            assert_eq!(text(&h, n, phone, incoming).await, StatusCode::OK);
+        }
+    }
+    let tasks: Vec<(i64, serde_json::Value)> =
+        sqlx::query_as("SELECT id,payload FROM core.task WHERE kind=$1 ORDER BY id")
+            .bind(CALLBACK_CHECK_KIND)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(text(&h, 33, "+19995550162", "STOP").await, StatusCode::OK);
+    for (index, (id, payload)) in tasks.into_iter().enumerate() {
+        let request: Uuid = serde_json::from_value(payload["request"].clone()).unwrap();
+        assert_eq!(payload, serde_json::json!({"request":request}));
+        for attempts in 1..=2 {
+            let task = Claimed {
+                id,
+                kind: CALLBACK_CHECK_KIND.to_owned(),
+                payload: payload.clone(),
+                attempts,
+            };
+            run_callback_check(pool.clone(), keys.clone(), task, at())
+                .await
+                .unwrap();
+        }
+        let alerts: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM ops.alert WHERE subject_id=$1 AND kind LIKE 'intake.call_back%'",
+        )
+        .bind(request)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(alerts, i64::from(index == 0));
+    }
+}

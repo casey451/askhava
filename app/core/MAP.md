@@ -20,6 +20,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/spoken_numbers.rs`: The number words a phone number can be spelled in, English and Spanish, for every text screen.
 - `src/task_queries.rs`: Questions other modules ask the task queue before they decide something. Read only.
 - `src/tasks.rs`: The task queue in the database: every timer and event the worker runs.
+- `src/tasks/worker.rs`: Maintains task leases and schedules worker claims.
 - `src/test_control.rs`: Lets browser tests move the clock and read the messages that were delivered.
 - `src/text_fold.rs`: One normalization for every text screen, so a screen reads what a reader sees.
 - `src/web_host.rs`: Reads the host of a web address exactly as the HTTP client will.

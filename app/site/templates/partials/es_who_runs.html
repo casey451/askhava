@@ -1,0 +1,20 @@
+<section class="section who" lang="es">
+<div>
+<h2>Quién opera {{ laftly_core::api::brand().es().display_name() }}</h2>
+<p>{{ laftly_core::api::brand().es().display_name() }} lo opera {{ laftly_core::api::brand().es().legal_name() }}, un negocio de Lake Havasu City. Su dueño vive en Havasu.</p>
+{%- if let Some(address) = who.mailing_address %}
+<p class="who-fact">Dirección postal: {{ address }}</p>
+{%- endif %}
+{%- if let Some(url) = who.record_url %}
+<p class="who-fact"><a href="{{ url }}">{{ laftly_core::api::brand().es().legal_name() }} en el sitio de la Arizona Corporation Commission</a></p>
+{%- endif %}
+{%- if let Some(number) = who.city_license %}
+<p class="who-fact">Licencia comercial de Lake Havasu City: {{ number }}</p>
+{%- endif %}
+<p class="who-fact">Correo de ayuda: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
+<p>El dueño tiene un trabajo de tiempo completo. Las solicitudes de registro normalmente se revisan en 4 días y las preguntas de ayuda y de cobros normalmente en 2 días.</p>
+</div>
+<div class="note-911">
+<p data-fixed="WEB-022">{{ laftly_core::api::brand().es().display_name() }} no es un servicio de emergencias y no evalúa qué requiere una respuesta de emergencia. Si su mensaje menciona gas, humo, fuego, una alarma de monóxido de carbono sonando, un cable eléctrico caído o a alguien herido o atrapado, le enviamos un recordatorio automático para que llame al 911. No dependa de {{ laftly_core::api::brand().es().display_name() }} en una emergencia: llame al 911.</p>
+</div>
+</section>

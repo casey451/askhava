@@ -837,10 +837,14 @@ async fn td_fee_45_a_press_charges_the_stored_fee_once(pool: PgPool) {
     assert!(read.text.contains("\"waiting\"") && !read.text.contains(CLIENT_SECRET));
 }
 
-/// The `kind` of each security event logged while it is the default subscriber: one line per
-/// stored event, written by the same `record_security_event` call (SEC-048).
-#[derive(Clone, Default)]
-struct Events(Arc<Mutex<Vec<String>>>);
+/// Capture security events for this SQLx test's current-thread runtime (SEC-048).
+/// As in address_changes_route, use a global subscriber so a parallel test cannot
+/// register the shared tracing callsite as disabled for a thread-local subscriber.
+#[derive(Clone)]
+struct Events {
+    thread: std::thread::ThreadId,
+    kinds: Arc<Mutex<Vec<String>>>,
+}
 
 /// The `kind` field of a "security event" line, if it is one.
 #[derive(Default)]
@@ -877,10 +881,13 @@ impl tracing::Subscriber for Events {
     fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
+        if std::thread::current().id() != self.thread {
+            return;
+        }
         let mut line = EventKind::default();
         event.record(&mut line);
         if let (true, Some(kind)) = (line.security, line.kind) {
-            self.0
+            self.kinds
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .push(kind);
@@ -897,8 +904,11 @@ impl tracing::Subscriber for Events {
 /// nothing.
 #[sqlx::test(migrator = "MIGRATOR")]
 async fn a_cards_and_quotes_member_gets_the_not_found_page(pool: PgPool) {
-    let events = Events::default();
-    let _guard = tracing::subscriber::set_default(events.clone());
+    let events = Events {
+        thread: std::thread::current().id(),
+        kinds: Arc::default(),
+    };
+    tracing::subscriber::set_global_default(events.clone()).expect("one global subscriber");
     let p = picked(&pool, false).await;
     let (business, mailbox) = (p.business, Uuid::new_v4());
     let by = Acting {
@@ -922,7 +932,7 @@ async fn a_cards_and_quotes_member_gets_the_not_found_page(pool: PgPool) {
     .await;
     assert_eq!((page.status, pressed.status), (404, 404));
     assert_eq!((c.creates(), c.confirms()), (0, 0), "no Stripe call");
-    let denied = events.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let denied = events.kinds.lock().unwrap_or_else(PoisonError::into_inner);
     assert_eq!(denied.as_slice(), ["authz_denied", "authz_denied"]);
 }
 

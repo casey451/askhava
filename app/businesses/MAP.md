@@ -10,6 +10,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/backup_address.rs`: Lets each person at a business add one backup address for their notices.
 - `src/call_back_lines.rs`: Lists the phones that may ring when a homeowner calls a business back.
 - `src/capability.rs`: Sets up what work a business can do: job types, largest job and recurring work.
+- `src/capability/license_changes.rs`: Reapplies license rules and queues notices when a business loses a class.
 - `src/channel_preference.rs`: Stores how a business gets its notices, by email, text or both, and lists who gets each one.
 - `src/complaint_holds.rs`: Keeps a job's contact details while a complaint about it is open.
 - `src/complaints.rs`: Records complaints about a business, and pauses it at the third within 90 days.
@@ -25,6 +26,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/emergency_switch.rs`: Decides who can be emailed at night, and whether a business counts for after-hours work.
 - `src/holding.rs`: Collects every license and listing a business holds into one answer.
 - `src/identity.rs`: Proves that whoever signs up controls the business, then activates it.
+- `src/job_type_offer.rs`: Loads the job types a business can choose at signup and in its portal.
 - `src/join_date.rs`: Says when a business joined and in which trades, for the free first win.
 - `src/leaving.rs`: Closes a business's account, and asks once why it left.
 - `src/lib.rs`: Holds each business's account: sign-up, license standing, team, settings and complaints.
@@ -34,6 +36,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/missed_cards_switch.rs`: Holds the owner's switch for the monthly missed-cards email.
 - `src/models.rs`: Defines the `businesses` rows and their queries.
 - `src/notice_emails.rs`: Sends a business its account emails, such as a changed address or a linked phone.
+- `src/notice_emails/recipients.rs`: Selects recipients and verified addresses for business notices.
 - `src/open_cards_times.rs`: Stores when each person wants the daily open-cards email.
 - `src/pest_identity.rs`: Says whether a pest control business has passed its identity check.
 - `src/phone_approval.rs`: Lets the owner approve or refuse a phone that someone else linked.
@@ -49,6 +52,7 @@ What each file does, from the first line of its own header. `lib.rs` is the plac
 - `src/service_area.rs`: Stores how far each business travels: its base ZIP code and a number of miles.
 - `src/sign_in_lines.rs`: Says where a team member's sign-in code may go.
 - `src/signup.rs`: Signs a business up: its trades, email, terms and Stripe customer.
+- `src/signup/records.rs`: Checks prior contacts and resumes sign-up when a license record arrives.
 - `src/signup_record.rs`: Reads a business's own public record during sign-up.
 - `src/signup_view.rs`: Shows how far a sign-up's identity check has got, without changing anything.
 - `src/source_codes.rs`: Checks the "g" code in a link, which says which flyer or partner sent someone.

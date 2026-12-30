@@ -481,7 +481,7 @@ fn only_the_web_chat_marks_a_contact() {
     };
     assert_eq!(
         with("store_typed_contact(db, vault"),
-        ["intake/src/web_chat.rs"]
+        ["intake/src/web_chat/verification.rs"]
     );
     assert_eq!(
         with("INTO privacy.typed_contact"),
@@ -492,7 +492,7 @@ fn only_the_web_chat_marks_a_contact() {
     assert_eq!(
         named,
         [
-            "intake/src/web_chat.rs",
+            "intake/src/web_chat/verification.rs",
             "privacy/src/api.rs",
             "privacy/src/typed_contact.rs"
         ]

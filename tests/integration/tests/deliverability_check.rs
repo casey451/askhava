@@ -382,3 +382,24 @@ async fn pick_retests_commit_each_batch_and_resume_after_failure(pool: PgPool) {
         assert_retest_progress(&mut db, 65).await;
     }
 }
+
+/// BIZ-042: receipt validation and answer storage share a domain operation.
+#[sqlx::test(migrator = "laftly_core::api::MIGRATOR")]
+async fn sample_receipt_matches_the_member_and_the_time_window(pool: PgPool) {
+    use laftly_businesses::api::answer_sample_pick;
+    let mut db = pool.acquire().await.expect("connection");
+    let [owner, billing, _] = team(&mut db).await;
+    let receipt = send_sample_pick(&mut db, owner, at(1))
+        .await
+        .expect("sample");
+    for (who, time) in [
+        (billing, at(2)),
+        (owner, at(0)),
+        (owner, at(1) + PICK_ALERT_YES_LIFE),
+    ] {
+        let accepted = answer_sample_pick(&mut db, who, (receipt, true), time).await;
+        assert!(!accepted.expect("invalid receipt"));
+    }
+    let accepted = answer_sample_pick(&mut db, owner, (receipt, true), at(2)).await;
+    assert!(accepted.expect("current receipt"));
+}

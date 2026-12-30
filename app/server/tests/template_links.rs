@@ -26,20 +26,35 @@ const ARCHITECTURE: &str = include_str!("../../../docs/architecture.md");
 /// What a template value becomes, so a path holding one can be compared with a route.
 const VALUE: &str = "{}";
 
-/// Every page template by its file name.
+/// Every page template by the relative name used in includes.
 fn templates() -> BTreeMap<String, String> {
     let app = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let folders = ["portals/templates", "site/templates"];
-    let entries = folders
-        .iter()
-        .flat_map(|folder| std::fs::read_dir(app.join(folder)).expect("a template folder"));
-    let read = |entry: std::io::Result<std::fs::DirEntry>| {
+    let mut all = BTreeMap::new();
+    for folder in ["portals/templates", "site/templates"] {
+        collect_templates(&app.join(folder), "", &mut all);
+    }
+    all
+}
+
+/// Keep nested paths distinct and fail if one template would hide another.
+fn collect_templates(folder: &Path, prefix: &str, all: &mut BTreeMap<String, String>) {
+    for entry in std::fs::read_dir(folder).expect("a template folder") {
         let entry = entry.expect("an entry");
-        let text = std::fs::read_to_string(entry.path()).expect("a template");
-        let name = entry.file_name().to_string_lossy().into_owned();
-        (name, without_comments(&text))
-    };
-    entries.map(read).collect()
+        let kind = entry.file_type().expect("a template entry type");
+        let file = entry
+            .file_name()
+            .into_string()
+            .expect("a UTF-8 template name");
+        let name = format!("{prefix}{file}");
+        if kind.is_dir() {
+            collect_templates(&entry.path(), &format!("{name}/"), all);
+        } else {
+            assert!(kind.is_file(), "unexpected template entry {name}");
+            let text = std::fs::read_to_string(entry.path()).expect("a template");
+            let previous = all.insert(name.clone(), without_comments(&text));
+            assert!(previous.is_none(), "duplicate template {name}");
+        }
+    }
 }
 
 /// `text` without its `{# ... #}` comments.
@@ -254,4 +269,17 @@ fn the_link_checks_tell_a_route_from_a_dead_address() {
     assert!(!gives("{}", "a") && !gives("a", "b"));
     assert!(has_source("/static/portals/passkey.js") && !has_source("/static/portals/none.js"));
     assert_eq!(without_comments("a{# <a href=\"/x\"> #}b"), "ab");
+}
+
+/// A page can link to an anchor supplied by a nested include.
+#[test]
+fn nested_templates_keep_their_include_paths() {
+    let mut all = templates();
+    let name = "partials/es_who_runs.html";
+    let partial = all.get_mut(name).expect("the shared Spanish partial");
+    partial.push_str(r#"<p id="partial-anchor"></p>"#);
+    for page in ["help.html", "es_home.html"] {
+        assert!(parents(&all[page]).any(|parent| parent == name));
+        assert!(page_ids(&all, page).contains("partial-anchor"));
+    }
 }

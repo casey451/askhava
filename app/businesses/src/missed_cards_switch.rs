@@ -2,8 +2,8 @@
 //!
 //! It is on by default, and [`missed_cards_email_on`] reads it before each send; a business that
 //! left always reads off.
-//! Not connected yet: no page calls [`set_missed_cards_email`], so an owner can't turn it off (see
-//! `docs/status.md`).
+//! The business home page calls [`set_missed_cards_email`] for the signed-in owner.
+//! This setting is independent of the daily open-card reminders.
 //! Requirements: BIZ-044, BIZ-051.
 
 use laftly_core::api::database_failure;
@@ -35,7 +35,7 @@ pub async fn missed_cards_email_on(
     on.ok_or(BusinessesError::UnknownBusiness)
 }
 
-/// Not connected yet: no page has the switch (see `docs/status.md`). The owner turns the monthly
+/// From the business home page the owner turns the monthly
 /// missed-cards email on or off for their business while it has not left (BIZ-044, BIZ-051).
 ///
 /// # Errors

@@ -124,24 +124,5 @@ never a share of the job.</p>
 <p data-fixed="WEB-005">Launch offer: your first win is free, on any job size, when you join in the first 90 days or within 90 days after your trade opens.</p>
 </section>
 
-<section class="section who">
-<div>
-<h2>Who runs {{ laftly_core::api::brand().display_name() }}</h2>
-<p>{{ laftly_core::api::brand().display_name() }} is run by {{ laftly_core::api::brand().legal_name() }}, a Lake Havasu City business. Its owner lives in Havasu.</p>
-{%- if let Some(address) = who.mailing_address %}
-<p class="who-fact">Mailing address: {{ address }}</p>
-{%- endif %}
-{%- if let Some(url) = who.record_url %}
-<p class="who-fact"><a href="{{ url }}">{{ laftly_core::api::brand().legal_name() }} on the Arizona Corporation Commission site</a></p>
-{%- endif %}
-{%- if let Some(number) = who.city_license %}
-<p class="who-fact">Lake Havasu City business license: {{ number }}</p>
-{%- endif %}
-<p class="who-fact">Help email: <a href="mailto:help@{{ laftly_core::api::brand().domain() }}">help@{{ laftly_core::api::brand().domain() }}</a></p>
-<p data-fixed="WEB-021">The owner has a full-time day job. Sign-up reviews are usually answered within 4 days, and help and charge questions usually within 2 days.</p>
-</div>
-<div class="note-911">
-<p data-fixed="WEB-022">{{ laftly_core::api::brand().display_name() }} isn't an emergency service and doesn't judge what needs an emergency response. If your message mentions gas, smoke, fire, a CO alarm going off, a downed power line or someone hurt or trapped, we send one automatic reminder to call 911. Don't rely on {{ laftly_core::api::brand().display_name() }} in an emergency: call 911.</p>
-</div>
-</section>
+{% include "who_runs.html" %}
 {% endblock %}

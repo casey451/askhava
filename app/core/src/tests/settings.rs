@@ -440,3 +440,27 @@ fn l2654_a_scorecard_percent_over_100_stops_startup() {
         assert!(set(&format!("LAFTLY_SCORECARD_{free}"), "101").is_ok());
     }
 }
+
+#[test]
+fn fee_review_limits_are_bounded() {
+    let parse = |p, n| {
+        Settings::from_pairs(pairs(
+            &[
+                ("LAFTLY_FLAG_EDGE_PERCENT", p),
+                ("LAFTLY_FLAG_EDGE_COUNT", n),
+            ],
+            "dev",
+        ))
+    };
+    let limits = parse("50", "10").unwrap().owner_flag_limits();
+    assert_eq!((limits.edge_percent, limits.edge_count), (50, 10));
+    for (p, n) in [
+        ("0", "3"),
+        ("51", "3"),
+        ("5", "0"),
+        ("5", "11"),
+        ("300", "1"),
+    ] {
+        assert!(parse(p, n).is_err());
+    }
+}

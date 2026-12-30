@@ -15,7 +15,7 @@ Fake data only (BUILD_BRIEF.md:66; D-109). Flags, outside sources/:
            device fields (make, model, serial, lens, owner); read with the
            standard library so Ci needs no imaging library
 The twin's own generator literals (a fake over-sharer's address, two fixed record
-phones) pass only by exact value in twin/twin.py, never by path (D-109, D-516).
+phones) pass only by exact value in twin/sim_people.py, never by path (D-109, D-516).
 A file that could not be scanned (over the size limit) fails the run unless it
 is on SKIP_ALLOWED with a reason (D-485). An append-only log every task grows
 (GROWING_FILES) past GROWTH_WARN_SHARE of the limit prints a warning, so the
@@ -134,7 +134,7 @@ SKIP_ALLOWED: dict[str, str] = {}
 # The twin's generator literals (D-109, D-516): exact values allowed in one file each, never the twin/ path.
 # Split so this file does not match itself.
 TWIN_GENERATOR_LITERALS: dict[str, tuple[str, ...]] = {
-    "twin/twin.py": ("412 Palo Verde " + "Dr", "+1928" + "0000000", "+1928" + "5550000"),
+    "twin/sim_people.py": ("412 Palo Verde " + "Dr", "+1928" + "0000000", "+1928" + "5550000"),
 }
 
 Finding = tuple[str, int, str]

@@ -21,8 +21,8 @@ use laftly_core::api::{Settings, SettingsError};
 /// `try_from` structs whose conversion refuses an unknown name (D-5574): `file struct | refusal`.
 const REFUSING_TRY_FROM: &str = r#"
 try_from server/src/business_portal.rs TimesForm | _ => return Err(format!("unknown field `{name}`")),
-try_from server/src/business_portal.rs JobTypesForm | _ => return Err(format!("unknown field `{name}`")),
-try_from server/src/business_signup.rs CapabilityForm | Err("an unknown or repeated capability field")
+try_from server/src/business_portal/job_types.rs JobTypesForm | _ => return Err(format!("unknown field `{name}`")),
+try_from server/src/business_signup/inbox.rs CapabilityForm | Err("an unknown or repeated capability field")
 try_from server/src/business_step_up.rs StepUpForm | _ => return Err(format!("unknown field `{name}`")),
 try_from server/src/address_changes.rs Posted | return Err(format!("unknown field `{name}`"));
 try_from server/src/business_guarded_changes.rs Posted | return Err(format!("unknown field `{name}`"));
@@ -42,20 +42,22 @@ provider-webhook server/src/inbound_voice.rs voice
 provider-webhook server/src/voice_status.rs status key key_query
 own-query calls/src/voice.rs from_query
 own-query server/src/inbound_voice.rs parse
-webauthn portals/src/owner_auth.rs passkey_ok passkey_made
-raw-query portals/src/business_auth.rs signin_page signin_open signin_post
+webauthn portals/src/owner_auth.rs passkey_ok
+webauthn portals/src/owner_auth/passkeys.rs passkey_made
+raw-query portals/src/business_auth/signin.rs signin_page signin_open signin_post
 raw-query portals/src/notice_query.rs from_raw
 raw-query portals/src/quote_page.rs show page_query
-raw-query server/src/business_signup.rs from_query
+raw-query server/src/business_signup/inbox.rs from_query
 raw-query portals/src/update_channel.rs confirm_query
-csrf-peek server/src/chat_codes.rs posted_csrf check_token
+csrf-peek server/src/chat_codes.rs posted_csrf
+csrf-peek server/src/chat_codes/photos.rs check_token
 csrf-peek server/src/business_signin.rs has_code note_client
-names-refused server/src/business_signup.rs same_site
-names-refused server/src/homeowner_portal.rs upload_fields
+names-refused server/src/business_signup/registration.rs same_site
+names-refused server/src/homeowner_portal/uploads.rs upload_fields
 outbound-response adapters/src/base.rs post_form json twilio_answer vendor_error
 outbound-response adapters/src/payments/refund_recovery.rs send
 outbound-response adapters/src/sms.rs fetch_message_from error_answer read_answer
-stored portals/src/owner_auth.rs readable passkey_registration_options
+stored portals/src/owner_auth/passkeys.rs readable passkey_registration_options
 stored portals/src/owner_factors.rs made_totp
 stored server/src/offdb_stream.rs verify_audit_chain
 stored intake/src/purge.rs recheck_delete
@@ -88,8 +90,8 @@ embedded messaging/src/templates.rs parse_with
 /// `names-refused` bodies: `file fn list | refusal`, the closed list the body names and the
 /// refusal it gives for a name outside it or repeated.
 const NAMES_REFUSED: &str = "
-server/src/business_signup.rs same_site names | BAD_REQUEST
-server/src/homeowner_portal.rs upload_fields UPLOAD_PARTS | known = false
+server/src/business_signup/registration.rs same_site names | BAD_REQUEST
+server/src/homeowner_portal/uploads.rs upload_fields UPLOAD_PARTS | known = false
 ";
 
 const EXTRACTORS: [&str; 5] = ["Json", "Form", "Query", "CsrfForm", "Path"];
@@ -881,7 +883,7 @@ fn td_sec_05_planted_loose_inputs_fail_the_scan() {
     );
     let peek = "async fn same_site(r: Request) { axum::Form::<Vec<(String, String)>>::from_request(r, &()) }";
     assert_eq!(
-        planted(&[("server/src/business_signup.rs", peek)]).len(),
+        planted(&[("server/src/business_signup/registration.rs", peek)]).len(),
         1,
         "no closed list"
     );

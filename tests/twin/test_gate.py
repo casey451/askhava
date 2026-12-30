@@ -286,9 +286,10 @@ def test_hand_edit_of_the_oracles_twin_section_exits_2(tmp_path: Path) -> None:
     assert out.returncode == 2 and "hand-edited" in out.stdout
 
 
-def test_twin_reading_the_apps_license_table_exits_2(tmp_path: Path) -> None:
+@pytest.mark.parametrize("source", ["twin.py", "sim_people.py"])
+def test_twin_reading_the_apps_license_table_exits_2(tmp_path: Path, source: str) -> None:
     twin_dir = copy_twin(tmp_path)
-    replace_in(twin_dir, "twin.py", "from app import App,", "from app import CLASS_ALLOWS, App,")
+    replace_in(twin_dir, source, "from app import App,", "from app import CLASS_ALLOWS, App,")
     out = run_gate(twin_dir, "--scenarios", "normal_fixed", "--seeds", "1")
     assert out.returncode == 2 and "CLASS_ALLOWS" in out.stdout
 
@@ -340,11 +341,11 @@ BREAKS = {
     "license check at card time removed": (
         lambda d: (
             replace_in(
-                d, "app.py", "    def license_ok(self, co):\n", "    def license_ok(self, co):\n        return True\n"
+                d, "app_intake.py", "    def license_ok(self, co):\n", "    def license_ok(self, co):\n        return True\n"
             ),
             replace_in(
                 d,
-                "app.py",
+                "app_intake.py",
                 '> 12 * 60:\n                    self.check_license(c["id"])',
                 "> 12 * 60:\n                    pass",
             ),
@@ -357,7 +358,7 @@ BREAKS = {
     "AC-only sub-license given heating repair": (  # LIC-035: the break the old twin could not see (section 2)
         lambda d: replace_in(
             d,
-            "app.py",
+            "app_rules.py",
             '"R-39R-ac": {"ac_repair", "thermostat", "system_replacement"}',
             '"R-39R-ac": {"ac_repair", "heating_repair", "thermostat", "system_replacement"}',
         ),
@@ -385,7 +386,7 @@ BREAKS = {
     "charge retried under a fresh idempotency key": (
         lambda d: replace_in(
             d,
-            "app.py",
+            "app_picks.py",
             CHARGE,
             CHARGE.replace("res = ", "").replace(
                 "idem_key=key,", 'idem_key=key + "-retry", meta=dict(pick=p["id"], req=r["id"]))'
@@ -398,7 +399,7 @@ BREAKS = {
         "double_charge",
     ),
     "details released before payment succeeds": (
-        lambda d: replace_in(d, "app.py", TO_PENDING, TO_PENDING + "        self.release(p)\n"),
+        lambda d: replace_in(d, "app_picks.py", TO_PENDING, TO_PENDING + "        self.release(p)\n"),
         "normal_fixed",
         "1",
         "details_released_wrongly",

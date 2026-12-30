@@ -22,6 +22,6 @@ pub use crate::pages::{
     BUSINESS_HELP_PATH, BUSINESS_PATH, COVERAGE_PATH, CityGuide, ES_BUSINESS_PATH, ES_HOME_PATH,
     ES_HOW_IT_WORKS_PATH, HELP_PATH, HOME_PATH, HOW_IT_WORKS_PATH, HelpFormCsrf,
     OLD_CATEGORIES_PATH, OLD_EVENTS_PATH, ROC_COMPLAINT_PATH, SERVICES_PATH, SitePages, WhoRuns,
-    help_routes, home_html, how_it_works_html, page_routes,
+    help_routes, help_routes_with, home_html, how_it_works_html, page_routes,
 };
 pub use crate::routes::{banner_shown, banner_shown_on, site_routes};

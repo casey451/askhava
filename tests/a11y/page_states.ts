@@ -331,7 +331,13 @@ function portalSeed(keyed: boolean): (state: PageState) => Seeded {
       .replaceAll(":pick", pick);
     const done = spawnSync("psql", [process.env.DATABASE_URL ?? "", "-v", "ON_ERROR_STOP=1", "-q", "-c", sql], { encoding: "utf8" });
     if (done.status !== 0) throw new Error(`seeding "${state.name}" failed: ${done.stderr}`);
-    const path = state.route.replace("{pick}", pick);
+    // The sample page needs the job number. Only the job page redirects a UUID.
+    let path = state.route.replace("{pick}", pick);
+    if (path === SAMPLE_PICK_ROUTE) {
+      const number = psql(`SELECT number FROM jobs.job_number WHERE job_id = '${pick}'`);
+      if (!/^\d+$/u.test(number)) throw new Error("missing seeded job number");
+      path = path.replace("{j}", number);
+    }
     return { url: keyed ? `${keyedUrl()}${path}` : path, cookies: [{ name: "__Host-laftly-session", value: token }] };
   };
 }
@@ -491,6 +497,16 @@ const JOB_PAGE_STATES: readonly PageState[] = [
 function jobPageSeed(state: PageState): Seeded {
   return portalSeed(false)({ ...state, route: "/b/jobs/{pick}" });
 }
+
+const SAMPLE_PICK_ROUTE = "/b/jobs/{j}/sample-pick";
+const SAMPLE_PICK_STATES: readonly PageState[] = JOB_PAGE_STATES.map(({ sql }) => ({
+  route: SAMPLE_PICK_ROUTE,
+  name: "sample pick, before sending",
+  shows: "Send a sample pick",
+  hides: "Your sample pick is queued",
+  statusRegions: [],
+  sql,
+}));
 
 const INBOX_ROUTE = "/b/signup/inbox";
 
@@ -1022,6 +1038,7 @@ export const PAGE_ENTRIES: readonly PageEntry[] = [
   { route: CONFIRM_ROUTE, seed: portalSeed(true), states: CONFIRM_STATES },
   { route: CANT_TAKE_ROUTE, seed: portalSeed(false), states: CANT_TAKE_STATES },
   { route: JOB_PAGE_ROUTE, seed: jobPageSeed, states: JOB_PAGE_STATES },
+  { route: SAMPLE_PICK_ROUTE, seed: portalSeed(false), states: SAMPLE_PICK_STATES },
   { route: INBOX_ROUTE, seed: portalSeed(false), states: INBOX_STATES },
   { route: CAPABILITY_ROUTE, seed: portalSeed(false), states: CAPABILITY_STATES },
   { route: "/", seed: (state) => state.route, states: SITE_PAGE_STATES.filter((s) => s.route === "/") },

@@ -11,8 +11,8 @@
 
 | Decision | Covers | Tasks | Migrations |
 |---|---|---|---|
-| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0295, 0296 |
-| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0297 to 0302 |
+| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0296, 0297 |
+| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0298 to 0303 |
 
 D-7705 is needed even if accounts are dropped. Both are in `docs/decisions.md`. D-7705 reverses D-7659, which kept the phone number from every business.
 

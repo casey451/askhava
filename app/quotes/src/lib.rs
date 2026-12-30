@@ -47,6 +47,7 @@ mod rules;
 mod scorecard_inputs;
 mod service;
 mod split_domain;
+mod stored_prices;
 mod update_texts;
 mod withdrawn_quotes;
 

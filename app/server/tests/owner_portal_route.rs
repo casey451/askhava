@@ -46,7 +46,7 @@ const SETTINGS: &str = "/owner/settings";
 const SIGN_IN: &str = "/owner/sign-in";
 
 /// Every switch `POST` with a form it accepts.
-const POSTS: [(&str, &str); 8] = [
+const POSTS: [(&str, &str); 9] = [
     ("/owner/pause", "&change=pause_all&to=on"),
     ("/owner/fee-mode", "&change=fee_mode&target=flat"),
     ("/owner/category", "&change=category&target=plumbing&to=off"),
@@ -61,6 +61,7 @@ const POSTS: [(&str, &str); 8] = [
         "&answered_on=2026-11-02&reference=fake-ref-1&allows=no",
     ),
     ("/owner/opt-out", "&phone=%2B15205550142"),
+    ("/owner/away", "&until=2099-04-15"),
 ];
 
 type Jar = BTreeMap<String, String>;

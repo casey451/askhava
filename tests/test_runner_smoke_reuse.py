@@ -479,6 +479,7 @@ def test_clear_main_red_never_asks_for_a_reuse(tmp_path: Path, monkeypatch: Any)
     for name in ("reusable_smoke",):
         monkeypatch.setattr(st, name, lambda *a: pytest.fail("clear_main_red asked for a reuse"))
     monkeypatch.setattr(cycle, "_start_smoke", lambda *a: pytest.fail("clear_main_red took the start routine's path"))
+    monkeypatch.setattr("runner.cycle_smoke._start_smoke", cycle._start_smoke)
     assert cycle.run_cycle(cfg, env, NOW + timedelta(minutes=20)) == "main_cleared" and env.smokes[-1] == "main0002"
 
 

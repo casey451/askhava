@@ -40,6 +40,7 @@ One line per source file: the first sentence of its header. If a file is missing
 - `src/scorecard_inputs.rs`: Counts quotes for the owner's pilot scorecard, and records a note that was sent back.
 - `src/service.rs`: Records which businesses received a job's card.
 - `src/split_domain.rs`: Tells whether two pieces of text split by a space are really one web address.
+- `src/stored_prices.rs`: Reads confirmed prices for job pages, accepted quotes and the owner's fee review.
 - `src/update_texts.rs`: Checks the texts homeowners get about their quotes: short sentences and a link, no prices.
 - `src/withdrawn_quotes.rs`: Reads the words of withdrawn quotes, for the homeowner's "Download my data" file.
 - `src/tests/`: unit tests (13 files).
