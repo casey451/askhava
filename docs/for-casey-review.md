@@ -2,6 +2,20 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## War games, played again on a repaired copy (D-7731, December 31, 2026)
+
+You asked for a fix round and then another game. The worst fixes were tried as a prototype on private copies, and new players tested them. The prototype is not in the product. The build is still paused.
+
+- **Website customers told who accepted:** 0 of 13 before, 21 of 23 after (18 without a second try).
+- **Customers by text:** 20 of 20.
+- **Contractors who reached a second paid job:** 9 of 20 before, 14 of 20 after.
+
+The plan gains six tasks, T1191 to T1196, and small additions to 32 planned ones.
+
+Decided for you. Say the word to reverse either.
+20. **The website takes requests even when texting is live.** It shows a "Text us" button first, then "Or ask here". This replaces the old rule that people had to text.
+21. **A contractor with a checked state license gets the no-license jobs it ticked, handyman jobs too, without being on the city list.** The page tells it that its own city business license is its responsibility.
+
 ## War games: what was found and what is now planned (D-7730, December 31, 2026)
 
 You asked for the war games to be played before the build is done, and for the problems and fixes to go into the plan. That is done. The build is still paused; it starts again only when you say so.

@@ -58,7 +58,7 @@ BEFORE_ACCOUNTS = frozenset(
     {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
     | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
     | {"T1000", "T1006"}
-    | {f"T{n}" for n in range(1090, 1157)} | {"T1183"}  # the war-games fixes, their retest and the check on the fix packs (D-7730)
+    | {f"T{n}" for n in range(1090, 1157)} | {"T1183", "T1191", "T1192", "T1193", "T1194"}  # the war-games fixes, their retest and the check on the fix packs (D-7730, D-7731)
 )
 # The one-merge old-name sweep (D-7316): skips check_size's file, line, owned-path and context limits and
 # check_ownership; check_rename_sweep keeps it a harness task, Opus-reviewed, before the account checkpoint
