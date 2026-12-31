@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2026-12-30T05:51:21Z by runner 076647453330 (manual).
+Updated 2026-12-31T09:27:01Z by runner 38f265b95b4a (manual).
 
-**Idle since 15:54Z; 901 of 1051 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
+**Idle since 15:54Z; 901 of 1069 done; week 77% used, resets Thu 2026-12-24 17:00Z (10:00 am Phoenix).**
 
-- **Tasks done:** 901 of 1051 build tasks (owner gates not counted)
+- **Tasks done:** 901 of 1069 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:54Z (no task in progress)
 - **Week:** 77% used, 40.0M tokens left; resets Thu 2026-12-24 17:00Z (10:00 am Phoenix)
-- **Last run:** 02:20Z, 3 h 30 min before this update
+- **Last run:** 05:52Z, 27 h 34 min before this update
 - **Keeper:** last ran 14:50Z, next wake 15:10Z
 - **WARNING:** no runner cycle logged for over 90 minutes before this update
 
@@ -17,7 +17,6 @@ Updated 2026-12-30T05:51:21Z by runner 076647453330 (manual).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - OWNED GAP T552 (DONE, since 2026-12-13T18:46:27Z; a later task or plan change must add it): T552: docs/archive/for-casey-review-phase1.md missing on main; T552: docs/reviews/doc-maps/T552.json missing on main
-- Strict plan check red: 26 problem(s) on tasks still to run (+206 on DONE tasks); first: T635: stored context_pct 37% but it measures 21%; regenerate
 
 ## Last 24 hours
 - no attempt ended in the last 24 hours
@@ -27,14 +26,14 @@ Updated 2026-12-30T05:51:21Z by runner 076647453330 (manual).
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 430 of 763 (56.4%) · partial 302 · unstarted 31
-**Tasks merged (throughput only):** 901 of 1051
+**Requirements verified:** 420 of 763 (55.0%) · partial 312 · unstarted 31
+**Tasks merged (throughput only):** 901 of 1069
 
 | Area | Verified | Partial | Unstarted | Total |
 |---|---|---|---|---|
 | accessibility | 29 | 6 | 1 | 36 |
 | ai | 15 | 13 | 1 | 29 |
-| businesses | 35 | 22 | 2 | 59 |
+| businesses | 27 | 30 | 2 | 59 |
 | calls | 18 | 7 | 1 | 26 |
 | consent | 22 | 13 | 1 | 36 |
 | fees | 18 | 34 | 2 | 54 |
@@ -42,8 +41,8 @@ Updated 2026-12-30T05:51:21Z by runner 076647453330 (manual).
 | job-cards | 17 | 7 | 0 | 24 |
 | licensing | 24 | 24 | 0 | 48 |
 | lifecycle | 23 | 5 | 0 | 28 |
-| messaging | 29 | 16 | 1 | 46 |
-| ops-recovery | 32 | 21 | 1 | 54 |
+| messaging | 28 | 17 | 1 | 46 |
+| ops-recovery | 31 | 22 | 1 | 54 |
 | privacy | 8 | 24 | 6 | 38 |
 | quiet-hours | 5 | 4 | 0 | 9 |
 | quotes-pick | 24 | 32 | 1 | 57 |
