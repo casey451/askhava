@@ -103,7 +103,7 @@ The business page's fee card, same markup and words (D-7035): "Your quote" again
 ## Home texting · request box (homeowner)
 > Text Laftly at (928) 555-0100 to get quotes. That number is text-only.
 
-Shown only while homeowner texting is live (from Gate C, WEB-017; T725, D-4709, D-5279), in place of the request box, with the configured number (the one here is a fake). The texting consent line above follows it directly, word for word, and the cost line after that; the chat is not offered there, since while texting is live the chat only shows the number and asks her to text it (CON-025). Not a `Home · ` block, so the page checks of the page before Gate C do not collect it.
+Shown only while homeowner texting is live (from Gate C, WEB-017; T725, D-4709, D-5279), in place of the request box, with the configured number (the one here is a fake). The texting consent line above follows it directly, word for word, and the cost line after that; the chat is on `/request`, under "Or ask here" (CON-025, D-7731). Not a `Home · ` block, so the page checks of the page before Gate C do not collect it.
 
 ## Home texting · start line (homeowner)
 > Start by texting Laftly. You don't need to know which trade to ask for.
