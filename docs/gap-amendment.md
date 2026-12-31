@@ -700,7 +700,7 @@ The owner asks. Accounts are in English at launch
 
 After 90 days live, with Twilio's yes on file
 
-### D11 · A paid outside security test and one paid lawyer's review of all of `docs/legal/`
+### D11 · A paid outside security test and one paid lawyer's review of all of `docs/legal/` (closed as not required, D-7732)
 
 **Conditional · Casey human review #35**
 - Prerequisites or evidence — D-7707

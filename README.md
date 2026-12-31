@@ -1,6 +1,6 @@
 # Laftly
 
-Laftly (laftly.com) helps homeowners in Lake Havasu City, Arizona get quotes from local businesses without handing out a phone number. A homeowner describes the job once, by text or web chat. Businesses that do that work send quotes, and the homeowner compares them on one page. When a chosen business confirms, the introduction fee is $25, $75 or $199 by job size unless a [fee exemption](docs/spec/fees.md) applies. Homeowners never pay.
+Laftly (laftly.com) helps homeowners in Lake Havasu City, Arizona get quotes from local businesses without handing out a phone number. A homeowner describes the job once, by text or web chat. Businesses that do that work send quotes, and the homeowner compares them on one page. When a chosen business confirms, it pays an introduction fee (7% of the quote, $25 minimum, $299 maximum) unless a [fee exemption](docs/spec/fees.md) applies. Homeowners never pay.
 
 ## Where it stands
 

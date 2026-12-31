@@ -21,7 +21,7 @@ The `Ci` workflow runs the first command on every push and pull request. Note th
 
 ## Order of authority
 
-When two inputs disagree, the one higher in this list (the lower number) wins.
+Casey's newest dated instruction, logged word for word in `docs/decisions.md`, wins over every older rule, source file and decision, those below included. Otherwise, when two inputs disagree, the one higher in this list (the lower number) wins.
 
 1. **Decision layer.**
    - `BUILD_BRIEF.md` decides **how** the build is done.
@@ -37,14 +37,14 @@ Each row is a conflict listed in the table in "How to read this file" of `Change
 
 | # | Old rule (where it appears) | Authoritative value | Table row / section |
 |---|---|---|---|
-| 1 | Ongoing services count as **2 months** (`All_Services_Expansion_and_Role_Play_Changes.md`, Fees section) | Ongoing services count as **4 months** (a $150/month pool account counts as $600, so the fee is $75) | Row 1; section 3 |
+| 1 | Ongoing services count as **2 months** (`All_Services_Expansion_and_Role_Play_Changes.md`, Fees section) | Ongoing services count as **4 months** (a $150/month pool account counts as $600, so the fee is $42) | Row 1; section 3 |
 | 2 | Quote window and other items listed as open (same file's decision checklist) | All decisions are settled | Row 1; section 3 |
 | 3 | Ask Hava is a directory plus quotes; invite about 690 directory listings (`Ask_Hava_Quotes_Brand_and_Copy_Brief.md`) | The old directory is **deleted**; the brand (now Laftly, D-3347) is the quote service only | Row 2; section 1 |
 | 4 | "Your first win is free" for everyone (same file) | Free first win only for businesses joining in the **first 90 days** | Row 2; section 3 |
 | 5 | "Up to 4 contractors per trade" (`Havasu_Home_Quotes_Business_Plan_and_Blueprint_v9.md`) | **No cap**: every qualified, opted-in business gets every matching card | Row 3 |
 | 6 | Refund needs "2 attempts on 2 different days" (same file) | **2 attempts at least 3 hours apart within 72 hours** | Row 3 |
 | 7 | Homeowner picks by replying YES (same file) | Pick by a **code texted to the homeowner's phone** (`2 YES` by text still works) | Row 3 |
-| 8 | Fees $45 / $59 / $149 (same file) | **$25** if the chosen quote is under $500; **$75** for $500 to $1,500; **$199** over $1,500; no percentage cap | Row 3; section 3 |
+| 8 | Fees $45 / $59 / $149 (same file), then $25 / $75 / $199 (row 3) | **7% of the chosen quote, $25 minimum, $299 maximum**, rounded down to the cent; monthly services on 4 months | The owner, Dec 27 and Dec 31, 2026 (D-7732) |
 | 9 | Brand "Havasu Home Quotes" (same file, and the twin); then brand "Ask Hava", "Ask Hava for Business", Ask Hava LLC and askhava.com (the changes file, section 1), superseded by Casey on Nov 12, 2026 (D-3347) | Brand **Laftly** (and Laftly for Business), in English and Spanish; legal entity **Laftly LLC**; domain **laftly.com**; email from `jobs@notify.laftly.com` | Rows 3 and 4; section 1; D-3347 |
 | 10 | Twin: 5 trades, old fees, old brand (`01_spec/hhq_twin/`) | Twin is updated in build Stage 1 to 25 categories, new fees and all changes in the changes file | Row 4 |
 | 11 | "Every quote shown, never ranked"; "Insurance on file: Yes/No"; "skip tenant requests"; texting "cancel" to close a job (website prototype, brand brief, revision notes) | The wording and rules in the changes file's section 7 win | Row 5 |
@@ -62,10 +62,14 @@ Rows set by a logged decision rather than the changes file's table (moved from `
 |---|---|---|
 | Build in test mode alongside the hand-run test (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:70`) | The 4 to 6 week hand-run test (`docs/pilot/hand-run-test.md`) comes before Casey replies `approved to build` at Gate P; no new requirements until the re-plan pass after it | D-455, `docs/decisions.md:619` |
 | Six launch-open pilot trades (D-418) | Every enabled category is launch-open; a category takes requests at 2 or more active businesses | D-459, `docs/decisions.md:623` |
-| Price lock 12 months for early joiners (D-197), then 6 months (D-465) | **No early-joiner price lock**: every business pays the published fee by job size in effect at the pick (FEE-040 withdrawn) | D-1494, `docs/decisions.md:1102` |
+| Price lock 12 months for early joiners (D-197), then 6 months (D-465) | **No early-joiner price lock**: every business pays the published fee in effect at the pick (FEE-040 withdrawn) | D-1494, `docs/decisions.md:1102` |
 | v9.3 host Render by default (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:66`) | Railway Pro if its Backups tab shows point-in-time recovery, otherwise Render | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:72` |
 | v9.3 backup person (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:429`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:464`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:704`) | None for now; safe mode after 24 hours without Casey | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:73` |
 | v9.3: describe the model to Twilio support before registering (`sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:253`, `sources/01_spec/Havasu_Home_Quotes_Technical_Blueprint_v9.3.md:696`) | Superseded: Casey sends the written eligibility question first, and registers only after Twilio's answer and once the full site is live (TERMS-014, D-305, D-477) | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:160`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:173` |
 | "Insurance on file: Yes/No" (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:48`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:64`, `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:144`) | "Insurance (business-reported): Yes/No" | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:190`; `BUILD_BRIEF.md:452` |
 | Gate A owner approval (`sources/02_build_plan/Kit_Plan_Before_Coding.md:39`) and owner approvals of K2b and K3 | Gate A removed; K2b and K3 decided by Claude and logged | `BUILD_BRIEF.md:533`, `BUILD_BRIEF.md:538` |
 | Required checks `ci`, `twin`, `security`, `a11y` | `Ci`, `Twin`, `Ally` (security runs inside `Ci`) — a *how* item, so the brief wins | `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:296`; `BUILD_BRIEF.md:259` |
+| Open questions: "legally safest" first (`BUILD_BRIEF.md:537` before this change) | What a normal customer or business would expect, unless a cited law, written vendor rule, physical safety, or someone's money or private details forbids it | D-7732 |
+| Junk removal off at launch (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:249`) | On for bulky items and cleanouts | D-7732 |
+| Owner actions 1 to 14, a paid outside tester and counsel before going live (D-3080, D-7707) | The eight checks of `docs/pilot-checklist.md`; an open Critical or High finding still blocks | D-7732 |
+| The introduction fee of $25 / $75 / $199 by job size, and its $75 cap on monthly work (`sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:59`) | 7% of the quote, $25 minimum, $299 maximum; monthly work at 4 months | D-7732 |

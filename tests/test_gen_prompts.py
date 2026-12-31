@@ -110,7 +110,7 @@ def test_a_file_with_a_folder_says_where_new_code_goes(monkeypatch: pytest.Monke
 
 def test_template_wording_rules() -> None:
     lowered = TEMPLATE_TEXT.lower()
-    assert "introduction fee by job size" in lowered
+    assert "introduction fee" in lowered and "by job size" not in lowered
     for banned in ("commission", "vetted", "best"):
         assert re.search(rf"\b{banned}\b", lowered) is None
 
@@ -209,7 +209,7 @@ def test_template_keeps_safety_rules() -> None:
 
 def test_fees_render_and_no_placeholder_left() -> None:
     text = gp.render(Template(TEMPLATE_TEXT), fake_task())
-    assert "$25 / $75 / $199" in text
+    assert "7% of the quote, $25 minimum, $299 maximum" in text
     assert "$$" not in text
     assert "${" not in text
 

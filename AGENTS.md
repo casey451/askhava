@@ -50,7 +50,7 @@ Laftly is a home-services quote service for Lake Havasu City: a homeowner asks f
 1. Find the requirement in `docs/spec/` and note its ID.
 2. `rg -n '<ID>' app tests` finds the code and its tests.
 3. The crate's `MAP.md` names the file; its `CLAUDE.md` says what must not break.
-4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing a fee tier (`payments`), adding a category (`catalog`), editing a text (`messaging`; some questions, such as the ZIP one, are in `intake`) or adding a setting or migration (`core`).
+4. `grep -n '(change)' app/<crate>/NOTES.md` lists the crate's step-by-step recipes, such as changing the fee (`payments`), adding a category (`catalog`), editing a text (`messaging`; some questions, such as the ZIP one, are in `intake`) or adding a setting or migration (`core`).
 
 Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts/` are session history and generated prompts: they repeat rules, sometimes with old values. The root `.ignore` hides the generated prompts and `docs/archive/` from `rg`; add `--no-ignore` to search them.
 
@@ -76,7 +76,7 @@ Search `app/`, `docs/spec/` and `tests/` first. `docs/handoff/` and `kit/prompts
 - **Laftly**: the brand (D-3347). **Ask Hava**, **askhava** and **Havasu Home Quotes** are older names. Identifiers say `laftly` too (crates, `LAFTLY_*` settings, schema and role names) since D-7603; only history, `sources/` and outside names such as the GitHub repository keep the old one.
 - **Homeowner**: the person asking for quotes; code and docs call her "she". **Business**: a contractor that receives job cards. **Owner**: Casey, who runs the service.
 - **Job card**: a job sent to eligible businesses. **Quote**: a business's answer. **Pick**: the homeowner's choice of a quote. **Confirm**: the picked business's press that accepts the pick and pays the fee.
-- **Introduction fee**: what a business pays at Confirm, by job size ($25, $75, $199). Never call it a commission (WORD-004).
+- **Introduction fee**: what a business pays at Confirm, 7% of the quote, $25 minimum, $299 maximum. Never call it a commission (WORD-004).
 - **Vault**: `privacy`'s sealed store of homeowner contact details. **Scrubbed text** (`ScrubbedText`): homeowner text with contact details removed; the only text the AI sees.
 - **Requirement ID** (`FEE-039`): a line in `docs/spec/`. **D-####**: a decision in `docs/decisions.md`. **T###**: a build task in `kit/tasks.json`. **TD-...**: an entry in `docs/test-design.md`.
 - **Adapters**: one interface per vendor, with real, sandbox and stand-in versions chosen by settings.

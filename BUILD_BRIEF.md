@@ -4,7 +4,7 @@
 
 This file tells Claude Code how to build Laftly (formerly Ask Hava; renamed by Casey on Nov 12, 2026, D-3347) from start to finish. It sits at the repository root. Everything it refers to is in `sources/`, which is read-only.
 
-**Rule zero: this file decides *how* to build, and `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md` decides *what* to build.** If anything else in the repo contradicts them, they win. If they contradict each other, decide and log it by the §16 rule; don't stop.
+**Rule zero: Casey's newest dated instruction, logged word for word in `docs/decisions.md`, wins over every older rule, source file and decision. Below it, this file decides *how* to build, and `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md` decides *what* to build.** If anything else in the repo contradicts them, they win. If they contradict each other, decide and log it by the §16 rule; don't stop.
 
 ---
 
@@ -43,7 +43,7 @@ Build the Laftly quote service exactly as specified:
 - **People who need work done** text or web-chat a request.
 - **Every eligible opted-in local business** gets an anonymous job card.
 - **The homeowner** sees all eligible quotes on a private page and picks one with a texted code.
-- **The picked business** confirms, pays a fixed introduction fee and calls through a masked number.
+- **The picked business** accepts, pays an introduction fee (7% of the quote, $25 minimum, $299 maximum) and gets the customer's own phone or email.
 
 **Done means all of these are true:**
 1. Every numbered requirement in `docs/spec/` has passing tests, traced back to its source line.
@@ -193,7 +193,7 @@ The runner resumes when Casey comments "accounts done" in the issue (§7, "Owner
 4. Run the end-to-end journeys there.
 5. Test the real AI from there; this is the first time any real AI key is used.
 6. Run the ZAP baseline scan.
-7. Run the restore drill with the switchover. Then, after the pre-war-games competitive and feature readiness review (T242, D-1339) and Casey's decision on its P0 items (the `war-games-go` gate T243, D-1473), run the war games (D-1154): every kind of customer and business, pranks and AI-credit drains included, jobs completed with Stripe test-mode money shown in the owner portal, run as chaotically as possible until a full run finds nothing new, before anything goes live.
+7. Run the restore drill with the switchover. Then, after the pre-war-games competitive and feature readiness review (T242, D-1339) and Casey's decision on its P0 items (the `war-games-go` gate T243, D-1473), run the war games (D-1154; practice games on the stand-ins with fake data need no go): every kind of customer and business, pranks and AI-credit drains included, jobs completed with Stripe test-mode money shown in the owner portal, run as chaotically as possible until a full run finds nothing new, before anything goes live.
 8. Run a fresh Opus audit.
 
 Then the runner sends the **"Finished: ready for your review"** message (§16). **Gate B** is Casey's guided click-through plus his screen-reader check (§9), done whenever he's ready; nothing waits on it except Gate C.
@@ -372,7 +372,7 @@ Then the runner sends the **"Finished: ready for your review"** message (§16). 
 - Sentry with default PII off plus a scrubber, and `tracing` fields redacted.
 - Logs carry request IDs only, never phone numbers.
 - An incident runbook that includes Arizona's 45-day breach notice (A.R.S. 18-552).
-- Safe mode pauses charges and releases, and nothing else (texts keep going), if Casey hasn't acknowledged a High alert that pushed to his phone within 24 hours (OPS-001, D-133).
+- Safe mode pauses charges and releases, and nothing else (texts keep going), if a ledger difference that pushed to Casey's phone is still open after 24 hours; no other unread alert does it once T1268 merges (OPS-001, D-133, D-7732).
 
 **Security testing**
 - Unit tests for authorization on every route (who can see what).
@@ -405,9 +405,9 @@ Then the runner sends the **"Finished: ready for your review"** message (§16). 
   - Quote windows are business rules shown as plain text, not countdown pressure.
 - **Error prevention (3.3.4) for money and agreements:** the homeowner's pick and the business's confirm-to-pay each have a review step showing exactly what happens and what it costs, with "Go back" before the final confirm.
 - **Contact after a pick for deaf and hard-of-hearing users:**
-  - at the pick, the homeowner chooses how the business should reach them: a call through the masked number (which works with 711 relay services), or email, which they choose to share;
+  - at the pick, the homeowner chooses how the business should reach them: by phone (a 711 relay call works) or by email, and only the one they choose is shared (D-7705);
   - the business portal shows that choice;
-  - no phone number is ever shared.
+  - no phone number is shared before the business accepts, and none when they choose email (D-7705).
 - Help is in the same place on every page (3.2.6).
 - Status banner and alerts use `role="status"` or `role="alert"` appropriately.
 
@@ -468,7 +468,7 @@ The list below is the minimum, not the whole set:
 
 | Layer | What | Gate |
 |---|---|---|
-| Unit and property | Fee calculation from the worked examples (including the $150/month → $600 → $75 case), scrubber, keyword matching, eligibility, quiet hours, state transitions | `Ci` |
+| Unit and property | Fee calculation from the worked examples (including the $150/month → $600 → $42 case), scrubber, keyword matching, eligibility, quiet hours, state transitions | `Ci` |
 | Mutation | cargo-mutants on `payments`, `catalog` and `licensing`: breaking the 4-month rule or the license filter must turn tests red | `Ci` (nightly full run) |
 | Integration | Real Postgres in the session; the job queue; outbox and inbox never double-send | `Ci` |
 | Contract | Each stand-in against the vendor's documented API; in Phase 2, the same tests against real sandboxes | `Ci` and Phase 2 |
@@ -534,9 +534,9 @@ All configuration comes from environment variables validated at startup. The app
 
 **Decided by Claude, never asked (log each one):**
 - **K2b category list and worked examples:** derived from the changes file and the 18 legal decisions (§7.1). Auto-approved when every worked example's fee matches the fee rules (including the 4-month recurring rule) in a test that passes here, and the Opus reviewer finds no conflict with the changes file. Otherwise fix and re-check; never wait.
-- **K3 questions:** for each open question, Claude decides using the order of authority (changes file, then the v9.3 blueprint, then the other sources). Where the sources leave it open, pick the option that is legally safest, then simplest to change later, then smallest in scope. Never pick an option that breaks §2.
+- **K3 questions:** for each open question, Claude decides using the order of authority (Casey's newest dated words, then the changes file, then the v9.3 blueprint, then the other sources). Where they leave it open, do what a normal customer or business would expect, unless a named law, a written vendor rule (card processor, text carrier), physical safety, or protecting someone's money or private details forbids it; cite the law or rule, and with no citation make no restriction. Between equal options pick the simplest to change later, then the smallest in scope. Never pick an option that breaks §2.
 - **Gate A:** removed, **but replaced by Gate P (Casey, Oct 27, 10:41 a.m.):** no build task (T001 onward) may be claimed until Casey has reviewed an investor-style presentation of the whole business, with screenshots, and has said "approved to build" in an `owner` issue. When K9 is DONE, the runner marks `GATE-P` `WAITING_FOR_OWNER`, writes an outbox message ("Gate P: your presentation is ready; reply 'approved to build' to start building"), and stops. Casey prepares the presentation himself outside the build, so the runner builds nothing for it and does not wait on anything else. Only an `approved to build` comment from Casey in `inbox/` clears `GATE-P`; any other answer is recorded and the gate stays closed. If `kit/state.json` has `"build_hold"` set, treat it as this gate even before K9 is done.
-- **Conflicts** between this file and the changes file: the changes file wins on *what* is built; this file wins on *how* it's built. Log both lines and the choice.
+- **Conflicts** between this file and the changes file: Casey's newest dated words win; without any, the changes file wins on *what* is built and this file on *how*. Log both lines and the choice.
 - **`BLOCKED` tasks:** Claude retries with a different approach (up to 3 attempts, the later ones on Fable with Opus as its fallback from D-4761, else Opus on the last one). If one is still stuck, it stays `BLOCKED`, only its dependents wait, and it goes on the end-of-build list; one exception is a plan bug: when a logged plan change (its `docs/decisions.md` entry on `main`, also listed in the task's own `decisions`) changes the task's `kit/tasks.json` entry or prompt after its last attempt started, `--requeue T### --plan-fix D-###` gives it exactly one more attempt, on Fable with Opus as its fallback (D-4761) or else on Opus, once per decision (D-677); another is a setup step lost to an outside fault: when every job that failed the last hand-in stopped at a setup step before that job's tests ran, because of an infrastructure fault outside the repo, and a logged harness decision has since removed that cause, the same command gives one more attempt with a D-### that records the job, the step, the cause and the fixing decision and joins the task's `decisions`, never for a failure inside a test step or in the task's own code (§7, D-3031); FIX-MAIN is the third exception, retried by the runner while `main` is red (D-1099). It never becomes a question unless a human action is the only way through.
 
 **Where decisions go:** `docs/decisions.md` (one line per decision: the question, the choice, the reason, and the source line it rests on) and `docs/for-casey-review.md` (the same items in plain language, the ones most worth a second look first). Neither ever blocks the build.

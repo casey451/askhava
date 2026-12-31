@@ -2,6 +2,37 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## Your December 27 fix packs, made again as tasks (D-7732, December 31, 2026)
+
+The pack files are gone, so the plan now holds them as tasks T1197 to T1310 (T1219 is left out). They run after the war-games retest and before the rest of the build. The fee is 7% of the quote, at least $25 and at most $299, in the rule papers. The code still charges the old fee until T1206. The build is still paused. Nothing here holds it.
+
+**Please confirm.** These were rebuilt because the text was lost:
+1. The eight checks before going live (`docs/pilot-checklist.md`). An open critical or high problem still blocks. No lawyer and no outside security tester has looked at Laftly. Five older to-do items no longer hold going live: security scope, a stand-in for you, the list of robot keys, the card-security form and the vendors' data agreements.
+2. 29 tasks come from a title or part of the text only. Each one says so.
+3. One addition to your rule about restrictions: it also gives way to protecting someone's money or private details.
+
+**Kept as it was.** Nothing recorded from you says to change these. Say the word:
+4. CANCEL by text still only stops texts. The pack note reads "CANCEL also closes the job (likely)". For now the customer is told plainly that the request is still open.
+5. Quiet hours for texts still use the stricter of Arizona time and the phone's area code. Emails go at once, day or night.
+6. A sign-in method added later waits 72 hours, unless a code went to a phone already trusted.
+7. Charging still stops when the money records don't match. An unread alert no longer stops it.
+8. Your "war games go" stop stays for the planned rounds. Practice games on fake data run without it.
+9. You still get an alert when a handyman re-prices a job.
+
+**Decided for you.** Say the word to reverse any:
+- Changed: oven, stove and cooktop repairs can no longer be quoted as a visit. They need a price or a range, because your list doesn't name them.
+10. The sign-up code goes to the phone the business types. Until the contact on its license is confirmed, the quote card says so and the business can hold one accepted job at a time. If that contact never answers, the card keeps saying it.
+11. A trip fee is at most $150. Project jobs such as remodels can't be quoted by the hour. The top of a range is at most 3 times the bottom, or $200 above it.
+12. On the website, a job nobody covers yet reads "Leave your email and we'll tell you if that changes" until there is an email to write to.
+13. Texted repairs such as "It's clogged" now reach the business. A bare "It's <name>" may too.
+14. Junk removal is on, for bulky items and cleanouts.
+
+**Two questions, whenever you like.**
+15. May pest control be named on public pages, as "licensed pest companies"? It stays off them for now, because of an open question about Arizona's pest law. That question is in the research list.
+16. An idea, not built: should the weekly opt-out alarm wait until at least 5 people opted out? Today one person in a week of 20 sets it off. The alarm will show the count, so you can judge.
+
+**Not checked.** Free research, no lawyer, in T1155: a percentage as the fee, some license classes, the city's junk-hauling rule, and licenses for locksmith, carpet, tree, car, RV and golf cart work. Until it is answered, an unclear class gets no such job.
+
 ## War games, played again on a repaired copy (D-7731, December 31, 2026)
 
 You asked for a fix round and then another game. The worst fixes were tried as a prototype on private copies, and new players tested them. The prototype is not in the product. The build is still paused.
@@ -20,7 +51,7 @@ Decided for you. Say the word to reverse either.
 
 You asked for the war games to be played before the build is done, and for the problems and fixes to go into the plan. That is done. The build is still paused; it starts again only when you say so.
 
-**In short.** 488 findings held up when a second person tried them. 11 were critical. The plan gains 99 tasks that fix or tighten something, one retest and one check, and 44 waiting tasks were changed. The early fixes run first, on fake data. The rest of the build waits for the retest. Your December 27 fix packs are not in the plan yet: they are in the two zip files you have. The war-games fixes and the retest run without them. After the retest the build stops until the packs are imported. The record is `docs/handoff/war-games-2026-12-31.md`.
+**In short.** 488 findings held up when a second person tried them. 11 were critical. The plan gains 99 tasks that fix or tighten something, one retest and one check, and 44 waiting tasks were changed. The early fixes run first, on fake data. The rest of the build waits for the retest. Your December 27 fix packs were not in the plan then; D-7732 made them again as tasks. The record is `docs/handoff/war-games-2026-12-31.md`.
 
 **The worst ones, now fixed first:** a gas warning text could get lost (T1090) or wait two minutes (T1091); everyday Spanish for a gas smell was missed (T1092); a threat reported after the pick reached nobody (T1093, T1094); a second request could go to no business (T1096); a business could pay and get no address (T1098, T1099, T1100); deleting your data left the job running (T1101); nobody could pick a water heater quote (T1103); a pause didn't follow the license to a new account (T1105).
 
