@@ -28,7 +28,7 @@ Nothing in the running product calls these. The last column is the queued build 
 
 | Feature | Where it is | Task |
 |---|---|---|
-| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | T689, T731, T1027 to T1029 |
+| Auto-confirm: a business agrees in advance to pay if picked | `app/picks/src/auto_confirm.rs`, `app/payments/src/off_session.rs`, `set_auto_confirm` in `app/portals/src/business_actions.rs` | Never: T1200 to T1202 delete it |
 | Live license lookup at the moment of a pick | `check_at_pick` in `app/picks/src/confirm.rs` | T943, T575, T576 |
 | Refusing a quote above what a license class allows | `check_project_limit` in `app/licensing/src/class_map.rs` | T687 |
 | Storing a septic, alarm or home inspector license checked with the agency | `record_agency_license` in `app/licensing/src/holder.rs` | none yet |
@@ -38,7 +38,7 @@ Nothing in the running product calls these. The last column is the queued build 
 | Feature | Where it is | Task |
 |---|---|---|
 | Adding a team member, proving their email by sign-in link, and telling the owner which member confirmed | `add_member` in `app/businesses/src/team.rs`, `verified_by_link` in `app/businesses/src/email_verification.rs`, `member_confirmed_line` in `app/picks/src/confirm_reminders.rs` | none yet |
-| A business answering by text: "YES 1042" or "CONFIRM 1042" with a link sent back, "HOLD 1042", "AWAY 3", or a question about its pick | `read_business_word`, `read_time_word` in `app/picks/src/confirm.rs`, `mint_text_confirm_link` in `app/portals/src/action_links.rs`, `live_pick_reply` in `app/picks/src/aftermath.rs` | T683, for YES and CONFIRM only |
+| A business answering by text: "YES 1042" or "CONFIRM 1042" with a link sent back, "HOLD 1042", "AWAY 3", or a question about its pick | `read_business_word`, `read_time_word` in `app/picks/src/confirm.rs`, `mint_text_confirm_link` in `app/portals/src/action_links.rs`, `live_pick_reply` in `app/picks/src/aftermath.rs` | Never as an accept: T1079 proves the answers |
 | Hold, Away, Busy and Pause links in emails (the pages exist, no email carries the links) | `app/server/src/action_links.rs` | T577 |
 | "Link this phone" and "Ask about a charge" links in emails (the pages exist too) | `pending_link` in `app/calls/src/link_reply.rs`, `ask_charge` in `app/server/src/action_links.rs` | none yet |
 | The log of notices sent, and when each was opened and acted on (its page is always empty) | `record_notice`, `record_acted` in `app/messaging/src/email_timing.rs` | T678, for job card emails sent and opened only |
@@ -139,7 +139,7 @@ Read from `STATUS.md` and `kit/state.json` on the branch `claude/kit-state`, Dec
 - **By the build's own count, 481 of 737 written requirements are complete on paper**: every task that names them is finished and their planned tests pass. 251 are partly done and 5 not started. Privacy (11 of 32), fees (21 of 52) and security (24 of 55) are furthest behind. Read 481 as an upper bound. The count does not check that running code uses the feature, and the table below lists 6 counted requirements that running code does not fully meet. Nothing has been tested against a real outside service. The count can't move at present, because the nightly run it depends on has been off since December 19.
 - **17 build tasks are marked as blockers for going live** ("Gate C blocker" in their text), T943 and T946 among them.
 - **Test site.** The owner opens test accounts (T127). Connect vendors in test mode (T129 to T134), build contact sharing and accounts (T1031 to T1070), and test the main journeys and a restore on the hosted site (T135 to T139).
-- **Simulated failures.** After the readiness review (T242), the owner decides whether to proceed (T243). Build the simulation tools and test payments (T234 and T235), then run three rounds of simulated failures (T237 to T239).
+- **Simulated failures.** After the readiness review (T242), the owner decides whether to proceed (T243). Build the simulation tools and test payments (T234 and T235), then run three rounds of simulated failures (T237 to T239). The code still has the old $25 / $75 / $199 fee until T1206 merges.
 - **Launch.** Finish the final review (T140 to T142) and the owner's walk-through (T144), then go live (T145) and take the first real payment (T146).
 - **Outside the code:** form the company, get the legal and Spanish reviews, buy licensed photos to replace the AI-made ones, and choose a host.
 

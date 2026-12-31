@@ -52,7 +52,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 | Live keys, live hosts, `main`, force-push, `claude/kit-state` deletion, issue comments, statuses, check runs and rulesets are unreachable from a session | Deny rules in `.claude/settings.json` (pattern rules; a session that edits a protected file could widen them, which the path rule catches) |
 | "Fix main": revert, never patch over; `main_red` clears only on a verified green run | Runner code (`runner/cycle.py`: FIX-MAIN task, `smoke_runs`, `main_red_history`; drills in `tests/test_failure_drills.py`, D-486) |
 | At most `lanes` tasks in flight (`kit/runner.json`, locked: 1 unless a logged plan change sets more; 5 since D-5554, 7 from D-3269), one per lane, plus FIX-MAIN on the reserved fix lane when no lane can take it while `main` is red (D-630); nothing claimed on a lane while its task is MERGE_PENDING; tasks side by side never own the same file, sit in different stages or include a cleanup task; a lease is honoured; a branch brought up to date with `main` carries exactly the reviewed work plus `main` | Runner code: the lease ref `claude/lease` pushed atomically with the state (D-486); `runner/lanes.py`, `runner/update_merge.py` and the per-lane concurrency groups of `backup-runner.yml` (D-620) |
-| The conflict rule (changes file wins on what, brief on how) | **Reader**, tightened in section 4 |
+| The conflict rule (the owner's newest dated instruction, logged word for word, then changes file on what, brief on how) | **Reader**, tightened in section 4 |
 | Progress is counted in verified requirements | `scripts/progress.py --markdown`, written into STATUS.md on every state commit (D-486) |
 
 ## 3. Decisions: how a choice becomes binding
@@ -68,7 +68,7 @@ A rule enforced only by a document is a rule a tired session can skip. The matri
 
 `BUILD_BRIEF.md:539` lets a session decide a conflict between the changes file and the brief by "what versus how". To stop a session from reclassifying any disagreement to get the answer it prefers:
 
-- **What** is defined mechanically: anything that changes a requirement line, a test-design expected value, a fee, a timing, a consent or privacy rule, or customer wording. It is never a judgement call, and the changes file always wins on it; the brief can never override a what-line. **How** is only: language, library, layout, process, tooling, model, review and test mechanics, and the brief wins on it.
+- **What** is defined mechanically: anything that changes a requirement line, a test-design expected value, a fee, a timing, a consent or privacy rule, or customer wording. It is never a judgement call: the owner's newest dated instruction, logged word for word in `docs/decisions.md`, wins on it, then the changes file; the brief can never override a what-line. **How** is only: language, library, layout, process, tooling, model, review and test mechanics, and the brief wins on it.
 - Decide-and-log covers only questions the sources leave open. It never permits departing from an explicit rule in `BUILD_BRIEF.md` sections 2, 7, 12 or the section 4 stack: such a departure makes the task `BLOCKED` with an end-of-build item, never a logged decision.
 - A conflict the session cannot place in one bucket with a one-sentence reason is **not decided by the session**: the task takes the option that changes nothing observable, logs the conflict as `open` in the decision entry (`Kind: conflict`, both lines quoted verbatim with `path:LINE`), and the item goes to the top of `docs/for-casey-review.md`.
 

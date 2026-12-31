@@ -1,0 +1,1241 @@
+{
+ "about": "Items of the owner's December 27, 2026 fix packs and the task that carries each one, rebuilt December 31, 2026 (D-7732). T1183 reads this file. title_only: tasks rebuilt from a batch title because the text was lost.",
+ "labels": {
+  "CS-BUILD-01": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-BUILD-02": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-BUILD-03": {
+   "status": "covered",
+   "by": "plan change: TD-FEE-67/68 stay with T380/T381; TD-PICK-72 is carried by T1200; TD-OPS-39 rewritten for the eight checks"
+  },
+  "CS-BUILD-04": {
+   "status": "dropped",
+   "reason": "a check, not a build: only BUSINESS-04 of the packs was found on main"
+  },
+  "CS-BUILD-05": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-BUILD-06": {
+   "status": "replaced",
+   "by": [
+    "T1284"
+   ]
+  },
+  "CS-BUILD-07": {
+   "status": "replaced",
+   "by": [
+    "T1285"
+   ]
+  },
+  "CS-BUILD-08": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-BUILD-09": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-BUILD-10": {
+   "status": "covered",
+   "by": "plan change: D-7732, the retired and amended tasks"
+  },
+  "CS-BUILD-11": {
+   "status": "covered",
+   "by": "T234 (after T243, as on main)"
+  },
+  "CS-BUILD-12": {
+   "status": "covered",
+   "by": "T234 (after T243, as on main)"
+  },
+  "CS-BUILD-13": {
+   "status": "covered",
+   "by": "T235 (after T243, as on main)"
+  },
+  "CS-BUILD-14": {
+   "status": "covered",
+   "by": "T1071, T237 (after T243, as on main)"
+  },
+  "CS-BUILD-15": {
+   "status": "covered",
+   "by": "T237, T238 (after T243, as on main)"
+  },
+  "CS-BUILD-16": {
+   "status": "covered",
+   "by": "T239 (after T243, as on main)"
+  },
+  "CS-BUILD-17": {
+   "status": "covered",
+   "by": "plan change: D-7732, the retired and amended tasks"
+  },
+  "CS-BUSINESS-01": {
+   "status": "replaced",
+   "by": [
+    "T1254"
+   ]
+  },
+  "CS-BUSINESS-02": {
+   "status": "replaced",
+   "by": [
+    "T1255",
+    "T1256"
+   ]
+  },
+  "CS-BUSINESS-03": {
+   "status": "replaced",
+   "by": [
+    "T1210"
+   ]
+  },
+  "CS-BUSINESS-04": {
+   "status": "covered",
+   "by": "done on main; T959 keeps the served proof"
+  },
+  "CS-BUSINESS-05": {
+   "status": "replaced",
+   "by": [
+    "T1247",
+    "T1288"
+   ]
+  },
+  "CS-BUSINESS-06": {
+   "status": "replaced",
+   "by": [
+    "T1248",
+    "T1289"
+   ]
+  },
+  "CS-BUSINESS-07": {
+   "status": "replaced",
+   "by": [
+    "T1243"
+   ]
+  },
+  "CS-BUSINESS-08": {
+   "status": "replaced",
+   "by": [
+    "T1245"
+   ]
+  },
+  "CS-BUSINESS-09": {
+   "status": "replaced",
+   "by": [
+    "T1246",
+    "T1287"
+   ]
+  },
+  "CS-BUSINESS-10": {
+   "status": "replaced",
+   "by": [
+    "T1246",
+    "T1287"
+   ]
+  },
+  "CS-BUSINESS-11": {
+   "status": "replaced",
+   "by": [
+    "T1246"
+   ]
+  },
+  "CS-BUSINESS-12": {
+   "status": "replaced",
+   "by": [
+    "T1244"
+   ]
+  },
+  "CS-BUSINESS-13": {
+   "status": "replaced",
+   "by": [
+    "T1258"
+   ]
+  },
+  "CS-BUSINESS-14": {
+   "status": "replaced",
+   "by": [
+    "T1258"
+   ]
+  },
+  "CS-BUSINESS-15": {
+   "status": "replaced",
+   "by": [
+    "T1257"
+   ]
+  },
+  "CS-BUSINESS-16": {
+   "status": "replaced",
+   "by": [
+    "T1258"
+   ]
+  },
+  "CS-BUSINESS-17": {
+   "status": "replaced",
+   "by": [
+    "T1259",
+    "T1290"
+   ]
+  },
+  "CS-BUSINESS-18": {
+   "status": "covered",
+   "by": "T1136"
+  },
+  "CS-BUSINESS-19": {
+   "status": "replaced",
+   "by": [
+    "T1262"
+   ]
+  },
+  "CS-BUSINESS-20": {
+   "status": "replaced",
+   "by": [
+    "T1286"
+   ]
+  },
+  "CS-BUSINESS-21": {
+   "status": "replaced",
+   "by": [
+    "T1263"
+   ]
+  },
+  "CS-BUSINESS-22": {
+   "status": "replaced",
+   "by": [
+    "T1264"
+   ]
+  },
+  "CS-BUSINESS-23": {
+   "status": "replaced",
+   "by": [
+    "T1260",
+    "T1261",
+    "T1291"
+   ]
+  },
+  "CS-BUSINESS-24": {
+   "status": "replaced",
+   "by": [
+    "T1286"
+   ]
+  },
+  "CS-BUSINESS-25": {
+   "status": "covered",
+   "by": "T1121, T1176"
+  },
+  "CS-BUSINESS-26": {
+   "status": "dropped",
+   "reason": "title lost; every business page in its batch has a task"
+  },
+  "CS-BUSINESS-27": {
+   "status": "covered",
+   "by": "T1121, T1176"
+  },
+  "CS-BUSINESS-28": {
+   "status": "replaced",
+   "by": [
+    "T1286"
+   ]
+  },
+  "CS-BUSINESS-29": {
+   "status": "replaced",
+   "by": [
+    "T1265"
+   ]
+  },
+  "CS-BUSINESS-30": {
+   "status": "replaced",
+   "by": [
+    "T1286",
+    "T1294"
+   ]
+  },
+  "CS-CUST-01": {
+   "status": "covered",
+   "by": "T1096, T1097, T1098, T1043"
+  },
+  "CS-CUST-02": {
+   "status": "replaced",
+   "by": [
+    "T1238"
+   ]
+  },
+  "CS-CUST-03": {
+   "status": "replaced",
+   "by": [
+    "T1230"
+   ]
+  },
+  "CS-CUST-04": {
+   "status": "replaced",
+   "by": [
+    "T1230",
+    "T1231"
+   ]
+  },
+  "CS-CUST-05": {
+   "status": "replaced",
+   "by": [
+    "T1230",
+    "T1231"
+   ]
+  },
+  "CS-CUST-06": {
+   "status": "replaced",
+   "by": [
+    "T1234"
+   ]
+  },
+  "CS-CUST-07": {
+   "status": "replaced",
+   "by": [
+    "T1235"
+   ]
+  },
+  "CS-CUST-08": {
+   "status": "replaced",
+   "by": [
+    "T1234"
+   ]
+  },
+  "CS-CUST-09": {
+   "status": "replaced",
+   "by": [
+    "T1234"
+   ]
+  },
+  "CS-CUST-10": {
+   "status": "replaced",
+   "by": [
+    "T1235"
+   ]
+  },
+  "CS-CUST-11": {
+   "status": "replaced",
+   "by": [
+    "T1236"
+   ]
+  },
+  "CS-CUST-12": {
+   "status": "replaced",
+   "by": [
+    "T1238"
+   ]
+  },
+  "CS-CUST-13": {
+   "status": "replaced",
+   "by": [
+    "T1239"
+   ]
+  },
+  "CS-CUST-14": {
+   "status": "replaced",
+   "by": [
+    "T1237"
+   ]
+  },
+  "CS-CUST-15": {
+   "status": "covered",
+   "by": "T1124"
+  },
+  "CS-CUST-16": {
+   "status": "dropped",
+   "reason": "items lost; its one surviving item is the sentence in T1218"
+  },
+  "CS-CUST-17": {
+   "status": "replaced",
+   "by": [
+    "T1277"
+   ]
+  },
+  "CS-CUST-18": {
+   "status": "replaced",
+   "by": [
+    "T1240"
+   ]
+  },
+  "CS-CUST-19": {
+   "status": "replaced",
+   "by": [
+    "T1247"
+   ]
+  },
+  "CS-CUST-20": {
+   "status": "replaced",
+   "by": [
+    "T1239"
+   ]
+  },
+  "CS-CUST-21": {
+   "status": "dropped",
+   "reason": "nothing recovered and no uncovered gap found"
+  },
+  "CS-CUST-22": {
+   "status": "replaced",
+   "by": [
+    "T1241"
+   ]
+  },
+  "CS-CUST-23": {
+   "status": "replaced",
+   "by": [
+    "T1239"
+   ]
+  },
+  "CS-CUST-24": {
+   "status": "replaced",
+   "by": [
+    "T1278"
+   ]
+  },
+  "CS-CUST-25": {
+   "status": "covered",
+   "by": "T1119, T1161, T1158"
+  },
+  "CS-CUST-26": {
+   "status": "covered",
+   "by": "T1119, T1161, T1039"
+  },
+  "CS-CUST-27": {
+   "status": "replaced",
+   "by": [
+    "T1249"
+   ]
+  },
+  "CS-CUST-28": {
+   "status": "replaced",
+   "by": [
+    "T1276"
+   ]
+  },
+  "CS-CUST-29": {
+   "status": "replaced",
+   "by": [
+    "T1278"
+   ]
+  },
+  "CS-CUST-30": {
+   "status": "replaced",
+   "by": [
+    "T1230"
+   ]
+  },
+  "CS-FEES-01": {
+   "status": "replaced",
+   "by": [
+    "T1197"
+   ]
+  },
+  "CS-FEES-02": {
+   "status": "replaced",
+   "by": [
+    "T1200"
+   ]
+  },
+  "CS-FEES-03": {
+   "status": "replaced",
+   "by": [
+    "T1203"
+   ]
+  },
+  "CS-FEES-04": {
+   "status": "replaced",
+   "by": [
+    "T1199"
+   ]
+  },
+  "CS-FEES-05": {
+   "status": "replaced",
+   "by": [
+    "T1203"
+   ]
+  },
+  "CS-FEES-06": {
+   "status": "replaced",
+   "by": [
+    "T1200"
+   ]
+  },
+  "CS-FEES-07": {
+   "status": "replaced",
+   "by": [
+    "T1204"
+   ]
+  },
+  "CS-FEES-08": {
+   "status": "replaced",
+   "by": [
+    "T1199"
+   ]
+  },
+  "CS-FEES-09": {
+   "status": "replaced",
+   "by": [
+    "T1199",
+    "T1204"
+   ]
+  },
+  "CS-FEES-10": {
+   "status": "replaced",
+   "by": [
+    "T1201",
+    "T1202"
+   ]
+  },
+  "CS-FEES-11": {
+   "status": "replaced",
+   "by": [
+    "T1204"
+   ]
+  },
+  "CS-FEES-12": {
+   "status": "replaced",
+   "by": [
+    "T1205",
+    "T1207"
+   ]
+  },
+  "CS-FEES-13": {
+   "status": "replaced",
+   "by": [
+    "T1205",
+    "T1207"
+   ]
+  },
+  "CS-FEES-14": {
+   "status": "replaced",
+   "by": [
+    "T1205",
+    "T1207"
+   ]
+  },
+  "CS-FEES-15": {
+   "status": "replaced",
+   "by": [
+    "T1206"
+   ]
+  },
+  "CS-FEES-16": {
+   "status": "replaced",
+   "by": [
+    "T1210"
+   ]
+  },
+  "CS-FEES-17": {
+   "status": "replaced",
+   "by": [
+    "T1209"
+   ]
+  },
+  "CS-FEES-18": {
+   "status": "replaced",
+   "by": [
+    "T1209"
+   ]
+  },
+  "CS-FEES-19": {
+   "status": "covered",
+   "by": "T1110; the extra \"free for now\" switch is dropped (owner, Nov 1: no unasked features)"
+  },
+  "CS-FEES-20": {
+   "status": "replaced",
+   "by": [
+    "T1207"
+   ]
+  },
+  "CS-FEES-21": {
+   "status": "covered",
+   "by": "plan change: amend list (T1174, T1178, T1076, T942, T953, T132, T171, T235, T1040, T1042)"
+  },
+  "CS-FEES-22": {
+   "status": "replaced",
+   "by": [
+    "T1210"
+   ]
+  },
+  "CS-MSG-01": {
+   "status": "replaced",
+   "by": [
+    "T1198"
+   ]
+  },
+  "CS-MSG-02": {
+   "status": "replaced",
+   "by": [
+    "T1198"
+   ]
+  },
+  "CS-MSG-03": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-MSG-04": {
+   "status": "replaced",
+   "by": [
+    "T1242"
+   ],
+   "note": "narrowed: CANCEL closes nothing (D-7732)"
+  },
+  "CS-MSG-05": {
+   "status": "replaced",
+   "by": [
+    "T1242"
+   ]
+  },
+  "CS-MSG-06": {
+   "status": "dropped",
+   "reason": "title lost (inferred: quiet hours by job ZIP). Not rebuilt: QH-001 is a consent protection with no recorded pack text; main stays; listed in docs/for-casey-review.md"
+  },
+  "CS-MSG-07": {
+   "status": "replaced",
+   "by": [
+    "T1249"
+   ]
+  },
+  "CS-MSG-08": {
+   "status": "dropped",
+   "reason": "as MSG-06"
+  },
+  "CS-MSG-09": {
+   "status": "replaced",
+   "by": [
+    "T1234"
+   ]
+  },
+  "CS-MSG-10": {
+   "status": "replaced",
+   "by": [
+    "T1238"
+   ]
+  },
+  "CS-MSG-11": {
+   "status": "replaced",
+   "by": [
+    "T1279"
+   ]
+  },
+  "CS-MSG-12": {
+   "status": "replaced",
+   "by": [
+    "T1230"
+   ]
+  },
+  "CS-MSG-13": {
+   "status": "replaced",
+   "by": [
+    "T1253"
+   ]
+  },
+  "CS-MSG-14": {
+   "status": "replaced",
+   "by": [
+    "T1253"
+   ]
+  },
+  "CS-MSG-15": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-MSG-16": {
+   "status": "replaced",
+   "by": [
+    "T1251"
+   ]
+  },
+  "CS-MSG-17": {
+   "status": "replaced",
+   "by": [
+    "T1250"
+   ]
+  },
+  "CS-MSG-18": {
+   "status": "replaced",
+   "by": [
+    "T1251"
+   ]
+  },
+  "CS-MSG-19": {
+   "status": "replaced",
+   "by": [
+    "T1241"
+   ]
+  },
+  "CS-MSG-20": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-MSG-21": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-MSG-22": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-MSG-23": {
+   "status": "replaced",
+   "by": [
+    "T1252"
+   ]
+  },
+  "CS-MSG-24": {
+   "status": "replaced",
+   "by": [
+    "T1232",
+    "T1233"
+   ]
+  },
+  "CS-MSG-25": {
+   "status": "replaced",
+   "by": [
+    "T1280",
+    "T1281"
+   ]
+  },
+  "CS-MSG-26": {
+   "status": "replaced",
+   "by": [
+    "T1282",
+    "T1283"
+   ]
+  },
+  "CS-MSG-27": {
+   "status": "covered",
+   "by": "T1031, T1034, T1062 (amended: 180 days after the job closes)"
+  },
+  "CS-MSG-28": {
+   "status": "replaced",
+   "by": [
+    "T1279"
+   ]
+  },
+  "CS-MSG-29": {
+   "status": "replaced",
+   "by": [
+    "T1229"
+   ]
+  },
+  "CS-OWNER-01": {
+   "status": "replaced",
+   "by": [
+    "T1268"
+   ]
+  },
+  "CS-OWNER-02": {
+   "status": "replaced",
+   "by": [
+    "T1268"
+   ]
+  },
+  "CS-OWNER-03": {
+   "status": "replaced",
+   "by": [
+    "T1270",
+    "T1271",
+    "T1293"
+   ]
+  },
+  "CS-OWNER-04": {
+   "status": "replaced",
+   "by": [
+    "T1269"
+   ]
+  },
+  "CS-OWNER-05": {
+   "status": "replaced",
+   "by": [
+    "T1273"
+   ]
+  },
+  "CS-OWNER-06": {
+   "status": "replaced",
+   "by": [
+    "T1273"
+   ]
+  },
+  "CS-OWNER-07": {
+   "status": "covered",
+   "by": "T1141-T1145, T1163"
+  },
+  "CS-OWNER-08": {
+   "status": "covered",
+   "by": "T1141-T1145, T1163"
+  },
+  "CS-OWNER-09": {
+   "status": "covered",
+   "by": "T1141-T1145, T1163"
+  },
+  "CS-OWNER-10": {
+   "status": "covered",
+   "by": "T1141-T1145, T1163"
+  },
+  "CS-OWNER-11": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-12": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-13": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-14": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-15": {
+   "status": "covered",
+   "by": "T1136"
+  },
+  "CS-OWNER-16": {
+   "status": "replaced",
+   "by": [
+    "T1265",
+    "T1292"
+   ]
+  },
+  "CS-OWNER-17": {
+   "status": "covered",
+   "by": "T740, T742, T1147"
+  },
+  "CS-OWNER-18": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-19": {
+   "status": "replaced",
+   "by": [
+    "T1250"
+   ]
+  },
+  "CS-OWNER-20": {
+   "status": "replaced",
+   "by": [
+    "T1250"
+   ]
+  },
+  "CS-OWNER-21": {
+   "status": "covered",
+   "by": "T740, T742, T1147, T1164"
+  },
+  "CS-OWNER-22": {
+   "status": "covered",
+   "by": "T740, T742, T1147, T1164"
+  },
+  "CS-OWNER-23": {
+   "status": "covered",
+   "by": "T740, T742, T1147, T1164"
+  },
+  "CS-OWNER-24": {
+   "status": "replaced",
+   "by": [
+    "T1272"
+   ]
+  },
+  "CS-OWNER-25": {
+   "status": "covered",
+   "by": "T740, T742, T1147, T1164"
+  },
+  "CS-OWNER-26": {
+   "status": "covered",
+   "by": "T1050 (amended, narrowed)"
+  },
+  "CS-OWNER-27": {
+   "status": "dropped",
+   "reason": "title lost; sign-in code limits are in T1187 and T950"
+  },
+  "CS-OWNER-28": {
+   "status": "covered",
+   "by": "folded into MSG-27: T1031, T1034, T1062"
+  },
+  "CS-OWNER-29": {
+   "status": "covered",
+   "by": "T1042, T141 (D-7730)"
+  },
+  "CS-OWNER-30": {
+   "status": "covered",
+   "by": "plan change: docs/pilot-checklist.md (rebuilt), T395 amended"
+  },
+  "CS-OWNER-31": {
+   "status": "covered",
+   "by": "plan change: T395, T145 amended"
+  },
+  "CS-OWNER-32": {
+   "status": "replaced",
+   "by": [
+    "T1275"
+   ]
+  },
+  "CS-OWNER-33": {
+   "status": "replaced",
+   "by": [
+    "T1272"
+   ]
+  },
+  "CS-OWNER-34": {
+   "status": "replaced",
+   "by": [
+    "T1274"
+   ]
+  },
+  "CS-OWNER-35": {
+   "status": "dropped",
+   "reason": "nothing recovered and no uncovered gap found"
+  },
+  "CS-SERVICES-01": {
+   "status": "replaced",
+   "by": [
+    "T1211",
+    "T1212"
+   ]
+  },
+  "CS-SERVICES-02": {
+   "status": "replaced",
+   "by": [
+    "T1211",
+    "T1220"
+   ]
+  },
+  "CS-SERVICES-03": {
+   "status": "replaced",
+   "by": [
+    "T1213"
+   ]
+  },
+  "CS-SERVICES-04": {
+   "status": "replaced",
+   "by": [
+    "T1209"
+   ]
+  },
+  "CS-SERVICES-05": {
+   "status": "replaced",
+   "by": [
+    "T1215"
+   ]
+  },
+  "CS-SERVICES-06": {
+   "status": "replaced",
+   "by": [
+    "T1215"
+   ]
+  },
+  "CS-SERVICES-07": {
+   "status": "covered",
+   "by": "T1114"
+  },
+  "CS-SERVICES-08": {
+   "status": "replaced",
+   "by": [
+    "T1218"
+   ]
+  },
+  "CS-SERVICES-09": {
+   "status": "replaced",
+   "by": [
+    "T1218"
+   ]
+  },
+  "CS-SERVICES-10": {
+   "status": "replaced",
+   "by": [
+    "T1267"
+   ]
+  },
+  "CS-SERVICES-11": {
+   "status": "replaced",
+   "by": [
+    "T1213",
+    "T1214"
+   ]
+  },
+  "CS-SERVICES-12": {
+   "status": "replaced",
+   "by": [
+    "T1217"
+   ]
+  },
+  "CS-SERVICES-13": {
+   "status": "replaced",
+   "by": [
+    "T1221"
+   ]
+  },
+  "CS-SERVICES-14": {
+   "status": "replaced",
+   "by": [
+    "T1222"
+   ]
+  },
+  "CS-SERVICES-15": {
+   "status": "replaced",
+   "by": [
+    "T1223"
+   ]
+  },
+  "CS-SERVICES-16": {
+   "status": "replaced",
+   "by": [
+    "T1224"
+   ]
+  },
+  "CS-SERVICES-17": {
+   "status": "replaced",
+   "by": [
+    "T1225"
+   ]
+  },
+  "CS-SERVICES-18": {
+   "status": "replaced",
+   "by": [
+    "T1226",
+    "T1227"
+   ]
+  },
+  "CS-SERVICES-19": {
+   "status": "replaced",
+   "by": [
+    "T1221"
+   ]
+  },
+  "CS-SERVICES-20": {
+   "status": "replaced",
+   "by": [
+    "T1221"
+   ]
+  },
+  "CS-SERVICES-21": {
+   "status": "replaced",
+   "by": [
+    "T1228"
+   ]
+  },
+  "CS-SERVICES-22": {
+   "status": "replaced",
+   "by": [
+    "T1215",
+    "T1216"
+   ]
+  },
+  "CS-SERVICES-23": {
+   "status": "replaced",
+   "by": [
+    "T1258"
+   ]
+  },
+  "CS-SERVICES-24": {
+   "status": "replaced",
+   "by": [
+    "T1258"
+   ]
+  },
+  "CS-SERVICES-25": {
+   "status": "covered",
+   "by": "T1114"
+  },
+  "CS-SERVICES-26": {
+   "status": "dropped",
+   "reason": "its text is lost; pest control stays as on main, and the question is in T1155's brief and docs/for-casey-review.md"
+  },
+  "CS-SERVICES-27": {
+   "status": "replaced",
+   "by": [
+    "T1218"
+   ]
+  },
+  "CS-SERVICES-28": {
+   "status": "dropped",
+   "reason": "title lost; if it was the per-state checklist it belongs to the national launch work"
+  },
+  "CS-SERVICES-29": {
+   "status": "replaced",
+   "by": [
+    "T1266"
+   ]
+  },
+  "CS-SERVICES-30": {
+   "status": "dropped",
+   "reason": "title lost; nothing in its batch left without a task"
+  }
+ },
+ "pack_tasks": {
+  "T1197": "before T1183",
+  "T1198": "before T1183",
+  "T1199": "before T1183",
+  "T1200": "before T1183",
+  "T1201": "before T1183",
+  "T1202": "before T1183",
+  "T1203": "before T1183",
+  "T1204": "before T1183",
+  "T1205": "before T1183",
+  "T1206": "before T1183",
+  "T1207": "before T1183",
+  "T1208": "before T1183",
+  "T1209": "before T1183",
+  "T1210": "before T1183",
+  "T1211": "before T1183",
+  "T1212": "before T1183",
+  "T1213": "before T1183",
+  "T1214": "before T1183",
+  "T1215": "before T1183",
+  "T1216": "before T1183",
+  "T1217": "before T1183",
+  "T1218": "before T1183",
+  "T1220": "before T1183",
+  "T1221": "before T1183",
+  "T1222": "before T1183",
+  "T1223": "before T1183",
+  "T1224": "before T1183",
+  "T1225": "before T1183",
+  "T1226": "before T1183",
+  "T1227": "before T1183",
+  "T1228": "before T1183",
+  "T1229": "before T1183",
+  "T1230": "before T1183",
+  "T1231": "before T1183",
+  "T1232": "before T1183",
+  "T1233": "before T1183",
+  "T1234": "before T1183",
+  "T1235": "before T1183",
+  "T1236": "before T1183",
+  "T1237": "before T1183",
+  "T1238": "before T1183",
+  "T1239": "before T1183",
+  "T1240": "before T1183",
+  "T1241": "before T1183",
+  "T1242": "before T1183",
+  "T1243": "before T1183",
+  "T1244": "before T1183",
+  "T1245": "before T1183",
+  "T1246": "before T1183",
+  "T1247": "before T1183",
+  "T1248": "before T1183",
+  "T1249": "before T1183",
+  "T1250": "before T1183",
+  "T1251": "before T1183",
+  "T1252": "before T1183",
+  "T1253": "before T1183",
+  "T1254": "before T1183",
+  "T1255": "before T1183",
+  "T1256": "before T1183",
+  "T1257": "before T1183",
+  "T1258": "before T1183",
+  "T1259": "before T1183",
+  "T1260": "before T1183",
+  "T1261": "before T1183",
+  "T1262": "before T1183",
+  "T1263": "before T1183",
+  "T1264": "before T1183",
+  "T1265": "before T1183",
+  "T1266": "before T1183",
+  "T1267": "before T1183",
+  "T1268": "before T1183",
+  "T1269": "before T1183",
+  "T1270": "before T1183",
+  "T1271": "before T1183",
+  "T1272": "before T1183",
+  "T1273": "before T1183",
+  "T1274": "before T1183",
+  "T1275": "before T1183",
+  "T1276": "before T140",
+  "T1277": "before T140",
+  "T1278": "before T140",
+  "T1279": "before T140",
+  "T1280": "before T140",
+  "T1281": "before T140",
+  "T1282": "before T140",
+  "T1283": "before T140",
+  "T1284": "before T140",
+  "T1285": "before T140",
+  "T1286": "before T140",
+  "T1287": "before T1183",
+  "T1288": "before T1183",
+  "T1289": "before T1183",
+  "T1290": "before T1183",
+  "T1291": "before T1183",
+  "T1292": "before T1183",
+  "T1293": "before T140",
+  "T1294": "before T140",
+  "T1295": "before T1183",
+  "T1296": "before T1183",
+  "T1297": "before T1183",
+  "T1298": "before T1183",
+  "T1299": "before T1183",
+  "T1300": "before T1183",
+  "T1301": "before T1183",
+  "T1302": "before T1183",
+  "T1303": "before T1183",
+  "T1304": "before T1183",
+  "T1305": "before T1183",
+  "T1306": "before T1183",
+  "T1307": "before T1183",
+  "T1308": "before T140",
+  "T1309": "before T1183",
+  "T1310": "before T1183"
+ },
+ "title_only": [
+  "T1199",
+  "T1200",
+  "T1203",
+  "T1204",
+  "T1205",
+  "T1210",
+  "T1217",
+  "T1218",
+  "T1221",
+  "T1222",
+  "T1223",
+  "T1224",
+  "T1225",
+  "T1226",
+  "T1227",
+  "T1228",
+  "T1231",
+  "T1234",
+  "T1236",
+  "T1237",
+  "T1239",
+  "T1246",
+  "T1248",
+  "T1251",
+  "T1252",
+  "T1258",
+  "T1264",
+  "T1287",
+  "T1289"
+ ]
+}

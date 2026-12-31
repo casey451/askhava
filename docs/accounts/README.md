@@ -11,8 +11,8 @@
 
 | Decision | Covers | Tasks | Migrations |
 |---|---|---|---|
-| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0312, 0313 |
-| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0314 to 0320 |
+| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0331, 0332 |
+| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0333 to 0339 |
 
 D-7705 is needed even if accounts are dropped. Both are in `docs/decisions.md`. D-7705 reverses D-7659, which kept the phone number from every business.
 
@@ -53,7 +53,7 @@ The labels F1 to F40 are the names used while this was planned; the task number 
 | 9 | T1064 | F35 | No pick opens a masked line any more | T1033, T960, T961 |
 | 10 | T1034 | F4 | The business page reads only the copy, hidden at 90 days, on a refund or on an early cancel | T1033, T1064 |
 | 11 | T1037 | F7 | The won-job page: show the contact, "We've talked", "I couldn't reach them" | T1034, T1036, T731 |
-| 12 | T1038 | F8 | The 24-hour reminder, the 96-hour decision and held refunds | T1035, T1037, T1029 |
+| 12 | T1038 | F8 | The 24-hour reminder, the 96-hour decision and held refunds | T1035, T1037 |
 | 13 | T1039 | F9 | The "accepted" text with the business's number; the customer's YES and NO are read | T1038, T575 |
 | 14 | T1040 | F10 | Customer pages and texts say "Free for you." and the new sharing line | T1039, T992 |
 | 15 | T1041 | F11 | Business pages and sign-up say how customers are reached and when a fee comes back | T1038, T569, T735, T981 |
@@ -77,7 +77,7 @@ The labels F1 to F40 are the names used while this was planned; the task number 
 | 28 | T1054 | F24 | Sign-in and sign-up pages, and the code limits | T1053, T939 |
 | 29 | T1055 | F25 | "Save this request" and the offer below the quotes | T1040, T1054, T944 |
 | 30 | T1056 | F26 | "Your requests": the account home | T1055 |
-| 31 | T1057 | F27 | A request can be started from an account | T1043, T1052, T825, T950 |
+| 31 | T1057 | F27 | A request can be started from an account | T1043, T1052, T950 |
 | 32 | T1058 | F28 | The pages for that new request | T1056, T1057, T635 |
 | 33 | T1059 | F29 | "Your details" and "Sign-in and safety" | T1056 |
 | 34 | T1060 | F30 | Changing a phone or email, freeing a number, and the freeze link | T1059 |

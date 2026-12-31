@@ -9,7 +9,7 @@ The principles every task in this build must follow. Written in kit step K1 (`BU
 ## 1. Order of authority
 
 - Items 1 to 6 (rule zero, the changes file, the v9.3 blueprint, the twin, everything else, and the conflict rule): `docs/sources.md` "Order of authority" (owner); short copy in root `CLAUDE.md` "Order of authority"; how the order changes: `docs/governance.md` section 4.
-- **Open questions** are decided by the order of authority (changes file, then v9.3, then other sources). Where all are silent, pick the option that is legally safest, then simplest to change later, then smallest in scope, and never one that breaks §2 of the brief. (`BUILD_BRIEF.md:537`)
+- **Open questions** are decided by the order of authority (Casey's newest dated words, then the changes file, then v9.3, then other sources). Where all are silent, do what a normal customer or business would expect, unless a named law, a written vendor rule (card processor, text carrier), physical safety, or protecting someone's money or private details forbids it; cite the law or rule, and with no citation make no restriction; between equal options pick the simplest to change later, then the smallest in scope, and never one that breaks §2 of the brief. (`BUILD_BRIEF.md:537`)
 
 ## 2. Superseded rules (never build the old value)
 
@@ -58,11 +58,11 @@ Gate items and other pre-launch requirements:
 **Routing fixed by law.**
 - Pest control and pre-emergent or advertised weed control only to Arizona Department of Agriculture licensees; pest control is **never advertised**. (LIC-012, LIC-047, WEB-010; `sources/01_spec/Changes_Since_v9.3_AUTHORITATIVE.md:203`)
 - Alarms only to Board-certified alarm businesses with an ROC low-voltage class; home inspections only to Board-certified inspectors; septic pumping only to ADEQ-licensed septage haulers. (LIC-013, LIC-015, LIC-016)
-- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; junk removal off at launch; garage doors on, to R-60, R-7 and general-class licensees only, never handymen (D-7629). (LIC-017, LIC-018, LIC-005)
+- Moves leaving Arizona refused; home watch and turnover cleaning never include rent collection, tenant-finding or leasing; junk removal on for bulky items and cleanouts, never weekly trash or dumpsters; garage doors on, to R-60, R-7 and general-class licensees only (D-7629), a handyman only for a plug-in opener swap (D-7732). (LIC-017, LIC-018, LIC-005)
 
 **Handyman** (A.R.S. 32-1121): construction-type quotes under $1,000 total with no permit; no split-job check (D-2407); gas, hardwired smoke alarms, fire sprinklers and permit-type jobs never go to handymen; every card shows "Not a licensed contractor. Only for jobs under $1,000 total with no permit."; each quote certified as the full-job price. (LIC-019 to LIC-025)
 
-**Fees.** A fixed, published **introduction fee by job size**: never a percentage, never called a commission, charged at confirmation, never adjusted to the final bill; fallback is a flat-fee-per-job-type switch. (FEE-001, FEE-002, FEE-006, FEE-007, WORD-004)
+**Fees.** A published **introduction fee**: 7% of the chosen quote, $25 minimum, $299 maximum, never called a commission, charged at confirmation, never adjusted to the final bill. (FEE-001, FEE-002, FEE-006, WORD-004)
 
 **Terms.** Homeowners 18 or older, no arbitration clause, no class waiver; accepted only at the pick and logged with time, version and request ID; texting in is the opt-in, and no reply is asked for (D-419, D-420). Business terms state refund triggers exactly as coded (a test checks the reasons and numbers; **one trigger is not connected yet**: the refund when a homeowner cancels before talking to the business is written but nothing calls it, T680), non-discrimination and the card authorization. (TERMS-002, TERMS-001, TERMS-033, CON-004, CON-005, TERMS-005, TERMS-006, TERMS-007)
 
@@ -76,7 +76,7 @@ Gate items and other pre-launch requirements:
 - "Only the business you pick gets your contact info, after it accepts." (WORD-007, PRIV-020)
 - License line: "ROC #___ showed Active on the ROC website when we checked on [date]. Check it yourself." (LIC-026)
 - Fee, STOP/HELP and privacy lines also in Spanish wherever Spanish copy markets the service. (WORD-013)
-- Stripe account description, "Quote-request service for homeowners. The business the homeowner chooses pays a set introduction fee." (WORD-015)
+- Stripe account description, "Quote-request service for homeowners. The business the homeowner chooses pays an introduction fee." (WORD-015)
 - Homeowner terms: the independent-business statement, a warranty disclaimer and liability limited to $100. (TERMS-004)
 - A receipt is emailed for every charge, and the charge description names the job number. (FEE-031)
 
@@ -161,7 +161,7 @@ From the AI legal-research memos (Memo 1 Part V.B and R-14, Memo 4 Part F), adop
 3. No choosing for the homeowner: no auto-assign, ranking, "recommended" label, or sorting by price or score.
 4. No price advice: no estimates, re-bid or "beat this price" requests, and no showing one business another's amount (PICK-026 stays coarse, or goes).
 5. No scheduling of work, multi-trade bundling or materials selection.
-6. No percentage fees and no fee tied to the final bill.
+6. No fee tied to the final bill: the 7% is of the quote.
 7. No requests from outside sources without disclosure; no buying or selling of request data.
 8. No introduction fee on any inspection tied to a home sale, purchase or refinance: it is a fee-free job type (LIC-015, FEE-045, RESPA section 8, D-376, D-403, D-477).
 9. Pest control only for businesses that attest to a Department of Agriculture license, with every pest card saying it isn't independently verified (LIC-012, LIC-047, LIC-048; Casey's D-417, `docs/decisions.md:559`, replaces the written-answer hold).
