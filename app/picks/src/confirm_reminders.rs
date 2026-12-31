@@ -183,11 +183,17 @@ fn clock(at: Timestamp) -> String {
     }
 }
 
-/// The business minutes from `from` to `to` (0 when `to` is not later), by halving.
+/// The business minutes from `from` to `to` (0 when `to` is not later), by halving. The upper
+/// bound doubles from five business days until it reaches `to`, so a longer span is exact; only
+/// a span past `u32::MAX` minutes, beyond any representable time, saturates.
 fn business_minutes(from: Timestamp, to: Timestamp) -> u32 {
-    let (mut low, mut high) = (0_u32, 5 * 12 * 60);
+    let mut high = 5 * 12 * 60_u32;
+    while high < u32::MAX && add_business_minutes(from, high) < to {
+        high = high.saturating_mul(2);
+    }
+    let mut low = 0_u32;
     while low < high {
-        let mid = (low + high) / 2;
+        let mid = low + (high - low) / 2;
         if add_business_minutes(from, mid) < to {
             low = mid + 1;
         } else {
