@@ -58,6 +58,7 @@ BEFORE_ACCOUNTS = frozenset(
     {"T236", "T299", "T394", "T498", "T499", "T508", "T511", "T513", "T537", "T551"}
     | {"T552", "T628", "T632", "T685", "T975", "T976", "T977", "T978", "T980", "T985"}
     | {"T1000", "T1006"}
+    | {f"T{n}" for n in range(1090, 1157)} | {"T1183"}  # the war-games fixes, their retest and the check on the fix packs (D-7730)
 )
 # The one-merge old-name sweep (D-7316): skips check_size's file, line, owned-path and context limits and
 # check_ownership; check_rename_sweep keeps it a harness task, Opus-reviewed, before the account checkpoint
@@ -721,6 +722,12 @@ def load(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     return data, None
 
 
+def check_codes_first(graph: Graph) -> list[str]:
+    """T1184 settles where codes go, so every task that sends one waits for it (D-7730)."""
+    after = [i for i in ("T1033", "T1035", "T1055", "T1061") if i in graph.ancestors and "T1184" not in graph.ancestors[i]]
+    return [f"T1184 must come before {i} (D-7730)" for i in after]
+
+
 def run(root: Path, tasks_path: Path | None = None) -> Report:
     """Load the task file and run every check."""
     data, problem = load(tasks_path or root / TASKS_FILE)
@@ -750,7 +757,7 @@ def run(root: Path, tasks_path: Path | None = None) -> Report:
     req_files = {r.req_id: r.spec_file for r in spec.requirements}
     errors += check_spec_reads(graph, req_files) + check_mutant_killers(root, graph)
     errors += check_harness_order(graph) + check_migration_order(root, graph) + check_migration_free(root, graph)
-    errors += check_row_cases_have_a_builder(root, graph) + check_crate_exists_before_its_files(graph)
+    errors += check_row_cases_have_a_builder(root, graph) + check_crate_exists_before_its_files(graph) + check_codes_first(graph)
     return Report(tasks, len(req_ids), len(td_ids), errors)
 
 

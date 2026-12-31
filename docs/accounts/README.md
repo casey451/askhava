@@ -11,8 +11,8 @@
 
 | Decision | Covers | Tasks | Migrations |
 |---|---|---|---|
-| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0296, 0297 |
-| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0298 to 0303 |
+| D-7705 | Contact sharing, the new refund rules and the leak fixes | T1031 to T1044, T1063, T1064, T1066, T1068 to T1070 | 0312, 0313 |
+| D-7706 | Sign-in methods and customer accounts | T1045 to T1062, T1065, T1067 | 0314 to 0320 |
 
 D-7705 is needed even if accounts are dropped. Both are in `docs/decisions.md`. D-7705 reverses D-7659, which kept the phone number from every business.
 
@@ -104,7 +104,7 @@ The test site run (T136), the scan (T138) and the pre-war-games review (T242) wa
 | A look check of the account pages after the site redesign | The redesign's own plan change |
 | Account pages in Spanish | The owner asks. Accounts are in English at launch |
 | Removing the unused masked-line code and its rules | After 90 days live, with Twilio's yes on file |
-| A paid outside security test and one paid lawyer's review of all of `docs/legal/` | Both before accounts are switched on live, and in any case before a second service area, 200 requests or the end of the pilot, whichever is first (D-7707) |
+| A paid outside security test or a paid lawyer's review | Only if the owner asks. Before accounts are switched on: their own war game and the free scans (D-7730) |
 
 ## What blocks launch, but not building
 
@@ -112,7 +112,7 @@ The test site run (T136), the scan (T138) and the pre-war-games review (T242) wa
 - The owner's recorded decision on sharing numbers that were given for texting, with a lawyer's view if he wants one.
 - The new privacy policy, terms and SMS terms live before the texting campaign is registered.
 - Every D-7705 task merged, even if accounts are switched off with `accounts_open`.
-- `accounts_open` stays off, as it is unless someone turns it on. A small local pilot may start that way without an outside security test or a lawyer's review (D-7707). Accounts are switched on live only when the tester's report, with its serious findings fixed and retested, and the lawyer's written review are on file.
+- `accounts_open` stays off, as it is unless someone turns it on. Accounts are finished before launch. They are switched on live only when the list in `docs/owner-guide.md` (T141) is done and `gate_c_ready.py --accounts` passes (D-7730, replacing D-7707 items 3 and 4).
 - R-53 filled in with its date.
 
 A separate change moved T511 from T514's `deps` to T143's. Without it, two tasks waited for each other and the build would have stopped.

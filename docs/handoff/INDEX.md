@@ -6,6 +6,8 @@ These are notes that one build session left for the next, and drafts it used. Th
 
 The files still in `docs/handoff/` are the newest four hand-offs, `HANDOFF.md`, and files that a task, a test or another document names by path.
 
+`war-games-2026-12-31.md` is the record of the December 2026 war games: results, the fix tasks, additions for the December 27 fix packs, and how to play them again (D-7730).
+
 ## Drafts and reviews
 
 | In `docs/archive/handoff/` | What they are | Files |
