@@ -4364,3 +4364,7 @@ The local PostgreSQL 16 test runtime lacked LLVM 19. The role-query test passed 
 ## Lint tools (D-7729, December 29, 2026)
 
 The four integration drafts now use minimatch 11.0.25 for linting. The earlier version failed the npm check. The update keeps the existing packages, licenses and audit rules. It does not affect customer requests or the production image.
+
+## Build resumed (D-7733, December 31, 2026)
+
+The build restarts one task at a time instead of five, because most of the first 70 fixes touch the same files. After 10 finished tasks we measure and may go to two. You can ask for more at any time.

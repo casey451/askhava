@@ -1,12 +1,21 @@
-# Build operator's log: resuming the paused build
+# Build operator's log: pausing and resuming the build
 
 For whoever restarts or runs the automated build. If you want to know what the product does and what is missing, read [status.md](status.md) instead. If you want to change the code, read [CONTRIBUTING.md](../CONTRIBUTING.md). Before restarting the build, read this page, then `CLAUDE.md` (the rules) and `AGENTS.md` (map and commands). Times are Arizona time (MST, UTC-7).
 
-## 1. Where the build stands (December 25, 2026)
+## 1. Where the build stands (December 31, 2026)
 
-**December 29 local review. Keep paused.** Snapshot b809a9cc7 (updated Dec 28 15:06 UTC) has 915 done, 111 queued, one skipped, one blocked and one owner wait. Against 1,059 plan entries there are 49 plan-only and 19 state-only IDs. T1011 is absent from state and must pass independent review and be recorded DONE before T127. T1020 is queued with intake off, so skip the requeue advice. Ignore retired T1023. T511 still lacks stage 6 proof. T507 and T625 now fit locally. Recheck at claim. See [draft gates](gap-amendment.md). The following counts and instructions are historical.
+**Resumed on December 31, 2026 (D-7733).** Casey's words, 10:58 am: "Schedule a new session to resume the build". That is his go for `backup-runner` and `nightly-main` only; every stop in section 8 still waits for him. Where this page and D-7730 to D-7733 differ, those decisions win.
 
-- **The build is paused, and only the owner restarts it**, in their own words or with their own click in GitHub Actions. It has been paused since December 20, 2026, so that reported bugs could be fixed first. That fix phase finished on December 25 with #2445.
+- **Order:** the 70 early war-games fixes (T1090 to T1155, T1191 to T1194), then the retest T1156, then the rebuilt December 27 packs, then the check T1183, then the rest.
+- **One lane** at first, measured again after 10 merges (`lanes_note` in `kit/runner.json`).
+- **T1020** is queued, so skip the requeue in section 4. **T1023** is retired. **T511** is blocked on purpose.
+- To see whether the build is paused now, look at whether those two workflows are enabled in GitHub Actions. This page can lag.
+
+The rest of this section and sections 2 to 4 describe the pause of December 20 to 31. They apply again if the build is paused again.
+
+**December 29 local review.** Snapshot b809a9cc7 (updated Dec 28 15:06 UTC) has 915 done, 111 queued, one skipped, one blocked and one owner wait. Against 1,059 plan entries there are 49 plan-only and 19 state-only IDs. T1011 is absent from state and must pass independent review and be recorded DONE before T127. T1020 is queued with intake off, so skip the requeue advice. Ignore retired T1023. T511 still lacks stage 6 proof. T507 and T625 now fit locally. Recheck at claim. See [draft gates](gap-amendment.md). The following counts and instructions are historical.
+
+- **During a pause, only the owner restarts the build**, in their own words or with their own click in GitHub Actions. It was paused on December 20, 2026, so that reported bugs could be fixed first. That fix phase finished on December 25 with #2445.
 - 915 tasks are done, 112 are queued, 1 is blocked (T511) and 1 waits for the owner (T127, the accounts). The last build task to merge was T1000 (#2234, December 20). On December 27, 40 tasks for contact sharing and customer accounts (T1031 to T1070) joined stage 6 and T403 was retired (D-7705, D-7706; start at `docs/accounts/README.md`).
 - Work since then is ordinary pull requests, each merged with its checks green: first the fixes, now making the repository readable for an outside engineer.
 - When it runs, the build runs on GitHub Actions: the `backup-runner` workflow claims a task per free lane, a worker builds it, a separate reviewer checks it, the runner tests it and merges it. `nightly-main` runs the nightly suite on `main`; it is off during the pause and last ran on December 19. State lives on branch `claude/kit-state` and is written only by the runner (`python3 -m runner ...`).
