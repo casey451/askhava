@@ -1,6 +1,6 @@
 # Accounts and contact sharing: start here
 
-**Nothing here is built.** This folder is the build spec for two planned changes, written on December 27, 2026. All 40 tasks are queued in `kit/tasks.json` in stage 6, after the owner's account checkpoint (T127). The build is paused, and only the owner restarts it. What exists today is in [status.md](../status.md).
+**Nothing here is built.** This folder is the build spec for two planned changes, written on December 27, 2026. All 40 tasks are queued in `kit/tasks.json` in stage 6, after the owner's account checkpoint (T127). What exists today is in [status.md](../status.md).
 
 ## What is being built
 
