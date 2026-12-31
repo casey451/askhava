@@ -2,6 +2,41 @@
 
 These are decisions Claude made on its own and logged so the build never waits (`BUILD_BRIEF.md:542`). Older entries below may have been superseded by a later decision (the own-or-rent question, the 12-month price lock and then any price lock (D-1494), the 1-business-day reply, the call window, the heat text and 211 lines); the spec in `docs/spec/` and the latest `D-###` win (D-482). None of them blocks anything. Each item names its entry in `docs/decisions.md`, which has the exact source lines. The ones most worth a second look come first.
 
+## War games: what was found and what is now planned (D-7730, December 31, 2026)
+
+You asked for the war games to be played before the build is done, and for the problems and fixes to go into the plan. That is done. The build is still paused; it starts again only when you say so.
+
+**In short.** 488 findings held up when a second person tried them. 11 were critical. The plan gains 99 tasks that fix or tighten something, one retest and one check, and 44 waiting tasks were changed. The early fixes run first, on fake data. The rest of the build waits for the retest. Your December 27 fix packs are not in the plan yet: they are in the two zip files you have. The war-games fixes and the retest run without them. After the retest the build stops until the packs are imported. The record is `docs/handoff/war-games-2026-12-31.md`.
+
+**The worst ones, now fixed first:** a gas warning text could get lost (T1090) or wait two minutes (T1091); everyday Spanish for a gas smell was missed (T1092); a threat reported after the pick reached nobody (T1093, T1094); a second request could go to no business (T1096); a business could pay and get no address (T1098, T1099, T1100); deleting your data left the job running (T1101); nobody could pick a water heater quote (T1103); a pause didn't follow the license to a new account (T1105).
+
+Claude (Fable) decided the rest for you. Say the word to reverse any of these.
+
+**Need your yes. Nothing changes until then.**
+1. `CLAUDE.md`, `docs/sources.md` and `BUILD_BRIEF.md` still carry the old fees and a paid lawyer, a paid tester and insurance before go-live.
+2. War games still wait for a competitor review and your typed go. They could run after each big block on fake data.
+3. Most of the build waits for you to open the vendor accounts, though most of those tasks never use one.
+4. Should a second person have an owner sign-in? Today there is one, yours.
+
+**Decided for you.**
+5. Refunds run by themselves. "I couldn't reach them" asks the customer, then refunds on a no or after 48 hours of silence. "This wasn't a real job" refunds at once. You get one alert at a business's third refund in 90 days.
+6. A business waits 4 daytime hours after opening the details before it can press "I couldn't reach them" (1 hour for an emergency). You had said any hour.
+7. A business sees the customer's details for 180 days, not 90.
+8. Small bank disputes are left to you instead of being answered automatically. The amount is a setting.
+9. The site never closes itself when you are away. Alerts reach you by email, and the serious ones also by an automated call, never by text.
+10. If a hired business's license lapses, you get the alert. Past customers aren't written to.
+11. A customer can't keep one named business off her request.
+12. A few small fee cases aren't chased. Ask for the list.
+13. Quotes don't say whether a business is insured, since you put insurance off.
+14. Weekly work pays 7% of four months, your rule: a $160-a-week cleaner pays $194.13. A lower cap for regular work is possible.
+15. One line on Help could say who pays: "Businesses pay Laftly when a customer picks them. You pay nothing."
+16. When the state's license list is down, businesses keep working on their last good check for 7 days, accepting jobs included. You had approved 72 hours.
+17. A safety report you haven't opened after 24 hours stops new jobs to that business until you open it.
+18. Before customer accounts are switched on they get their own war game and free scans, not a paid tester or a lawyer.
+19. When a phone-only account is closed after 90 days unused, its old requests can't be opened with a code to that phone, because the number may belong to someone new. If that person asks, you delete or send her data from your owner page.
+
+**One to send out when you like:** T1155 writes a research brief on the 7% fee and Arizona law. Bring the answer back before the first live charge.
+
 ## Remaining work (D-7717, December 29, 2026)
 
 The [reviewed plan](gap-amendment.md) schedules inactive-account cleanup before the build finishes. Record the first live account date and the 12-month deadline in R-53. Before recovery rehearsal, record acceptable downtime and data loss. Before opening any affected service, settle emergency and language coverage, owner backup, phone clearance and pilot limits. The decision is reserved. The automated build stays paused.
