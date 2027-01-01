@@ -438,7 +438,6 @@ Every HTTP route the `web` process serves or plans to serve, one row per method 
 | GET | /es | site | yes |
 | POST | /q/{token}/updates | portals | yes |
 | POST | /q/{token}/updates/confirm | portals | yes |
-| POST | /b/quote/{job}/auto-confirm | portals | T731 |
 | POST | /b/jobs/{j}/withdraw | portals | yes |
 | POST | /b/jobs/{j}/quote | portals | yes |
 | GET | /b/settings/service-area | portals | yes |

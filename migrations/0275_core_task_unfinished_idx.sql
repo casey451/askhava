@@ -1,4 +1,4 @@
--- core (T1024): find a kind's unfinished tasks by the start of their key (D-7670; L-2658, PRIV-007, JOB-006).
+-- core: find a kind's unfinished tasks by the start of their key (D-7670; L-2658, PRIV-007, JOB-006).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- `unfinished` (app/core/src/task_queries.rs) and `due_or_running` (app/core/src/api.rs) ask whether
 -- a task of one kind whose dedupe key starts with a prefix is not done. Finished tasks are kept, and

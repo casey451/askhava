@@ -1,4 +1,4 @@
--- payments (T785): dispute schema, L-0644 (T314, T722, FEE-027, FEE-050).
+-- payments: dispute schema, L-0644 (FEE-027, FEE-050).
 -- A short reservation after checking Stripe lets the owner and automatic sender arbitrate
 -- on the same row without holding a transaction over HTTP. Existing rows are idle.
 -- "verified" means Stripe already has a submission, with no known local sender.

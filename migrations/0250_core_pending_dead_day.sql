@@ -1,4 +1,4 @@
--- core (T297): task queue monitoring, L-1499 (T366, OPS-004, JOB-006).
+-- core: task queue monitoring, L-1499 (OPS-004, JOB-006).
 -- Retain only outstanding kind/day counts, even if a timer is revived before
 -- the next alert check. The app consumes a group in the alert transaction.
 CREATE TABLE core.pending_dead_day (

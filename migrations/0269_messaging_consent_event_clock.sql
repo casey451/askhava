@@ -1,4 +1,4 @@
--- messaging (T1024): the five-year clock's opt-out half (CON-022, CON-036, PRIV-024; D-7672; Hermes L-1289).
+-- messaging: the five-year clock's opt-out half (CON-022, CON-036, PRIV-024; D-7672; Hermes L-1289).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- 0195 compared only messaging.last_message_at(contact), NULL for a number with no message, so the
 -- opt-out events of a number that never got or sent a text stayed for good. They now count from the

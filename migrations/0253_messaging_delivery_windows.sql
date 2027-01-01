@@ -1,4 +1,4 @@
--- messaging (T297): concurrent webhook load, L-2140 (T178, T105, D-3910).
+-- messaging: concurrent webhook load, L-2140 (D-3910).
 -- The server's inbound_text route accepts replayed status callbacks as well
 -- as inbound texts. Locate the line by SID and walk only final events newest
 -- first. delivery_event_sid_idx (0043) finds each SID's newer events.

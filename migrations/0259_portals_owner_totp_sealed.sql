@@ -1,4 +1,4 @@
--- portals (T1024): the owner's authenticator secret is stored sealed (D-7663; SEC-005, SEC-007, PRIV-024; Hermes L-0393).
+-- portals: the owner's authenticator secret is stored sealed (D-7663; SEC-005, SEC-007, PRIV-024; Hermes L-0393).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- portals.owner_factor.totp_secret held the 20-byte secret itself, so a copy of the database gave
 -- working codes. It now holds privacy's seal under VAULT_KEY: a 2-byte key version, a 12-byte nonce,

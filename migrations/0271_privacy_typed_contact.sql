@@ -1,4 +1,4 @@
--- privacy (T1024): marks the contacts made from a number someone typed (PRIV-032, PRIV-001; D-7676; Hermes L-1932).
+-- privacy: marks the contacts made from a number someone typed (PRIV-032, PRIV-001; D-7676; Hermes L-1932).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- The web chat stores a typed number's contact before its Verify code proves the number. Nothing
 -- stored said how a contact came to be, so privacy.typed_contact holds one row per contact made that

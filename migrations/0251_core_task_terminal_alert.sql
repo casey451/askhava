@@ -1,4 +1,4 @@
--- core (T297): OPS-004, JOB-006, L-2241 and L-2415. A dead task with no
+-- core: OPS-004, JOB-006, L-2241 and L-2415. A dead task with no
 -- specific alert mark is its own durable retry record, including a final
 -- expired lease. Recording the mark and alert together prevents replay.
 -- The app already has UPDATE on core.task. No task payload is copied.

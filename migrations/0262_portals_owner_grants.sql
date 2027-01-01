@@ -1,4 +1,4 @@
--- portals (T1024): let the app role use the owner's session and passkey challenges (SEC-005, SEC-006, SEC-043).
+-- portals: let the app role use the owner's session and passkey challenges (SEC-005, SEC-006, SEC-043).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- Migration 0110 narrowed the default privileges to SELECT and INSERT, and 0135, written for the
 -- wider ones, made these two tables after it with no GRANT. So as laftly_app every owner page

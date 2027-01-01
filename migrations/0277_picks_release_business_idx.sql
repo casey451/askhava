@@ -1,4 +1,4 @@
--- picks (T1024): find a business's releases of some jobs (D-7670; L-3107, BIZ-025).
+-- picks: find a business's releases of some jobs (D-7670; L-3107, BIZ-025).
 -- A fix outside any task: the header rule wants a task, so it names the newest one with a migration.
 -- `connections` (app/picks/src/business_numbers.rs) reads one business's releases among the jobs
 -- that left Connected in a month, for its home page. The only index was the pick's own ID, so it

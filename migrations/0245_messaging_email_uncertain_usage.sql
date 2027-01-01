@@ -1,4 +1,4 @@
--- messaging (T379): provider outcome accounting, L-2119 (OPS-038, SEC-018).
+-- messaging: provider outcome accounting, L-2119 (OPS-038, SEC-018).
 -- Like 0231's distinction between a claim and a counted provider outcome, an
 -- email lease is not evidence of quota use. Keep the latest possible charge
 -- through backoff, lease recovery and drop, independently of 0207's immutable
