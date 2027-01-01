@@ -1,14 +1,14 @@
 # Laftly build status
 
-Updated 2027-01-01T22:19:02Z by runner 0355b1115c95 (actions).
+Updated 2027-01-01T22:44:40Z by runner dc6b47d36860 (actions).
 
 **Building: T1092 in progress since 21:39Z; 901 of 1281 done; week 10% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
 - **Tasks done:** 901 of 1281 build tasks (owner gates not counted)
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
-- **Lane:** lane 1: T1092 claimed 21:39Z, lease until 01:19Z
+- **Lane:** lane 1: T1092 claimed 21:39Z, lease until 01:44Z
 - **Week:** 10% used, 174.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 22:01Z, 17 min before this update
+- **Last run:** 22:20Z, 24 min before this update
 - **Keeper:** last ran 21:27Z, next wake 21:47Z
 
 ## Needs attention
@@ -19,7 +19,7 @@ Updated 2027-01-01T22:19:02Z by runner 0355b1115c95 (actions).
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
-- Strict plan check red: 3 problem(s) on tasks still to run (+2 on DONE tasks); first: T1092: stored context_pct 31% but it measures 36%; regenerate
+- Strict plan check red: 3 problem(s) on tasks still to run (+1 on DONE tasks); first: T1092: stored context_pct 31% but it measures 36%; regenerate
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -80,7 +80,7 @@ A requirement is verified only when every task naming it merged green, every tes
 - stage kit: 14 of 15 done
 
 ## Running
-- T1092 (lease until 2027-01-02T01:19:02Z)
+- T1092 (lease until 2027-01-02T01:44:39Z)
 
 ## Last usage reading
 - {"task": "T1090", "at": "2027-01-01T21:23:50Z", "input_tokens": 176, "output_tokens": 45129, "cache_read_input_tokens": 6517749, "cache_creation_input_tokens": 169036}
