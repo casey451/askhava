@@ -1,6 +1,6 @@
 # Laftly build status
 
-Updated 2027-01-01T18:27:09Z by runner 96614ebfcdb4 (manual).
+Updated 2027-01-01T18:27:48Z by runner 96614ebfcdb4 (manual).
 
 **Idle since 15:03Z; 901 of 1278 done; week 9% used, resets Thu 2027-01-07 17:00Z (10:00 am Phoenix).**
 
@@ -8,17 +8,14 @@ Updated 2027-01-01T18:27:09Z by runner 96614ebfcdb4 (manual).
 - **Stage:** stage 6; stage proofs recorded: 1, 2, 3, 4, 5
 - **Lane:** idle since 15:03Z (no task in progress)
 - **Week:** 9% used, 178.0M tokens left; resets Thu 2027-01-07 17:00Z (10:00 am Phoenix)
-- **Last run:** 17:36Z, 50 min before this update
+- **Last run:** 18:27Z, 0 min before this update
 - **Keeper:** last ran 13:43Z, next wake 14:03Z
 
 ## Needs attention
 - BLOCKED T511: stage proof missing (the proof waits for: stage 6's proof is recorded by hand (`python3 -m runner --record-proof 6 --evidence TEXT`) (its real sandboxes, test site, ZAP scan, restore drill, T242 review and war games run outside nightly-main, and T140's audit and T171's drill are reports))
-- BLOCKED T1092: plan gap reported: PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs
-Rule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is t; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason "..."` (D-2859)
 - Waiting for Casey: T127
 - PLAN GAP T365 (since 2026-11-12T04:23:07Z, no attempt used; a plan change fixes it): T365: not in kit/tasks.json
 - PLAN GAP T1023 (since 2027-01-01T01:00:59Z, no attempt used; a plan change fixes it): T1023: not in kit/tasks.json
-- PLAN GAP T1092 (since 2027-01-01T10:59:04Z, no attempt used; a plan change fixes it): outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs
 
 ## Last 24 hours
 | Task | Title | Result | Attempt | Took | Ended | Retry reason |
@@ -33,7 +30,7 @@ Rule 3 (tree on a power line, check Clear, line sent through the existing sink f
 
 ## Progress (requirements verified)
 
-**Requirements verified:** 198 of 770 (25.7%) · partial 534 · unstarted 38
+**Requirements verified:** 199 of 770 (25.8%) · partial 533 · unstarted 38
 **Tasks merged (throughput only):** 901 of 1278
 
 | Area | Verified | Partial | Unstarted | Total |
@@ -44,7 +41,7 @@ Rule 3 (tree on a power line, check Clear, line sent through the existing sink f
 | calls | 17 | 8 | 1 | 26 |
 | consent | 8 | 27 | 1 | 36 |
 | fees | 2 | 50 | 3 | 55 |
-| intake | 7 | 37 | 1 | 45 |
+| intake | 8 | 36 | 1 | 45 |
 | job-cards | 7 | 17 | 0 | 24 |
 | licensing | 10 | 38 | 0 | 48 |
 | lifecycle | 7 | 21 | 0 | 28 |

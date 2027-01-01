@@ -173701,7 +173701,7 @@
    "deps": [
     "T126"
    ],
-   "status": "BLOCKED",
+   "status": "QUEUED",
    "attempts": 1,
    "slug": "wg-911-line-wider",
    "type": "harness",
@@ -173714,18 +173714,8 @@
     7740,
     7741
    ],
-   "reason": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is t; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-2859)",
-   "last_failure": "PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is text-only and has no request id, sink or consent guard; timing.rs only runs at the question stage. Reviewer confirmed.",
-   "plan_gap": {
-    "at": "2027-01-01T10:59:04Z",
-    "problems": [
-     "outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs"
-    ],
-    "paths": [
-     "app/intake/src/service/screening.rs",
-     "app/intake/src/service.rs"
-    ]
-   },
+   "reason": null,
+   "last_failure": "PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is text-only and has no request id, sink or consent guard; timing.rs only runs at the question stage. Reviewer confirmed.\nre-queued after plan fix D-7748: D-7748 (#2562, 96614eb): rule 3's homeowner wiring moved to new T1311; T1092 keeps the danger_line matcher and words, closing its plan gap",
    "history": [
     {
      "attempt": 1,
@@ -173749,6 +173739,21 @@
        "turns": 8
       }
      }
+    }
+   ],
+   "requeues": [
+    {
+     "at": "2027-01-01T18:27:35Z",
+     "reason": "D-7748 (#2562, 96614eb): rule 3's homeowner wiring moved to new T1311; T1092 keeps the danger_line matcher and words, closing its plan gap",
+     "by": "manual-26810ef302bb",
+     "was": "plan gap reported: PLAN GAP: outside ownership: app/intake/src/service/screening.rs, app/intake/src/service.rs\nRule 3 (tree on a power line, check Clear, line sent through the existing sink for text and web chat, consent guard) can only be wired in the Check::Clear arm of screen (screening.rs:123-133, clear_reply at :132) and in the first-message path (service.rs:441-450, Check::Clear => Screened::Clear). Neither file is owned or shared by T1092. A new Check variant would break the exhaustive matches in both; a new Hazard would write emergency_event and start a SAFE hold, which rule 3 forbids. processing.rs is t; fix the plan (the task's kit/tasks.json entry or prompt, the decision in its `decisions` list), then run `python3 -m runner --requeue T1092 --plan-fix D-### --reason \"...\"` (D-2859)",
+     "attempts": 1,
+     "plan_fix": "D-7748",
+     "plan_since": "2027-01-01T10:56:05Z",
+     "plan_base": "5c761bf4f9f4bdad6cd46719befbd0644c4f831e",
+     "plan_head": "96614ebfcdb41bb250f31c371980a8641c4b890a",
+     "plan_then": "a22a362a2574a7c147aff329feebe39396cadb9a11c40210eaf0eb84485aa86f",
+     "plan_now": "c238af97a021fbfc563d2855fd315b5cb38455b9eb888fd26debbd9657362787"
     }
    ]
   },
@@ -189674,7 +189679,7 @@
    }
   }
  },
- "updated_at": "2027-01-01T18:27:09Z",
+ "updated_at": "2027-01-01T18:27:48Z",
  "notes": [
   "K8: workflow pushes to claude/kit-state (notify, inbox) will make runner pushes non-fast-forward; runner must fetch+rebase+retry and treat rejection as a lost lease only if the lease itself changed (K0 review N2).",
   "K8/K9: verify backup-runner claude-code-action allowed tools and that its pushes start checks (K0 review N3).",
