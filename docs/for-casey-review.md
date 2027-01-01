@@ -4384,3 +4384,7 @@ When a customer says yes to "is anything sparking or smoking?", the warning to l
 ## Stopped work is kept again (D-7751, January 1, 2027)
 
 When a task stops, its work is saved so the next try can carry on. A setting in the newer build tool had been blocking that since the build resumed, so the safety-texts fix (T1090) was built from scratch each time. Saving should work again if that setting is a plain on or off, which the next stopped task will show, and the check that keeps secrets out of the public repository is as strict as before.
+
+## The wider 911 wording is two tasks (D-7752, January 1, 2027)
+
+It was too much for one go and ran out of room with one small fix left. The new words come first (T1092), then the warnings after Laftly's own danger questions and to business phones (T1315). Nothing is dropped.
